@@ -80,5 +80,11 @@
   "@aws-sdk/nested-clients@3.997.51": {
     "file": "licenses/aws-sdk-js-v3-3.1157.0.txt",
     "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/e5988ecad1aded47fa75f5e18c9cc00ddcb608de/LICENSE"
+  },
+  "tr46@0.0.3": {
+    "file": "licenses/tr46-0.0.3.txt",
+    "source": "https://raw.githubusercontent.com/jsdom/tr46/v1.0.1/LICENSE.md",
+    "copyrightSource": "https://registry.npmjs.org/tr46/0.0.3",
+    "method": "The published 0.0.3 manifest declares MIT and credits Sebastian Mayr. Use the same maintainer’s MIT grant with no year inferred for 0.0.3."
   }
 }

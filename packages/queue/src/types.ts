@@ -229,6 +229,8 @@ export interface JobContext<D = unknown> {
    * dead worker, and the job is re-run somewhere else while this one is still working on it.
    */
   touch: () => Promise<void>
+  /** Return this delivery to the broker without processing or spending an attempt. */
+  defer?: (until: number) => Promise<never>
   progress: (value: unknown) => Promise<void>
   /**
    * What the children returned, keyed by child job id.
@@ -290,6 +292,8 @@ export interface QueueJobMeta {
   enqueuedAt?: number
   /** Renew the broker lock for protocol handlers whose work can outlive one lock duration. */
   touch: () => Promise<void>
+  /** Return this delivery to the broker without processing or spending an attempt. */
+  defer?: (until: number) => Promise<never>
 }
 
 /** What a processor returns for an entrypoint job, so the caller can rebuild the reply. */
