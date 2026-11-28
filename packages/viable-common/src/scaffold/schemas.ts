@@ -1,13 +1,14 @@
 import type { JSONSchemaType } from 'ajv'
 import { RecordInteractionPlanSchema } from '../interaction/schemas.js'
 
-import { ProjectArea } from '../areas/consts.js'
+import { AREA_KEY_MAX, AREA_KEY_PATTERN, ProjectArea } from '../areas/consts.js'
+import { ENGLISH_NAME_NOTE } from '../dev/consts.js'
 import {
   BENTO_FRAGMENT_KINDS, LANDING_ANCHORS, LANDING_GATE_FIELD_KINDS, LANDING_SLOTS, WidgetKind,
 } from './consts.js'
 import type {
   BentoFragment, GuestHomePlan, LandingGateAnswer, LandingGateField, LandingGatePlan, ProductIdentity,
-  ScaffoldAreaPlan, ScaffoldPlan, ScaffoldStoryPlan, SketchContent,
+  ScaffoldAreaPlan, ScaffoldPlan, ScaffoldWorkcardPlan, SketchContent,
 } from './types.js'
 
 const SketchContentSchema: JSONSchemaType<SketchContent> = {
@@ -69,7 +70,7 @@ const SketchContentSchema: JSONSchemaType<SketchContent> = {
   additionalProperties: false,
 }
 
-const ScaffoldStoryPlanSchema: JSONSchemaType<ScaffoldStoryPlan> = {
+const ScaffoldWorkcardPlanSchema: JSONSchemaType<ScaffoldWorkcardPlan> = {
   type: 'object',
   title: 'ScaffoldStoryPlan',
   description: 'Where one user story lives in the menus, and what its dashboard widget shows',
@@ -81,14 +82,15 @@ const ScaffoldStoryPlanSchema: JSONSchemaType<ScaffoldStoryPlan> = {
     },
     section: {
       type: 'string',
-      description: 'Top-menu section inside the story\'s own area, 1-2 words, Title Case.'
-        + ' Stories that an actor works on together share one section'
+      description: 'Top-menu section NAME inside the story\'s own area, 1-2 English words, Title Case.'
+        + ' Stories that an actor works on together share one section. ' + ENGLISH_NAME_NOTE
+        + ' (spaces allowed); the platform writes the menu label in the product\'s language'
     },
     screen: {
       type: 'string',
       description: 'The main screen this story will need, named "{section}/{purpose}" -'
         + ' e.g. "Requests/Submit request". The purpose is one or two words, never a sentence.'
-        + ' The section part must equal the section above'
+        + ' The section part must equal the section above. ' + ENGLISH_NAME_NOTE + ' (spaces and "/" allowed)'
     },
     widget: {
       type: 'object',
@@ -138,9 +140,13 @@ const ScaffoldAreaPlanSchema: JSONSchemaType<ScaffoldAreaPlan> = {
   title: 'ScaffoldAreaPlan',
   description: 'One area of the application: its menu sections and how it introduces itself',
   properties: {
+    // The area's KEY: a stored plan of the four standard areas reads unchanged, a custom area's entry
+    // (written by code) validates beside them. The planning model is offered the four kinds only.
     area: {
       type: 'string',
-      enum: Object.values(ProjectArea),
+      minLength: 1,
+      maxLength: AREA_KEY_MAX,
+      pattern: AREA_KEY_PATTERN.source,
       description: 'guest, user, admin or operator'
     },
     intro: {
@@ -158,8 +164,8 @@ const ScaffoldAreaPlanSchema: JSONSchemaType<ScaffoldAreaPlan> = {
     sections: {
       type: 'array',
       items: { type: 'string' },
-      description: 'The top-menu sections of this area, in menu order.'
-        + ' Every section named by a story of this area must appear here'
+      description: 'The top-menu section NAMES of this area, in menu order.'
+        + ' Every section named by a story of this area must appear here. ' + ENGLISH_NAME_NOTE + ' (spaces allowed)'
     },
   },
   required: ['area', 'intro', 'sections'],
@@ -237,7 +243,7 @@ const LandingGateFieldSchema: JSONSchemaType<LandingGateField> = {
   properties: {
     name: {
       type: 'string',
-      description: 'The camelCase key its value travels under, one word - e.g. "dish"'
+      description: 'The camelCase key its value travels under, one English word - e.g. "dish". ' + ENGLISH_NAME_NOTE
     },
     label: {
       type: 'string',
@@ -725,7 +731,7 @@ export const ScaffoldPlanSchema: JSONSchemaType<ScaffoldPlan> = {
     },
     stories: {
       type: 'array',
-      items: ScaffoldStoryPlanSchema,
+      items: ScaffoldWorkcardPlanSchema,
       description: 'EXACTLY one entry per user story given to you, in the same order'
     },
     motifs: {
@@ -745,22 +751,44 @@ export const ScaffoldPlanSchema: JSONSchemaType<ScaffoldPlan> = {
 const { linksDecided: _linksDecided, ...answeredHomeProperties } = GuestHomePlanSchema.properties!
 
 /**
+ * An area entry as the planning model answers it: one of the four standard areas. A custom area's entry
+ * is written by code, so the model is never offered a key outside the closed four.
+ */
+const answeredAreaProperties = {
+  ...ScaffoldAreaPlanSchema.properties!,
+  area: { type: 'string', enum: Object.values(ProjectArea), description: 'guest, user, admin or operator' },
+}
+
+/**
  * The plan as the planning MODEL answers it — {@link ScaffoldPlanSchema} with the gate held to the
  * form and without the code-written `linksDecided`. The stored schema keeps the pre-form gate keys
  * optional so an old plan still validates; offering them to the model would let it write a chip
- * picker again. Typed as the stored plan
- * because every answer is one: the answer's gate is a subset of the stored gate.
+ * picker again. Every story answers its `interaction` key — `null` only for a story over records the
+ * platform's IAM owns; the planner drops those nulls before it stores the plan. Typed as the stored
+ * plan because every answer is one: the answer's gate is a subset of the stored gate.
  */
 export const ScaffoldPlanAnswerSchema = {
   ...ScaffoldPlanSchema,
   properties: {
     ...ScaffoldPlanSchema.properties,
+    areas: {
+      ...ScaffoldPlanSchema.properties!.areas,
+      items: { ...ScaffoldAreaPlanSchema, properties: answeredAreaProperties },
+    },
     stories: {
       ...ScaffoldPlanSchema.properties!.stories,
       items: {
-        ...ScaffoldStoryPlanSchema,
-        required: [...(ScaffoldStoryPlanSchema.required ?? []), 'interaction'],
-        properties: { ...ScaffoldStoryPlanSchema.properties, interaction: RecordInteractionPlanSchema },
+        ...ScaffoldWorkcardPlanSchema,
+        required: [...(ScaffoldWorkcardPlanSchema.required ?? []), 'interaction'],
+        properties: {
+          ...ScaffoldWorkcardPlanSchema.properties,
+          interaction: {
+            ...RecordInteractionPlanSchema,
+            nullable: true,
+            description: 'Null only for a story that works on records the platform\'s IAM owns — organizations,'
+              + ' members, invitations, roles, access; otherwise the story\'s record interaction.',
+          },
+        },
       },
     },
     guestHome: {

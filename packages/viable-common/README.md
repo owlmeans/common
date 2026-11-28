@@ -15,15 +15,15 @@ the Viable platform has no use for it. The package's skills are `viable-common` 
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-common@^0.0.48-rc.11
+bun add @owlmeans/viable-common@^0.2.4-rc.1
 ```
 
 ## What is in it
 
 | Subpath | Contents |
 |---|---|
-| `.` | The shapes a generated project is described by: the planning module (Viable card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles and personas, blueprint types, moderation categories, slot metadata, the agent-output presentation taxonomy. Re-exports every subpath except `./intent` |
-| `@owlmeans/viable-common/slot` | The slot command vocabulary — file, shell, git and database commands, the sub-project roles and layouts, the target's ports and process markers |
+| `.` | The shapes a generated project is described by: the planning module (Viable card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles and personas, blueprint types, moderation categories, slot metadata, the agent-output presentation taxonomy, the materials contract (files and references — links, online research, package skills — attached to a new project). Re-exports every subpath except `./intent` |
+| `@owlmeans/viable-common/slot` | The slot command vocabulary — file (binary write and read included), shell, git and database commands, the binary transport ceiling, the sub-project roles and layouts, the target's ports and process markers |
 | `@owlmeans/viable-common/connect` | The connector protocol: sessions, operations, model tasks, questions, domain statuses, capabilities, the error family, and `connectProtocols()` — the one declaration both the platform and the SDK bind |
 | `@owlmeans/viable-common/convert` | Converting an application that already exists: the stages and their transitions, the origin and stack taxonomy, the census classifiers, and the `docs/conversion/` layout |
 | `@owlmeans/viable-common/integrity` | The target-shape manifest — what a slot is allowed to install, build and run — per target layout |
@@ -35,7 +35,7 @@ bun add @owlmeans/viable-common@^0.0.48-rc.11
 
 - **Viable card** — a project, user story or specification is an `@owlmeans/planning` workcard of a
   `VIABLE_*_TYPE`; what is Viable's lives under the card's `fields`, validated by
-  `ViableProjectFieldsSchema` / `ViableStoryFieldsSchema`.
+  `ViableProjectFieldsSchema` / `ViableWorkcardFieldsSchema`.
 - **Story code** — `US-` + five uppercase characters; the vocabulary of a target's files. A card id
   never reaches a target file.
 - **Area** — `ProjectArea`: guest `/`, user `/frontoffice`, admin `/admin`, operator `/backoffice`.
@@ -48,6 +48,13 @@ bun add @owlmeans/viable-common@^0.0.48-rc.11
   still verify clean.
 - **Agent-output presentation** — `agentPresentationHelper.classifyAgentMessage` sorts a model message
   into code, diff, structured, Markdown or plain, with a specialist role.
+- **Material** — a file attached to a new project's prompt: a `ProjectMaterialRecord` on the
+  platform, a `MaterialIndexEntry` (the record without platform ids) in the target's
+  `docs/materials/index.md`, rendered and read by `materialIndexHelper`.
+- **Reference** — what a person points at instead of uploading: a link (fetched under the reserved
+  `links/<nn>-<slug>/` prefix, provenance at `details.link`), an online research request or an npm
+  package, tracked in `docs/materials/references.json` (`referencesLedgerHelper`) within
+  `MATERIALS_LINK_LIMITS`; `referenceScanHelper` finds links and research cues in a prompt.
 
 ## Usage
 
@@ -102,6 +109,34 @@ if (!report.ok) {
 }
 ```
 
+### Keep the materials catalogue in a target
+
+```typescript
+import { MATERIALS_INDEX, MaterialPurpose, materialIndexHelper } from '@owlmeans/viable-common'
+
+// The platform's rows → the target document (ids, scope and timestamps dropped; deterministic).
+await files.writeFile(MATERIALS_INDEX, materialIndexHelper.render(records))
+
+// A later run reads it back and picks what it needs — total: no index reads as no entries.
+const entries = materialIndexHelper.parse(await files.readFile(MATERIALS_INDEX, true))
+const forDesign = materialIndexHelper.relevant(entries, {
+  purposes: [MaterialPurpose.LayoutSketch, MaterialPurpose.HtmlPrototype], mentions: [prompt],
+})
+```
+
+### Scan a prompt for references and count the budget
+
+```typescript
+import { MATERIALS_REFERENCES, referenceScanHelper, referencesLedgerHelper } from '@owlmeans/viable-common'
+
+// Before any model runs: the links (normalized, in order) and whether online research is asked for.
+const { links, research } = referenceScanHelper.scan(prompt)
+
+// A later run reads the ledger back — total: no file reads as an empty ledger — and what is left.
+const ledger = referencesLedgerHelper.parse(await files.readFile(MATERIALS_REFERENCES, true))
+const left = referencesLedgerHelper.remaining(ledger)   // { links, files, bytes, research, skills }
+```
+
 ### Classify agent output
 
 ```typescript
@@ -131,14 +166,15 @@ The full export list is the package's `src/` barrel; the groups an app reaches f
 
 | Area | Exports |
 |---|---|
-| Planning | `VIABLE_PROJECT_TYPE`, `VIABLE_STORY_TYPE`, `VIABLE_SPEC_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `ViableStoryStatus`, `ViableProjectStatus`, `ViableChannel`, `ViableProjectCard`, `ViableStoryCard`, `viableCardHelper`, `viableSpecHelper`, `landingSentenceHelper` |
-| Project refusals | `ProjectNotFound`, `ProjectPermissionError`, `ProjectStoryNotFound`, `ProjectStoryMissconfigured`, `ProjectAgentOccupied` and their bases |
+| Planning | `VIABLE_PROJECT_TYPE`, `VIABLE_USER_STORY_TYPE`, `VIABLE_SPEC_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `ViableWorkcardStatus`, `ViableProjectStatus`, `ViableChannel`, `ViableProjectCard`, `ViableWorkcard`, `viableCardHelper`, `viableSpecHelper`, `landingSentenceHelper` |
+| Project refusals | `ProjectNotFound`, `ProjectPermissionError`, `ProjectWorkcardNotFound`, `ProjectWorkcardMissconfigured`, `ProjectAgentOccupied` and their bases |
 | Areas and tenancy | `ProjectArea`, `AREA_PATHS`, `AREA_ACCESS`, `AREA_TIER`, `ADMIN_PERMISSION`, `OPERATOR_PERMISSION`, `ProjectTenancy`, `ViableTenancyDecision`, `NO_TENANCY`, `tenancyHelper`, `TENANCY_QUOTE_MAX` |
-| Blueprint and skills | `Blueprint`, `BlueprintRef`, `BlueprintCase`, `GameKind`, `WorkKind`, `landingGatePreferenceOf`, `ViableSkill`, `ViablePersona` |
-| Design and scaffold | `StoryDesign`, `ScaffoldPlan`, `ScaffoldPlanSchema`, `landingPlanHelper`, `StoryDesignPort`, `AccessBlock`, `PermissionDefault` |
+| Blueprint and skills | `Blueprint`, `StackRef`, `Blueprint`, `GameKind`, `WorkKind`, `landingGatePreferenceOf`, `ViableSkill`, `ViablePersona` |
+| Design and scaffold | `WorkcardDesign`, `ScaffoldPlan`, `ScaffoldPlanSchema`, `landingPlanHelper`, `WorkcardDesignPort`, `AccessBlock`, `PermissionDefault` |
 | Slot metadata | `SlotMetadata`, `metadataConfigs`, `metadataLists`, `metadataSecrets`, `APP_SECRET_ENV`, `BRANDING_ENV_KEYS`, `brandingEnv` |
 | Agent output | `agentPresentationHelper`, `AgentMessageCategory`, `AgentStructuredKind`, `AgentCodeLanguage`, `AgentMarkdownKind`, `AgentMessageRole` |
-| `./slot` | `SlotCommandType`, `slotCommandHelper`, `SubProject`, `LAYOUTS`, `ROLE_DIRS`, `slotLayoutHelper`, `slotOriginHelper`, `DATABASE_READ_LIMITS` |
+| Materials | `MaterialPurpose`, `MaterialStatus`, `MaterialRemoval`, `MaterialUseBy`, `MaterialUseTarget`, `ProjectMaterialRecord`, `ProjectMaterialRecordSchema`, `MaterialIndexEntry`, `MaterialIndexEntrySchema`, `materialIndexHelper`, `MATERIALS_DIR`, `MATERIALS_INDEX`, `MATERIALS_ASSETS_DIR`, `MATERIALS_ASSET_PURPOSES`, `MATERIALS_KEEP`, `MATERIALS_LIMITS`, `MATERIALS_BRIEF_TOKENS` |
+| `./slot` | `SlotCommandType`, `SlotFileCommand` (`WriteBinaryFile`, `ReadBinaryFile`), `SLOT_BINARY_MAX_BYTES`, `slotCommandHelper`, `SubProject`, `LAYOUTS`, `ROLE_DIRS`, `slotLayoutHelper`, `slotOriginHelper`, `DATABASE_READ_LIMITS`; the task data change and its backup (`SlotDatabaseCommand.Change` / `Dump` / `Restore`, `DATABASE_CHANGE_LIMITS`, `DATABASE_BACKUP_LIMITS`, `DATABASE_COMMAND_DEADLINES` / `DATABASE_COMMAND_TIMEOUTS`, `SlotDatabaseError`) — inspection otherwise, repairs in target migrations |
 | `./connect` | `connectProtocols`, `connect`, `connectRef`, `ConnectEntrypointOptions`, `ConnectPaidGate`, `ModelTier`, `modelTierHelper`, the view and body types with their `*Schema`s, `CONNECT_CALL_*`, the `Connect*` error family |
 | `./convert` | `ConversionStage`, `conversionStageHelper`, `OriginKind`, `StackId`, `censusHelper`, `conversionDocHelper`, `CENSUS_SKIP_DIRS`, `SOURCE_LIST_EXCLUSIONS` |
 | `./integrity` | `TargetLayout`, `TARGET_LAYOUTS`, `targetLayoutHelper`, `targetIntegrityHelper`, `TARGET_INTEGRITY_FILES`, `TARGET_PROTECTED_FILES` |
@@ -150,8 +186,8 @@ The full export list is the package's `src/` barrel; the groups an app reaches f
 |---|---|
 | 402 | `ConnectOutOfCredits` |
 | 428 | `ConnectConsentRequired`, `ConnectConfirmationRequired` |
-| 404 | `ProjectNotFound`, `ProjectStoryNotFound`, `ConnectSessionNotFound`, `ConnectOpUnknown` |
-| 409 | `ProjectAgentOccupied`, `ProjectStoryMissconfigured`, `ConnectSessionGone`, `LocalSlotUnsupported` |
+| 404 | `ProjectNotFound`, `ProjectWorkcardNotFound`, `ConnectSessionNotFound`, `ConnectOpUnknown` |
+| 409 | `ProjectAgentOccupied`, `ProjectWorkcardMissconfigured`, `ConnectSessionGone`, `LocalSlotUnsupported` |
 | 410 | `ConnectCallLost` |
 | 422 | `ConnectOpRefused` |
 
@@ -209,7 +245,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.1.18-rc.59
+npx @owlmeans/agent-skills@^0.2.4-rc.1
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

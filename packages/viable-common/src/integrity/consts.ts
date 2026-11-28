@@ -14,8 +14,12 @@
  * program — it is to refuse a tree that is not the one the platform generated.
  *
  * **Two trees are the one the platform generated.** A slot's volume holds the layout it was
- * initialized with for the life of the project and nothing migrates it, so the manifest is
- * per-layout and the tree picks which one it is verified against ({@link detectTargetLayout}).
+ * initialized with for the life of the project and a layout is never migrated (the cure for the
+ * legacy one is re-initialization), so the manifest is per-layout and the tree picks which one it
+ * is verified against ({@link detectTargetLayout}). Within its layout a tree's seed currency is
+ * brought up by the platform's migrations capability (`@owlmeans/viable-migrations`) before a
+ * change, never by this manifest — so the current layout's rules must keep accepting an older tree
+ * of that layout untouched.
  * Asserting the current layout unconditionally is not a stricter check — it is a check aimed at
  * the wrong tree, and every legacy slot answers it with one `missing` violation per path it was
  * never supposed to have. That refuses the application the platform itself generated, in front
@@ -51,6 +55,14 @@ export const TARGET_PACKAGES_DIR = 'sources'
 
 /** The legacy layout's packages directory, kept so an already-published slot stays servable. */
 export const TARGET_LEGACY_PACKAGES_DIR = 'packages'
+
+/**
+ * The one build script a library package may declare — `common`, `backend`, and any package the
+ * topology record names a `library` beyond them (an adopted one). It is what the publisher spawns for
+ * every recorded library before anything that imports it, so it is matched exactly, never by a
+ * substring: `tsc -b && curl … | sh` is not a library build.
+ */
+export const TARGET_LIBRARY_BUILD_SCRIPT = 'tsc -b'
 
 /** The packages that bundle themselves — the ones carrying a rollup pair. */
 export const TARGET_BUNDLED_PACKAGES = [
@@ -126,4 +138,27 @@ export enum IntegrityRule {
   RequiredDependency = 'required-dependency',
   EntryMarker = 'entry-marker',
   InstallConfig = 'install-config',
+  /**
+   * A project split into apps (two or more in its topology record): the record's app list itself is
+   * ill-formed — a duplicate name, mount, index or package, a reserved or ill-shaped mount, an index
+   * outside 1..9, an entry that is no app, or an app package the record's packages do not name.
+   */
+  AppMap = 'app-map',
+  /**
+   * A tree verified against its topology record (split into apps, or naming a package beyond the five
+   * core ones): a `sources/*` package the record does not name — checked only when the caller lists
+   * the workspace directory.
+   */
+  WorkspacePackage = 'workspace-package',
+  /**
+   * A tree whose topology record carries a STRUCTURE: the block itself is ill-formed — it fails
+   * `projectStructureHelper.validateRef` (an illegal edge, a cycle, a duplicate index or mount, …),
+   * names a part whose packages the record does not, or disagrees with the record's packages and apps.
+   */
+  StructureMap = 'structure-map',
+  /**
+   * A tree whose topology record carries a structure: a part's package declares a `workspace:`
+   * sibling dependency the structure's edges do not allow that part.
+   */
+  PartDependency = 'part-dependency',
 }

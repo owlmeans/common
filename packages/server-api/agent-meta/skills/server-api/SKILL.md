@@ -1,13 +1,13 @@
 ---
 name: server-api
-description: Implement HTTP entrypoint protocols with @owlmeans/server-api handlers<Context>().body(), params(), request(), and uploadedFile(). Load before writing an API handler.
+description: Implement HTTP entrypoint protocols with @owlmeans/server-api handlers<Context>().body(), params(), request(), and streamedBody() for a streamed (raw octet-stream) upload route. Load before writing an API handler or an upload endpoint.
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
 # @owlmeans/server-api
 
-**Install:** `bun add @owlmeans/server-api@^0.1.18-rc.58`
+**Install:** `bun add @owlmeans/server-api@^0.2.4-rc.0`
 
 Make handlers from the protocol declaration so input and output types stay coupled to the shared
 contract:
@@ -103,14 +103,40 @@ exposure) and a status from `httpErrorHelper.errorStatus(error)` (`./utils`), re
   answers the same status. Match whole names, never substrings: a subclass's `typeName` does not
   reliably embed its parent's (`EntitlementRefusal` extends `AuthForbidden`). A declared
   `httpStatus` is a structural static read and survives duplicate copies as it is.
-- **The status is what a production client can act on.** Only a development body is rebuilt into
-  its class; a production body is the incident id alone, so a client knows a refusal by its status
-  (§ Error exposure) — give a refusal the client must act on its own distinct 4xx. Nothing in the
+- **A refusal the client must act on is a typed class with its own distinct 4xx.** A typed 4xx is
+  rebuilt into its class in production too (§ Error exposure); the status alone is what a client
+  still has when a body lost the class (an older server, a proxy's page) — so keep it distinct. Nothing in the
   framework treats a 404 specially — a missing route is a Fastify JSON body the client turns into
   a 404 `ApiStatusError`.
 
-`uploadedFile(request)` is the Fastify multipart boundary. Keep raw Fastify access there rather
-than reaching through `request.original` in application code.
+## Streamed request bodies
+
+One file per request as a raw body: the route declares `streamBody()` (`@owlmeans/route`) in its
+`protocolOptions`, the contract types the body `typed<BinaryBody>()` (no schema), the handler reads
+it with `streamedBody(request)` — never `request.original`:
+
+```ts
+export const materialProtocols = {
+  upload: protocol(
+    route('material:upload', '/materials/:id/file', backend({
+      method: RouteMethod.PUT, protocolOptions: streamBody({ maxBytes: 12 * MiB }), // types?: ['application/pdf']
+    })),
+    contract.request({ params: typed<{ id: string }>(IdSchema), body: typed<BinaryBody>() }, typed<Material>()),
+    { guards: DEFAULT_GUARD },
+  ),
+}
+
+const upload = api.request(materialProtocols.upload, async (request, context) => {
+  const { stream, length, type } = streamedBody(request) // Node Readable; Content-Length when sent
+  return context.materials().receive(request.params.id, stream, { length, type })
+})
+```
+
+Client: `ep.call({ params, body: file, onUploadProgress })` (`/client-entrypoint`, `/api`). Over
+`maxBytes` → 413 (declared length: before reading), undeclared type → 415, client abort → the
+stream errors; other routes are untouched. Details: [streamed-body](parts/streamed-body.md). Files
+and folders a person uploads — sessions, limits, verification, archives — are `/server-upload` over
+the `/upload` tree, which builds on exactly this route.
 
 ## Logging
 
@@ -138,23 +164,36 @@ token, and asserts no record and no written line holds any of them.
 
 ## Error exposure
 
-An exact IAM `AuthForbidden` or `AccessError` refusal answers with
-`X-OwlMeans-Denial: access-denied`, exposed through CORS. Subclasses such as entitlement refusals
-do not get this marker. The marker survives production exposure so browser clients can present a
-permission message while keeping diagnostic bodies private.
+An exact `AuthForbidden`, `AccessError` or `AuthRefused` (a sign-in refused for this person: a
+banned account, blocked access, a deployment's own refusal — its declared 403) answers with
+`X-OwlMeans-Denial: access-denied`, exposed through CORS. The match is by exact registered type:
+subclasses such as entitlement refusals do not get this marker. The marker survives production
+exposure so browser clients can present a permission or refusal message while keeping diagnostic
+bodies private.
 
 `httpErrorHelper.handleError` always assigns an incident UUID, attaches it to the logged error and returns it in the
 `X-Incident-ID` response header (`INCIDENT_ID_HEADER` in `./utils`, the same name and value
 `@owlmeans/api` exports; exposed through CORS).
 
-- **Production (the default):** a non-2xx body carries ONLY that incident id, under the resolved
-  HTTP status. A typed refusal is never exposed — its class, message and packed fields stay in the
-  server log under the id.
-- **Development** (an explicit `cfg.http.errors.exposure = 'development'`): the typed marshalled
-  form with message and stack, which the client rebuilds into its class.
-- A client reads a production failure with `@owlmeans/api`'s `./status` subpath: `apiStatusHelper.httpStatusOf(e)`
-  (the status a 428 or 409 is acted on by) and `.incidentIdOf(e)` (the id a person reports). Keep
-  the default production-safe, and tell a client to report the incident id.
+- **Production (the default):** a TYPED REFUSAL — a registered `ResilientError` class (any type
+  but the bare `ResilientError`) answering 4xx — goes out as its marshalled type and message with an
+  EMPTY stack and the incident id (`Type|||message|||<empty>|||<id>`), so the client rebuilds it into
+  its class and reads its marker and packed fields exactly as in development. A FAULT — a 5xx
+  (declared ones included), or an untyped error under any status — carries ONLY the incident id; its
+  message and stack stay in the server log under the id.
+- **Development** (an explicit `cfg.http.errors.exposure = 'development'`): every error in its
+  typed marshalled form with message and stack, which the client rebuilds into its class.
+- A refusal's message is therefore wire content in production: never put a secret, an `entityId`
+  or another organization's data into a 4xx class's message — a fault (500) for anything internal.
+- A client reads a body that lost its class (a fault, an older server, a proxy) with `@owlmeans/api`'s
+  `./status` subpath: `apiStatusHelper.httpStatusOf(e)` (the status a 428 or 409 is acted on by)
+  and `.incidentIdOf(e)` (the id a person reports). Tell a client to report the incident id.
 
 Do not use unbound compatibility handler wrappers. For a WebSocket route use
 `@owlmeans/server-socket`'s `connection(protocol, callback)`.
+
+## Parts
+
+| Part | Load it when |
+|---|---|
+| [streamed-body](parts/streamed-body.md) | declaring or serving an upload route (`streamBody`, `streamedBody`), or reading its limits and refusals |

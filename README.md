@@ -53,8 +53,12 @@ bun run test
 
 ### Trade-offs
 
-- **Pre-1.0.** Packages are published as `rc` releases with independent, deliberately uneven
-  versions. APIs still move between releases.
+- **Pre-1.0.** Stable releases publish under npm's `latest` dist-tag, prereleases under `next`. A
+  line move such as `0.2.0` puts every package on one version; between line moves only the packages
+  that changed are released, so versions are deliberately uneven. APIs can still change between minor
+  releases. Provider plugins (chat platforms, reCAPTCHA, Stripe, Mailgun, the Google tag, Google
+  Drive, the npm registry) are not in this repo: they are `@owlmeans/*` packages published from
+  [OwlMeans connect](https://github.com/owlmeans/connect).
 - **Its own vocabulary.** Contexts, alias registries, protocols, guards and gates are in-house
   abstractions. They take time to learn and do not transfer from other frameworks.
 - **Agent-first documentation.** The most complete and current guidance is in the skills, which
@@ -89,7 +93,7 @@ bun run test
 | **State store** | The browser's in-memory resource with live subscriptions, registered with `appendStateResource`. React reads it through `useStoreList` and `useStoreModel`. | [`state`](packages/state), [`client`](packages/client) |
 | **Flow** | A serializable step/transition state machine whose whole state is one string, so a multi-step process survives redirects and reloads. | [`flow`](packages/flow), [`client-flow`](packages/client-flow) |
 | **Resilient error** | A registered error class that marshals across a service boundary and is restored as the same class on the other side, with i18n-aware messages. | [`error`](packages/error) |
-| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Each package ships it in `agent-meta/`, and `npx @owlmeans/agent-skills@^0.1.18-rc.59` installs it. | [`agent-skills`](packages/agent-skills) |
+| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Each package ships it in `agent-meta/`, and `npx @owlmeans/agent-skills@^0.2.4-rc.1` installs it. | [`agent-skills`](packages/agent-skills) |
 
 ## How an application is shaped
 
@@ -184,7 +188,7 @@ concepts, worked examples, the full export list and common pitfalls.
 | [`context`](packages/context) | The per-process container for services, resources and entrypoints | `createService`, `assertContext`, `AppType`, `ContextStage`, `BASE`/`HOME`/`GUEST` |
 | [`config`](packages/config) | The typed application config and the service map | `service`, `plugin`, `makeSecurityHelper`, `appendConfigResource`, `configHelper` |
 | [`entrypoint`](packages/entrypoint) | Immutable, typed protocol declarations shared by server and client | `protocol`, `openProtocol`, `contract`, `typed`, `EntrypointOutcome` |
-| [`route`](packages/route) | Route declarations: path segment, method, parent, service | `route`, `backend`, `frontend`, `RouteMethod`, `RouteProtocols` |
+| [`route`](packages/route) | Route declarations: path segment, method, parent, service, a streamed request body | `route`, `backend`, `frontend`, `RouteMethod`, `RouteProtocols`, `streamBody` |
 | [`resource`](packages/resource) | One CRUD, criteria and paging contract for every store | `Resource`, `Criteria`, `ListResult`, `UnknownRecordError`, `createListSchema` |
 | [`auth`](packages/auth) | The authentication vocabulary: identity types, roles, errors | `Auth`, `AuthPayload`, `AuthRole`, `AuthForbidden`, `authHelper` |
 | [`error`](packages/error) | Errors that survive a service boundary with their class intact | `ResilientError`, `ResilientError.ensure`, `ResilientError.marshal` |
@@ -194,7 +198,7 @@ concepts, worked examples, the full export list and common pitfalls.
 | Package | What it gives an app | Key exports |
 |---|---|---|
 | [`server-app`](packages/server-app) | The backend bootstrap: one context factory and one `main` | `makeContext`, `main`, `config`, `sservice`, `entrypoints` |
-| [`server-api`](packages/server-api) | Fastify HTTP server and protocol-typed handler factories | `handlers`, `createApiServer`, `appendApiServer` |
+| [`server-api`](packages/server-api) | Fastify HTTP server, protocol-typed handler factories and streamed request bodies | `handlers`, `createApiServer`, `appendApiServer`, `streamedBody` |
 | [`server-entrypoint`](packages/server-entrypoint) | Materializes shared protocols with server handlers | `bind`, `bindAll` |
 | [`server-auth`](packages/server-auth) | The Ed25519 bearer guard and the authentication service | `appendAuthService`, `makeAuthService`, `AUTH_CACHE` |
 | [`server-auth-identity`](packages/server-auth-identity) | Local identities, profiles, provider linking and the organization-entity resolver | `appendAuthIdentityResources`, `IdentityLinkingService`, `makeEntityResolverService` |
@@ -238,28 +242,33 @@ application packages above, or add one when they need that specific feature.
 |  | [`basic-keys`](packages/basic-keys) | Ed25519 key pairs, signing and verification, the key model and its auth plugins |
 |  | [`did`](packages/did) | The derivable owlmk key type, DID key models and a wallet over a three-resource store |
 |  | [`i18n`](packages/i18n) | The core localization registry packages register their strings in (no runtime dependencies) |
+|  | [`log`](packages/log) | The one logging system of a process: levels and per-scope debug, text or JSON lines, redaction, `logger(scope)` and the plugin seam for analytics and other sinks |
 |  | [`router`](packages/router) | The UI routing plugin host: the router service, cascade selection, the route IR and the matcher |
 |  | [`socket`](packages/socket) | The transport-agnostic Connection model, its message types and the socket errors |
 | Cross-cutting domain | [`agent`](packages/agent) | Context-aware LLM agents over LangGraph's functional API, and resumable checkpointed pipelines |
 |  | [`agent-common`](packages/agent-common) | Runtime-free agent contracts: conversation identity, the run lifecycle and pipeline declarations |
 |  | [`auth-otp`](packages/auth-otp) | Email-OTP sign-in contracts: the auth type, the service and cache names, the code length and lifetime |
-|  | [`bot`](packages/bot) | Runtime-free chat-bot contract for Telegram, WhatsApp, Discord and Slack: platform descriptors, connections, the Unicode-aware text helper, the managing and hook protocol trees, the bot errors |
+|  | [`bot`](packages/bot) | Runtime-free chat-bot contract: platform descriptors (string ids, per-language texts, neutral glyphs), connections, the Unicode-aware text helper, the managing and hook protocol trees with the platform list, the bot errors |
 |  | [`common-inquiry`](packages/common-inquiry) | Runtime-free contract of the customer inquiry widget: the widget config, the window runtime, the multipart submission, its limits and schemas |
-|  | [`consent`](packages/consent) | The cookie-consent model, its categories, the storage contract and Consent Mode v2 signalling |
+|  | [`consent`](packages/consent) | The provider-agnostic cookie-consent model, its categories, the storage contract and the signal-provider host |
 |  | [`flow`](packages/flow) | A serializable step/transition state machine whose whole state is one string |
 |  | [`iam`](packages/iam) | The provider-agnostic IAM service, permission definitions and grants, and `hasPermission` |
 |  | [`job`](packages/job) | Browser-safe application job projections, schemas and entrypoint contracts |
-|  | [`llm`](packages/llm) | The LLM inference runtime: provider plugins, the model factory, policy-driven execution and prompt composition |
+|  | [`llm`](packages/llm) | The LLM inference runtime: provider plugins, the model factory, policy-driven execution, prompt composition, image and PDF parts with per-rung capabilities, and token budgets |
 |  | [`llm-common`](packages/llm-common) | Runtime-free serializable contracts for LLM inference and execution |
-|  | [`mailer`](packages/mailer) | The MailerService contract and a console transport for development and tests |
+|  | [`mailer`](packages/mailer) | The mailer host (`MAILER_SERVICE`), the `MailerTransport` contract and a console transport for development and tests |
 |  | [`marketing-consent`](packages/marketing-consent) | Marketing-consent contracts: the opt-in/opt-out catalogue, revision-aware status, terms acceptance and the consent protocol tree |
 |  | [`oidc`](packages/oidc) | The OIDC names both sides share: the gate, the guard, requested scopes, provider descriptors and the dispatcher entrypoints |
+|  | [`package-inspector`](packages/package-inspector) | Whether a named package is the genuine one or a lookalike, a security placeholder or a risky young package, from registry facts behind a port, with its documentation links; registry adapters live in OwlMeans connect |
 |  | [`payment`](packages/payment) | Provider-agnostic payment contracts: protocols, checkout policies, catalogue records, entitlement gates and consumer rights |
 |  | [`planning-auth`](packages/planning-auth) | Optional authentication identity and external group links for planning |
 |  | [`planning`](packages/planning) | Runtime-free planning contracts: workcards, projects, specifications, status flows, the transition fold, scoped schemas and the protocol tree |
+|  | [`upload`](packages/upload) | Browser-safe upload contract: policies and limits counted on the expanded set, sessions and uploaded files with a closed rejection vocabulary, prechecks and the mountable upload protocol tree |
 |  | [`viable-common`](packages/viable-common) | Runtime-free contracts of the OwlMeans Viable platform |
+|  | [`viable-log`](packages/viable-log) | A generated application's link to the Viable platform: the preview and slot `log` plugins and the wire contract the platform parses |
 |  | [`wled`](packages/wled) | The shared white-label contract: company info, styles, brand media and DNS shapes |
 | Auth shared | [`auth-common`](packages/auth-common) | The auth vocabulary both sides share: guard aliases, the auth protocol trees, the Ed25519 guard and the organization-entity helpers |
+|  | [`auth-email`](packages/auth-email) | E-mail sign-in contracts: the protocol factory, request schemas, views, constants and errors for PIN, password, remembered devices and captcha |
 |  | [`auth-token`](packages/auth-token) | Long-lived access tokens (API keys): the record, the token format, the management entrypoints and the carrier guard |
 |  | [`oauth`](packages/oauth) | Shared OAuth 2.1 contracts: device authorization, authorization code with PKCE, the metadata documents and the consent flow |
 | API and runtime config | [`api`](packages/api) | The HTTP client service that carries entrypoint calls between services, with typed transport errors |
@@ -267,9 +276,11 @@ application packages above, or add one when they need that specific feature.
 |  | [`api-config-client`](packages/api-config-client) | Fetches the runtime config a backend advertises and merges it into the client config at boot |
 |  | [`api-config-server`](packages/api-config-server) | Answers the runtime config endpoint from package-owned allowlist plugins |
 | Storage and infrastructure | [`bot-postgres`](packages/bot-postgres) | Postgres tables for the three chat-bot resources of a generated target project: connections, the deduplicating inbox and the activity log |
+|  | [`file-inspector`](packages/file-inspector) | What a file really is from its bytes against what its name and media type claim: verdicts, verify policies, active-PDF detection, executable refusal and safe file names |
+|  | [`file-streams`](packages/file-streams) | Online files as streams: URL downloads through proxy plugins and the Google Drive resolver, S3 (with prefix listing and removal), folders and Viable workloads, scoped temporary workspaces mirrored to a bucket, zip/tar/gzip, and file-type checks through `file-inspector` |
 |  | [`image-resource`](packages/image-resource) | Image-shaped names and schemas over the shared stored-file types |
 |  | [`kluster`](packages/kluster) | The Kubernetes API client service and the `kluster:` config directive that resolves cluster addresses at boot |
-|  | [`mailer-smtp`](packages/mailer-smtp) | The SMTP (nodemailer) transport for the MailerService contract |
+|  | [`mailer-smtp`](packages/mailer-smtp) | The SMTP (nodemailer) transport for the mailer host |
 |  | [`marketing-consent-mongo`](packages/marketing-consent-mongo) | Mongo storage for the two marketing-consent resources |
 |  | [`marketing-consent-postgres`](packages/marketing-consent-postgres) | Postgres tables for the two marketing-consent resources of a generated target project |
 |  | [`mongo`](packages/mongo) | The MongoDB connection service, cluster setup and the field-encryption backend |
@@ -277,15 +288,19 @@ application packages above, or add one when they need that specific feature.
 |  | [`postgres`](packages/postgres) | The PostgreSQL connection service, its health checks and the least-privilege bootstrap path |
 |  | [`redis`](packages/redis) | The Redis connection service registered on a server context |
 |  | [`redis-queue`](packages/redis-queue) | The BullMQ-over-Redis driver for `@owlmeans/queue` |
-|  | [`server-mailer-mailgun`](packages/server-mailer-mailgun) | The Mailgun production email transport |
 |  | [`static-resource`](packages/static-resource) | An in-process Resource over a module-scope map, for records an app holds in memory |
-|  | [`storage-common`](packages/storage-common) | Shared object and file storage types, errors and model |
-|  | [`storage-resource`](packages/storage-resource) | An upload-only S3-compatible object storage resource with MIME sniffing |
+|  | [`storage-common`](packages/storage-common) | Shared object and file storage types, errors and model, and the organization/project/purpose file scope |
+|  | [`storage-resource`](packages/storage-resource) | An upload-only S3-compatible object storage resource (RustFS, MinIO, AWS) that verifies an upload's bytes through `file-inspector` and streams it, creates a missing bucket at start-up, and the bucket model every S3 consumer addresses objects by |
 | Server | [`bot-agent`](packages/bot-agent) | Lets an `@owlmeans/agent` agent act on a chat-bot message: the message and the instructions its handler passes as context, the bot's supported actions as never-throwing tools |
+|  | [`llm-reader`](packages/llm-reader) | Reads the web for an LLM: fetches pages directly or through HTTP/SOCKS proxies (a list or a key→proxy callback), describes, classifies and extracts from them in text or DOM mode, lists their pictures with context, and writes their design as a DESIGN.md — a local HTML bundle too, under a virtual origin |
+|  | [`llm-reader-playwright`](packages/llm-reader-playwright) | The optional browser renderer for `llm-reader`: script-rendered pages, computed styles and screenshots, through the reader's proxy and address guard |
+|  | [`web-research`](packages/web-research) | Resumable online-research pipelines over `llm-reader`, provider web search and `package-inspector`: implementation research, an existing product's summary, a design reference, usage notes and skills for verified packages; sources screened for hidden instructions and removed afterwards |
+|  | [`captcha`](packages/captcha) | Provider-neutral server captcha: the provider host, the guest sign-in policy (`MOD_CAPTCHA`) and a strict challenge-less check; providers live in OwlMeans connect |
+|  | [`server-auth-email`](packages/server-auth-email) | The server half of e-mail sign-in: PIN and password through private auth plugins, remembered devices, captcha, throttles and developer routes |
 |  | [`server-auth-otp`](packages/server-auth-otp) | The email-OTP auth plugin and OtpService for passwordless sign-in |
 |  | [`server-auth-session`](packages/server-auth-session) | The seven-day session registry, with memory and Redis implementations |
 |  | [`server-auth-token`](packages/server-auth-token) | The server half of access tokens: the store, the verifying guard, the management handlers and the coguard |
-|  | [`server-bot`](packages/server-bot) | The chat-bot runtime: sealed connections, the signed hook and its inbox, the worker's dispatcher and receivers, never-throwing actions, the Telegram, WhatsApp, Discord and Slack platform plugins and an API-faithful mock transport |
+|  | [`server-bot`](packages/server-bot) | The chat-bot runtime: sealed connections, the signed hook and its inbox, the worker's dispatcher and receivers, never-throwing actions, the registry of the platform plugins an app passes, a test platform and conformance cases |
 |  | [`server-config`](packages/server-config) | `sservice()` for backend service routes, file-mounted config values and the server config shape |
 |  | [`server-context`](packages/server-context) | `makeServerContext()`, the server config shape and the file config reader |
 |  | [`server-iam`](packages/server-iam) | One-call OIDC relying-party wiring and the IAM gate for unscoped and resource-scoped permissions |
@@ -293,9 +308,10 @@ application packages above, or add one when they need that specific feature.
 |  | [`server-marketing-consent`](packages/server-marketing-consent) | The database-agnostic MarketingConsentService and its guarded handlers |
 |  | [`server-oauth`](packages/server-oauth) | An OAuth 2.1 authorization server that mints ordinary access tokens on approval |
 |  | [`server-oidc-provider`](packages/server-oidc-provider) | An embedded OIDC identity provider on top of `oidc-provider` |
-|  | [`server-payment`](packages/server-payment) | Protocol-bound payment resources, entitlement gates and Stripe checkout |
+|  | [`server-payment`](packages/server-payment) | Protocol-bound payment resources, entitlement gates and a provider-agnostic paygate host |
 |  | [`server-planning`](packages/server-planning) | The planning service and plugin registry, the transition executor, the in-memory store, the handlers and the store conformance suite |
 |  | [`server-route`](packages/server-route) | Server-side route models: matching a request against a mounted path |
+|  | [`server-upload`](packages/server-upload) | Upload sessions on a server: atomic limits, files spooled and verified before they move, archives unpacked with guards, a receiver port (a tree, or another service) and the upload handlers |
 |  | [`server-wl`](packages/server-wl) | The server half of the white-label contract: the provide entrypoint and its provider seams |
 | Client | [`client-config`](packages/client-config) | The base client config shape and `addWebService()` |
 |  | [`client-context`](packages/client-context) | `makeClientContext()`, the platform-agnostic base of every web and native context |
@@ -310,18 +326,21 @@ application packages above, or add one when they need that specific feature.
 |  | [`client-resource`](packages/client-resource) | A client-side caching resource for in-memory or persistent storage |
 |  | [`client-route`](packages/client-route) | Marking a route model as client-side and extracting its parameters |
 |  | [`client-socket`](packages/client-socket) | A self-restoring WebSocket connection to a socket entrypoint, with its status aggregator and hook |
+|  | [`client-upload`](packages/client-upload) | The upload client for browsers and Bun: precheck, concurrency, retries, abort and progress over the upload protocol tree; inputs from picked files and folders or local paths |
 |  | [`client-wl`](packages/client-wl) | The reserved platform-neutral slot of the white-label stack |
-| Web | [`astro`](packages/astro) | Astro wiring for the browser packages: the head and noscript strings, the legal-page test and locale conversion |
+| Web | [`astro`](packages/astro) | Consent and head-tag wiring for Astro sites: the head/noscript/adopt strings, the legal-page test and locale conversion |
 |  | [`mui-oidc-rp`](packages/mui-oidc-rp) | The legacy MUI browser OIDC relying party |
 |  | [`mui-panel`](packages/mui-panel) | The legacy MUI v7 browser layer |
 |  | [`web-auth`](packages/web-auth) | Web authentication plugins for the shared client-auth registry, including the development supervisor login |
+|  | [`web-auth-email`](packages/web-auth-email) | The browser half of e-mail sign-in: the login method and screen, the password offer step and the password panel, in eight languages |
 |  | [`web-auth-token`](packages/web-auth-token) | The browser half of access tokens: the management panel and its hook |
 |  | [`web-bot`](packages/web-bot) | The browser half of chat bots: the connections and activity panels and their hooks over a bound bot surface |
+|  | [`web-captcha`](packages/web-captcha) | Provider-neutral browser captcha: the client contract and registry, the notice helper and a React hook, with no `@owlmeans/*` dependencies |
 |  | [`web-consent`](packages/web-consent) | The React cookie-consent dialog, its re-open button, the cookie-policy page and the consent hooks |
 |  | [`web-db`](packages/web-db) | IndexedDB-backed browser storage |
 |  | [`web-flow`](packages/web-flow) | The browser flow service that rehydrates a flow from the URL, and `useFlow()` |
-|  | [`web-gtm`](packages/web-gtm) | The Google tag head snippet with Consent Mode defaults, the id validator and the CSP host lists |
 |  | [`web-inquiry`](packages/web-inquiry) | The browser SDK of the inquiry widget: one runtime injection, open/bind/button triggers with link fallback, the open analytics event |
+|  | [`web-log`](packages/web-log) | The consent gate for analytics plugins of `log` (a vendor's sink, e.g. connect's tag-manager sink, builds on it) |
 |  | [`web-marketing-consent`](packages/web-marketing-consent) | The browser half of marketing consent: the privacy-choices screen, the settings card and the login step |
 |  | [`web-oauth`](packages/web-oauth) | The consent, device-code and done screens an OAuth 2.1 sign-in ends on |
 |  | [`web-oidc-provider`](packages/web-oidc-provider) | The browser state behind an embedded OIDC provider's interaction screens |
@@ -329,14 +348,25 @@ application packages above, or add one when they need that specific feature.
 |  | [`web-payment`](packages/web-payment) | Protocol-bound payment hooks and the themed amount checkout UI |
 |  | [`web-router`](packages/web-router) | The default in-browser routing plugin: the History API, the matcher and the React provider |
 |  | [`web-router-react-router`](packages/web-router-react-router) | The opt-in React Router v8 routing plugin |
+|  | [`web-upload`](packages/web-upload) | File and folder upload UI: the headless upload queue with local prechecks, the drop zone, the file and folder pickers and the progress list |
 |  | [`web-wl`](packages/web-wl) | The browser half of the white-label contract: the caching service and the logo component |
 | Test support | [`test`](packages/test) | Foundation test helpers: `.env` loading, required variables and environment gates |
 |  | [`test-auth`](packages/test-auth) | The only package with authentication mocks: fixture key pairs, trusted-record stores and guards |
+|  | [`test-payment`](packages/test-payment) | The payment test harness: in-memory resources, a catalogue, a fake paygate and a context for the paygate host and its providers |
 |  | [`test-integration`](packages/test-integration) | The env-gated integration harness: service gates and per-run namespaces |
 |  | [`test-ui`](packages/test-ui) | Playwright-as-a-library helpers for bun-test component acceptance tests |
 
 The current web family is shadcn UI and Tailwind CSS v4 (`web-panel`). `mui-panel` and
 `mui-oidc-rp` are supported only for existing MUI applications.
+
+### Provider plugins
+
+Packages that integrate one external provider are not in this repo. They are published from
+[OwlMeans connect](https://github.com/owlmeans/connect) and plug into a provider-agnostic contract
+package here, explicitly (an `append*` call or the host's options, never a side-effect import): the
+bot platforms into `server-bot`, reCAPTCHA into `captcha` and `web-captcha`, Stripe into
+`server-payment`, Mailgun into `mailer`, the Google tag into `consent`, Google Drive into
+`llm-reader` and the npm registry into `package-inspector`. Common never depends on connect.
 
 ## Agent guidance
 
@@ -344,7 +374,7 @@ Published packages include generated, version-matched guidance in `agent-meta/`.
 installing OwlMeans packages:
 
 ```sh
-npx @owlmeans/agent-skills@^0.1.18-rc.59
+npx @owlmeans/agent-skills@^0.2.4-rc.1
 ```
 
 The installer copies applicable skills to `.agents/skills/`; `AGENTS.md` documents the generated
@@ -354,5 +384,6 @@ Claude Code links. In this monorepo, edit only canonical files under `.agents/sk
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md), the relevant package skill, and [tree.md](tree.md) before changing a
-package. Package versions are independent; do not synchronize them. Publish only with explicit
-operator approval.
+package. Package versions are independent; never synchronize them by hand — versions change only
+through the release tooling (the `versions` and `publishing` skills).
+Publish only with explicit operator approval.

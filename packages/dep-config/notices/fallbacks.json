@@ -1,4 +1,8 @@
 {
+  "@aws-sdk/credential-provider-http@3.972.79": {
+    "file": "licenses/aws-sdk-js-v3-3.1157.0.txt",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/e5988ecad1aded47fa75f5e18c9cc00ddcb608de/LICENSE"
+  },
   "@cfworker/json-schema@4.1.1": {
     "file": "licenses/cfworker-json-schema-4.1.1.txt",
     "source": "https://raw.githubusercontent.com/cfworker/cfworker/5409fdc2bd144f68e8b28c61c71fcb16600000a6/LICENSE.md"
@@ -12,6 +16,10 @@
   "drizzle-orm@0.45.3": {
     "file": "licenses/drizzle-orm-0.45.3.txt",
     "source": "https://raw.githubusercontent.com/drizzle-team/drizzle-orm/0.45.3/LICENSE"
+  },
+  "drizzle-orm@0.45.4": {
+    "file": "licenses/drizzle-orm-0.45.3.txt",
+    "source": "https://raw.githubusercontent.com/drizzle-team/drizzle-orm/0.45.4/LICENSE"
   },
   "embla-carousel-react@8.6.0": {
     "file": "licenses/embla-carousel-8.6.0.txt",
@@ -64,5 +72,19 @@
   "victory-vendor@36.9.2": {
     "file": "licenses/victory-vendor-36.9.2.txt",
     "source": "https://raw.githubusercontent.com/FormidableLabs/victory/v36.9.2/LICENSE.txt"
+  },
+  "@aws-sdk/credential-provider-login@3.972.84": {
+    "file": "licenses/aws-sdk-js-v3-3.1157.0.txt",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/e5988ecad1aded47fa75f5e18c9cc00ddcb608de/LICENSE"
+  },
+  "@aws-sdk/nested-clients@3.997.51": {
+    "file": "licenses/aws-sdk-js-v3-3.1157.0.txt",
+    "source": "https://raw.githubusercontent.com/aws/aws-sdk-js-v3/e5988ecad1aded47fa75f5e18c9cc00ddcb608de/LICENSE"
+  },
+  "tr46@0.0.3": {
+    "file": "licenses/tr46-0.0.3.txt",
+    "source": "https://raw.githubusercontent.com/jsdom/tr46/v1.0.1/LICENSE.md",
+    "copyrightSource": "https://registry.npmjs.org/tr46/0.0.3",
+    "method": "The published 0.0.3 manifest declares MIT and credits Sebastian Mayr. Use the same maintainer’s MIT grant with no year inferred for 0.0.3."
   }
 }

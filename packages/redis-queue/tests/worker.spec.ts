@@ -77,6 +77,30 @@ describe('@owlmeans/redis-queue — worker', () => {
     expect(failed.attempts).toBe(1)
   })
 
+  test('deferring an admitted delivery preserves its job identity and attempt budget', async () => {
+    const booted = await boot()
+    let deliveries = 0
+    booted.worker().process('work', 'slow', async job => {
+      deliveries++
+      if (deliveries === 1) {
+        if (job.defer == null) throw new Error('Queue delivery cannot be deferred')
+        return await job.defer(Date.now() + 900)
+      }
+      return 'released'
+    })
+    const queue = booted.jobs('work')
+    const record = await queue.create({ name: 'slow', data: {}, opts: { attempts: 1 } })
+    for (let attempt = 0; attempt < 10; attempt++) {
+      if ((await queue.get(record.id!)).state === JobState.Delayed) break
+      await pause(20)
+    }
+    const held = await queue.get(record.id!)
+    expect(held.state).toBe(JobState.Delayed)
+    expect(held.attempts).toBe(0)
+    expect(await queue.wait(record.id!, { timeout: 10_000 })).toBe('released')
+    expect(deliveries).toBe(2)
+  })
+
   test('touch puts time back on the lock', async () => {
     const booted = await boot()
     const observed: number[] = []

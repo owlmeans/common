@@ -4,7 +4,7 @@ import { AuthenPayloadError } from '@owlmeans/auth'
 import { ApiStatusError } from '@owlmeans/api'
 import { ResilientError } from '@owlmeans/error'
 import { CommitTimeout, IllegalTransition, type PlanningFacade, type WorkcardDraft } from '@owlmeans/planning'
-import { ConnectHarness, ConnectLlm, ConnectTarget, OriginKind, ProjectArea, ProjectStoryNotFound, VIABLE_STORY_TYPE, ViableStoryStatus, ViableStoryTransition, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ViableStoryCard } from '@owlmeans/viable-common'
+import { ConnectHarness, ConnectLlm, ConnectTarget, OriginKind, ProjectArea, ProjectWorkcardNotFound, VIABLE_USER_STORY_TYPE, ViableWorkcardStatus, ViableWorkcardTransition, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ViableWorkcard } from '@owlmeans/viable-common'
 import { catalogue, catalogueHelper } from '../src/tools/catalogue.js'
 import { registerCatalogue } from '../src/tools/mcp.js'
 import { statusTextHelper } from '../src/tools/status.js'
@@ -84,9 +84,9 @@ describe('viable-sdk — what a parent agent is offered', () => {
     } as unknown as ToolHostDeps
 
     expect((await tool.run({}, deps)).structured).toEqual({ projectId: 'p1', total: 1, files: ['a.ts'] })
-    const stories = await tool.run({ kind: 'stories', category: 'ux' }, deps)
-    expect(stories.text).toContain('1 stories document(s)')
-    expect(stories.structured).toEqual({ projectId: 'p1', kind: 'stories', total: 1, files: ['docs/stories/s1.md'] })
+    const workcards = await tool.run({ kind: 'stories', category: 'ux' }, deps)
+    expect(workcards.text).toContain('1 stories document(s)')
+    expect(workcards.structured).toEqual({ projectId: 'p1', kind: 'stories', total: 1, files: ['docs/stories/s1.md'] })
     await tool.run({ kind: 'meta', category: 'ux' }, deps)
     await tool.run({ kind: 'all' }, deps)
     expect(calls).toEqual([
@@ -361,9 +361,9 @@ describe('the story tools speak planning', () => {
           },
         },
         story: {
-          status: async (projectId: string, storyId: string) => {
-            order.push(`story-status:${projectId}:${storyId}`)
-            const card = await suite.planning.cards.get(storyId) as ViableStoryCard
+          status: async (projectId: string, workcardId: string) => {
+            order.push(`story-status:${projectId}:${workcardId}`)
+            const card = await suite.planning.cards.get(workcardId) as ViableWorkcard
 
             return {
               projectId,
@@ -400,36 +400,36 @@ describe('the story tools speak planning', () => {
     const suite = await makePlanningSuite()
     const previous = await suite.project('Previous', 'previous')
     const named = await suite.project('Named', 'named')
-    const story = await suite.story(named.id!, 'As a clerk, I record a sale.')
+    const workcard = await suite.story(named.id!, 'As a clerk, I record a sale.')
     const { deps, order, attached } = connectorFor(suite, previous.id!)
 
-    const result = await toolNamed('develop_story').run({ projectId: named.id, storyId: story.code }, deps)
+    const result = await toolNamed('develop_story').run({ projectId: named.id, storyId: workcard.code }, deps)
 
     expect(attached()).toBe(named.id!)
     expect(order).toEqual([
-      `session:${named.id}`, 'execute:transit:start', `story-status:${named.id}:${story.id}`,
+      `session:${named.id}`, 'execute:transit:start', `story-status:${named.id}:${workcard.id}`,
     ])
-    expect(result.text).toContain(`${story.code} · ${story.title}`)
+    expect(result.text).toContain(`${workcard.code} · ${workcard.title}`)
     // The move committed before status was read: that commit is what starts the run.
-    expect((await suite.planning.cards.get(story.id!)).status).toBe(ViableStoryStatus.InProgress)
+    expect((await suite.planning.cards.get(workcard.id!)).status).toBe(ViableWorkcardStatus.InProgress)
   })
 
   test('develop_story answers from story status when the commit is late, and refuses what the flow refuses', async () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.')
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.')
 
     // Late: the transition is durable, so domain status is the answer rather than a broken tool.
     const late = connectorFor(suite, project.id!, {
       execute: async () => { throw new CommitTimeout('transition-1') },
     })
-    const answered = await toolNamed('develop_story').run({ storyId: story.code }, late.deps)
+    const answered = await toolNamed('develop_story').run({ storyId: workcard.code }, late.deps)
     expect(answered.isError).not.toBe(true)
-    expect(late.order.at(-1)).toBe(`story-status:${project.id}:${story.id}`)
+    expect(late.order.at(-1)).toBe(`story-status:${project.id}:${workcard.id}`)
 
     // Refused: a story already in progress cannot be started again, and no status read hides it.
     const running = await suite.story(project.id!, 'As a clerk, I void a sale.', {
-      moves: [ViableStoryTransition.Start],
+      moves: [ViableWorkcardTransition.Start],
     })
     const refused = connectorFor(suite, project.id!)
     await expect(toolNamed('develop_story').run({ storyId: running.code }, refused.deps))
@@ -446,69 +446,83 @@ describe('the story tools speak planning', () => {
 
     expect(order).toEqual([`session:${project.id}`, 'execute:create'])
     const sent = suite.received.at(-1)!.card as WorkcardDraft
-    expect(sent).toMatchObject({ type: VIABLE_STORY_TYPE, parent: project.id, title: 'let clerks refund a sale' })
+    expect(sent).toMatchObject({ type: VIABLE_USER_STORY_TYPE, parent: project.id, title: 'let clerks refund a sale' })
     expect(sent.fields).toEqual({ primary: false })
 
-    const card = result.structured as ViableStoryCard
+    const card = result.structured as ViableWorkcard
     expect(card.code).toMatch(/^US-/)
     expect(card.fields.area).toBe(FORMATTED_AREA)
     expect(result.text).toContain(card.code!)
   })
 
+  test('create_story with an area sends that area key; an ill-shaped key never leaves the connector', async () => {
+    const suite = await makePlanningSuite()
+    const project = await suite.project()
+    const { deps } = connectorFor(suite, project.id!)
+
+    await toolNamed('create_story').run({ story: 'let clerks refund a sale', area: 'operator' }, deps)
+    expect((suite.received.at(-1)!.card as WorkcardDraft).fields).toEqual({ primary: false, area: 'operator' })
+
+    const area = toolNamed('create_story').input.area as unknown as { safeParse: (value: unknown) => { success: boolean } }
+    expect(area.safeParse('partners').success).toBe(true)
+    expect(area.safeParse('Partner Portal').success).toBe(false)
+    expect(area.safeParse('a--b').success).toBe(false)
+  })
+
   test('update_story carries only the narrative, guarded by the head it read', async () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.')
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.')
     const { deps, order } = connectorFor(suite, project.id!)
 
-    await toolNamed('update_story').run({ storyId: story.id, story: 'As a clerk, I record a cash sale.' }, deps)
+    await toolNamed('update_story').run({ storyId: workcard.id, story: 'As a clerk, I record a cash sale.' }, deps)
 
     expect(order).toEqual([`session:${project.id}`, 'execute:update'])
     const sent = suite.received.at(-1)!
     expect(sent.changes).toEqual({ title: 'As a clerk, I record a cash sale.' })
-    expect(sent.expectSeq).toBe(story.head ?? story.seq)
-    const updated = await suite.planning.cards.get(story.id!)
+    expect(sent.expectSeq).toBe(workcard.head ?? workcard.seq)
+    const updated = await suite.planning.cards.get(workcard.id!)
     expect(updated.title).toBe('As a clerk, I record a cash sale.')
-    expect(updated.status).toBe(ViableStoryStatus.Planned)
+    expect(updated.status).toBe(ViableWorkcardStatus.Planned)
   })
 
   test('delete_story deletes the card, then waits through the cleanup still holding the lock', async () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.')
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.')
     const connector = connectorFor(suite, project.id!, { locked: check => check < 3 })
 
-    const result = await toolNamed('delete_story').run({ storyId: story.code }, connector.deps)
+    const result = await toolNamed('delete_story').run({ storyId: workcard.code }, connector.deps)
 
     expect(result.isError).not.toBe(true)
     expect(connector.order.slice(0, 2)).toEqual([`session:${project.id}`, 'execute:delete'])
     expect(connector.checks()).toBeGreaterThanOrEqual(4)
-    expect(await suite.planning.cards.load(story.id!)).toBeNull()
+    expect(await suite.planning.cards.load(workcard.id!)).toBeNull()
   })
 
   test('reset_story and complete_story move the story through its flow, then read its status', async () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.', {
-      moves: [ViableStoryTransition.Start],
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.', {
+      moves: [ViableWorkcardTransition.Start],
     })
     const connector = connectorFor(suite, project.id!)
 
-    const completed = await toolNamed('complete_story').run({ storyId: story.code }, connector.deps)
+    const completed = await toolNamed('complete_story').run({ storyId: workcard.code }, connector.deps)
     expect(completed.isError).not.toBe(true)
-    expect((await suite.planning.cards.get(story.id!)).status).toBe(ViableStoryStatus.Completed)
+    expect((await suite.planning.cards.get(workcard.id!)).status).toBe(ViableWorkcardStatus.Completed)
 
-    const reset = await toolNamed('reset_story').run({ storyId: story.code }, connector.deps)
+    const reset = await toolNamed('reset_story').run({ storyId: workcard.code }, connector.deps)
     expect(reset.isError).not.toBe(true)
-    expect((await suite.planning.cards.get(story.id!)).status).toBe(ViableStoryStatus.Planned)
+    expect((await suite.planning.cards.get(workcard.id!)).status).toBe(ViableWorkcardStatus.Planned)
     expect(connector.order).toEqual([
-      `session:${project.id}`, 'execute:transit:complete', `story-status:${project.id}:${story.id}`,
-      `session:${project.id}`, 'execute:transit:reset', `story-status:${project.id}:${story.id}`,
+      `session:${project.id}`, 'execute:transit:complete', `story-status:${project.id}:${workcard.id}`,
+      `session:${project.id}`, 'execute:transit:reset', `story-status:${project.id}:${workcard.id}`,
     ])
 
     // Only a story in progress completes: the flow refuses, and no status read hides it.
     const refused = connectorFor(suite, project.id!)
-    await expect(toolNamed('complete_story').run({ storyId: story.code }, refused.deps))
+    await expect(toolNamed('complete_story').run({ storyId: workcard.code }, refused.deps))
       .rejects.toBeInstanceOf(IllegalTransition)
     expect(refused.order.some(entry => entry.startsWith('story-status:'))).toBe(false)
   })
@@ -516,15 +530,15 @@ describe('the story tools speak planning', () => {
   test('reset_story and complete_story answer from story status when the commit is late', async () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.')
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.')
     for (const name of ['reset_story', 'complete_story']) {
       const late = connectorFor(suite, project.id!, {
         execute: async () => { throw new CommitTimeout('transition-1') },
       })
-      const answered = await toolNamed(name).run({ storyId: story.code }, late.deps)
+      const answered = await toolNamed(name).run({ storyId: workcard.code }, late.deps)
 
       expect([name, answered.isError === true]).toEqual([name, false])
-      expect(late.order.at(-1)).toBe(`story-status:${project.id}:${story.id}`)
+      expect(late.order.at(-1)).toBe(`story-status:${project.id}:${workcard.id}`)
     }
   })
 
@@ -534,7 +548,7 @@ describe('the story tools speak planning', () => {
     await suite.story(project.id!, 'Third step', { order: 3 })
     await suite.story(project.id!, 'First step', { order: 1, fields: { primary: true } })
     await suite.story(project.id!, 'Admin reviews it', {
-      order: 1.5, fields: { area: ProjectArea.Admin }, moves: [ViableStoryTransition.Start],
+      order: 1.5, fields: { area: ProjectArea.Admin }, moves: [ViableWorkcardTransition.Start],
     })
     const { deps } = connectorFor(suite, project.id!)
 
@@ -560,21 +574,21 @@ describe('the story tools speak planning', () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
     const other = await suite.project('Other', 'other')
-    const story = await suite.story(project.id!, 'As a clerk, I record a sale.', {
-      fields: { warning: 'the boot gate refused it' }, moves: [ViableStoryTransition.Start, ViableStoryTransition.Fail],
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.', {
+      fields: { warning: 'the boot gate refused it' }, moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Fail],
     })
     const foreign = await suite.story(other.id!, 'As a clerk, I close a till.')
     const { deps } = connectorFor(suite, project.id!)
 
-    for (const storyId of [story.code, story.id, story.code!.toLowerCase()]) {
-      const result = await toolNamed('story_status').run({ storyId }, deps)
-      expect(result.text).toContain(`${story.code} · ${story.title}`)
+    for (const workcardId of [workcard.code, workcard.id, workcard.code!.toLowerCase()]) {
+      const result = await toolNamed('story_status').run({ storyId: workcardId }, deps)
+      expect(result.text).toContain(`${workcard.code} · ${workcard.title}`)
       expect(result.text).toContain('story: failed')
       expect(result.text).toContain('warning: the boot gate refused it')
     }
 
     await expect(toolNamed('story_status').run({ storyId: foreign.id }, deps))
-      .rejects.toBeInstanceOf(ProjectStoryNotFound)
+      .rejects.toBeInstanceOf(ProjectWorkcardNotFound)
   })
 
   test('the landing gate story is marked from its card, in the list and in its status', async () => {
@@ -1219,7 +1233,7 @@ describe('a task handed out can be read again', () => {
   }
 
   const depsWith = (opts: {
-    next?: unknown, outstanding?: unknown[], byId?: Record<string, unknown>
+    next?: unknown, outstanding?: unknown[], byId?: Record<string, unknown>, withdrawn?: string[], submitted?: unknown[]
   }) => ({
     host: host({ llm: ConnectLlm.Local }),
     api: {},
@@ -1227,6 +1241,8 @@ describe('a task handed out can be read again', () => {
       nextTask: async () => opts.next ?? null,
       outstandingTasks: () => opts.outstanding ?? [],
       taskById: (id: string) => (opts.byId ?? {})[id] ?? null,
+      taskWithdrawn: (id: string) => (opts.withdrawn ?? []).includes(id),
+      submitTask: async (result: unknown) => { opts.submitted?.push(result) },
       pendingTasks: () => 0,
     }),
     currentSession: () => null,
@@ -1273,6 +1289,21 @@ describe('a task handed out can be read again', () => {
     const result = await nextTask().run({ maxWaitSec: 0 }, depsWith({}))
 
     expect(result.text).toContain('project, story, conversion, or pipeline status')
+  })
+
+  test('a task withdrawn at its deadline is said to be, and its late answer is refused with nothing sent', async () => {
+    const reread = await nextTask().run({ taskId: 'ts' }, depsWith({ withdrawn: ['ts'] }))
+    expect(reread.isError).toBe(true)
+    expect(reread.text).toContain('Task ts was withdrawn')
+    expect(reread.text).toContain('next_task with no id')
+
+    const submitted: unknown[] = []
+    const submit = catalogue.find(entry => entry.name === 'submit_task_result')!
+    const late = await submit.run({ taskId: 'ts', result: '{"text": "late", "sources": []}' }, depsWith({ withdrawn: ['ts'], submitted }))
+    expect(late.isError).toBe(true)
+    expect(late.text).toContain('Task ts was withdrawn')
+    expect(late.text).toContain('nothing was sent')
+    expect(submitted).toEqual([])
   })
 })
 
@@ -1456,6 +1487,8 @@ describe('a refusal reaches the parent as a sentence, never as a marshalled clas
     expect(refusalHelper.refusalPhrase(asThrown('viable-agent-common:reserved-name:Shopify'))).toContain('"Shopify"')
     expect(refusalHelper.refusalPhrase(asThrown('viable-agent-common:content-refused:abuse-tooling')))
       .toContain('unsolicited bulk messaging')
+    expect(refusalHelper.refusalPhrase(asThrown('viable-agent-common:content-refused:brand-impersonation')))
+      .toContain('passing itself off as an existing brand')
     expect(refusalHelper.refusalPhrase(asThrown('viable-agent-common:target-integrity:package.json missing')))
       .toContain('package.json missing')
   })
@@ -1524,6 +1557,14 @@ describe('a refusal reaches the parent as a sentence, never as a marshalled clas
     // they cannot reach.
     expect(logged[0]).toContain('viable-agent-common:reserved-name:Shopify')
     expect(logged[0]).not.toContain('    at ')
+  })
+
+  test('a story naming an area the project lacks is told where the area keys are listed', () => {
+    const phrase = refusalHelper.refusalPhrase(new Error('viable-project:story:missconfigured:unknown-area:moon'))
+    expect(phrase).toContain('This project has no area "moon"')
+    expect(phrase).toContain('project_apps lists the area keys')
+    expect(refusalHelper.refusalPhrase(new Error('viable-project:story:missconfigured:wrong-status')))
+      .toContain('The story is not in a state that change applies to')
   })
 
   test('a failure that is not a refusal is passed through exactly as it is', () => {
@@ -1603,10 +1644,6 @@ describe('viable-sdk — deleting a project and releasing its lock', () => {
             order.push(`destroy:${projectId}`)
             return { id: projectId, name: 'Shop', alias: 'shop' }
           },
-          unlock: async (projectId: string) => {
-            order.push(`unlock:${projectId}`)
-            return { locked: false }
-          },
         },
       },
       session: async () => { order.push('session'); return {} as never },
@@ -1661,22 +1698,10 @@ describe('viable-sdk — deleting a project and releasing its lock', () => {
     expect(url.order).toEqual(['destroy:p1'])
   })
 
-  test('unlock_project_agent releases the lock only with confirm: true, on the attached project by default', async () => {
-    const { deps, order } = lifecycleDeps()
-
-    expect((await run('unlock_project_agent', {}, deps)).isError).toBe(true)
-    expect(order).toEqual([])
-
-    const released = await run('unlock_project_agent', { confirm: true }, deps)
-    expect(released.isError).not.toBe(true)
-    expect(released.text).toContain('released')
-    expect(order).toEqual(['unlock:p1'])
-  })
-
-  test('both are offered on every host, in the projects group', () => {
+  test('delete is offered on every host, in the projects group; no tool force-releases a lock', () => {
     for (const mode of [host(), host({ kind: ToolHostKind.Http, target: ConnectTarget.Cloud, hasExecutor: false })]) {
       expect(names(mode)).toContain('delete_project')
-      expect(names(mode)).toContain('unlock_project_agent')
+      expect(names(mode)).not.toContain('unlock_project_agent')
       expect(names(mode)).toContain('reset_story')
       expect(names(mode)).toContain('complete_story')
     }
@@ -1695,9 +1720,9 @@ describe('viable-sdk — tool annotations', () => {
     }
     const destructive = catalogue.filter(tool => tool.annotations.destructiveHint === true).map(tool => tool.name).sort()
     expect(destructive).toEqual([
-      'cancel_story_batch', 'delete_file', 'delete_project', 'delete_story', 'disconnect_github', 'git_discard', 'git_revert',
+      'cancel_story_batch', 'delete_card', 'delete_file', 'delete_project', 'delete_story', 'disconnect_github', 'git_discard', 'git_revert',
       'manage_app_grant', 'manage_app_group', 'manage_app_organization', 'manage_app_user', 'production_control', 'publish_production', 'purge_origin', 'reinitialize_project', 'revoke_access_token',
-      'stop_agent', 'unlock_project_agent', 'write_file',
+      'stop_agent', 'write_file',
     ])
     for (const name of [
       'project_status', 'list_projects', 'story_status', 'conversion_status', 'list_files', 'read_file', 'list_slots',

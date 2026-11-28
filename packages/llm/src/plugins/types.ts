@@ -1,11 +1,40 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import type { BaseCallbackHandler, CallbackHandlerMethods } from '@langchain/core/callbacks/base'
-import type { MessageFieldWithRole } from '@langchain/core/messages'
+import type { AIMessage, AIMessageChunk, MessageFieldWithRole, ToolCall } from '@langchain/core/messages'
 import type {
-  CacheTtl, CacheTtlPolicy, ModelEffort, PromptBlock, PromptRegion, StructuredMode,
+  CacheTtl, CacheTtlPolicy, MediaRequestLimits, ModelEffort, PromptBlock, PromptRegion, StructuredMode,
 } from '@owlmeans/llm-common'
 import type { ModelConfig } from '../types.js'
+import type { MediaPart } from '../helpers/media/types.js'
 import type { CacheBoundary, ThinkingOff } from './consts.js'
+import type { LlmSearchDialect } from '../search/types.js'
+import type { LlmFetch } from './transport/types.js'
+
+/**
+ * What ONE attempt's client reports about its own traffic — handed to `refine` as
+ * {@link LlmRefineParams.observe}, built afresh for every attempt, so two attempts in flight never
+ * hear each other. The model keeps the attempt alive on it: every byte re-arms the connection
+ * deadline, and the progress deadline is armed once a request left.
+ */
+export interface LlmFetchObserver {
+  /**
+   * The fetch this attempt's client uses: `fetch` (the client's own — a transport's or a
+   * background-aware one — or, when it has none, the global fetch read at call time), noting that a
+   * request left and every byte that arrives in a response body: SSE comments, keepalives and
+   * pings included. Once the attempt has ended nothing is noted any more; the bytes pass unchanged.
+   */
+  wrap: (fetch?: LlmFetch) => LlmFetch
+  /** A provider stream this attempt reads was dropped and resumed where it stopped. */
+  resumed: (event: LlmStreamResume) => void
+}
+
+/** One resumed provider stream (OpenAI background mode). */
+export interface LlmStreamResume {
+  /** The `sequence_number` of the last event delivered before the drop; the resumed stream continues after it. */
+  after: number
+  /** Resumes of this response so far. */
+  resumes: number
+}
 
 /** The effort levels one model accepts, least work first, and the one it uses when unset. */
 export interface EffortSupport {
@@ -29,17 +58,36 @@ export interface LlmBuildParams {
 export interface LlmRefineParams {
   /** The model to rebuild — the primary, or the fallback once escalation kicked in. */
   base: BaseChatModel
-  /** 0-based retry attempt; the output budget doubles with it. */
+  /**
+   * 0-based position on the call's ladder (`escalation` + the attempt's index): which rung runs,
+   * and `> 0` on every retry whatever refused the previous answer.
+   */
   attempt: number
   /**
-   * 0-based attempt within the active rung (the primary or one fallback); effort climbs
-   * with it, so every rung starts from its own declared level. Omitted, it is `attempt`.
+   * How far the output budget climbs: `escalation` + the BUDGET-FIXABLE failures so far — a null,
+   * empty or unparseable answer, a filter refusal. A schema refusal, a stalled stream or a
+   * transport error asks again at the same budget. The output budget doubles and an absolute
+   * reasoning cap halves with it. Omitted (a plugin called directly), it is `attempt`.
+   */
+  climb?: number
+  /**
+   * Budget-fixable failures since the call entered the active rung (the primary or one fallback),
+   * counted from the seed's own position on the rung it starts on; effort climbs with it, so every
+   * rung starts from its own declared level. Omitted, it is `attempt`.
    */
   rungAttempt?: number
   /** Call-site temperature override (`invoke`). */
   temperature?: number | undefined
   /** Hard ceiling the doubled output budget is clamped to. */
   maxOutputCap: number
+  /**
+   * This attempt's traffic observer. A plugin whose client speaks HTTP gives the instance it returns
+   * `observe.wrap(<the client's fetch>)` — on the refined instance only, never at `build` — so the
+   * attempt's deadlines hear its bytes. A plugin that sends no request of its own (a delegated
+   * performer) ignores it, and the attempt then never gets a progress deadline. Omitted (a plugin
+   * called directly), the client keeps its fetch.
+   */
+  observe?: LlmFetchObserver
 }
 
 /** One rendered section of the composed prompt, in emission order. */
@@ -131,9 +179,9 @@ export interface LlmPlugin {
   owns: (model: BaseChatModel) => boolean
 
   /**
-   * Rebuild the model for retry attempt N: raise the output budget toward
-   * `maxOutputCap` and apply any provider-specific escalation (e.g. shrinking a
-   * reasoning budget so the extra tokens become visible output).
+   * Rebuild the model for one attempt — attempt 0 included: raise the output budget toward
+   * `maxOutputCap` with `climb`, climb effort with `rungAttempt`, and apply any provider-specific
+   * escalation (e.g. shrinking a reasoning budget so the extra tokens become visible output).
    */
   refine: (params: LlmRefineParams) => BaseChatModel
 
@@ -169,10 +217,25 @@ export interface LlmPlugin {
   pinsTool?: (config: Partial<ModelConfig>) => boolean
 
   /**
+   * Whether this model may be handed look tools (`LlmCallTools`) and asked to call them. `false`: a
+   * call with `tools` takes the plain request on this rung. Omitted: any client with `bindTools` may.
+   */
+  toolCalling?: (config: Partial<ModelConfig>) => boolean
+
+  /**
    * Whether the structured-output tool is sent `strict` (grammar-constrained arguments) for this
    * model and schema. Omitted: never.
    */
   strictTool?: (config: Partial<ModelConfig>, schema: unknown) => boolean
+
+  /**
+   * The tool calls this provider's FINAL response names, each with its complete arguments — the
+   * record a streamed completion carries beside its chunks — or `undefined` when the completion
+   * carries none. Authoritative over the calls langchain rebuilds from the streamed chunks
+   * (`toolCallsHelper.reconcile`): ids are the provider's call ids; a call whose arguments do not
+   * parse is left out, so its streamed form stands. Omitted: the chunks are the only source.
+   */
+  toolCallsOf?: (message: AIMessage | AIMessageChunk) => ToolCall[] | undefined
 
   /**
    * What stops this provider from SHOWING the model a structured-output schema as written — one
@@ -213,6 +276,36 @@ export interface LlmPlugin {
    * immediately, or `null` to let it be retried.
    */
   isFatal?: (e: unknown) => Error | null
+
+  /**
+   * This provider's spelling of a neutral media part (`mediaHelper.image` / `document`) for the
+   * rung's config — or `undefined` to send the part as built (a langchain standard block). Applied
+   * to the prepared copies before any cache marker is placed, so a marker lands on the provider's
+   * own block. Omitted: every part goes out as built.
+   */
+  media?: (part: MediaPart, config: Partial<ModelConfig>) => unknown
+
+  /**
+   * Which of the plugin's media spellings a config gets, when there is more than one (OpenAI: the
+   * Responses API and chat completions take a PDF differently). A change between rungs prepares
+   * the request again. Omitted: one spelling.
+   */
+  mediaDialect?: (config: Partial<ModelConfig>) => string
+
+  /**
+   * The per-request media limits the provider documents for a config. A prepared request over one
+   * is refused with `LlmMediaLimitError` before it leaves. Omitted: only the per-part limits apply.
+   */
+  mediaLimits?: (config: Partial<ModelConfig>) => MediaRequestLimits
+
+  /**
+   * Run one provider-hosted web search in this provider's dialect, straight to the provider:
+   * through the `fetch` it is handed, never through `llmTransportRegistry` or an SDK client (an
+   * SDK reads `*_BASE_URL` from the environment). Omitted: the provider cannot search
+   * (`LlmSearchUnsupportedError`). Declared per plugin, never in a family spread — a spread
+   * would send one provider's key to another's endpoint.
+   */
+  search?: LlmSearchDialect
 }
 
 /** The instance-level behaviours every plugin that constructs a `ChatOpenAI` shares. */
@@ -232,6 +325,17 @@ export interface OpenAiFamily {
   /** A 400 means the request itself is malformed — retrying re-sends the same shape. */
   isFatal: (e: unknown) => Error | null
   refine: (params: LlmRefineParams) => BaseChatModel
+  /**
+   * The Responses API's own record of a streamed answer's function calls: the `function_call`
+   * items of `response_metadata.output` (`response.completed`), arguments parsed, ids the call ids.
+   * `undefined` for chat completions, which carries no such record.
+   */
+  toolCallsOf: (message: AIMessage | AIMessageChunk) => ToolCall[] | undefined
+  /**
+   * The chat-completions spelling of a media part: an image as `image_url` with a data URL (the
+   * Responses converter turns it into `input_image`), a PDF as `file` with `file_data`.
+   */
+  media: (part: MediaPart, config: Partial<ModelConfig>) => unknown
 }
 
 /** What one Anthropic model family accepts, where the families differ in ways that are a 400. */

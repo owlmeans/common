@@ -7,7 +7,7 @@ user-invocable: false
 
 # @owlmeans/entrypoint
 
-**Install:** `bun add @owlmeans/entrypoint@^0.1.18-rc.42`
+**Install:** `bun add @owlmeans/entrypoint@^0.2.4-rc.0`
 
 **Layer:** Core
 
@@ -63,11 +63,23 @@ imports protocol objects, while raw aliases are limited to dynamic registry or t
 Use `typed<Model>(schema)` rather than a bare `JSONSchemaType<Model>` when the model must remain
 exact. A bare AJV generic can widen a protocol section to `OpenValue`.
 
+An upload route types its body `typed<BinaryBody>()` — no schema; `BinaryBody` is a
+`Blob`/`File`, an `ArrayBuffer`, a typed array or a Node `Readable` (structurally) — and declares
+`protocolOptions: streamBody({ maxBytes, types? })` on its route (`/route`); the server reads it with
+`streamedBody(request)` (`/server-api`). `CallOptions` carries the transport controls a call may add
+to its sections: `auth`, `host`, `base`, `unsecure`, `timeout`, `signal`, and the
+`TransferProgressListener`s `onUploadProgress` / `onDownloadProgress`
+(`{ loaded, total?, progress?, bytes, rate?, estimated? }`).
+
 `RequestOf<Protocol>`, `ResponseOf<Protocol>`, `BodyOf<Protocol>`, `ParamsOf<Protocol>`,
 `QueryOf<Protocol>`, and `HeadersOf<Protocol>` derive the contract types. A handler receives
 `HandlerRequest<RequestOf<Protocol>>`, which includes the transport metadata as well as the typed
 sections. Use `entrypointRef<Request, Response>(alias)` only for a dynamic remote address whose
-declaration is unavailable to import.
+declaration is unavailable to import. `AbstractRequest.delivery` (`RequestDelivery { id, attempt,
+enqueuedAt?, maxAge? }`) is set in-process only, by a transport that can deliver one request more
+than once (the queue bridge); it is never serialized, so an admission claim bound to it (the Ed25519
+guard's nonce) tells that transport's redelivery from a replay, and the transport's own enqueue
+time and window let the guard judge a request that waited in it at its enqueue.
 
 ## Authorization and addressing
 

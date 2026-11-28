@@ -26,10 +26,10 @@ describe('@owlmeans/viable-common — agent message presentation', () => {
     expect(agentPresentationHelper.classifyAgentMessage({ value: { actor: 'human', worker: false, jobs: [], agents: [], kv: false } }))
       .toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.RuntimeDecision })
     // The model's own runtime-decision call never carries `actor`/`worker` — those are added only
-    // once the decision is persisted onto a StoryDesign.
+    // once the decision is persisted onto a WorkcardDesign.
     expect(agentPresentationHelper.classifyAgentMessage({ value: { kv: true, feedback: null, jobs: [], agents: [] } }))
       .toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.RuntimeDecision })
-    // A scaffold plan carries its own `stories` array — checked ahead of StoryPlan's bare check.
+    // A scaffold plan carries its own `stories` array — checked ahead of WorkcardPlan's bare check.
     expect(agentPresentationHelper.classifyAgentMessage({
       value: { identity: { name: 'App', description: '' }, guestHome: {}, areas: [], stories: [], motifs: '' },
     })).toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.ScaffoldPlan })
@@ -59,6 +59,23 @@ describe('@owlmeans/viable-common — agent message presentation', () => {
       outputType: 'tool_calls',
       value: [{ name: 'run_bun', args: { args: 'install' } }],
     })).toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.ToolCalls })
+  })
+
+  test('a hybrid step\'s conversation rounds are loop activity, never a selection card', () => {
+    // `hybrid:<step>:<phase>` — a look round whose args shape-match ArtifactSelection, any case.
+    for (const action of ['hybrid:screens:expand', 'hybrid:types:verify', 'Hybrid:api:fix']) {
+      expect(agentPresentationHelper.classifyAgentMessage({
+        outputType: 'tool_calls',
+        action,
+        value: [{ name: 'read_file', args: { files: ['src/app.tsx'], why: 'the screen it mounts' } }],
+      })).toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.ToolCalls })
+    }
+    // The prefix with its separator only: a pinned-schema action that merely starts with the word keeps its card.
+    expect(agentPresentationHelper.classifyAgentMessage({
+      outputType: 'tool_calls',
+      action: 'hybrid-choose-files',
+      value: [{ name: 'answer', args: { files: ['src/app.tsx'], why: 'screen entrypoint' } }],
+    })).toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.ArtifactSelection })
   })
 
   test('uses producer metadata for roles and action metadata for documents and decisions', () => {

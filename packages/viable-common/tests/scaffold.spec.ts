@@ -44,8 +44,8 @@ const newPlan = (): ScaffoldPlan => {
 
   return {
     ...plan,
-    stories: plan.stories.map(story => ({ ...story, interaction: {
-      entity: 'Bake', capabilities: ['list', 'read'], placement: 'destination', presentation: 'inline', hostScreen: story.screen,
+    stories: plan.stories.map(workcard => ({ ...workcard, interaction: {
+      entity: 'Bake', capabilities: ['list', 'read'], placement: 'destination', presentation: 'inline', hostScreen: workcard.screen,
     } })),
     guestHome: {
       ...plan.guestHome,
@@ -171,6 +171,21 @@ describe('viable-common - the scaffold plan the model answers', () => {
     expect(stored(oldPlan())).toBe(true)
     expect(answer(oldPlan())).toBe(false)
     expect(answer(newPlan())).toBe(true)
+  })
+
+  test('requires the interaction key on every story, null only answered explicitly', () => {
+    const missing = newPlan()
+    delete missing.stories[0].interaction
+    expect(answer(missing)).toBe(false)
+    expect(JSON.stringify(answer.errors)).toContain('interaction')
+
+    const nulled = newPlan()
+    ;(nulled.stories[0] as unknown as Record<string, unknown>).interaction = null
+    expect(answer(nulled), JSON.stringify(answer.errors)).toBe(true)
+
+    const blank = newPlan()
+    delete (blank.stories[0].interaction as unknown as Record<string, unknown>).entity
+    expect(answer(blank)).toBe(false)
   })
 
   test('accepts the form gate', () => {

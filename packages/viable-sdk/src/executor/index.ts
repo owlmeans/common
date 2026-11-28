@@ -103,6 +103,17 @@ export const makeLocalSlotExecutor = (
 
               return {}
 
+            case SlotFileCommand.WriteBinaryFile:
+              await fileHelper.writeBinaryFile(args?.filePath, args?.base64)
+              integrityHelper.forgetIntegrity()
+
+              return {}
+
+            case SlotFileCommand.ReadBinaryFile:
+              // Bare `{ base64, size }`, the publisher's shape: file-streams' workload source and the
+              // agent's remote helper read `base64` off it.
+              return await fileHelper.readBinaryFile(args?.filePath)
+
             case SlotFileCommand.WriteSource:
               await fileHelper.writeSource(args?.file)
               integrityHelper.forgetIntegrity()
@@ -164,10 +175,10 @@ export const makeLocalSlotExecutor = (
               return { result: await shellHelper.validate(args?.subproject) }
 
             case SlotShellCommand.ValidateWithRenderer:
-              return { result: await shellHelper.validateWithRenderer() }
+              return { result: await shellHelper.validateWithRenderer(args?.app) }
 
             case SlotShellCommand.Build: {
-              const result = await shellHelper.build()
+              const result = await shellHelper.build(args?.app)
               // The tree changed, so the next spawn re-reads it rather than trusting the verdict
               // this build was admitted on.
               integrityHelper.forgetIntegrity()
@@ -176,7 +187,7 @@ export const makeLocalSlotExecutor = (
             }
 
             case SlotShellCommand.ValidateBackend:
-              return { result: await shellHelper.validateBackend() }
+              return { result: await shellHelper.validateBackend(args?.app) }
 
             case SlotShellCommand.DbSync:
               return { result: await shellHelper.dbSync() }
@@ -184,6 +195,7 @@ export const makeLocalSlotExecutor = (
             case SlotShellCommand.BootCheck: {
               const report = await shellHelper.bootCheck({
                 skipBuild: args?.skipBuild === true, wait: args?.wait === true,
+                ...(typeof args?.app === 'string' ? { app: args.app } : {}),
               })
 
               // The shell contract is "error text or null", so a healthy boot reports null exactly
@@ -194,7 +206,7 @@ export const makeLocalSlotExecutor = (
             }
 
             case SlotShellCommand.BootCheckStatus: {
-              const status = await shellHelper.bootCheckStatus()
+              const status = await shellHelper.bootCheckStatus(typeof args?.app === 'string' ? { app: args.app } : {})
 
               return {
                 running: status.running,

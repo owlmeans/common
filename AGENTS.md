@@ -30,6 +30,10 @@ must do it explicitly, or `request.entity` stays empty and handlers compare a sl
 
 The primary environment is **main**; **stage** means `vslots/stage` (host alias `staging`).
 
+`~/projects/owlmeans/prods/common` is an independent production library environment on protected `prod`.
+From that checkout, read [production-environments](../../library-manager/.agents/skills/production-environments/SKILL.md)
+before work; setup wires local skills only, and package publishing requires its own explicit request.
+
 Parallel checkouts exist: main `~/projects/owlmeans/common` and one per slot under
 `~/projects/owlmeans/vslots/<slot>/common`, each with its own deployed environment (releases, master
 secret, hosts, database, cache prefix). Build, test, deploy and inspect only the one your checkout
@@ -84,21 +88,25 @@ Full map, build order and SCCs: [`tree.md`](tree.md) via `/dependency-tree`.
 |---|---|
 | Tooling | `dep-config`, `agent-skills`, `create-app` |
 | Core | `context`, `log`, `error`, `auth`, `config`, `i18n`, `state`, `entrypoint`, `route`, `router`, `resource`, `socket`, `did`, `basic-*` |
-| Auth shared / API | `auth-common`, `api`, `api-config*` |
-| Server | `server-*` |
+| Auth shared / API | `auth-common`, `auth-email`, `api`, `api-config*` |
+| Server | `server-*`, `captcha` |
 | Client (platform-agnostic) | `client-*` (`client-iam` and `client-auth` pull in the web layer) |
 | Web | `web-*` (incl. `web-log`), `astro`; LEGACY `mui-panel`, `mui-oidc-rp` (maintain only) |
-| Infrastructure | `kluster`, `mongo*`, `postgres*`, `redis*`, `storage-*`, `image-resource`, `static-resource` |
-| AI/LLM | `llm-common`, `llm`, `agent-common`, `agent`, `bot-agent`, `viable-common`, `viable-log`, `viable-sdk` |
-| Mail | `mailer`, `mailer-smtp`, `server-mailer-mailgun` |
-| Domain | `oidc`, `iam`, `payment`, `consent`, `common-inquiry`, `auth-otp`, `flow`, `wled`, `queue`, `planning`, `planning-auth`, `bot` |
-| Not framework | `_tpl`, `test`, `test-auth`, `test-integration`, `test-ui` |
+| Infrastructure | `kluster`, `mongo*`, `postgres*`, `redis*`, `storage-*`, `image-resource`, `static-resource`, `file-inspector`, `file-streams` |
+| AI/LLM | `llm-common`, `llm`, `agent-common`, `agent`, `bot-agent`, `llm-reader`, `llm-reader-playwright`, `web-research`, `viable-common`, `viable-log`, `viable-sdk` |
+| Mail | `mailer` (transport host), `mailer-smtp` |
+| Domain | `oidc`, `iam`, `payment`, `consent`, `marketing-consent`, `common-inquiry`, `auth-otp`, `flow`, `wled`, `queue`, `job`, `planning`, `planning-auth`, `bot`, `upload`, `package-inspector` |
+| Not framework | `_tpl`, `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui` |
 
 ## Key Facts
 
-- 134 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
+- 148 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
+- **Provider split:** packages here are provider-agnostic — contracts, plugin hosts, generic UI, test
+  helpers. A package that integrates one external provider (a chat platform, reCAPTCHA, Stripe, Mailgun,
+  the Google tag) is a plugin in the `connect` monorepo; common never depends on connect, and no provider
+  name, wire value, text or SDK enters a common package.
 - ESM only, output in `build/`; TypeScript `^7.0.2` (`/tsconfig`, `/bun`).
-- Versions are per package and deliberately uneven — never resynchronise (`/versions`, `/publishing`).
+- Versions are per package and deliberately uneven — never resynchronise, except an operator-requested shared stable promotion (`/versions`, `/publishing`).
 - React is a peer dependency; crypto via `@noble/*` + `@scure/*`; validation via AJV + ajv-formats.
 - Current web UI is shadcn + Tailwind v4 (`web-panel`); MUI packages are legacy.
 
@@ -134,14 +142,16 @@ topic or `/<name>`. Every package has its own skill `/<package-name>` (`owlmeans
 - `/mui-panel`, `/mui-oidc-rp` — only when maintaining or migrating an app still on MUI
 - `/auth-protocol`, `/server-auth-identity` — auth protocol and local identity
 - `/login-plugins`, `/login-methods` — read both before touching a login dispatcher
-- `/consent` — cookie consent and tag managers (`/web-consent`, `/web-gtm`, `/astro`)
-- `/server-auth-otp` — email OTP login; mail transports `/mailer`, `/mailer-smtp`, `/server-mailer-mailgun`
+- `/consent` — cookie consent and head tags (`/web-consent`, `/astro`; the Google tag, Consent Mode and the tag-manager sink are connect's `web-gtm`)
+- `/server-auth-otp` — email OTP login; mail host and transports `/mailer`, `/mailer-smtp`
+- `/auth-email` — e-mail PIN/password sign-in (`/server-auth-email`, `/web-auth-email`); captcha `/captcha`, `/web-captcha`
 - `/server-auth-session` — seven-day session registry and Redis authority
 - `/oidc-versions` — before upgrading any OIDC/OAuth dependency
 - `/router-plugins` — before wiring routing in an app
 - `/queue` — jobs and queues (`/redis-queue`, `/server-job`, `/client-job`, `/scheduled-jobs`)
 - `/resource-choice` — at design time, before registering a resource or declaring a job
 - `/entitlements` — plans, limits and gates (`/payment`, `/server-payment`, `/client-payment`, `/web-payment`)
+- `/upload` — file and folder uploads (`/server-upload`, `/client-upload`, `/web-upload`); byte-level file checks `/file-inspector`
 - `/llm-prompt-caching` — before changing anything sent ahead of a request's first per-call byte
 - `/inquiry` — before adding a way for a run to ask a person
 - `/supervisor-auth` — e2e tests needing a supervisor login
