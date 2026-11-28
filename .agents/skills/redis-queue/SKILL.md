@@ -179,6 +179,10 @@ to let finish, or draining is pointless.
 
 ## Hooks
 
+`JobContext.defer(until)` moves the locked delivery to the delayed set and returns a BullMQ
+delayed outcome. The handler may use it before processing to hold a job without recording a failure.
+
+
 ```typescript
 context.service<QueueWorkerService>(alias).hooks({
   onJobDead: async (job, reason) => { await releaseLock(job); await markFailed(job, reason) }

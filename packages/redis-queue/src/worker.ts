@@ -10,7 +10,7 @@ import {
 } from '@owlmeans/queue'
 import { logThrottle, logger } from '@owlmeans/log'
 import type { ConnectionOptions, Job, WorkerOptions } from 'bullmq'
-import { Queue, UnrecoverableError, Worker } from 'bullmq'
+import { DelayedError, Queue, UnrecoverableError, Worker } from 'bullmq'
 import type { Config, Context, RedisQueueWorkerService } from './types.js'
 import {
   DEFAULT_LOCK_DURATION, DEFAULT_MAX_STALLED_COUNT, DEFAULT_STALLED_INTERVAL, STALLED_FAILURE
@@ -80,6 +80,12 @@ export const makeRedisQueueWorker = (
       if (token != null) {
         await job.extendLock(token, lockDuration)
       }
+    },
+
+    defer: async until => {
+      if (token == null) throw new Error('Cannot defer an unlocked job')
+      await job.moveToDelayed(until, token)
+      throw new DelayedError()
     },
 
     progress: async value => {
