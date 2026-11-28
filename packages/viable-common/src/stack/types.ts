@@ -6,6 +6,7 @@ import type { TopologyDescriptor } from '../topology/types.js'
 import type { AppMap } from '../topology/apps/types.js'
 import type { StructureRef } from '../topology/structure/types.js'
 import { StackPatchKind, LandingGatePreference } from './consts.js'
+import type { CapabilityGrantKey } from './consts.js'
 
 /**
  * A BLUEPRINT is everything that decides what kind of project the pipeline is building — the
@@ -182,8 +183,18 @@ export interface StackCapabilities {
   queue: boolean
   /** A separate process consuming that broker. */
   worker: boolean
-  /** LLM agents and pipelines generated INTO the target. */
+  /**
+   * LLM agents and pipelines generated INTO the target — tool loops, always run from a job. Implies a
+   * model: whether the application can reach one at all is `model || agents`.
+   */
   agents: boolean
+  /**
+   * The application may make ONE bounded model call through its `lib/llm.ts` — one prompt, one answer,
+   * on the request path or from a job: a question answered over its records, a draft, a report. No tool
+   * loop, no pipeline (those are `agents`). Optional — absent reads as off, so every blueprint and case
+   * defined before it stays as is; a project gains it by a grant (`StackRef.grants`), never by a case.
+   */
+  model?: boolean
   /** Request-body validation from generated AJV schemas. */
   validation: boolean
   /**
@@ -266,5 +277,15 @@ export interface StackRef {
    * project created before structures existed serializes exactly as it did.
    */
   structure?: StructureRef
+  /**
+   * The capabilities the project was granted beyond its blueprint, keys only — the project card's
+   * `fields.capabilities.grants`, joined by a run with what its own design granted.
+   *
+   * Keys like the case beside them, resolved on demand by the library's grant table (`applyGrant` in
+   * `@owlmeans/viable`), which UNIONS each key's flags, dependencies and skills into the resolved stack
+   * and never replaces what the blueprint or its case set. Absent or empty applies nothing: a run row of
+   * every project granted nothing serializes exactly as it did before grants existed.
+   */
+  grants?: CapabilityGrantKey[]
   overrides?: StackPatch
 }

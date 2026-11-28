@@ -43,6 +43,60 @@ export enum PackageReason {
   Provenance = 'provenance',
   /** Positive: downloaded by very many. */
   Popular = 'popular',
+  /** Install policy: no release is old enough (`minReleaseAgeDays`), stable and not deprecated. */
+  NoAgedRelease = 'no-aged-release',
+  /** Install policy: an advisory source marks the package (or a release of it) as malicious. */
+  Malicious = 'malicious',
+  /**
+   * Install policy: an advisory affects the release — blocking at moderate severity or above (an
+   * unknown severity counts as moderate); a caution for a low one or a newer release passed over.
+   */
+  Vulnerable = 'vulnerable',
+  /**
+   * Install policy: nothing vouches for the name — no independent source names it, and it lacks the
+   * downloads, the verified repository and the age that would (a hallucinated or squatted name).
+   */
+  Unvouched = 'unvouched',
+  /** Install policy: the license is outside the allowed list (or none is declared). */
+  LicenseNotAllowed = 'license-not-allowed',
+  /** Positive (install policy): an independent cited source names the package. */
+  Cited = 'cited',
+  /** Positive (install policy): the repository exists, declares the package and is known to the insights source. */
+  RepositoryVerified = 'repository-verified',
+  /** Install policy: the repository's OpenSSF Scorecard — positive at or above `scorecardCaution`, a caution below. */
+  Scorecard = 'scorecard',
+  /** Install policy: the repository's stars — positive at or above `starsPositive`, a caution below `starsCaution`. */
+  Stars = 'stars',
+}
+
+/** Which rule set a verdict is judged by. */
+export enum PackagePolicy {
+  /** The original rules: is the named package the genuine one (drafting, materials, init). */
+  Drafting = 'drafting',
+  /** Stricter rules before an agent installs a package: an aged, clean, vouched release (`chosen`). */
+  Install = 'install',
+}
+
+/** How severe an advisory is, normalised across sources. */
+export enum AdvisorySeverity {
+  Low = 'low',
+  Moderate = 'moderate',
+  High = 'high',
+  Critical = 'critical',
+  /** The source states none — the install policy counts it as moderate, a lock audit as high. */
+  Unknown = 'unknown',
+}
+
+/** What a lock audit concludes about one installed entry. */
+export enum LockEntryVerdict {
+  /** No advisory, not malicious. */
+  Clean = 'clean',
+  /** Only low or moderate advisories, or a release younger than `minReleaseAgeDays`. */
+  Caution = 'caution',
+  /** Malicious, or an advisory of high, critical or unknown severity. */
+  Blocking = 'blocking',
+  /** A source could not be asked: never installable. */
+  Unknown = 'unknown',
 }
 
 /** How a reason weighs on the verdict. */
@@ -74,6 +128,15 @@ export const PACKAGE_REASON_EFFECTS: Readonly<Record<PackageReason, ReasonEffect
   [PackageReason.NoRepository]: ReasonEffect.Caution,
   [PackageReason.Provenance]: ReasonEffect.Positive,
   [PackageReason.Popular]: ReasonEffect.Positive,
+  [PackageReason.NoAgedRelease]: ReasonEffect.Blocking,
+  [PackageReason.Malicious]: ReasonEffect.Blocking,
+  [PackageReason.Vulnerable]: ReasonEffect.Blocking,
+  [PackageReason.Unvouched]: ReasonEffect.Blocking,
+  [PackageReason.LicenseNotAllowed]: ReasonEffect.Blocking,
+  [PackageReason.Cited]: ReasonEffect.Positive,
+  [PackageReason.RepositoryVerified]: ReasonEffect.Positive,
+  [PackageReason.Scorecard]: ReasonEffect.Positive,
+  [PackageReason.Stars]: ReasonEffect.Positive,
 })
 
 /** The order reasons are listed in: blocking first, then cautions, then positives. */
@@ -91,7 +154,38 @@ export const DEFAULT_INSPECTOR_THRESHOLDS: Readonly<PackageInspectorThresholds> 
   youngDays: 30,
   maxDescriptionChecks: 3,
   nearDistance: 2,
+  installYoungDays: 90,
+  vouchDownloads: 10_000,
+  vouchAgeDays: 90,
+  maxReleaseTries: 5,
+  maxDateLookups: 8,
+  scorecardCaution: 5,
+  starsPositive: 1_000,
+  starsCaution: 20,
 })
+
+/** The install policy's default release age: a release younger than this many days is never chosen. */
+export const DEFAULT_MIN_RELEASE_AGE_DAYS = 7
+
+/**
+ * The licenses the install policy admits by default (SPDX ids, compared case-insensitively). An
+ * expression passes when an `OR` branch or every `AND` operand is in the list.
+ */
+export const DEFAULT_ALLOWED_LICENSES: readonly string[] = Object.freeze([
+  'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'MPL-2.0',
+])
+
+/** The rank of each severity; `Unknown` ranks with `Moderate` in the install policy and `High` in a lock audit. */
+export const ADVISORY_SEVERITY_RANK: Readonly<Record<AdvisorySeverity, number>> = Object.freeze({
+  [AdvisorySeverity.Low]: 1,
+  [AdvisorySeverity.Moderate]: 2,
+  [AdvisorySeverity.High]: 3,
+  [AdvisorySeverity.Critical]: 4,
+  [AdvisorySeverity.Unknown]: 0,
+})
+
+/** How many lock entries `auditLock` dates at once. */
+export const DEFAULT_AUDIT_CONCURRENCY = 4
 
 /** How many packages `inspectAll` inspects at once by default. */
 export const DEFAULT_INSPECT_CONCURRENCY = 3

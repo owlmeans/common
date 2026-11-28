@@ -1,5 +1,5 @@
 import type { Card, Project, Specification } from '@owlmeans/planning'
-import type { BotKit, WorkKind } from '../stack/consts.js'
+import type { BotKit, CapabilityGrantKey, WorkKind } from '../stack/consts.js'
 import type { AreaKey, ViableTenancyDecision } from '../areas/types.js'
 import type { ViableAppsDecision } from '../topology/apps/types.js'
 import type { ViableStructureDecision } from '../topology/structure/types.js'
@@ -95,11 +95,34 @@ export type ViableProjectFields = {
    * — written by the confirm transit itself. Absent is the preview.
    */
   initScope?: ViableInitScope | null
+  /**
+   * The capabilities the project was granted beyond its blueprint, and who granted them — written when
+   * a card's run installed a grant, through the platform's planning gateway.
+   *
+   * ABSENT means none: the project builds on exactly its blueprint, as every project before grants. It
+   * reaches a run through the blueprint reference (`StackRef.grants`), so free flight and every later
+   * run start with it; it is never added to an existing connector response.
+   */
+  capabilities?: ViableCapabilityDecision | null
 }
 
 // Kept as a type: a closed string union.
 /** Who chose a project's case — see {@link ViableProjectFields.caseBy}. */
 export type ViableBlueprintBy = 'person' | 'model'
+
+// Kept as a type: a closed string union.
+/** Who granted a project's capabilities — see {@link ViableProjectFields.capabilities}. */
+export type ViableCapabilityBy = 'agent'
+
+/** The project's granted capabilities — see {@link ViableProjectFields.capabilities}. */
+export interface ViableCapabilityDecision {
+  /** The granted keys, unique, in `CapabilityGrantKey` order (`workcardCapabilitiesHelper.unionGrantKeys`). */
+  grants: CapabilityGrantKey[]
+  /** When the last grant was recorded, an ISO timestamp. */
+  at?: string
+  /** Who granted them: `agent` — a card's run that needed it. */
+  by?: ViableCapabilityBy
+}
 
 /** The recorded landing-gate decision — see {@link ViableProjectFields.landing}. */
 export interface ViableLandingDecision {
@@ -128,6 +151,12 @@ export type ViableWorkcardFields = {
   actor?: WorkcardActor
   /** Why the last development did not end cleanly. Written as `''` to clear. */
   warning?: string
+  /**
+   * The undelivered labels the last run left (`WORKCARD_UNDELIVERED_LABELS`) — a feature the card asks
+   * for that its code does not deliver. Written beside `warning` by every run since; `[]` is delivered.
+   * Absent on a card no run wrote it on: `workRerunHelper` then matches the labels in `warning`.
+   */
+  undelivered?: string[]
   /** Which half of the analysis the story came from. */
   kind?: UserStoryKind
   /**
@@ -154,6 +183,8 @@ export type ViableWorkcardFields = {
 export type ViableSpecCardFields = {
   /** Why the last run did not end cleanly — `"k of n"` members done, among others. */
   warning?: string
+  /** The undelivered labels the last run left — see {@link ViableWorkcardFields.undelivered}. */
+  undelivered?: string[]
   /** Where the spec came from. */
   origin?: ViableSpecOrigin
   typeBy?: ViableTypeBy
@@ -167,6 +198,8 @@ export type ViableFeatureFields = {
   area?: AreaKey
   actor?: WorkcardActor
   warning?: string
+  /** The undelivered labels the last run left — see {@link ViableWorkcardFields.undelivered}. */
+  undelivered?: string[]
   kind?: UserStoryKind
   typeBy?: ViableTypeBy
   typeReason?: string
@@ -178,6 +211,8 @@ export type ViableImprovementFields = {
   area?: AreaKey
   areas?: AreaKey[] | null
   warning?: string
+  /** The undelivered labels the last run left — see {@link ViableWorkcardFields.undelivered}. */
+  undelivered?: string[]
   kind?: UserStoryKind
   typeBy?: ViableTypeBy
   typeReason?: string
@@ -187,6 +222,8 @@ export type ViableImprovementFields = {
 /** What a `viable:task` keeps under `fields` — never a value it set (those live in the config and the secrets). */
 export type ViableTaskFields = {
   warning?: string
+  /** The undelivered labels the last run left — see {@link ViableWorkcardFields.undelivered}. */
+  undelivered?: string[]
   typeBy?: ViableTypeBy
   typeReason?: string
   formerCodes?: string[]

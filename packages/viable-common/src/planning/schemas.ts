@@ -4,7 +4,8 @@ import { AREA_KEY_MAX, AREA_KEY_PATTERN, ORIGIN_TENANCY_LIST_MAX, ORIGIN_TENANCY
 import { TARGET_AREA_MAX } from '../topology/apps/consts.js'
 import { ViableAppsDecisionSchema } from '../topology/schemas.js'
 import { ViableStructureDecisionSchema } from '../topology/structure/schemas.js'
-import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX, BotKit, CASE_QUOTE_MAX, WorkKind } from '../stack/consts.js'
+import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX, BotKit, CapabilityGrantKey, CASE_QUOTE_MAX, WorkKind } from '../stack/consts.js'
+import { WORKCARD_UNDELIVERED_LABEL_MAX, WORKCARD_UNDELIVERED_MAX } from './rerun/consts.js'
 import { REQUIREMENTS_VERSION, UserStoryKind } from '../ba/consts.js'
 import { RequirementsDocumentSchema } from '../ba/schemas.js'
 import { ConnectLlm, ConnectTarget } from '../connect/consts.js'
@@ -16,7 +17,7 @@ import { WorkcardDesignSchema } from '../design/schemas.js'
 import { ScaffoldPlanSchema } from '../scaffold/schemas.js'
 import { TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
 import { TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
-import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES } from './consts.js'
+import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES } from './consts.js'
 
 /**
  * The `fields` schema of a `viable:project` card.
@@ -116,6 +117,19 @@ export const ViableProjectFieldsSchema = {
     caseBy: { type: 'string', enum: [...VIABLE_BLUEPRINT_SOURCES, null], nullable: true },
     // The confirm's choice — absent (or `null`) is the preview.
     initScope: { type: 'string', enum: [...Object.values(ViableInitScope), null], nullable: true },
+    // An absent `capabilities` is none — the project builds on exactly its blueprint. The keys are this
+    // package's own (`CapabilityGrantKey`), unique; `at` carries no `format` (see `landing`).
+    capabilities: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        grants: { type: 'array', items: { type: 'string', enum: Object.values(CapabilityGrantKey) }, uniqueItems: true },
+        at: { type: 'string', minLength: 1, maxLength: 32, nullable: true },
+        by: { type: 'string', enum: [...VIABLE_CAPABILITY_SOURCES, null], nullable: true },
+      },
+      required: ['grants'],
+      additionalProperties: false,
+    },
   },
   required: [],
   additionalProperties: false,
@@ -130,6 +144,18 @@ const formerCodesProperty = () => ({
 })
 
 const warningProperty = () => ({ type: 'string', maxLength: 1024, nullable: true })
+
+/**
+ * The undelivered labels the last run left (`WorkcardUndeliveredLabel`) — plain strings, not an enum: the
+ * engine may name a label this record does not redeploy with. `[]` is a run that delivered everything.
+ */
+const undeliveredProperty = () => ({
+  type: 'array',
+  items: { type: 'string', minLength: 1, maxLength: WORKCARD_UNDELIVERED_LABEL_MAX },
+  maxItems: WORKCARD_UNDELIVERED_MAX,
+  uniqueItems: true,
+  nullable: true,
+})
 
 /** Why the type check retyped the card (`typeBy: model`) — cleared by a person's retype. */
 const typeReasonProperty = () => ({ type: 'string', maxLength: VIABLE_TYPE_REASON_MAX, nullable: true })
@@ -160,6 +186,7 @@ export const ViableWorkcardFieldsSchema = {
     primary: { type: 'boolean' },
     actor: { type: 'string', enum: [...Object.values(WorkcardActor), null], nullable: true },
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     landing: { type: 'boolean', nullable: true },
     areas: areasProperty(),
@@ -176,6 +203,7 @@ export const ViableSpecCardFieldsSchema = {
   type: 'object',
   properties: {
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     origin: { type: 'string', enum: [...Object.values(ViableSpecOrigin), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -195,6 +223,7 @@ export const ViableFeatureFieldsSchema = {
     area: { ...areaProperty(), nullable: true },
     actor: { type: 'string', enum: [...Object.values(WorkcardActor), null], nullable: true },
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -211,6 +240,7 @@ export const ViableImprovementFieldsSchema = {
     area: { ...areaProperty(), nullable: true },
     areas: areasProperty(),
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -225,6 +255,7 @@ export const ViableTaskFieldsSchema = {
   type: 'object',
   properties: {
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),

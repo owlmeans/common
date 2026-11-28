@@ -61,6 +61,17 @@ packageNameHelper.distance('loadsh', 'lodash')            // 1 — an adjacent t
 packageNameHelper.variants('loadsh', { limit: 512 })       // ['lodash', …] most likely first
 ```
 
+## Install policy
+
+`createPackageInspector({ registry, advisories, insights, policy: 'install', minReleaseAgeDays: 7 })`
+chooses the release an agent may install (`verdict.chosen`): the newest stable, non-deprecated release
+at least seven days old; malicious packages and releases with moderate+ advisories refused (an older
+clean release tried); young and hardly used packages, unlisted install hooks, licenses outside
+MIT/ISC/BSD/Apache-2.0/MPL-2.0 and names nothing vouches for (no independent cited source, nor
+downloads + a verified repository + age) blocked. A source that cannot be asked makes the verdict
+`unknown`. `auditLock(entries)` audits a lockfile diff. The default `drafting` policy is unchanged.
+Adapters: `@owlmeans/package-advisories-osv`, `@owlmeans/package-insights-depsdev`.
+
 ## The rules
 
 Deterministic for the same registry answers and clock, in this order:
