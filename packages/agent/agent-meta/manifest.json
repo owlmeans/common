@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent",
-  "version": "0.1.18-rc.56",
-  "generatedAt": "2026-10-26T22:23:53.857Z",
+  "version": "0.2.4-rc.1",
+  "generatedAt": "2026-11-25T14:32:53.695Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -31,6 +31,22 @@
           ]
         },
         {
+          "name": "media",
+          "file": "skills/agent/parts/media.md",
+          "description": "Images and PDFs in an agent run — the opening that carries mediaHelper parts, the rung that answers it (a blind primary hands the run to a seeing fallback), refusal before any request, per-round rendering ahead of the cache marks, redacted traces, and why a tool result is always text.",
+          "purposes": [
+            "agent"
+          ],
+          "mentions": [
+            "mediaHelper",
+            "LlmMediaUnsupportedError",
+            "LlmMediaLimitError",
+            "capabilityHelper",
+            "vision",
+            "documents"
+          ]
+        },
+        {
           "name": "pipelines",
           "file": "skills/agent/parts/pipelines.md",
           "description": "Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, step guards, state size, failures and retries.",
@@ -53,6 +69,8 @@
             "ctx.mark",
             "ctx.stop",
             "PipelineStopReason",
+            "PipelineOptions.fatal",
+            "PipelineOptions.expected",
             "@owlmeans/agent/pipeline"
           ]
         },
@@ -64,7 +82,11 @@
             "test"
           ],
           "mentions": [
-            "FakeStreamingChatModel"
+            "FakeStreamingChatModel",
+            "OPENAI_SECRET",
+            "ANTHROPIC_SECRET",
+            "media.spec.ts",
+            "media-live.spec.ts"
           ]
         }
       ]

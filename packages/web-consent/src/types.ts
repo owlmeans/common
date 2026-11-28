@@ -4,11 +4,11 @@ import type {
 } from '@owlmeans/consent'
 
 /**
- * How a first-time visitor is asked: `bar` — a tall bar across the bottom of a dimmed overlay
- * that blocks the page but leaves it in sight, with "Cookie preferences", "Accept only mandatory" and
- * "Accept all" — or `window`, the preferences window straight away. Either way every later opening
- * (the bar's own "Cookie preferences", a footer link, the corner button, the sign-in gate) is the
- * window.
+ * How a first-time visitor is asked: `bar` — a short bar floating across the bottom of the page,
+ * which does not block it (no overlay: the visitor may read, scroll and press anything and leave it
+ * unanswered), with "Cookie preferences", "Accept only mandatory" and "Accept all" — or `window`, the
+ * modal preferences window straight away. Either way every later opening (the bar's own "Cookie
+ * preferences", a footer link, the corner button, the sign-in gate) is the window.
  */
 export type ConsentDisplayMode = 'bar' | 'window'
 
@@ -67,7 +67,8 @@ export interface CookiePolicyProps {
    * The third-party services the site runs, each listed under the category that gates it —
    * name, provider, purpose, cookie names and the provider's privacy policy. A service whose
    * category is not among `categories` is listed in a trailing "Other services" group rather than
-   * dropped. `@owlmeans/web-gtm`'s `googleTagServices(id)` supplies the entries for a Google tag.
+   * dropped. A tag's own package (the provider plugins in OwlMeans connect) supplies the entries
+   * for its tag.
    */
   services?: ConsentService[]
   className?: string

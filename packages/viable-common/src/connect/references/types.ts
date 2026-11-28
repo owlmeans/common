@@ -1,5 +1,5 @@
-import type { BlueprintCatalogue } from '../../blueprint/catalogue/types.js'
-import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, StoryBatchStartArgs, StoryBatchView } from '../../batch/types.js'
+import type { StackCatalogue } from '../../stack/catalogue/types.js'
+import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, WorkcardBatchStartArgs, WorkcardBatchView } from '../../batch/types.js'
 import type {
   ConnectAccessTokenList, ConnectAccessTokenParams, ConnectAccessTokenRevoked, ConnectBrandingBackfill, ConnectIntentPickup,
   ConnectIntentPickupBody, ConnectOrganizationBranding, ConnectOrganizationBrandingSave, ConnectPrivacyChoices,
@@ -9,7 +9,8 @@ import type { ConnectBrandingCreditBody, ConnectProjectBranding, ConnectProjectB
 import type { ConnectConfigSaveBody, ConnectProjectConfig, ConnectScopeQuery } from '../config/types.js'
 import type { ConnectCallCollectParams, ConnectCallCollectQuery, ConnectCallResult } from '../call/types.js'
 import type {
-  ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody, ConversionStatusView, ConvertCheck
+  ConnectConvertCreateBody, ConnectConvertCreateWithChoiceBody, ConnectConvertProceedBody, ConnectConvertStartBody,
+  ConversionStatusView, ConvertCheck,
 } from '../conversion/types.js'
 import type {
   ConnectFileContent, ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
@@ -21,12 +22,28 @@ import type {
   ConnectGithubPublishBody, ConnectGithubRepoList, ConnectGithubRepoQuery,
 } from '../git/types.js'
 import type { ConnectKitApplyBody, ConnectKitApplyResult, ConnectKitDescribe } from '../kit/types.js'
+import type {
+  ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
+  ConnectAreaBindBody,
+} from '../apps/types.js'
+import type {
+  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
+  ConnectMaterialsState, ConnectMaterialText,
+} from '../materials/types.js'
+import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
+import type {
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
+  ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardsTogetherView, ConnectRequestView,
+} from '../cards/types.js'
+import type { BinaryBody } from '@owlmeans/entrypoint'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from '../feed/types.js'
 import type { ConnectInquiryAnswerBody, ConnectOp, ConnectOpResult, ConnectOpSubmission } from '../ops/types.js'
 import type { ConnectPipelineParams, ConnectPipelineResumeBody, ConnectPipelineState } from '../pipeline/types.js'
 import type {
-  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
-  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus
+  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
+  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
+  ConnectStructureSubmitBody,
 } from '../project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -34,6 +51,7 @@ import type {
 } from '../production/types.js'
 import type { ConnectPullQuery, ConnectSessionOpen, ConnectSessionParams, ConnectSessionView } from '../session/types.js'
 import type { ConnectSlotView } from '../slot/types.js'
+import type { ConnectClientView } from '../client/types.js'
 import type { ConnectLlmBody, ConnectProfileSettingsView, ConnectProjectLlmBody, ConnectProjectSettings } from '../settings/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
@@ -49,7 +67,7 @@ import type { ConnectReference } from './types.local.js'
 
 export interface ConnectReferences {
   account: {
-    blueprints: ConnectReference<{}, BlueprintCatalogue>
+    blueprints: ConnectReference<{}, StackCatalogue>
     branding: {
       get: ConnectReference<{}, ConnectOrganizationBranding>
       save: ConnectReference<{ body: ConnectOrganizationBrandingSave }, ConnectOrganizationBranding>
@@ -88,21 +106,39 @@ export interface ConnectReferences {
   }
   project: {
     create: ConnectReference<{ body: ConnectCreateBody }, ConnectProjectStatus>
-    confirm: ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
+    createWithMaterials: ConnectReference<{ body: ConnectCreateWithMaterialsBody }, ConnectProjectStatus>
+    createWithReferences: ConnectReference<{ body: ConnectCreateBody }, ConnectProjectStatus>
+    createWithChoice: ConnectReference<{ body: ConnectCreateWithChoiceBody }, ConnectProjectStatus>
+    structure: {
+      get: ConnectReference<{ params: { id: string } }, ConnectProjectStructure>
+      submit: ConnectReference<{ params: { id: string }, body: ConnectStructureSubmitBody }, ConnectProjectStructure>
+    }
+    confirmWithReferences: ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
+    confirmImplementation: ConnectReference<{ params: { id: string }, body: ConnectConfirmImplementationBody }, ConnectProjectStatus>
+    materials: {
+      state: ConnectReference<{ params: { id: string } }, UploadSession>
+      file: ConnectReference<{ params: { id: string }, query: UploadFileQuery, body: BinaryBody }, UploadFileResult>
+      remove: ConnectReference<{ params: { id: string, file: string } }, UploadSession>
+      seal: ConnectReference<{ params: { id: string } }, UploadSession>
+      draft: ConnectReference<{ params: { id: string }, body: ConnectMaterialsDraftBody }, ConnectMaterialsState>
+      catalogue: ConnectReference<{ params: { id: string } }, ConnectMaterialCatalogue>
+      read: ConnectReference<{ params: { id: string }, query: ConnectMaterialQuery }, ConnectMaterialText>
+    }
+    confirm:ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
     list: ConnectReference<{}, ConnectProjectSummary[]>
     status: ConnectReference<{ params: { id: string } }, ConnectProjectStatus>
     attach: ConnectReference<{ body: ConnectAttachBody }, ConnectProjectStatus>
     reinit: ConnectReference<{ params: { id: string } }, ConnectProjectStatus>
     modify: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>
+    request: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>
     rename: ConnectReference<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>
     destroy: ConnectReference<{ params: { id: string } }, ConnectProjectSummary>
-    unlock: ConnectReference<{ params: { id: string } }, ConnectAgentLock>
     stop: ConnectReference<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>
     steer: ConnectReference<{ params: { id: string }, body: AgentSteerArgs }, AgentSteerResult>
     batch: {
-      start: ConnectReference<{ params: { id: string }, body: StoryBatchStartArgs }, StoryBatchView>
-      get: ConnectReference<{ params: { id: string } }, StoryBatchView | null>
-      cancel: ConnectReference<{ params: { id: string } }, StoryBatchView>
+      start: ConnectReference<{ params: { id: string }, body: WorkcardBatchStartArgs }, WorkcardBatchView>
+      get: ConnectReference<{ params: { id: string } }, WorkcardBatchView | null>
+      cancel: ConnectReference<{ params: { id: string } }, WorkcardBatchView>
     }
     activity: ConnectReference<{ params: { id: string }, query?: ConnectActivityQuery }, ConnectFeedPage>
     llm: {
@@ -113,6 +149,7 @@ export interface ConnectReferences {
       describe: ConnectReference<{ params: { id: string } }, ConnectKitDescribe>
       apply: ConnectReference<{ params: { id: string }, body: ConnectKitApplyBody }, ConnectKitApplyResult>
     }
+    apps: ConnectReference<{ params: { id: string } }, ConnectAppsView>
     branding: {
       get: ConnectReference<{ params: { id: string }, query?: ConnectScopeQuery }, ConnectProjectBranding>
       save: ConnectReference<{
@@ -134,6 +171,13 @@ export interface ConnectReferences {
   story: {
     status: ConnectReference<{ params: { id: string, storyId: string } }, ConnectStoryStatus>
   }
+  cards: {
+    status: ConnectReference<{ params: ConnectCardParams }, ConnectCardStatus>
+    together: ConnectReference<{ params: { id: string }, body: ConnectCardsTogetherBody }, ConnectCardsTogetherView>
+    plan: ConnectReference<{ params: { id: string } }, ConnectCardsPlanView>
+    runAll: ConnectReference<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>
+    rerun: ConnectReference<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>
+  }
   files: {
     list: ConnectReference<{ params: { id: string } }, string[]>
     get: ConnectReference<{ params: { id: string }, query: ConnectFileQuery }, ConnectFileContent>
@@ -147,6 +191,15 @@ export interface ConnectReferences {
     restart: ConnectReference<{ params: { id: string } }, ConnectSlotView>
     stop: ConnectReference<{ params: { id: string } }, ConnectSlotView>
     rebuild: ConnectReference<{ params: { id: string } }, ConnectSlotView>
+    restartApp: ConnectReference<{ params: ConnectAppParams, body: ConnectAppRestartBody }, ConnectAppsView>
+  }
+  apps: {
+    add: ConnectReference<{ params: { id: string }, body: ConnectAppAddBody }, ConnectAppsChangeView>
+    addArea: ConnectReference<{ params: { id: string }, body: ConnectAreaAddBody }, ConnectAppsChangeView>
+    bindArea: ConnectReference<{ params: { id: string }, body: ConnectAreaBindBody }, ConnectAppsChangeView>
+  }
+  client: {
+    identify: ConnectReference<{}, ConnectClientView>
   }
   slot: {
     list: ConnectReference<{}, ConnectSlotView[]>
@@ -217,6 +270,7 @@ export interface ConnectReferences {
   }
   convert: {
     create: ConnectReference<{ body: ConnectConvertCreateBody }, ConversionStatusView>
+    createWithChoice: ConnectReference<{ body: ConnectConvertCreateWithChoiceBody }, ConversionStatusView>
     check: ConnectReference<{ params: { id: string } }, ConvertCheck>
     start: ConnectReference<{ params: { id: string }, body: ConnectConvertStartBody }, ConversionStatusView>
     proceed: ConnectReference<{

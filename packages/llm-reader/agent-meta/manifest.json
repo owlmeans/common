@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 3,
+  "package": "@owlmeans/llm-reader",
+  "version": "0.2.4-rc.1",
+  "generatedAt": "2026-11-25T14:32:53.690Z",
+  "canonicalRepo": "https://github.com/owlmeans/common",
+  "entries": [
+    {
+      "kind": "skill",
+      "name": "llm-reader",
+      "category": "package-specific",
+      "file": "skills/llm-reader/SKILL.md",
+      "canonicalPath": ".agents/skills/llm-reader/SKILL.md",
+      "parts": [
+        {
+          "name": "analysis",
+          "file": "skills/llm-reader/parts/analysis.md",
+          "description": "The model-backed reading of a page — describe (the default Markdown description), classify, extract in text, DOM (an @owlmeans/agent agent) or auto mode, links by intent, pictures with their role, usage and vision captions — and the page model they read (metadata evidence, content, signals, the DOM index).",
+          "purposes": [
+            "agent",
+            "data"
+          ],
+          "mentions": [
+            "makePageAnalyst",
+            "makeReaderModels",
+            "ReaderModels",
+            "ReaderMode",
+            "ReaderTask",
+            "DescribeOptions",
+            "ExtractOptions",
+            "LinksOptions",
+            "ImagesOptions",
+            "PageDescription",
+            "PageClassification",
+            "ExtractResult",
+            "Evidence",
+            "SelectedLink",
+            "PageImage",
+            "ImageRole",
+            "makePageModel",
+            "PageModel",
+            "DomIndex",
+            "PageSignals",
+            "MetaValue"
+          ]
+        },
+        {
+          "name": "collect",
+          "file": "skills/llm-reader/parts/collect.md",
+          "description": "Cloning what a link points at into local files — collect (page bundles with bundle.json, streamed files, ReaderSource expansion), the CollectSink port and its limits, the built-in public S3 source, the seam a link-expanding plugin (a Drive folder) implements, offline reading of a collected bundle, and the bounded crawl.",
+          "purposes": [
+            "data",
+            "agent"
+          ],
+          "mentions": [
+            "createCollector",
+            "reader.collect",
+            "Collector",
+            "CollectSink",
+            "createDirectoryCollectSink",
+            "CollectOptions",
+            "CollectLimits",
+            "DEFAULT_COLLECT_LIMITS",
+            "CollectResult",
+            "CollectItem",
+            "CollectKind",
+            "CollectRole",
+            "CollectStatus",
+            "BundleManifest",
+            "BUNDLE_MANIFEST",
+            "BUNDLE_EXTERNAL_DIR",
+            "ReaderSource",
+            "ReaderSourceContext",
+            "SourceEntry",
+            "SourceAnswer",
+            "createS3Source",
+            "createS3UrlHelper",
+            "S3SourceOptions",
+            "S3Location",
+            "S3_SOURCE",
+            "DEFAULT_S3_ENDPOINT",
+            "SourceFetchInit",
+            "BundleInput",
+            "CollectFileInfo",
+            "DEFAULT_COLLECT_FILE_TIMEOUT_MS",
+            "reader.crawl",
+            "makeCrawler",
+            "CrawlOptions",
+            "CrawlResult",
+            "CrawledPage",
+            "ReaderLimitError",
+            "ROBOTS_AGENT"
+          ]
+        },
+        {
+          "name": "design",
+          "file": "skills/llm-reader/parts/design.md",
+          "description": "The reader's design analysis — measured facts (stylesheets parsed and weighted by the DOM, computed styles merged from a renderer), the model's draft, and the DESIGN.md the package renders (Google Labs spec plus Responsive Behavior and Agent Prompt Guide).",
+          "purposes": [
+            "theme",
+            "agent"
+          ],
+          "mentions": [
+            "makeDesignAnalyst",
+            "DesignAnalyst",
+            "DesignOptions",
+            "DesignFacts",
+            "DesignReport",
+            "DesignTokens",
+            "DesignDraft",
+            "renderDesignMd",
+            "DESIGN_SECTIONS",
+            "StyleSample",
+            "RenderedPage"
+          ]
+        },
+        {
+          "name": "fetching",
+          "file": "skills/llm-reader/parts/fetching.md",
+          "description": "Fetching pages through the reader's fetcher — streamed bodies, an injected pinned fetch (file-streams) as the transport, the integrated proxy plugin (list, key→proxy callback, strategies, cooldown, failover), the local SOCKS bridge, the Bun and Node transports, NO_PROXY fail-closed, the address guard, and local bundles served under a synthetic origin (and from a collected bundle's manifest).",
+          "purposes": [
+            "server-api",
+            "config"
+          ],
+          "mentions": [
+            "FetchFunction",
+            "FetchInit",
+            "FetchTransportOptions",
+            "FetchRequest",
+            "FetchedResource",
+            "ReaderFetchPlugin",
+            "AddressGuard",
+            "createPageFetcher",
+            "createProxyPlugin",
+            "createLocalBundlePlugin",
+            "LocalBundle",
+            "LocalBundlePlugin",
+            "DEFAULT_BUNDLE_ORIGIN",
+            "ProxyResolver",
+            "ProxyLease",
+            "ProxyStrategy",
+            "createSocksBridge",
+            "createFetchTransport",
+            "createAddressGuard",
+            "BRIDGE_ERROR_HEADER",
+            "BRIDGE_REFUSED_HEADER",
+            "NO_PROXY",
+            "ReaderProxyError",
+            "ReaderRefusedError"
+          ]
+        },
+        {
+          "name": "testing",
+          "file": "skills/llm-reader/parts/testing.md",
+          "description": "The reader's specs — real local servers (fixture site, collect site with a font CDN, S3 stand-in, HTTP proxy, SOCKS server), offline fetch/proxy/bridge/page/image/design/collect/S3/crawl/pinned specs, the Node-runtime spec, and the gated live analysis, public-web, S3 and real-proxy specs.",
+          "purposes": [
+            "test"
+          ],
+          "mentions": [
+            "ANTHROPIC_SECRET",
+            "OPENAI_SECRET",
+            "LLM_READER_LIVE_WEB",
+            "LLM_READER_LIVE_S3",
+            "LLM_READER_PROXIES",
+            "collect.spec.ts",
+            "s3.spec.ts",
+            "crawl.spec.ts",
+            "pinned.spec.ts",
+            "servers.ts",
+            "context.ts",
+            "bundle.spec.ts",
+            "node-transport.spec.ts",
+            "analyst.live.spec.ts",
+            "web.live.spec.ts",
+            "proxy.live.spec.ts"
+          ]
+        }
+      ]
+    }
+  ]
+}

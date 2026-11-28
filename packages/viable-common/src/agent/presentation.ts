@@ -1,5 +1,5 @@
 
-import { agentLoopActions, codeActions, contractActions, documentActions, structuredActions } from './consts.local.js'
+import { agentLoopActions, codeActions, contractActions, documentActions, HYBRID_LOOP_ACTION_PREFIX, structuredActions } from './consts.local.js'
 import { AgentCodeLanguage, AgentMarkdownKind, AgentMessageCategory, AgentMessageRole, AgentStructuredKind } from './consts.js'
 import type { RecordValue } from './types.local.js'
 import type { AgentMessageClassificationInput, AgentMessagePresentation } from './types.js'
@@ -62,9 +62,9 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
     }
 
     // Checked ahead of the single-array shapes below: a scaffold plan carries its own `stories`
-    // array (so the StoryPlan check would otherwise swallow it), and a runtime decision straight
+    // array (so the WorkcardPlan check would otherwise swallow it), and a runtime decision straight
     // from the MODEL never carries `actor`/`worker` — those are added only once the decision is
-    // persisted onto a StoryDesign — so requiring them here missed every live model call.
+    // persisted onto a WorkcardDesign — so requiring them here missed every live model call.
     if ('identity' in object && 'guestHome' in object && 'areas' in object && 'stories' in object) {
       return AgentStructuredKind.ScaffoldPlan
     }
@@ -74,7 +74,7 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
 
     if (Array.isArray(object.files)) return AgentStructuredKind.ArtifactSelection
     if (Array.isArray(object.entities)) return AgentStructuredKind.EntitySelection
-    if (Array.isArray(object.stories)) return AgentStructuredKind.StoryPlan
+    if (Array.isArray(object.stories)) return AgentStructuredKind.WorkcardPlan
     if (Array.isArray(object.screens)) return AgentStructuredKind.ScreenPlan
     if (Array.isArray(object.components)) return AgentStructuredKind.ComponentPlan
     if (Array.isArray(object.transitions)) return AgentStructuredKind.TransitionPlan
@@ -149,6 +149,10 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
     return listItems >= 2 ? AgentMarkdownKind.Documentation : undefined
   }
 
+  /** An unconstrained tool-calling loop's action, or a hybrid step's conversation round (`hybrid:<step>:<phase>`). */
+  const isLoopAction = (action: string): boolean =>
+    agentLoopActions.has(action) || action.startsWith(HYBRID_LOOP_ACTION_PREFIX)
+
   const isGenericStructure = (kind: AgentStructuredKind | undefined): boolean =>
     kind == null || kind === AgentStructuredKind.GenericRecord || kind === AgentStructuredKind.GenericList ||
     kind === AgentStructuredKind.GenericValue
@@ -161,10 +165,10 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
 
     if (input.outputType === 'tool_calls') {
       // A single pinned-schema call resolves to its own card; everything else — several calls in
-      // one turn, an unconstrained agent-loop action, or a shape too generic to be informative —
-      // is a tool call, not a schema result.
+      // one turn, an unconstrained agent-loop action or a hybrid step's round, or a shape too generic
+      // to be informative — is a tool call, not a schema result.
       const isMultiCall = Array.isArray(input.value) && input.value.length > 1
-      const isToolCalls = isMultiCall || agentLoopActions.has(action) || isGenericStructure(structure)
+      const isToolCalls = isMultiCall || isLoopAction(action) || isGenericStructure(structure)
       return {
         category: AgentMessageCategory.Structured,
         structure: isToolCalls ? AgentStructuredKind.ToolCalls : structure!,

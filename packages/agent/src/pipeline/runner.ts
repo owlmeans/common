@@ -146,6 +146,23 @@ export const makePipeline = <S extends PipelineState, C>(
     return answers
   }
 
+  /**
+   * Why a fatal error is an expected stop (`options.expected`), or `null` for a failure. A classifier
+   * that throws is a failure too: it is asked on the way out of a run, where nothing may replace the
+   * fatal error that is about to be rethrown.
+   */
+  const expectedOf = (e: unknown): string | null => {
+    try {
+      const reason = options.expected?.(e)
+
+      return typeof reason === 'string' && reason !== '' ? reason : null
+    } catch (classifier) {
+      log.warn('Pipeline stop classifier failed', { alias: spec.alias, error: classifier })
+
+      return null
+    }
+  }
+
   /** The copy of an answer this pipeline's STATE is allowed to hold. */
   const forState = (answer: InquiryAnswer): InquiryAnswer =>
     inquiryHelper.stateAnswerOf(inquiryHelper.capAnswer(answer, maxAnswerChars))
@@ -222,6 +239,19 @@ export const makePipeline = <S extends PipelineState, C>(
       }
     }
 
+    // One save of the row at a time, in commit order. Parallel steps settle together, and two first
+    // saves of a row that does not exist yet would both insert it — the store's upsert then fails one
+    // of them on the unique run id. Each save writes the row as it stood at its own commit.
+    let saving: Promise<void> = Promise.resolve()
+    const save = async (): Promise<void> => {
+      const snapshot: PipelineRun = {
+        ...row, completed: [...row.completed], pending: [...row.pending], warnings: [...row.warnings],
+      }
+      const next = saving.then(async () => { await runs?.save(snapshot) })
+      saving = next.catch(() => {})
+      await next
+    }
+
     const commit = async (patch: {
       completed?: string
       warning?: string
@@ -261,7 +291,7 @@ export const makePipeline = <S extends PipelineState, C>(
         row.pending = order.filter(step => !row.completed.includes(step))
         row.heartbeatAt = nowIso()
         row.updatedAt = row.heartbeatAt
-        await runs?.save(row)
+        await save()
 
         return
       }
@@ -281,7 +311,7 @@ export const makePipeline = <S extends PipelineState, C>(
       row.heartbeatAt = nowIso()
       row.updatedAt = row.heartbeatAt
 
-      await runs?.save(row)
+      await save()
       trace(
         `[pipe:${spec.alias}:${row.runId}] row saved · completed=${row.completed.length}`
         + `/${total} chars=${row.stateChars}`,
@@ -675,10 +705,19 @@ export const makePipeline = <S extends PipelineState, C>(
           error: asError(outcome.fatal).message,
           freezeState: true,
         }).catch(saveError => log.error('Pipeline could not record a fatal outcome', saveError))
-        log.error('Pipeline failed', {
-          alias: spec.alias, runId: row.runId, step: row.failedAt, ms: Date.now() - startedAt,
-          completed: row.completed.length, message: asError(outcome.fatal).message, error: asError(outcome.fatal),
-        }, { event: 'job.fail' })
+        const reason = expectedOf(outcome.fatal)
+        if (reason != null) {
+          // An outcome a person resolves (`options.expected`), not a fault: no stack, and not `job.fail`.
+          log.warn('Pipeline stopped', {
+            alias: spec.alias, runId: row.runId, reason, step: row.failedAt, ms: Date.now() - startedAt,
+            completed: row.completed.length, steps: total, message: asError(outcome.fatal).message,
+          }, { event: 'job.stop' })
+        } else {
+          log.error('Pipeline failed', {
+            alias: spec.alias, runId: row.runId, step: row.failedAt, ms: Date.now() - startedAt,
+            completed: row.completed.length, message: asError(outcome.fatal).message, error: asError(outcome.fatal),
+          }, { event: 'job.fail' })
+        }
         if (hooked) {
           await exiting(resultOf(asError(outcome.fatal)), true)
         }

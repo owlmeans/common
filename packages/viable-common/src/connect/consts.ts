@@ -82,6 +82,16 @@ export enum ConnectExecutor {
    * a decision only a person can make, and a run that cannot ask assumes instead.
    */
   Human = 'human',
+  /**
+   * The parent agent runs a WEB SEARCH with its own search tool when a model task asks for one
+   * ({@link ModelTaskMode.Search}) and answers what it found.
+   *
+   * Advertised beside `Model` by a connector whose task envelope carries the search rule. It is what
+   * the platform goes by: a session that does not advertise it is never handed a search task, and its
+   * delegated runs do no online research — so a connector released before search tasks existed keeps
+   * the behaviour it had.
+   */
+  WebSearch = 'web-search',
 }
 
 /** What one operation asks a connector to do. */
@@ -131,7 +141,7 @@ export enum ModelTaskResultKind {
 /**
  * The power classes a parent agent offers, and the platform asks for.
  *
- * Three, because a parent has at most a few models and the platform has seventeen roles. The
+ * Three, because a parent has at most a few models and the platform has twenty roles. The
  * mapping is data ({@link MODEL_TIER_ROLES}) rather than a per-role negotiation: a parent says
  * which of its models is strong, standard and cheap, and the platform stamps each role's tier onto
  * the task it hands out. A parent offering fewer tiers gets its best available one — never a
@@ -168,6 +178,9 @@ export const MODEL_TIER_ROLES: Record<string, ModelTier> = {
   'product-manager': ModelTier.Standard,
   'utility': ModelTier.Cheap,
   'picker': ModelTier.Cheap,
+  'security-expert': ModelTier.Strong,
+  'junior-security-expert': ModelTier.Standard,
+  'researcher': ModelTier.Standard,
 }
 
 /** What the model task asks the parent's subagent to produce. */
@@ -178,6 +191,14 @@ export enum ModelTaskMode {
   Json = 'json',
   /** A JSON array of tool calls chosen from `tools`. */
   Tools = 'tools',
+  /**
+   * A web search the subagent runs with ITS OWN search tool — the one mode in which it is asked to use
+   * a tool. The query and its limits are the conversation; the answer is ONE JSON object matching
+   * `outputSchema` (`{ text, sources, queries? }`, or `{ unavailable: true }` from a subagent without a
+   * web search), submitted as a `json` result. Handed only to a session advertising
+   * {@link ConnectExecutor.WebSearch}.
+   */
+  Search = 'search',
 }
 
 /** Who a message in a model task's conversation came from. */
@@ -195,6 +216,36 @@ export enum ConnectWaitReason {
   LocalConnector = 'local-connector',
   Environment = 'environment',
 }
+
+/**
+ * Where a project's structure step stands, as `connect.project.structure.*` answers it — the
+ * platform's preliminary record statuses, value for value (the connect module owns its own
+ * vocabulary): `pending → analysing → awaiting ⇄ advising | uploading → specifying → specified`, or
+ * `failed`. A project past its initialization reads `specified`. The view types it as a plain string,
+ * because it crosses a version skew and a newer platform may answer with a status this one never heard of.
+ */
+export enum ConnectStructureStatus {
+  Pending = 'pending',
+  Analysing = 'analysing',
+  /** Waiting for the person: the structure may be edited (`connect.project.structure.submit`). */
+  Awaiting = 'awaiting',
+  Uploading = 'uploading',
+  /** An advice round runs over the person's edits and ideas. */
+  Advising = 'advising',
+  /** The decision is settled; the specification is being written. */
+  Specifying = 'specifying',
+  Specified = 'specified',
+  Failed = 'failed',
+}
+
+/** Where a project's structure step belongs: a new project's creation, or an existing application's conversion. */
+export enum ConnectStructureOrigin {
+  Creation = 'creation',
+  Conversion = 'conversion',
+}
+
+/** The longest ideas text one structure submission adds — the platform's own ceiling. */
+export const CONNECT_STRUCTURE_IDEAS_MAX = 4_000
 
 /**
  * The shapes a question can take on the wire.
@@ -307,6 +358,53 @@ export enum ConnectCallState {
 }
 
 /**
+ * Which connector edition is calling — read from {@link CONNECT_CLIENT_HEADER} on every request.
+ *
+ * A request WITHOUT the header is {@link ConnectClientKind.Legacy}: a published connector or SDK
+ * user from before the header existed, and it behaves exactly as it always did. A value this version
+ * does not know is {@link ConnectClientKind.Other} (the raw value kept for the log) and is treated
+ * like any connector that may infer — an unknown name fails open, never closed.
+ */
+export enum ConnectClientKind {
+  /** No header: a published connector (≤ 0.1.19-rc.0) or an older SDK user. Platform-side only. */
+  Legacy = 'legacy',
+  /** A `@owlmeans/viable-mcp` build that names itself. */
+  Mcp = 'viable-mcp',
+  /** The Claude Code plugin's stdio package. */
+  Claude = 'viable-claude',
+  /** The Codex plugin's stdio package. */
+  Codex = 'viable-codex',
+  /** The SDK used directly without naming itself — what `makeSdkContext` sends by default. */
+  Sdk = 'sdk',
+  /** The platform's own `POST /mcp` (unchanged). */
+  Hosted = 'hosted',
+  /** The Claude listing endpoint, `POST /mcp/claude`. */
+  HostedClaude = 'hosted-claude',
+  /** The OpenAI listing endpoint, `POST /mcp/openai`. */
+  HostedOpenai = 'hosted-openai',
+  /** A header value this version does not know. */
+  Other = 'other',
+}
+
+/** The header a connector names its edition with: `<kind>` or `<kind>/<version>`. */
+export const CONNECT_CLIENT_HEADER = 'x-viable-client'
+
+/** The longest version a client header may carry; a longer one is dropped, never cut. */
+export const CONNECT_CLIENT_VERSION_MAX = 64
+
+/** The longest raw header value kept for an {@link ConnectClientKind.Other} client (for the log). */
+export const CONNECT_CLIENT_RAW_MAX = 128
+
+/**
+ * Kinds that may NEVER act as the platform's inference: no delegated session, no `Model` executor,
+ * no model-task operations, no `local` preference writes. `hosted` is NOT here — `/mcp` stays as it
+ * is (its stateless host never delegates anyway).
+ */
+export const CONNECT_CLIENT_NO_INFERENCE: readonly ConnectClientKind[] = Object.freeze([
+  ConnectClientKind.Claude, ConnectClientKind.Codex, ConnectClientKind.HostedClaude, ConnectClientKind.HostedOpenai,
+])
+
+/**
  * The capability key that gates the local-LLM mode.
  *
  * The scoped parameter a route passes to `entitled(...)` is composed by the platform, which owns
@@ -342,6 +440,31 @@ export const CONNECT_CONFIG_SAVE_MAX = 100
  * (`ProjectFileQuerySchema`), so one path never has two answers.
  */
 export const CONNECT_FILE_PATH_MAX = 512
+
+/**
+ * The most characters of one app's `cause` a connector is shown (`ConnectAppView.cause`) — the head
+ * of a build or start error; the whole of it is the preview's own report.
+ */
+export const CONNECT_APP_CAUSE_MAX = 2_000
+
+/**
+ * The most characters of one material's text a read answers (`connect.project.materials.read`) —
+ * the connector's `read_file` cap, so a material and a generated file are cut at the same length.
+ */
+export const CONNECT_MATERIAL_TEXT_MAX = 100_000
+
+/** Where a material's text came from (`ConnectMaterialText.source`). */
+export enum ConnectMaterialTextSource {
+  /** The markdown analogue the analysis wrote of a document (`docs/materials/transcripts/…`). */
+  Transcript = 'transcript',
+  /** The file's own bytes, decoded as UTF-8 — a textual file (markdown, code, CSV, SVG, a diagram). */
+  Text = 'text',
+  /**
+   * A document the platform generated from the project's references and lists in its materials index
+   * (`ConnectMaterialCatalogue.generated`: a research report, a reference summary, a package skill).
+   */
+  Generated = 'generated',
+}
 
 /**
  * The bounds of a marketing-consent withdrawal: how many consent keys one call may name, and how
@@ -577,12 +700,82 @@ export const connect = Object.freeze({
   }),
   project: Object.freeze({
     create: 'viable:manager-api:connect:project:create',
+    /**
+     * Create a project that waits for its files: the create body plus the announcement of what the
+     * connector is about to upload (`materials: { files, bytes }`). The same answer as `create`; the
+     * drafting starts once the upload below is sealed. A route of its own — the create body is closed.
+     */
+    createWithMaterials: 'viable:manager-api:connect:project:create-with-materials',
+    /**
+     * Create a project from a sentence whose references the platform reads: `create`'s own body and
+     * answer, but the platform scans the prompt for links (pages, public S3 objects, public Google
+     * Drive folders) and online research requests and fetches, researches and screens them before the
+     * drafting. A route of its own — the released `create` stays exactly as it was.
+     */
+    createWithReferences: 'viable:manager-api:connect:project:create-with-references',
+    /**
+     * Confirm a drafted project and initialize it with its references refreshed: `confirm`'s own body
+     * and answer, but the links and research requests the confirmed specification adds are fetched and
+     * researched before the files are placed. A route of its own — the released `confirm` is unchanged.
+     */
+    confirmWithReferences: 'viable:manager-api:connect:project:confirm-with-references',
+    /**
+     * Confirm a drafted project with the CHOICE at the specification approval (`implement`): the
+     * preview only, or the init's spec implemented right away once the application is drawn — the spec
+     * gate asked at the confirm (create, then spec). `confirmWithReferences`' body and answer otherwise
+     * (the references are refreshed). A route of its own — the released `confirm` is unchanged.
+     */
+    confirmImplementation: 'viable:manager-api:connect:project:confirm-implementation',
+    /**
+     * Create a project with the person's CHOICE made before the specification — the blueprint, the
+     * case and its category, a bot's platforms, the tenancy flags (each absent is Auto) — and, with
+     * `reviewStructure`, stopping at the structure step for the person (where the environment allows
+     * it). `createWithReferences`' reading of the prompt, and its files when it announces them as
+     * `createWithMaterials` does; the same answer. A route of its own — the released create stays as
+     * it was and never stops.
+     */
+    createWithChoice: 'viable:manager-api:connect:project:create-with-choice',
+    /**
+     * A project's STRUCTURE — the blueprint, the case and the parts (common, shared, library, pair,
+     * api, web, worker) with their areas, purposes and edges: read (the preliminary record while the
+     * creation or the conversion is at its structure step, the project card's after), and submitted
+     * from the structure step — an edit that asks for advice is an advice round billed as part of
+     * the initialization (`confirm: true` asked first); one without advice continues.
+     */
+    structure: Object.freeze({
+      get: 'viable:manager-api:connect:project:structure:get',
+      submit: 'viable:manager-api:connect:project:structure:submit',
+    }),
+    /**
+     * A NEW project's files ("materials"): the upload tree whose session IS the project (`state`, the
+     * streamed `file`, `remove`, `seal` — no `open`: the creation opens the session, and no `abort`:
+     * a connector seals with what arrived), the
+     * drafting asked again (`draft { force? }`), and the two reads every host has — the catalogue and
+     * one material's text. The aliases below `base` are `makeUploadProtocols`' own (`<base>:<member>`).
+     */
+    materials: Object.freeze({
+      base: 'viable:manager-api:connect:project:materials',
+      state: 'viable:manager-api:connect:project:materials:state',
+      file: 'viable:manager-api:connect:project:materials:file',
+      remove: 'viable:manager-api:connect:project:materials:remove',
+      seal: 'viable:manager-api:connect:project:materials:seal',
+      draft: 'viable:manager-api:connect:project:materials:draft',
+      catalogue: 'viable:manager-api:connect:project:materials:catalogue',
+      read: 'viable:manager-api:connect:project:materials:read',
+    }),
     confirm: 'viable:manager-api:connect:project:confirm',
     list: 'viable:manager-api:connect:project:list',
     status: 'viable:manager-api:connect:project:status',
     attach: 'viable:manager-api:connect:project:attach',
     reinit: 'viable:manager-api:connect:project:reinit',
     modify: 'viable:manager-api:connect:project:modify',
+    /**
+     * A person's request in words, TRIAGED first: a question is answered by reading, a small fix is
+     * made by the agent at once (free flight), anything bigger is filed as cards of the right type on
+     * the person's own channel — and started on request once the agent lets go of the project. What a
+     * cards client sends `modify_project` to; the legacy `modify` keeps its exact behaviour.
+     */
+    request: 'viable:manager-api:connect:project:request',
     /**
      * Rename a project — its name, brief and what its code says it is called; never its address.
      * A new name is an agent run paid like free flight.
@@ -593,8 +786,6 @@ export const connect = Object.freeze({
      * sessions. Irreversible; the tool asks for an explicit `confirm`.
      */
     destroy: 'viable:manager-api:connect:project:destroy',
-    /** Release the project's agent lock by force — what the web's "unlock" button does. */
-    unlock: 'viable:manager-api:connect:project:unlock',
     /**
      * Stop what the agent runs — the web's Stop: a story run stops at its next step and is rolled
      * back to its start, an open-ended change stops once the model's current answer arrives and
@@ -638,6 +829,12 @@ export const connect = Object.freeze({
       apply: 'viable:manager-api:connect:project:kit:apply',
     }),
     /**
+     * The project's applications — the app map (`main` alone for a project without an apps record)
+     * and, for a cloud preview, each app's interface build and server. A local project answers the
+     * map alone: its processes are its owner's.
+     */
+    apps: 'viable:manager-api:connect:project:apps',
+    /**
      * The project's own branding — copyright, organization, the two legal links, the Google tag.
      * The platform credit is deliberately NOT here: hiding it is a paid capability with its own
      * gated route, and a connector setting the rest must never be able to touch it.
@@ -668,8 +865,29 @@ export const connect = Object.freeze({
   story: Object.freeze({
     status: 'viable:manager-api:connect:story:status',
   }),
+  /**
+   * Work cards of every type — the cards wire. The cards themselves are planning cards reached
+   * through the planning tree; these are what planning cannot answer alone: one card's composed status
+   * (its members, plan, proposals, a task's inputs and its run), Run together (a new spec of the
+   * selected cards, started on request), and Run all as a proposal first (`plan`, nothing written) and
+   * the accepted assignment applied (`runAll`, one batch); `rerun` starts a container for exactly its
+   * failed or unfinished members (the person's Start, the container's gate).
+   */
+  cards: Object.freeze({
+    status: 'viable:manager-api:connect:cards:status',
+    together: 'viable:manager-api:connect:cards:together',
+    plan: 'viable:manager-api:connect:cards:plan',
+    runAll: 'viable:manager-api:connect:cards:run-all',
+    rerun: 'viable:manager-api:connect:cards:rerun',
+  }),
   convert: Object.freeze({
     create: 'viable:manager-api:connect:convert:create',
+    /**
+     * `create` with the person's blueprint, case and its category, a bot's platforms and the tenancy
+     * flags (each absent is Auto), settled at import and recorded on the card as the person's. A route
+     * of its own — the released create's body is closed.
+     */
+    createWithChoice: 'viable:manager-api:connect:convert:create-with-choice',
     check: 'viable:manager-api:connect:convert:check',
     start: 'viable:manager-api:connect:convert:start',
     proceed: 'viable:manager-api:connect:convert:proceed',
@@ -705,10 +923,35 @@ export const connect = Object.freeze({
     restart: 'viable:manager-api:connect:sandbox:restart',
     stop: 'viable:manager-api:connect:sandbox:stop',
     rebuild: 'viable:manager-api:connect:sandbox:rebuild',
+    /**
+     * Restart ONE application of the preview — its server, and with `web` its interface build —
+     * while its siblings and the worker keep serving. Answers the apps as they then stand.
+     */
+    restartApp: 'viable:manager-api:connect:sandbox:restart-app',
+  }),
+  /**
+   * The project's APP STRUCTURE changed by the person — an app added (with the areas it takes over,
+   * or a new home area), an area of the project's own added to an app, an area moved to another app.
+   * Each runs the free-flight app tools' checks and applies as its own short run under the project
+   * lock (the platform update first, the rebuild last); a held call is collected (`x-viable-call`).
+   * Each answers the apps as they then stand, with what changed.
+   */
+  apps: Object.freeze({
+    add: 'viable:manager-api:connect:apps:add',
+    addArea: 'viable:manager-api:connect:apps:add-area',
+    bindArea: 'viable:manager-api:connect:apps:bind-area',
   }),
   /** The organization's workloads, every project and kind, as the connector's small projection. */
   slot: Object.freeze({
     list: 'viable:manager-api:connect:slot:list',
+  }),
+  /**
+   * How the platform sees the caller — the edition its `x-viable-client` header names, which door it
+   * came through and whether it may act as the platform's inference. A route of its own, because an
+   * existing answer never grows a field an older connector might refuse.
+   */
+  client: Object.freeze({
+    identify: 'viable:manager-api:connect:client:identify',
   }),
   /**
    * A cloud target's git repository — the web Git dialog's own calls: the status (with the project's
@@ -833,3 +1076,12 @@ export enum ConnectPaidGate {
 
 /** Tier → the model the parent will run it on. Free-form; display only. */
 export const ModelTierValues = Object.values(ModelTier)
+
+/**
+ * The most cards one Run together selection names through the connector — the platform's spec cap
+ * (`SPEC_CARDS_MAX`): the combined pass's prompt and settle bound grow with every member.
+ */
+export const CONNECT_CARDS_TOGETHER_MAX = 24
+
+/** The longest idempotency key a Run together request names. */
+export const CONNECT_CARDS_KEY_MAX = 128

@@ -1,4 +1,3 @@
-import type Stripe from 'stripe'
 import type { InitializedService, LazyService } from '@owlmeans/context'
 import type { ResourceRecord } from '@owlmeans/resource'
 import type { MongoResource } from '@owlmeans/mongo-resource'
@@ -17,6 +16,7 @@ import type {
   QuantityCheckoutPolicy, SubscriptionStartBody, SubscriptionStartResponse, SubscriptionStartView,
   SubscriptionStatus, WithdrawalBody, WithdrawalCandidateList, WithdrawalReceipt, WithdrawalStatus,
 } from '@owlmeans/payment'
+import type { EntitlementGrantKind, EntitlementGrantStatus } from './consts.js'
 
 
 export interface Config extends ApiConfig {}
@@ -41,7 +41,7 @@ export interface PaymentPlan extends ProductPlan {
   quantityPolicy?: QuantityCheckoutPolicy
   /**
    * Exact prices in further currencies, major units by lowercase ISO 4217 code (`{ usd: 20 }`).
-   * Synced as the reusable Price's `currency_options`, never converted.
+   * Synced as further currencies of the reusable price, never converted.
    */
   currencyPrices?: Record<string, number>
 }
@@ -86,7 +86,7 @@ export interface PaymentPlanDef {
   defaultQuantity?: number
   /**
    * Exact prices in further currencies, major units by ISO 4217 code (`{ usd: 20 }`): a recurring
-   * or quantity plan's synced Price carries each as a `currency_options` entry at exactly this
+   * or quantity plan's synced reusable price carries each as a further currency at exactly this
    * amount, while its default currency (the settlement currency) is converted as before.
    */
   currencyPrices?: Record<string, number>
@@ -97,54 +97,11 @@ export interface PaymentPlanDef {
   withdrawal?: { components: PlanWithdrawalComponent[] }
 }
 
-/** File paths (or values) of the Stripe secrets. The webhook secret is an optional override. */
-export interface StripeSecretsDef { api: string; webhook?: string }
-export interface StripePluginConfig extends PluginConfig { api: string; webhook?: string }
-
-/** Stripe-only pricing settings — never a browser-visible field (see `PricingPolicy` for those). */
-export interface StripePricingDef {
-  /** Overrides `STRIPE_FX_QUOTES_API_VERSION`, when Stripe moves or renames the preview. */
-  fxApiVersion?: string
-  /**
-   * Stripe settlement currency used when a catalogue price is declared in another currency.
-   * Recurring prices are converted during product sync; amount checkout is converted per session.
-   */
-  settlementCurrency?: string
-  /** Explicit Stripe payment methods for subscription Checkout; absent keeps Stripe's dynamic selection. */
-  subscriptionPaymentMethodTypes?: string[]
-  /** Payment methods for a specific subscription charge currency; overrides the default list. */
-  subscriptionPaymentMethodTypesByCurrency?: Record<string, string[]>
-  /**
-   * Let a matching `unspecified` price take the declared `tax.behavior` even when the Stripe
-   * account's own tax-settings default resolves to the opposite one — which changes what an
-   * existing subscriber is charged at their next renewal. Absent/`false`: such a price is left
-   * `unspecified` and a `log.error` explains why.
-   */
-  migrateUnspecifiedPrices?: boolean
-  /**
-   * The Stripe customer's e-mail is the application's: every checkout must pass
-   * `CreateLinkParams.email` (else `PaygateError('customer-email')`), which is written to the
-   * customer before the session — Checkout shows a customer's valid e-mail read-only, so no other
-   * address can be typed — and the portal configuration never offers to edit it.
-   */
-  lockCustomerEmail?: boolean
-  /**
-   * The billing country a checkout knows — the locked profile's, else `CreateLinkParams.country` —
-   * is pinned on the Stripe customer (replacing a saved address of another country before any lock)
-   * and Checkout never collects another (`customer_update.address: 'never'`, collection `'auto'`):
-   * tax is calculated on it whatever the card form's "Country or region" says, the first completed
-   * purchase locks it, and the portal never offers to edit the address. Where Stripe Tax needs more
-   * than a country (US: a postal code; CA, IN: a postal code or province) and the customer carries
-   * none, Checkout still collects the address — Stripe refuses a session otherwise.
-   */
-  lockCustomerCountry?: boolean
-}
-export interface StripePricingPluginConfig extends PluginConfig, StripePricingDef {}
-
-/** `declarePaymentPricing`'s argument: the browser-safe `PricingPolicy` plus Stripe-only settings. */
-export interface PricingDef extends PricingPolicy {
-  stripe?: StripePricingDef
-}
+/**
+ * `declarePaymentPricing`'s argument: the browser-safe `PricingPolicy`. A provider's own pricing
+ * settings are declared through its own package.
+ */
+export interface PricingDef extends PricingPolicy {}
 
 /**
  * The business the consumer contracts with — backend only, never advertised. `name` is what the
@@ -179,16 +136,6 @@ export interface ConsumerMailPluginConfig extends PluginConfig, ConsumerMailDef 
 /** `declareConsumerRights`'s argument: the advertised policy plus the backend-only trader and mail options. */
 export interface ConsumerRightsDef extends ConsumerRightsDeclaration { trader?: TraderDef, mail?: ConsumerMailDef }
 
-/** What the managed customer portal configuration shows. */
-export interface PortalBrandingDef {
-  headline?: string
-  privacyPolicyUrl?: string
-  termsOfServiceUrl?: string
-  /** Where the portal's "return" link leads when a session names none. Absolute URL. */
-  returnUrl: string
-}
-export interface PortalBrandingConfig extends PluginConfig, PortalBrandingDef {}
-
 // ---------------------------------------------------------------------------------------------
 // Gateway
 // ---------------------------------------------------------------------------------------------
@@ -201,7 +148,7 @@ export interface CreateLinkParams {
   service: string
   planSku?: string
   amountMinor?: number
-  /** Stripe Checkout and future paid-invoice language. Caller supplies a Stripe-supported locale. */
+  /** The checkout and future paid-invoice language. The caller supplies a locale the paygate supports. */
   locale?: string
   /**
    * Trusted application copy shown beside the Checkout confirmation button — never caller-provided
@@ -220,9 +167,12 @@ export interface CreateLinkParams {
   ipCountry?: string
   /**
    * The buyer's e-mail as the application verified it (the signed-in person's account). Read only
-   * under `stripe.lockCustomerEmail`, where it is required and pinned on the Stripe customer.
+   * under the paygate's customer e-mail lock (`customers.locks().email`), where it is required and
+   * pinned on the paygate customer.
    */
   email?: string
+  /** The paygate to check out through. Absent: the first registered paygate the plan is for sale through. */
+  paygate?: string
 }
 
 /** What a submit-text function is told about the session it labels. */
@@ -264,7 +214,7 @@ export interface CheckoutAttempt {
   /** Amount mode: the pre-tax charge in `currency`. */
   chargeMinor?: number
   currency: string
-  /** The session lifetime the gateway will set; absent: Stripe's default (24 h). */
+  /** The session lifetime the gateway will set; absent: the paygate's own default. */
   sessionTtlSeconds?: number
   expiresAt?: Date
   at: Date
@@ -287,7 +237,7 @@ export type CheckoutOutcome = 'paid' | 'expired' | 'failed'
 
 /**
  * How a checkout ended: `paid` (completed and paid), `expired`, or `failed` — an asynchronous
- * payment failure, or a session that never became usable (a later plugin vetoed, Stripe refused,
+ * payment failure, or a session that never became usable (a later plugin vetoed, the paygate refused,
  * a `created` threw; then `sessionId` may be absent and `reservationId` names the hold to release).
  */
 export interface CheckoutSettled {
@@ -317,7 +267,7 @@ export interface CheckoutPlugin {
   created?: (ctx: ApiContext, created: CheckoutCreated) => Promise<void>
   /** From the webhook (paid, expired, failed) or from a checkout that never became usable. */
   settled?: (ctx: ApiContext, settled: CheckoutSettled) => Promise<void>
-  /** The longest a session may stay open; the gateway uses the smallest, clamped to 30 min–24 h. */
+  /** The longest a session may stay open; the gateway uses the smallest, clamped into the paygate's `features.sessionTtl`. */
   sessionTtlSeconds?: number
 }
 
@@ -326,6 +276,11 @@ export interface PortalLinkOptions {
   /** The target plan of `PortalFlow.Change`. */
   planSku?: string
   returnUrl: string
+  /**
+   * The paygate whose portal opens. Absent: the paygate of the entity's entitling subscription, else
+   * the first registered paygate holding a customer of the entity.
+   */
+  paygate?: string
 }
 
 export interface PriceEstimateParams {
@@ -336,6 +291,8 @@ export interface PriceEstimateParams {
   planSku?: string
   /** ISO 3166-1 alpha-2. Absent: taken from the entity's paygate customer address. */
   country?: string
+  /** The paygate to estimate through. Absent: the first registered paygate the plan is for sale through. */
+  paygate?: string
 }
 
 export interface GrantInternalPlanOptions {
@@ -347,28 +304,40 @@ export interface GrantInternalPlanOptions {
 
 export interface SubscriptionRef {
   entityId?: string
-  /** The paygate subscription id (`sub_…`). */
+  /** The paygate subscription id. */
   subscriptionId?: string
+  /** The paygate of `subscriptionId`. Absent: its row's paygate, else the first registered one with subscriptions. */
+  paygate?: string
 }
 
 export interface GatewayService extends InitializedService {
-  /** `false` when registered with `manage: false`: every Stripe-calling method throws. */
+  /** `false` when registered with `manage: false`: every paygate-calling method throws. */
   managed: boolean
-  /** Whether the boot-time `bootstrapStripe` runs: the `bootstrap` option, else `managed`. */
+  /** Whether the boot-time paygate bootstrap runs: the `bootstrap` option, else `managed`. */
   bootstrap: boolean
   /** The alias whose host and base form the webhook URL: the `webhookService` option, else `cfg.service`. */
   readonly webhookService: string
-  /** The key of this deployment's Stripe rows: the `owner` option, else `cfg.service`. */
+  /** The key of this deployment's paygate rows: the `owner` option, else `cfg.service`. */
   readonly owner: string
-  /** The Stripe client every paygate call of this gateway uses: the `stripe` option, else the configured secret. */
-  stripe: StripeFactory
   createLink: (ctx: ApiContext, params: CreateLinkParams) => Promise<string>
   portalLink: (ctx: ApiContext, entityId: string, opts: PortalLinkOptions) => Promise<string>
   /** @throws PaygateError('unmanaged') when `managed` is `false`. */
   estimatePrice: (ctx: ApiContext, params: PriceEstimateParams) => Promise<PriceEstimate>
+  /**
+   * Grant a plan without a paygate (`subscriptionCommitOf(ctx).grantInternalPlan`): the free plan, or
+   * any plan with `force`. A re-grant after a revoke or a lapse re-activates the row and observers
+   * hear `created` again; the row keeps its first `createdAt`.
+   */
   grantInternalPlan: (
     ctx: ApiContext, entityId: string, planSku: string, opts?: GrantInternalPlanOptions,
   ) => Promise<PaymentSubscriptionRecord>
+  /**
+   * End an internal grant now (`subscriptionCommitOf(ctx).revokeInternalPlan`): observers hear
+   * `canceled`. Idempotent. Mongo only — works unmanaged.
+   *
+   * @returns whether anything changed (`false`: no such row, or it had ended already)
+   */
+  revokeInternalPlan: (ctx: ApiContext, entityId: string, planSku: string) => Promise<boolean>
   /** @returns how many subscription rows changed */
   resyncSubscription: (ctx: ApiContext, ref: SubscriptionRef) => Promise<number>
   resyncAll: (ctx: ApiContext) => Promise<{ scanned: number; updated: number }>
@@ -381,7 +350,7 @@ export interface GatewayService extends InitializedService {
    * `createLink` enforces. Mongo and plugins only; works unmanaged.
    */
   amountPolicy: (ctx: ApiContext, entityId: string, productSku: string, planSku?: string) => Promise<AmountPolicyView>
-  /** The synced prices of a product's plans, per currency — stored rows, no Stripe call. */
+  /** The synced prices of a product's plans, per currency — stored rows, no paygate call. */
   planPrices: (ctx: ApiContext, productSku: string) => Promise<PlanPriceView[]>
 }
 
@@ -389,16 +358,17 @@ export interface PaymentGatewayOptions {
   dbAlias?: string
   serviceAlias?: string
   /**
-   * `false` for a process that must read entitlements but never talk to Stripe: no Stripe
+   * `false` for a process that must read entitlements but never talk to a paygate: no paygate
    * bootstrap at init, and `createLink` / `portalLink` / `resync*` / the webhook route throw
    * `PaygateError('unmanaged')`.
    */
   manage?: boolean
   /**
-   * Whether this process brings Stripe to the declared state at boot (`bootstrapStripe`: products,
-   * portal configuration, webhook endpoint). Default: `manage`. A managed process with `false`
-   * still serves checkout, the portal, estimates and the resyncs, and still runs a FORCED
-   * bootstrap (`resync`, an application's `stripeBootstrapOf(ctx).bootstrapStripe(stripe, { force: true })`).
+   * Whether this process brings every registered paygate to the declared state at boot
+   * (`paygateBootstrapOf(ctx).bootstrap()`: products, portal configuration, webhook endpoint).
+   * Default: `manage`. A managed process with `false` still serves checkout, the portal, estimates
+   * and the resyncs, and still runs a FORCED bootstrap (`resync`, an application's
+   * `paygateBootstrapOf(ctx).bootstrap({ force: true })`).
    * `true` on an unmanaged gateway is refused at construction.
    */
   bootstrap?: boolean
@@ -410,19 +380,14 @@ export interface PaymentGatewayOptions {
    */
   webhookService?: string
   /**
-   * The key this deployment's Stripe rows are stored under: the `payment-webhook` rows' `service`,
+   * The key this deployment's paygate rows are stored under: the `payment-webhook` rows' `service`,
    * the signing-secret lookup, the endpoint's `owlmeans:<owner>` description and `service`
    * metadata, the `portal:<owner>` fingerprint and the portal configuration's `service` metadata.
    * Default: `cfg.service`. Give every process sharing the database the same value, so they read
    * and replace one another's rows.
    */
   owner?: string
-  /** The Stripe client for this gateway's paygate calls. Default: the configured secret (`stripeClient`). */
-  stripe?: StripeFactory
 }
-
-/** A Stripe client for one context — the default reads the configured secret. */
-export interface StripeFactory { (ctx: ApiContext): Promise<Stripe> }
 
 /** @deprecated use `PaymentGatewayOptions` */
 export type PaymentResourceOptions = PaymentGatewayOptions
@@ -452,9 +417,9 @@ export interface AmountTopUpCompletion extends TopUpBase {
   sourceChargeAmountMinor: number
   /** The amount policy's catalogue currency. */
   amountCurrency: string
-  /** Pre-tax subtotal actually charged by Stripe, in `currency`. */
+  /** Pre-tax subtotal actually charged by the paygate, in `currency`. */
   chargeAmountMinor: number
-  /** Stripe integration/settlement currency. */
+  /** The charge currency of the paygate. */
   currency: string
 }
 export type TopUpCompletion = QuantityTopUpCompletion | AmountTopUpCompletion
@@ -543,6 +508,8 @@ export interface DisputeEvent {
   /** The paygate's dispute status (`needs_response`, `won`, `lost`, …). */
   status: string
   amountMinor: number
+  /** What the customer paid on the disputed charge, tax included, in the dispute currency. */
+  paidMinor?: number
   currency: string
   eventKey: string
   netAmountMinor?: number
@@ -619,6 +586,19 @@ export interface CancellationEvent {
   declaredAt: Date
 }
 
+/** What happened to an entitlement grant. */
+export type EntitlementGrantChange = 'granted' | 'revoked'
+
+/** An entitlement grant given or revoked — `onEntitlementGrant`. */
+export interface EntitlementGrantEvent {
+  entityId: string
+  /** The grant as stored after the change. */
+  grant: PaymentGrantRecord
+  change: EntitlementGrantChange
+  /** `grant:<grantId>:<change>`. */
+  eventKey: string
+}
+
 export interface TopUpCallback { (completion: TopUpCompletion, ctx: ApiContext): Promise<void> }
 export interface SubscriptionCallback { (event: SubscriptionEvent, ctx: ApiContext): Promise<void> }
 export interface RefundCallback { (event: RefundEvent, ctx: ApiContext): Promise<void> }
@@ -627,6 +607,7 @@ export interface PaymentFailedCallback { (event: PaymentFailedEvent, ctx: ApiCon
 export interface ConsentCallback { (event: ConsentEvent, ctx: ApiContext): Promise<void> }
 export interface WithdrawalCallback { (event: WithdrawalEvent, ctx: ApiContext): Promise<void> }
 export interface CancellationCallback { (event: CancellationEvent, ctx: ApiContext): Promise<void> }
+export interface EntitlementGrantCallback { (event: EntitlementGrantEvent, ctx: ApiContext): Promise<void> }
 
 /**
  * Callbacks run sequentially and are awaited. A paygate callback's throw escapes so the paygate
@@ -642,6 +623,12 @@ export interface CompletionObserver extends LazyService {
   onConsent: (cb: ConsentCallback) => void
   onWithdrawal: (cb: WithdrawalCallback) => void
   onCancellation: (cb: CancellationCallback) => void
+  /**
+   * An entitlement grant was given or revoked (`paymentAccessOf(ctx).grants()`). Runs in the process
+   * that wrote it, after the write; a throw is logged and never undoes the grant — the application's
+   * periodic reconciliation is the backstop. Idempotent by `eventKey`.
+   */
+  onEntitlementGrant: (cb: EntitlementGrantCallback) => void
   propagateTopUp: (completion: TopUpCompletion, ctx: ApiContext) => Promise<void>
   propagateSubscription: (event: SubscriptionEvent, ctx: ApiContext) => Promise<void>
   propagateRefund: (event: RefundEvent, ctx: ApiContext) => Promise<void>
@@ -650,6 +637,7 @@ export interface CompletionObserver extends LazyService {
   propagateConsent: (event: ConsentEvent, ctx: ApiContext) => Promise<void>
   propagateWithdrawal: (event: WithdrawalEvent, ctx: ApiContext) => Promise<void>
   propagateCancellation: (event: CancellationEvent, ctx: ApiContext) => Promise<void>
+  propagateEntitlementGrant: (event: EntitlementGrantEvent, ctx: ApiContext) => Promise<void>
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -684,6 +672,8 @@ export interface PropagatedState {
   pausedAt?: Date
   /** The renewal invoice last reported as `renewed` — a renewal is reported once per invoice. */
   renewedInvoiceId?: string
+  /** The row's `restartedAt` when observers were last told — a restart they never heard is told again. */
+  restartedAt?: Date
 }
 
 /**
@@ -725,6 +715,11 @@ export interface PaymentSubscriptionRecord extends ResourceRecord {
   syncedAt?: Date
   lastEventId?: string
   initialPropagatedAt?: Date
+  /**
+   * When an internal grant last began entitling again after it had ended (a re-grant after a revoke
+   * or a lapse). It keys that `created` event apart from the first one; `createdAt` stays the first grant's.
+   */
+  restartedAt?: Date
   propagated?: PropagatedState
   /** The subscription's currency (lowercase). */
   currency?: string
@@ -833,13 +828,89 @@ export interface PaymentUsageCounterRecord extends ResourceRecord {
 }
 export interface PaymentUsageCounterResource extends MongoResource<PaymentUsageCounterRecord> {}
 
+/**
+ * An organization's entitlement grant: extra units of one limit (`units`) or one capability
+ * (`capability`), beside whatever its plan grants. In force while `active`, from `startsAt`, until
+ * `endsAt` (absent: no end); a revoked or ended grant is ignored at read time.
+ */
+export interface PaymentGrantRecord extends ResourceRecord {
+  entityId: string
+  kind: EntitlementGrantKind
+  /** `units`: the limit key whose ceiling it raises. */
+  limitKey?: string
+  /**
+   * The parameter it grants, exactly as the capability gate takes it (`feature:x`, `scope:x>=n`):
+   * what a `capability` grant is; on a `units` grant, the capability those units need (published
+   * sites need `feature:production--publish`), merged while the grant is in force.
+   */
+  capability?: string
+  /** `units`: how many units it adds. */
+  amount?: number
+  /**
+   * `units`: how many of them are held now — admitted by a conditional increment, returned by a
+   * release, rebuilt from the grant's usage events (`grant:<id>` window) by `reconcileCounters`.
+   */
+  used?: number
+  startsAt: Date
+  /** Exclusive; absent: the grant never ends. */
+  endsAt?: Date
+  status: EntitlementGrantStatus
+  /** The application's own reference (the operator action, a support ticket). */
+  ref?: string
+  note?: string
+  createdAt: Date
+  revokedAt?: Date
+}
+export interface PaymentGrantResource extends MongoResource<PaymentGrantRecord> {}
+
+/** What `grants().grant` writes. */
+export interface EntitlementGrantSpec {
+  kind: EntitlementGrantKind
+  /** Required for `units`: a limit key some declared plan has. */
+  limitKey?: string
+  /** Required for `units`: a positive safe integer. */
+  amount?: number
+  /**
+   * Required for `capability`, optional on `units` (the capability its units need):
+   * `scope:permission` or `scope:permission>=n`, never under the `limit` scope.
+   */
+  capability?: string
+  /** Default: now. */
+  startsAt?: Date
+  /** Exclusive, after `startsAt`; `null` or absent: never ends. */
+  endsAt?: Date | null
+  ref?: string
+  note?: string
+}
+
+export interface EntitlementGrantListOptions {
+  /** `true`: only the grants in force at `at`; `false`: only those that are not; absent: all. */
+  active?: boolean
+  /** Default: now. */
+  at?: Date
+  kind?: EntitlementGrantKind
+  limitKey?: string
+}
+
+export interface EntitlementGrantRevokeOptions {
+  /** Refuse (answer `null`) a grant of another organization. */
+  entityId?: string
+}
+
+export interface EntitlementGrantRevocation {
+  /** The grant as stored now; `null` when no grant has that id (for that organization). */
+  grant: PaymentGrantRecord | null
+  /** This call revoked it. */
+  changed: boolean
+}
+
 /** One currency option of a synced price. */
 export interface SyncedPriceOption {
   currency: string
   unitAmount: number
 }
 
-/** A reusable price as the last sync left it — what `planPrices` and checkout read without Stripe. */
+/** A reusable price as the last sync left it — what `planPrices` and checkout read without the paygate. */
 export interface SyncedPrice {
   planSku: string
   priceId: string
@@ -847,7 +918,7 @@ export interface SyncedPrice {
   /** The default currency and its amount. */
   currency: string
   unitAmount: number
-  /** `currency_options` besides the default currency. */
+  /** The further currencies besides the default currency. */
   options: SyncedPriceOption[]
   taxBehavior?: string
   interval?: 'month' | 'year'
@@ -876,11 +947,18 @@ export interface FingerprintResource extends MongoResource<FingerprintRecord> {
 // ---------------------------------------------------------------------------------------------
 
 export interface EffectivePlan {
+  /** The plan, with the row's `overrides` applied and the capability grants in force merged in. */
   plan: PaymentPlan
   /** The entitling row behind the plan; `null` when the entity falls back to the free plan. */
   subscription: PaymentSubscriptionRecord | null
   /** The declared free plan, when one exists. */
   fallback: PaymentPlan | null
+  /**
+   * The entity's entitlement grants in force at resolution (both kinds); absent or empty without
+   * any. Units grants are NOT folded into `plan.limits`: the plan's own ceiling stays what its
+   * counter admits against, the grants are consumed after it.
+   */
+  grants?: PaymentGrantRecord[]
 }
 
 export interface ConsumeRequest {
@@ -1018,7 +1096,7 @@ export interface BillingProfileResource extends MongoResource<BillingProfileReco
  * subscription's first invoice (`subscription`). Renewals are not purchases.
  */
 export interface PurchaseRecord extends ResourceRecord {
-  /** `stripe:<session id>` (one-time) or `stripe:<subscription id>`. */
+  /** `<paygate>:<checkout session id>` (one-time) or `<paygate>:<subscription id>`. */
   purchaseId: string
   /** `CR-YYMMDD-XXXXXX` — what a consumer quotes. */
   contractRef: string
@@ -1056,8 +1134,8 @@ export interface PurchaseRecord extends ResourceRecord {
   units?: number
   taxBehavior?: string
   /**
-   * Stripe's own `consent.terms_of_service` of the checkout — absent when the session did not
-   * collect it (the policy's `checkoutTerms` off, or the fallback of a Dashboard without a terms URL).
+   * The terms acceptance the checkout itself collected — absent when the session did not collect it
+   * (the policy's `checkoutTerms` off, or a paygate that created the session without the checkbox).
    */
   termsAccepted?: boolean
   textVersion?: string
@@ -1281,6 +1359,8 @@ export interface ConsumerMailData {
 export interface ConsumerMailRenderer { (kind: ConsumerMailKind, data: ConsumerMailData, rendered: MailMessage): MailMessage | null | undefined | Promise<MailMessage | null | undefined> }
 
 export interface LockOptions {
+  /** The paygate the lock came from (its customer, its checkout). Default: the first registered paygate. */
+  paygate?: string
   customerId?: string
   sessionId?: string
   ipCountry?: string
@@ -1373,7 +1453,7 @@ export interface ConsumerRightsService extends LazyService {
 }
 
 /**
- * `appendConsumerRights` options. `manage`, `usage` and `stripe` apply to the service whenever the
+ * `appendConsumerRights` options. `manage` and `usage` apply to the service whenever the
  * call comes — before or after the gateway registered it; the resources' `dbAlias` / `serviceAlias`
  * are those of the first registration.
  */
@@ -1386,8 +1466,6 @@ export interface ConsumerRightsOptions {
   /** The application's usage meter; without one a withdrawal is left to an operator (`review`). */
   usage?: UsageMeter
   alias?: string
-  /** The paygate client; default: the configured Stripe secret. */
-  stripe?: StripeFactory
   dbAlias?: string
   serviceAlias?: string
 }
@@ -1458,7 +1536,7 @@ export type EntitlementGateOptions = CapabilityGateOptions
 
 export interface LimitGateOptions extends EntityResolverOption {}
 
-export interface StripeBootstrapOptions {
+export interface PaygateBootstrapOptions {
   /** Re-verify what the stored fingerprints say is in place. */
   force?: boolean
 }
@@ -1480,6 +1558,11 @@ export interface CommitOptions {
    * observers are not told and the paygate retries.
    */
   beforePropagate?: (record: PaymentSubscriptionRecord, change: SubscriptionChange) => Promise<void>
+  /**
+   * The row starts entitling anew after it had ended — an internal re-grant after a revoke or a
+   * lapse: classified `created` whatever was last propagated, with `previous: null`.
+   */
+  restart?: boolean
 }
 
 export interface CommitResult {

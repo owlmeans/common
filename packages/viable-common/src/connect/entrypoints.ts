@@ -1,12 +1,14 @@
-import type { BlueprintCatalogue } from '../blueprint/catalogue/types.js'
-import { AgentSteerArgsSchema, AgentStopArgsSchema, StoryBatchStartArgsSchema } from '../batch/schemas.js'
-import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, StoryBatchStartArgs, StoryBatchView } from '../batch/types.js'
+import type { StackCatalogue } from '../stack/catalogue/types.js'
+import { AgentSteerArgsSchema, AgentStopArgsSchema, WorkcardBatchStartArgsSchema } from '../batch/schemas.js'
+import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, WorkcardBatchStartArgs, WorkcardBatchView } from '../batch/types.js'
 import { contract, openProtocol, protocol, typed } from '@owlmeans/entrypoint'
 import { route, RouteMethod } from '@owlmeans/route'
+import { makeUploadProtocols } from '@owlmeans/upload'
+import { MATERIALS_LIMITS } from '../materials/consts.js'
 import { connect, ConnectPaidGate } from './consts.js'
 import {
   ConnectAccessTokenParamsSchema, ConnectIntentPickupBodySchema, ConnectLlmBodySchema, ConnectPrivacyWithdrawBodySchema,
-  ConnectProjectLlmBodySchema, ConnectAttachBodySchema, ConnectBrandingCreditBodySchema, ConnectCallCollectParamsSchema, ConnectConfigSaveBodySchema, ConnectCallCollectQuerySchema, ConnectConfirmBodySchema, ConnectConvertCreateBodySchema,
+  ConnectProjectLlmBodySchema, ConnectAttachBodySchema, ConnectBrandingCreditBodySchema, ConnectCallCollectParamsSchema, ConnectConfigSaveBodySchema, ConnectCallCollectQuerySchema, ConnectConfirmBodySchema, ConnectConfirmImplementationBodySchema, ConnectConvertCreateBodySchema,
   ConnectConvertProceedBodySchema, ConnectConvertStartBodySchema, ConnectCreateBodySchema,
   ConnectFileMetaQuerySchema, ConnectFileQuerySchema, ConnectFileSaveBodySchema,
   ConnectInquiryParamsSchema, ConnectKitApplyBodySchema,
@@ -18,7 +20,19 @@ import {
   ConnectGithubPublishBodySchema, ConnectGithubRepoQuerySchema, ConnectProductionDomainBodySchema,
   ConnectProductionRedirectsBodySchema, ConnectIamGroupParamsSchema, ConnectIamMemberParamsSchema,
   ConnectIamOrganizationParamsSchema, ConnectIamUserParamsSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema,
+  ConnectCreateWithMaterialsBodySchema, ConnectMaterialQuerySchema, ConnectMaterialsDraftBodySchema,
+  ConnectAppParamsSchema, ConnectAppRestartBodySchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
+  ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema, ConnectCardsTogetherBodySchema,
+  ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
 } from './schemas.js'
+import type {
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
+  ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectCardsTogetherView, ConnectRequestView,
+} from './cards/types.js'
+import type {
+  ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
+  ConnectAreaBindBody,
+} from './apps/types.js'
 import type {
   ConnectAccessTokenList, ConnectAccessTokenParams, ConnectAccessTokenRevoked, ConnectBrandingBackfill, ConnectIntentPickup,
   ConnectIntentPickupBody, ConnectOrganizationBranding, ConnectOrganizationBrandingSave, ConnectPrivacyChoices,
@@ -28,7 +42,8 @@ import type { ConnectBrandingCreditBody, ConnectProjectBranding, ConnectProjectB
 import type { ConnectCallCollectParams, ConnectCallCollectQuery, ConnectCallResult } from './call/types.js'
 import type { ConnectConfigSaveBody, ConnectProjectConfig, ConnectScopeQuery } from './config/types.js'
 import type {
-  ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody, ConversionStatusView, ConvertCheck
+  ConnectConvertCreateBody, ConnectConvertCreateWithChoiceBody, ConnectConvertProceedBody, ConnectConvertStartBody,
+  ConversionStatusView, ConvertCheck,
 } from './conversion/types.js'
 import type { ConnectEntrypointOptions, ConnectGateRef } from './entrypoints/types.js'
 import type {
@@ -41,12 +56,17 @@ import type {
   ConnectGithubPublishBody, ConnectGithubRepoList, ConnectGithubRepoQuery,
 } from './git/types.js'
 import type { ConnectKitApplyBody, ConnectKitApplyResult, ConnectKitDescribe } from './kit/types.js'
+import type {
+  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
+  ConnectMaterialsState, ConnectMaterialText,
+} from './materials/types.js'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from './feed/types.js'
 import type { ConnectInquiryAnswerBody, ConnectOpResult } from './ops/types.js'
 import type { ConnectPipelineParams, ConnectPipelineResumeBody, ConnectPipelineState } from './pipeline/types.js'
 import type {
-  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
-  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus
+  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
+  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
+  ConnectStructureSubmitBody,
 } from './project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -55,6 +75,7 @@ import type {
 import type { ConnectPullQuery, ConnectSessionOpen, ConnectSessionParams } from './session/types.js'
 import type { ConnectLlmBody, ConnectProfileSettingsView, ConnectProjectLlmBody, ConnectProjectSettings } from './settings/types.js'
 import type { ConnectSlotView } from './slot/types.js'
+import type { ConnectClientView } from './client/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
 } from './iam/types.js'
@@ -74,8 +95,12 @@ import type {
 /**
  * Declare the connector's HTTP surface — exactly the routes a connector calls: the session (long
  * poll, no socket), the operation relay, projects (their lifecycle and agent lock included, the
- * agent's stop and steering, and story batches — several stories implemented one after another), story
- * status, generated files (read, written, deleted, metadata listed), the preview workload's controls,
+ * agent's stop and steering, and story batches — several stories implemented one after another), a
+ * NEW project's files (a create that waits for them, their upload whose session is the project, the
+ * drafting asked again, the catalogue and one material's text), a person's request triaged first,
+ * work cards of every type (one card's status, Run together, Run all's proposal and its run), story
+ * status, generated files (read, written, deleted, metadata listed), the project's applications (read,
+ * and one of the preview's restarted), the preview workload's controls,
  * the organization's workloads, the project's git repository and GitHub connection, its production
  * workload (published, restarted, stopped, its custom domain and standalone sign-in), its generated
  * app's sign-in (end users, permission definitions, grants, organizations and groups), conversion,
@@ -121,6 +146,17 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
   // A root of its own: a child of `base` would resolve the project gate and the account gate under
   // one gate service, and `getGates()` keeps one gate per service.
   const accountBase = openProtocol(route(connect.account.base, `${prefix}/account`), accountOwnership)
+  // A NEW project's files: `@owlmeans/upload`'s tree under `base` (its guard and ownership gate
+  // inherited) whose session IS the project — `/project/materials/:id`. Its `open` and `abort` are
+  // left out: the create with materials opens the session, and a connector seals with what arrived.
+  const materialsUpload = makeUploadProtocols({
+    alias: connect.project.materials.base,
+    parent: base,
+    path: '/project/materials',
+    sessionParam: 'id',
+    maxFileBytes: MATERIALS_LIMITS.fileBytes,
+  })
+  const materialsBase = materialsUpload.base
 
   return {
     base,
@@ -130,7 +166,7 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
     base: accountBase,
     blueprints: protocol(
       route(connect.account.blueprints, '/blueprints', { parent: accountBase, method: RouteMethod.GET }),
-      contract(typed<BlueprintCatalogue>()),
+      contract(typed<StackCatalogue>()),
     ),
     // The organization's branding defaults: read, a patch saved (its name and copyright judged by
     // the content gate), and copied into the projects whose rows are still blank.
@@ -257,6 +293,70 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
       route(connect.project.create, '/project', { parent: base, method: RouteMethod.POST }),
       contract.request({ body: typed<ConnectCreateBody>(ConnectCreateBodySchema) }, typed<ConnectProjectStatus>())
     ),
+    // The create of a project that waits for its files: the same answer, the announcement beside the
+    // prompt. No payment gate on the route, exactly like `create`: the create gate is checked inside.
+    createWithMaterials: protocol(
+      route(connect.project.createWithMaterials, '/project/with-materials', { parent: base, method: RouteMethod.POST }),
+      contract.request({
+        body: typed<ConnectCreateWithMaterialsBody>(ConnectCreateWithMaterialsBodySchema),
+      }, typed<ConnectProjectStatus>())
+    ),
+    // The create whose prompt the platform scans for references (links, online research requests) and
+    // reads before the drafting: `create`'s own body and answer, a route of its own so the released one
+    // keeps its exact behaviour. No payment gate on the route: the create gate is checked inside.
+    createWithReferences: protocol(
+      route(connect.project.createWithReferences, '/project/with-references', { parent: base, method: RouteMethod.POST }),
+      contract.request({ body: typed<ConnectCreateBody>(ConnectCreateBodySchema) }, typed<ConnectProjectStatus>())
+    ),
+    // The create with the person's choice made before the specification — blueprint, case, category, a
+    // bot's platforms, tenancy — and the stop at the structure step; the references read, the files
+    // announced when there are any. The same answer; no payment gate on the route: the create gate is checked inside.
+    createWithChoice: protocol(
+      route(connect.project.createWithChoice, '/project/with-choice', { parent: base, method: RouteMethod.POST }),
+      contract.request({ body: typed<ConnectCreateWithChoiceBody>(ConnectCreateWithChoiceBodySchema) }, typed<ConnectProjectStatus>())
+    ),
+    // The project's structure: read (the structure step's record, the card's after the initialization) and
+    // submitted from the structure step. The ownership gate alone: an advice round's gate is the handler's.
+    structure: {
+      get: protocol(
+        route(connect.project.structure.get, '/project/:id/structure', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectProjectStructure>())
+      ),
+      submit: protocol(
+        route(connect.project.structure.submit, '/project/:id/structure', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectStructureSubmitBody>(ConnectStructureSubmitBodySchema),
+        }, typed<ConnectProjectStructure>())
+      ),
+    },
+    // The project's files: the upload (only where a connector reads a disk), the drafting asked again,
+    // and the catalogue and one material's text — read on every host. The ownership gate alone.
+    materials: {
+      base: materialsBase,
+      state: materialsUpload.state,
+      file: materialsUpload.file,
+      remove: materialsUpload.remove,
+      seal: materialsUpload.seal,
+      draft: protocol(
+        route(connect.project.materials.draft, '/:id/draft', { parent: materialsBase, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectMaterialsDraftBody>(ConnectMaterialsDraftBodySchema),
+        }, typed<ConnectMaterialsState>())
+      ),
+      catalogue: protocol(
+        route(connect.project.materials.catalogue, '/:id/catalogue', { parent: materialsBase, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectMaterialCatalogue>())
+      ),
+      read: protocol(
+        route(connect.project.materials.read, '/:id/content', { parent: materialsBase, method: RouteMethod.GET }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          query: typed<ConnectMaterialQuery>(ConnectMaterialQuerySchema),
+        }, typed<ConnectMaterialText>())
+      ),
+    },
     list: protocol(
       route(connect.project.list, '/project', { parent: base, method: RouteMethod.GET }),
       contract(typed()),
@@ -272,6 +372,22 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         parent: base, method: RouteMethod.POST
       }),
       contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectConfirmBody>(ConnectConfirmBodySchema) }, typed<ConnectProjectStatus>())
+    ),
+    // `confirm` with the references refreshed from the confirmed specification before the files are
+    // placed: the same body and answer, a route of its own.
+    confirmWithReferences: protocol(
+      route(connect.project.confirmWithReferences, '/project/:id/confirm-with-references', {
+        parent: base, method: RouteMethod.POST
+      }),
+      contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectConfirmBody>(ConnectConfirmBodySchema) }, typed<ConnectProjectStatus>())
+    ),
+    // `confirmWithReferences` with the choice at the specification approval — the preview only, or the
+    // init's spec implemented right away (the spec gate asked at the confirm): the same answer.
+    confirmImplementation: protocol(
+      route(connect.project.confirmImplementation, '/project/:id/confirm-implementation', {
+        parent: base, method: RouteMethod.POST
+      }),
+      contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectConfirmImplementationBody>(ConnectConfirmImplementationBodySchema) }, typed<ConnectProjectStatus>())
     ),
     status: protocol(
       route(connect.project.status, '/project/:id/status', {
@@ -291,6 +407,15 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
       }),
       contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectModifyBody>(ConnectModifyBodySchema) }, typed<ConnectProjectStatus>())
     ),
+    // A person's request, triaged first (a question, a small fix, or cards filed as theirs). Its own
+    // route, so `modify` keeps its exact behaviour for every client that sends it. No payment gate on
+    // the route: free flight's floor is checked inside, and a filed card's start is the person's own.
+    request: protocol(
+      route(connect.project.request, '/project/:id/request', {
+        parent: base, method: RouteMethod.POST
+      }),
+      contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectModifyBody>(ConnectModifyBodySchema) }, typed<ConnectRequestView>())
+    ),
     rename: protocol(
       route(connect.project.rename, '/project/:id/rename', {
         parent: base, method: RouteMethod.POST
@@ -303,13 +428,6 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         parent: base, method: RouteMethod.DELETE
       }),
       contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectProjectSummary>())
-    ),
-    // The web's force-unlock: under the owned base, no payment gate — nothing is spent.
-    unlock: protocol(
-      route(connect.project.unlock, '/project/:id/unlock', {
-        parent: base, method: RouteMethod.POST
-      }),
-      contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectAgentLock>())
     ),
     // The web's Stop and the console's steering — the ownership gate alone: a stop spends nothing,
     // and a steering message joins a run that was paid for when it started.
@@ -340,20 +458,20 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         }),
         contract.request({
           params: typed<{ id: string }>(ConnectProjectIdSchema),
-          body: typed<StoryBatchStartArgs>(StoryBatchStartArgsSchema),
-        }, typed<StoryBatchView>())
+          body: typed<WorkcardBatchStartArgs>(WorkcardBatchStartArgsSchema),
+        }, typed<WorkcardBatchView>())
       ),
       get: protocol(
         route(connect.project.batch.get, '/project/:id/batch', {
           parent: base, method: RouteMethod.GET
         }),
-        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<StoryBatchView | null>())
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<WorkcardBatchView | null>())
       ),
       cancel: protocol(
         route(connect.project.batch.cancel, '/project/:id/batch/cancel', {
           parent: base, method: RouteMethod.POST
         }),
-        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<StoryBatchView>())
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<WorkcardBatchView>())
       ),
     },
     // The project's agent activity by cursor — the browser's project socket, polled; the ownership gate alone.
@@ -400,6 +518,12 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         }, typed<ConnectKitApplyResult>()),
       ),
     },
+    // The project's applications: the map, and — for a cloud preview — each app's live state. A new
+    // route rather than a field of the project status, which an older connector might refuse.
+    apps: protocol(
+      route(connect.project.apps, '/project/:id/apps', { parent: base, method: RouteMethod.GET }),
+      contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectAppsView>()),
+    ),
     // Under `base` like every sibling — the guard and the ownership gate. The text settings are
     // free; the credit switch is the one route here that carries a payment gate (white label), its
     // browser twin's. `?scope=production` addresses the production workload's own rows.
@@ -484,6 +608,42 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
 
     },
 
+    // Work cards of every type: one card's composed status, Run together, Run all (the proposal
+    // first, then the accepted assignment) and a container's re-run. The ownership gate alone — no payment gate on a route, as
+    // on the web's twins: every start inside is admitted like a person's Start.
+    cards: {
+      status: protocol(
+        route(connect.cards.status, '/project/:id/cards/:cardId/status', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<ConnectCardParams>(ConnectCardParamsSchema) }, typed<ConnectCardStatus>())
+      ),
+      together: protocol(
+        route(connect.cards.together, '/project/:id/cards/together', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsTogetherBody>(ConnectCardsTogetherBodySchema),
+        }, typed<ConnectCardsTogetherView>())
+      ),
+      plan: protocol(
+        route(connect.cards.plan, '/project/:id/cards/plan', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectCardsPlanView>())
+      ),
+      runAll: protocol(
+        route(connect.cards.runAll, '/project/:id/cards/run-all', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsRunAllBody>(ConnectCardsRunAllBodySchema),
+        }, typed<WorkcardBatchView>())
+      ),
+      // A container started again for exactly its failed or unfinished members — the person's Start.
+      rerun: protocol(
+        route(connect.cards.rerun, '/project/:id/cards/rerun', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsRerunBody>(ConnectCardsRerunBodySchema),
+        }, typed<ConnectCardsRerunView>())
+      ),
+    },
+
     // --- generated files and conversion ----------------------------------------------------
     // One file at one path — read, written whole, deleted — under the owned base and no payment
     // gate, exactly like the web editor's routes. A write and a delete rebuild the preview.
@@ -550,12 +710,48 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
       route(connect.sandbox.rebuild, '/project/:id/sandbox/rebuild', { parent: base, method: RouteMethod.POST }),
       contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectSlotView>()),
     ),
+    // One app of the preview restarted while its siblings keep serving; the answer is the apps.
+    restartApp: protocol(
+      route(connect.sandbox.restartApp, '/project/:id/sandbox/apps/:app/restart', { parent: base, method: RouteMethod.POST }),
+      contract.request({
+        params: typed<ConnectAppParams>(ConnectAppParamsSchema),
+        body: typed<ConnectAppRestartBody>(ConnectAppRestartBodySchema),
+      }, typed<ConnectAppsView>()),
+    ),
+    },
+
+    // The project's app structure, changed by the person: each change is its own short run under the
+    // project lock, answered with the apps as they then stand. Under `base` — the guard and the
+    // ownership gate; free flight's floor is the handler's, never a payment gate.
+    apps: {
+    add: protocol(
+      route(connect.apps.add, '/project/:id/apps/add', { parent: base, method: RouteMethod.POST }),
+      contract.request({ ...projectParams, body: typed<ConnectAppAddBody>(ConnectAppAddBodySchema) }, typed<ConnectAppsChangeView>()),
+    ),
+    addArea: protocol(
+      route(connect.apps.addArea, '/project/:id/apps/areas/add', { parent: base, method: RouteMethod.POST }),
+      contract.request({ ...projectParams, body: typed<ConnectAreaAddBody>(ConnectAreaAddBodySchema) }, typed<ConnectAppsChangeView>()),
+    ),
+    bindArea: protocol(
+      route(connect.apps.bindArea, '/project/:id/apps/areas/bind', { parent: base, method: RouteMethod.POST }),
+      contract.request({ ...projectParams, body: typed<ConnectAreaBindBody>(ConnectAreaBindBodySchema) }, typed<ConnectAppsChangeView>()),
+    ),
     },
 
     slot: {
     list: protocol(
       route(connect.slot.list, '/slot', { parent: base, method: RouteMethod.GET }),
       contract(typed<ConnectSlotView[]>()),
+    ),
+    },
+
+    // --- how the platform sees the caller ------------------------------------------------------
+    // The edition the `x-viable-client` header named, the door and whether it may infer. A new route
+    // rather than a field on an existing answer, which an older connector might refuse.
+    client: {
+    identify: protocol(
+      route(connect.client.identify, '/client', { parent: base, method: RouteMethod.GET }),
+      contract(typed<ConnectClientView>()),
     ),
     },
 
@@ -702,6 +898,13 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
     create: protocol(
       route(connect.convert.create, '/convert', { parent: base, method: RouteMethod.POST }),
       contract.request({ body: typed<ConnectConvertCreateBody>(ConnectConvertCreateBodySchema) }, typed<ConversionStatusView>()),
+    ),
+    // `create` with the person's blueprint and case (each absent Auto), settled at import: the same answer.
+    createWithChoice: protocol(
+      route(connect.convert.createWithChoice, '/convert/with-choice', { parent: base, method: RouteMethod.POST }),
+      contract.request({
+        body: typed<ConnectConvertCreateWithChoiceBody>(ConnectConvertCreateWithChoiceBodySchema),
+      }, typed<ConversionStatusView>()),
     ),
     check: protocol(
       route(connect.convert.check, '/convert/:id/check', { parent: base, method: RouteMethod.GET }),

@@ -1,6 +1,6 @@
 import { ChatOpenAI } from '@langchain/openai'
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
-import type { MessageFieldWithRole } from '@langchain/core/messages'
+import type { MessageFieldWithRole, ToolCall } from '@langchain/core/messages'
 import { ModelEffort, ModelProvider, StructuredMode } from '@owlmeans/llm-common'
 import type { EffortSupport, LlmPlugin, LlmRefineParams, OpenAiFamily, PromptBoundary, PromptPatch } from './types.js'
 import type { ModelConfig } from '../types.js'
@@ -11,20 +11,34 @@ import type { MarkDialect } from '../utils/marks/types.js'
 import { messageUtils } from '../utils/messages.js'
 import { promptUtils } from '../utils/prompt.js'
 import { pluginUtils } from './utils.js'
+import { llmTransportRegistry } from './transport.js'
 import {
   CacheBoundary, CacheDialect, OPENAI_EFFORT_SUPPORT, OPENAI_EXPLICIT_CACHE_PREFIXES, OPENAI_FAMILY,
-  OPENAI_HIDDEN_PROPERTY_NAMES, REASONING_MIN_MAX_TOKENS, RESPONSES_API_PREFIXES,
+  OPENAI_HIDDEN_PROPERTY_NAMES, OPENAI_MEDIA_LIMITS, OpenAiMediaDialect, REASONING_MIN_MAX_TOKENS, RESPONSES_API_PREFIXES,
 } from './consts.js'
+import type { DocumentPart, MediaPart } from '../helpers/media/types.js'
 import {
   OPENAI_BREAKPOINT, OPENAI_EXPLICIT_OPTIONS, OPENAI_MARKABLE_BLOCKS, OPENAI_TOOL_OUTPUT_BLOCKS,
 } from './consts.local.js'
-import type { ContentBlock, OpenAiKwargs } from './types.local.js'
+import type { ContentBlock, OpenAiKwargs, ResponsesOutputItem } from './types.local.js'
 import { effortUtils } from '../utils/effort.js'
 import { schemaUtils } from '../utils/schema.js'
+import { jsonHelper } from '../helpers/json.js'
+import { LlmSearchUnsupportedError } from '../errors.js'
+import { WebSearchDialect } from '../search/consts.js'
+import { openAiSearchHelper } from './openai/search.js'
+import { OPENAI_API_URL } from './openai/consts.local.js'
+import { openAiConstraintsHelper } from './openai/constraints.js'
+import { openAiBackgroundHelper } from './openai/background.js'
+import type { LlmFetch } from './transport/types.js'
 
 /** Whether this model id goes through the Responses API and therefore rejects sampling. */
 export const usesResponsesApi = (model: string | undefined): boolean =>
   model != null && RESPONSES_API_PREFIXES.some(prefix => model.startsWith(prefix))
+
+const dataUrlOf = (part: MediaPart): string => `data:${part.mimeType};base64,${part.data}`
+
+const isPdf = (part: MediaPart): part is DocumentPart => part.type === 'file' && part.mimeType === 'application/pdf'
 
 const openAiEffort = (model: string | undefined): EffortSupport | undefined => {
   const entry = model != null ? OPENAI_EFFORT_SUPPORT.find(e => model.startsWith(e.prefix)) : undefined
@@ -167,6 +181,93 @@ const markableAt = (messages: readonly MessageFieldWithRole[], from: number): nu
   return at
 }
 
+/**
+ * The `ChatOpenAI` one attempt is made on. `background`: the client may run the attempt in OpenAI
+ * background mode — only the `openai` plugin passes it, and only a client BUILT with a
+ * background-aware fetch (the direct route) takes it.
+ */
+const refineClient = (
+  { base, attempt, rungAttempt, climb, temperature, maxOutputCap, observe }: LlmRefineParams, background: boolean,
+): BaseChatModel => {
+  const model = base as ChatOpenAI
+  // The output budget answers budget-fixable failures only; effort climbs within the rung.
+  const steps = climb ?? attempt
+  const currentTemperature = temperature ?? model.temperature ?? 0
+  const baseKwargs = model.lc_kwargs as OpenAiKwargs
+  const responsesApi = usesResponsesApi(model.model ?? baseKwargs.model)
+    || baseKwargs.useResponsesApi === true
+  // Effort only where `build` chose the Responses API itself — the `compatible` plugin
+  // shares this hook and speaks an aggregator's `reasoning` dialect instead.
+  const effort = baseKwargs.useResponsesApi === true
+    ? effortUtils.effortFor(
+      openAiEffort(model.model ?? baseKwargs.model),
+      baseKwargs.modelKwargs?.reasoning?.effort as ModelEffort | undefined,
+      rungAttempt ?? attempt,
+    )
+    : undefined
+  const maxTokens = reasoningFloor(
+    pluginUtils.escalateMaxTokens(model.maxTokens, steps, maxOutputCap), effort, maxOutputCap,
+  )
+  // The dominant cause of an empty response is a reasoning model spending the whole
+  // budget on hidden thinking (finish_reason=length, empty content). The retry already
+  // raises maxTokens; ALSO shrink the absolute reasoning cap so the extra budget becomes
+  // visible output instead of more reasoning. Only touches `{ max_tokens: N }` reasoning
+  // configs — effort/enabled/exclude shapes are left untouched.
+  const reasoning = baseKwargs.modelKwargs?.reasoning
+  const modelKwargs = steps > 0 && typeof reasoning?.max_tokens === 'number'
+    ? {
+      ...baseKwargs.modelKwargs,
+      reasoning: { ...reasoning, max_tokens: Math.max(256, Math.floor(reasoning.max_tokens / Math.pow(2, steps))) },
+    }
+    : baseKwargs.modelKwargs
+
+  // The client's own fetch: a transport's, the background-aware one, or none (the SDK's own). The
+  // attempt's observer wraps it on THIS instance only — `build` never sees it.
+  const fetch = baseKwargs.configuration?.fetch as LlmFetch | undefined
+  const mode = background && responsesApi ? openAiBackgroundHelper.modeOf(fetch) : undefined
+  const configuration = observe != null
+    ? {
+      configuration: {
+        ...baseKwargs.configuration,
+        fetch: observe.wrap(mode != null && fetch != null ? openAiBackgroundHelper.observed(fetch, observe.resumed) : fetch),
+      },
+    }
+    : {}
+
+  // `build` hands a Responses-API model over without sampling knobs, but EVERY call is
+  // made on the instance `refine` returns — attempt 0 included — so re-applying a
+  // temperature here puts it on the wire for every single request, not just a retry.
+  // Suppressing it in one hook and restoring it in the other ships the parameter anyway.
+  if (responsesApi) {
+    const effortKwargs = withEffort(modelKwargs, effort)
+    // Background only on the refined instance: the built client's `modelKwargs` also reach the
+    // non-streamed `_generate` (and `responses.parse`) and every tool loop over the raw model.
+    const kwargs = mode != null && openAiBackgroundHelper.wants(mode, effort)
+      ? { ...effortKwargs, background: true }
+      : effortKwargs
+    const cfg = {
+      ...baseKwargs,
+      maxTokens,
+      ...(kwargs != null ? { modelKwargs: kwargs } : {}),
+      ...configuration,
+    }
+    delete cfg.temperature
+    delete cfg.topP
+    // The constructor field is the one langchain drops on `gpt-6-*` — never set it.
+    delete cfg.reasoning
+
+    return new ChatOpenAI(cfg)
+  }
+
+  return new ChatOpenAI({
+    ...baseKwargs,
+    temperature: currentTemperature,
+    maxTokens,
+    ...(modelKwargs != null ? { modelKwargs } : {}),
+    ...configuration,
+  })
+}
+
 /** Every plugin that constructs a `ChatOpenAI` shares these instance-level behaviours. */
 export const openAiFamily: OpenAiFamily = {
   family: OPENAI_FAMILY,
@@ -184,10 +285,15 @@ export const openAiFamily: OpenAiFamily = {
    * acceptable; the model's own ajv validation still enforces conformance afterwards.
    * With `provider.require_parameters` already set, sending `response_format` also makes
    * an aggregator route only to providers that actually support structured outputs.
+   *
+   * Non-strict mode shows the model the schema WITHOUT its validation keywords (`required`,
+   * lengths, counts, bounds, `pattern`, `format`), so the schema sent is a copy that states them in
+   * each node's `description` — a nested optional object's required key is otherwise never seen,
+   * and every answer fails validation the same way.
    */
   responseFormat: (toolName: string, schema: unknown): Record<string, unknown> => ({
     type: 'json_schema',
-    json_schema: { name: toolName, schema, strict: false },
+    json_schema: { name: toolName, schema: openAiConstraintsHelper.fold(schema), strict: false },
   }),
 
   /**
@@ -202,63 +308,36 @@ export const openAiFamily: OpenAiFamily = {
    */
   isFatal: (e: unknown): Error | null => pluginUtils.isBadRequest(e) ? e as Error : null,
 
-  refine: ({ base, attempt, rungAttempt, temperature, maxOutputCap }: LlmRefineParams): BaseChatModel => {
-    const model = base as ChatOpenAI
-    const currentTemperature = temperature ?? model.temperature ?? 0
-    const baseKwargs = model.lc_kwargs as OpenAiKwargs
-    const responsesApi = usesResponsesApi(model.model ?? baseKwargs.model)
-      || baseKwargs.useResponsesApi === true
-    // Effort only where `build` chose the Responses API itself — the `compatible` plugin
-    // shares this hook and speaks an aggregator's `reasoning` dialect instead.
-    const effort = baseKwargs.useResponsesApi === true
-      ? effortUtils.effortFor(
-        openAiEffort(model.model ?? baseKwargs.model),
-        baseKwargs.modelKwargs?.reasoning?.effort as ModelEffort | undefined,
-        rungAttempt ?? attempt,
-      )
-      : undefined
-    const maxTokens = reasoningFloor(
-      pluginUtils.escalateMaxTokens(model.maxTokens, attempt, maxOutputCap), effort, maxOutputCap,
-    )
-    // The dominant cause of an empty response is a reasoning model spending the whole
-    // budget on hidden thinking (finish_reason=length, empty content). The retry already
-    // raises maxTokens; ALSO shrink the absolute reasoning cap so the extra budget becomes
-    // visible output instead of more reasoning. Only touches `{ max_tokens: N }` reasoning
-    // configs — effort/enabled/exclude shapes are left untouched.
-    const reasoning = baseKwargs.modelKwargs?.reasoning
-    const modelKwargs = attempt > 0 && typeof reasoning?.max_tokens === 'number'
-      ? {
-        ...baseKwargs.modelKwargs,
-        reasoning: { ...reasoning, max_tokens: Math.max(256, Math.floor(reasoning.max_tokens / Math.pow(2, attempt))) },
+  /**
+   * langchain joins a streamed call's argument deltas to the call by `output_index` alone; a stream
+   * whose deltas do not carry the call's index (seen through a proxy, several calls in one answer)
+   * leaves every call with its empty header arguments `{}`. `response.completed` repeats every item
+   * whole, and langchain keeps them in `response_metadata.output`.
+   */
+  toolCallsOf: message => {
+    const output = (message.response_metadata as { output?: unknown } | undefined)?.output
+    if (!Array.isArray(output)) {
+      return undefined
+    }
+    const calls: ToolCall[] = []
+    for (const item of output as ResponsesOutputItem[]) {
+      if (item?.type !== 'function_call' || typeof item.call_id !== 'string' || typeof item.name !== 'string') {
+        continue
       }
-      : baseKwargs.modelKwargs
-
-    // `build` hands a Responses-API model over without sampling knobs, but EVERY call is
-    // made on the instance `refine` returns — attempt 0 included — so re-applying a
-    // temperature here puts it on the wire for every single request, not just a retry.
-    // Suppressing it in one hook and restoring it in the other ships the parameter anyway.
-    if (responsesApi) {
-      const kwargs = withEffort(modelKwargs, effort)
-      const cfg = {
-        ...baseKwargs,
-        maxTokens,
-        ...(kwargs != null ? { modelKwargs: kwargs } : {}),
+      const args = typeof item.arguments === 'string' ? jsonHelper.parseArguments(item.arguments) : undefined
+      if (args != null) {
+        calls.push({ id: item.call_id, name: item.name, args, type: 'tool_call' })
       }
-      delete cfg.temperature
-      delete cfg.topP
-      // The constructor field is the one langchain drops on `gpt-6-*` — never set it.
-      delete cfg.reasoning
-
-      return new ChatOpenAI(cfg)
     }
 
-    return new ChatOpenAI({
-      ...baseKwargs,
-      temperature: currentTemperature,
-      maxTokens,
-      ...(modelKwargs != null ? { modelKwargs } : {}),
-    })
+    return calls
   },
+
+  media: (part: MediaPart): unknown => part.type === 'image'
+    ? { type: 'image_url', image_url: { url: dataUrlOf(part) } }
+    : isPdf(part) ? { type: 'file', file: { filename: part.metadata.filename, file_data: dataUrlOf(part) } } : undefined,
+
+  refine: params => refineClient(params, false),
 }
 
 /**
@@ -271,12 +350,32 @@ export const openAiPlugin: LlmPlugin = {
 
   type: ModelProvider.OpenAI,
 
+  /**
+   * The family's rebuild, plus OpenAI background mode: on a client built for the direct route,
+   * an attempt at effort `high` or above (every attempt with `background: true`) asks with
+   * `background: true` — a status the splice can poll, a stream it resumes, a response it cancels.
+   */
+  refine: params => refineClient(params, true),
+
   structuredMode: (config: ModelConfig): StructuredMode =>
     config.structuredOutput === false ? StructuredMode.Tool : StructuredMode.Native,
 
   effort: config => openAiEffort(config.model),
 
   cacheDialect: config => dialectOf(config),
+
+  mediaDialect: config => usesResponsesApi(config.model) ? OpenAiMediaDialect.Responses : OpenAiMediaDialect.Chat,
+
+  /**
+   * The Responses API keeps only its own `input_file` for a PDF (the converter drops a chat `file`
+   * block without a word), and chat completions forwards an `input_file` it does not know into a 400 —
+   * so a PDF is spelled per API. Images go as `image_url` on both.
+   */
+  media: (part, config) => isPdf(part) && usesResponsesApi(config.model)
+    ? { type: 'input_file', filename: part.metadata.filename, file_data: dataUrlOf(part) }
+    : openAiFamily.media(part, config),
+
+  mediaLimits: () => OPENAI_MEDIA_LIMITS,
 
   /**
    * Explicit mode (GPT-5.6+ through the Responses API): `prompt_cache_breakpoint` on the plan's
@@ -338,9 +437,47 @@ export const openAiPlugin: LlmPlugin = {
   schemaDefects: (config, schema) =>
     config.structuredOutput === false ? [] : schemaUtils.hiddenPropertyNames(schema, OPENAI_HIDDEN_PROPERTY_NAMES),
 
+  /**
+   * The Responses API with the `web_search` tool, whatever API the chat client of this model uses;
+   * `webSearch.dialect: 'chat'` asks a Chat-Completions search model (`gpt-5-search-api`) instead.
+   * Always the official endpoint, as the chat client.
+   */
+  search: async params => {
+    const { config } = params
+    const dialect = config.webSearch?.dialect ?? WebSearchDialect.Responses
+    const headers = config.organization != null ? { 'openai-organization': config.organization } : undefined
+    if (dialect === WebSearchDialect.Chat) {
+      return openAiSearchHelper.chat(params, {
+        url: `${OPENAI_API_URL}/chat/completions`,
+        provider: ModelProvider.OpenAI,
+        dialect,
+        body: openAiSearchHelper.webSearchOptions(params.options),
+        tokenParam: 'max_completion_tokens',
+        headers,
+      })
+    }
+    if (dialect !== WebSearchDialect.Responses) {
+      throw new LlmSearchUnsupportedError(`openai:${dialect}`)
+    }
+
+    return openAiSearchHelper.responses(params, {
+      url: `${OPENAI_API_URL}/responses`,
+      provider: ModelProvider.OpenAI,
+      effort: effortUtils.effortFor(openAiEffort(config.model), config.effort, 0),
+      headers,
+    })
+  },
+
   build: ({ alias, config, secret, callbacks }) => {
     const model = config.model ??= 'gpt-5.4-mini'
-    const configuration = pluginUtils.makeConfiguration({ baseURL: undefined, headers: config.headers })
+    // A transport owns the route when it gives one. Otherwise a Responses-API client gets the
+    // background-aware fetch, marked with its mode — it changes nothing until a `refine` asks.
+    const routed = llmTransportRegistry.fetchFor({ provider: ModelProvider.OpenAI, alias, config })
+    const configuration = pluginUtils.makeConfiguration({
+      baseURL: undefined,
+      headers: config.headers,
+      fetch: routed ?? (usesResponsesApi(model) ? openAiBackgroundHelper.fetchFor(config) : undefined),
+    })
 
     // OpenAI's prompt cache is automatic and prefix-based — there is nothing to mark. The
     // one lever a client has is routing: requests are dispatched by a hash of the prompt's

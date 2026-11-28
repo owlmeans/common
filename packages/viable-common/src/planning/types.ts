@@ -1,13 +1,15 @@
 import type { Card, Project, Specification } from '@owlmeans/planning'
-import type { ProjectArea } from '../areas/consts.js'
-import type { BotPlatform } from '@owlmeans/bot'
-import type { BotKit, WorkKind } from '../blueprint/consts.js'
-import type { ViableTenancyDecision } from '../areas/types.js'
-import type { StoryKind } from '../ba/consts.js'
+import type { BotKit, WorkKind } from '../stack/consts.js'
+import type { AreaKey, ViableTenancyDecision } from '../areas/types.js'
+import type { ViableAppsDecision } from '../topology/apps/types.js'
+import type { ViableStructureDecision } from '../topology/structure/types.js'
+import type { UserStoryKind } from '../ba/consts.js'
 import type { ConnectLlm, ConnectTarget } from '../connect/consts.js'
 import type { ProjectOrigin } from '../convert/types.js'
-import type { StoryActor } from '../design/consts.js'
-import type { StoryWriteInput } from '../metadata/types.js'
+import type { WorkcardActor } from '../design/consts.js'
+import type { WorkcardWriteInput } from '../metadata/types.js'
+import type { WorkMode } from '../execution/consts.js'
+import type { ViableInitScope, ViableSpecOrigin, ViableTypeBy } from './consts.js'
 
 // Kept as a type: card fields must satisfy `Record<string, unknown>`, which needs the implicit index signature of a type literal.
 /**
@@ -30,8 +32,11 @@ export type ViableProjectFields = {
   gameKind?: string
   /** Which kind of work a work-management product keeps; absent for every other case. */
   workKind?: WorkKind
-  /** The messaging platforms a bot product lives on (at least one); absent for every other case. */
-  botPlatforms?: BotPlatform[]
+  /**
+   * The messaging platform ids a bot product lives on (at least one, `BOT_PLATFORM_ID_FORMAT`, the
+   * plugins' own — the catalogue lists the supported ones); absent for every other case.
+   */
+  botPlatforms?: string[]
   /** What a bot product is for; absent for every other case. */
   botKit?: BotKit
   /** The requester's sentence the case (work management, bot) was verified against. */
@@ -42,6 +47,8 @@ export type ViableProjectFields = {
   origin?: ProjectOrigin
   /** Who performs a run's model calls on this project; absent inherits the owner's preference. */
   connectLlmMode?: ConnectLlm
+  /** How this project's pipeline steps work; absent inherits the environment's default (hybrid). */
+  workMode?: WorkMode
   /**
    * The landing-gate decision: which story a guest can start on the landing page.
    *
@@ -56,11 +63,43 @@ export type ViableProjectFields = {
    * Whether the target splits its operators and its end users into tenant organizations.
    *
    * ABSENT means never decided and reads as a single-organization application, exactly as every
-   * project before tenancy. It reaches a run through the blueprint reference (`BlueprintRef.tenancy`)
+   * project before tenancy. It reaches a run through the blueprint reference (`StackRef.tenancy`)
    * only when a flag is on.
    */
   tenancy?: ViableTenancyDecision
+  /**
+   * The project's areas and the apps serving them, and who decided it.
+   *
+   * ABSENT means one app, `main`, over the four standard areas — every project created before apps
+   * existed, untouched and never rewritten. It reaches a run through the blueprint reference
+   * (`StackRef.apps`), and the target's topology record and the slot's claim follow it.
+   */
+  apps?: ViableAppsDecision | null
+  /**
+   * The project's structure — its parts (libraries, shared libraries, apps, apis, webs, workers), their
+   * purposes and edges — and who decided it.
+   *
+   * Written only when it differs from the view {@link ViableProjectFields.apps} derives
+   * (`projectStructureHelper.isDerived`), in the same `execute()` as the `apps` mirror. ABSENT: the
+   * structure is the one `apps` derives (`projectStructureHelper.fromCard`), as for every project
+   * created before structures existed.
+   */
+  structure?: ViableStructureDecision | null
+  /**
+   * Who chose the case: the person (`person` — a choice on the home screen, the structure step or the
+   * import dialog) or the classifier (`model`). Absent on a project created before the choice existed.
+   */
+  caseBy?: ViableBlueprintBy | null
+  /**
+   * What the person chose at the confirm: the preview only, or the first spec implemented right away
+   * — written by the confirm transit itself. Absent is the preview.
+   */
+  initScope?: ViableInitScope | null
 }
+
+// Kept as a type: a closed string union.
+/** Who chose a project's case — see {@link ViableProjectFields.caseBy}. */
+export type ViableBlueprintBy = 'person' | 'model'
 
 /** The recorded landing-gate decision — see {@link ViableProjectFields.landing}. */
 export interface ViableLandingDecision {
@@ -76,17 +115,21 @@ export interface ViableLandingDecision {
  * The narrative is the card's `title`, the flow ordinal its `order` (a double — a connective story
  * sits between two flow steps), the status its primary flow status.
  */
-export type ViableStoryFields = {
-  /** The audience acting in the story; its screens hang under this area. */
-  area: ProjectArea
+export type ViableWorkcardFields = {
+  /**
+   * The area the story's actor works in, by KEY — one of the four standard keys (the kind's word) or a
+   * custom area of the project's app map; its screens hang under this area. Its kind is the map's
+   * (`appMapHelper.kindOf`).
+   */
+  area: AreaKey
   /** The story whose screen is the project's front door. Exactly one per project. */
   primary: boolean
   /** Who acts; absent is a person. */
-  actor?: StoryActor
+  actor?: WorkcardActor
   /** Why the last development did not end cleanly. Written as `''` to clear. */
   warning?: string
   /** Which half of the analysis the story came from. */
-  kind?: StoryKind
+  kind?: UserStoryKind
   /**
    * The story a guest starts on the landing page — the landing gate's story. At most one per
    * project, and the project card's `fields.landing.story` names the same code.
@@ -96,15 +139,89 @@ export type ViableStoryFields = {
    * `false` read the same.
    */
   landing?: boolean
+  /** Further area keys the story also reaches — its development fans out to each app serving one. */
+  areas?: AreaKey[] | null
+  /** Who decided the card's type — absent on a card written before the type check. */
+  typeBy?: ViableTypeBy
+  /** Why the type check retyped the card (`typeBy: model`); a person's retype clears it. */
+  typeReason?: string
+  /** The codes the card gave up when it was retyped, oldest first. */
+  formerCodes?: string[]
 }
+
+// Kept as types: card fields must satisfy `Record<string, unknown>` (see above).
+/** What a `viable:spec-card` keeps under `fields`. Its members are the cards whose `parents` name it. */
+export type ViableSpecCardFields = {
+  /** Why the last run did not end cleanly — `"k of n"` members done, among others. */
+  warning?: string
+  /** Where the spec came from. */
+  origin?: ViableSpecOrigin
+  typeBy?: ViableTypeBy
+  typeReason?: string
+  formerCodes?: string[]
+}
+
+/** What a `viable:feature` keeps under `fields`: one capability for one role. */
+export type ViableFeatureFields = {
+  /** The role's area, by KEY — the area the capability serves. */
+  area?: AreaKey
+  actor?: WorkcardActor
+  warning?: string
+  kind?: UserStoryKind
+  typeBy?: ViableTypeBy
+  typeReason?: string
+  formerCodes?: string[]
+}
+
+/** What a `viable:improvement` keeps under `fields`. */
+export type ViableImprovementFields = {
+  area?: AreaKey
+  areas?: AreaKey[] | null
+  warning?: string
+  kind?: UserStoryKind
+  typeBy?: ViableTypeBy
+  typeReason?: string
+  formerCodes?: string[]
+}
+
+/** What a `viable:task` keeps under `fields` — never a value it set (those live in the config and the secrets). */
+export type ViableTaskFields = {
+  warning?: string
+  typeBy?: ViableTypeBy
+  typeReason?: string
+  formerCodes?: string[]
+}
+
+/** What every work card's `fields` may hold — the union a reader branches on by the card's type. */
+export type ViableWorkFields = ViableWorkcardFields | ViableSpecCardFields | ViableFeatureFields | ViableImprovementFields | ViableTaskFields
 
 export interface ViableProjectCard extends Project {
   fields: ViableProjectFields
 }
 
-export interface ViableStoryCard extends Card {
-  fields: ViableStoryFields
+/** A user story card (`viable:user-story`). */
+export interface ViableWorkcard extends Card {
+  fields: ViableWorkcardFields
 }
+
+export interface ViableSpecCard extends Card {
+  fields: ViableSpecCardFields
+}
+
+export interface ViableFeatureCard extends Card {
+  fields: ViableFeatureFields
+}
+
+export interface ViableImprovementCard extends Card {
+  fields: ViableImprovementFields
+}
+
+export interface ViableTaskCard extends Card {
+  fields: ViableTaskFields
+}
+
+/** Any work card — a story, a spec, a feature, an improvement or a task. */
+export type AnyViableWorkCard = ViableWorkcard | ViableSpecCard | ViableFeatureCard | ViableImprovementCard | ViableTaskCard
 
 /** A document under a Viable card — the brief parts, the scaffold plan, a story design. */
 export interface ViableSpecification extends Specification {}
@@ -115,4 +232,4 @@ export interface ViableSpecification extends Specification {}
  * The code, the narrative, the primary flag and the landing flag are the CARD's and are never
  * passed separately — a second copy is a second answer. `status` defaults to the card's own.
  */
-export interface StoryWriteContent extends Omit<StoryWriteInput, 'code' | 'narrative' | 'primary' | 'landing' | 'status'> { status?: string }
+export interface WorkcardWriteContent extends Omit<WorkcardWriteInput, 'code' | 'narrative' | 'primary' | 'landing' | 'status'> { status?: string }

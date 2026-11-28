@@ -1,13 +1,13 @@
 ---
 name: api
-description: How to use @owlmeans/api — the axios-based HTTP client service that carries entrypoint calls between services, its status-to-outcome mapping, typed transport errors that keep the HTTP status and incident id (the ./status subpath), and per-request timeout/abort. Auto-invoked when importing the API client, reading a failed call's status, or when ctx.entrypoint(...).call() under the hood is involved.
+description: How to use @owlmeans/api — the axios-based HTTP client service that carries entrypoint calls between services, its status-to-outcome mapping, typed transport errors that keep the HTTP status and incident id (the ./status subpath), per-request timeout/abort, upload/download progress, and binary bodies for streamed-body routes. Auto-invoked when importing the API client, reading a failed call's status, uploading a file, or when ctx.entrypoint(...).call() under the hood is involved.
 user-invocable: false
 ---
 
 # @owlmeans/api
 
 **Layer:** Core
-**Install:** `"@owlmeans/api": "^0.1.18-rc.54"` in `dependencies`
+**Install:** `"@owlmeans/api": "^0.2.4-rc.0"` in `dependencies`
 
 ## Key Exports
 
@@ -52,6 +52,9 @@ These live on the request the caller passes and are forwarded to the transport:
 - `signal` — an `AbortSignal`, which aborts the request in flight.
 - `headers` — a `content-type` of `application/x-www-form-urlencoded` makes the body serialize
   through `qs` instead of JSON; any other `content-type` the caller sets is kept.
+- `onUploadProgress` / `onDownloadProgress` — a `TransferProgressListener` (`@owlmeans/entrypoint`)
+  called with `{ loaded, total?, progress?, bytes, rate?, estimated? }` as axios reports it (XHR
+  events in a browser; at most ~3 a second, the last one at `loaded === total`, in Bun/Node).
 
 ## Request bodies
 
@@ -64,6 +67,16 @@ The body travels as JSON the server parses back to the value the caller passed:
 | String, number or boolean under a JSON `content-type` (`application/json`, `*+json`), any method | `JSON.stringify`'d |
 | A string that already IS JSON text (`'{"a":1}'`, `'"abc"'`) | Sent as it is — a caller that serialized it itself keeps working |
 | Any scalar under another `content-type` (`text/plain`), or with none on a non-`POST` | Untouched |
+
+A **binary body** — a `Blob`/`File`, an `ArrayBuffer`, a typed array or `Buffer`, a Node
+`Readable` (anything with `pipe`) — goes out as raw bytes, never serialized: under the call's own
+`content-type`, else the first type a streamed-body route declares (`streamBodyOf`, `@owlmeans/route`),
+else `application/octet-stream`. A typed array is narrowed to its own bytes (axios would send its
+whole underlying `ArrayBuffer`); a `Blob` of another type is re-typed so Node's adapter does not put
+the blob's type on the wire; `maxRedirects: 0`, so the redirect follower never keeps a copy of the
+upload. `Content-Length` is set from a `Buffer`, `ArrayBuffer` or `Blob` (in a browser XHR sets it);
+a `Readable` goes chunked unless the call sets one. Works in a browser (XHR) and in Bun/Node. A web
+`ReadableStream` is not a body axios can send.
 
 Under a body schema of `type: 'string'` (the protocol's contract, read from the entrypoint's
 `filter.body`) a string is always a value: `'123'`, `'true'` or `'{…}'` arrive as those strings,
@@ -90,11 +103,12 @@ browser reads that header cross-origin only when the server exposes it, the body
 
 | Body | Rejects with |
 |---|---|
-| Development — the marshaled `ResilientError` (carries the separator) | The original class, rebuilt through the registry, stamped `responseStatus` and `incidentId` |
-| Production — a bare incident UUID; also proxy HTML, framework JSON, anything else | `ServerCrashedError` `api:client:crashed:<id>` (500) · `ServerAuthError` `api:client:auth:<id>` (401) · `ApiClientError` `api:client:forbidden[:<id>]` (403) · `ApiStatusError` `api:client:status:<n>[:<id>]` (every other status) |
+| The marshaled `ResilientError` (carries the separator) — every development body, and a production typed 4xx refusal (empty stack) | The original class, rebuilt through the registry, stamped `responseStatus` and `incidentId` |
+| A bare incident UUID (a production fault, an older server); also proxy HTML, framework JSON, anything else | `ServerCrashedError` `api:client:crashed:<id>` (500) · `ServerAuthError` `api:client:auth:<id>` (401) · `ApiClientError` `api:client:forbidden[:<id>]` (403) · `ApiStatusError` `api:client:status:<n>[:<id>]` (every other status) |
 
-An `@owlmeans/server-api` boundary in production exposure sends ONLY the incident id, so a typed
-refusal's class never reaches the browser — its status does. Read it with
+An `@owlmeans/server-api` boundary in production exposure sends a typed 4xx refusal without its
+stack (its class reaches the browser) and a fault as the incident id ALONE; a body that lost the class
+still carries the status. Read it with
 `apiStatusHelper.httpStatusOf(e)`: the stamped `responseStatus`, else an `ApiClientError`'s parsed
 `status`, else a class's declared `httpStatus` (a 4xx; a 5xx only with `allowServerErrorStatus`,
 exactly what the server answers), else an `api:client:*` marker in the message or type; `null` when
@@ -130,11 +144,22 @@ appendApiClient(context)
 `appendApiClient` only claims `cfg.webService` when it is unset, so an app that has already named a
 transport keeps it.
 
+An upload to a streamed-body route (`materialProtocols.upload`, see `/server-api`), from a browser
+`File` or from Bun bytes or a stream, with progress, a timeout and an abort:
+
+```typescript
+const material = await context.entrypoint(materialProtocols.upload).call({
+  params: { id }, body: file,                       // File | Blob | Uint8Array | Buffer | Readable
+  onUploadProgress: ({ loaded, total }) => setProgress(total != null ? loaded / total : 0),
+  timeout: 120_000, signal: controller.signal,
+})
+```
+
 ## Depends On
 
 - `@owlmeans/context` — service registration
 - `@owlmeans/entrypoint` — the entrypoint being addressed, `@owlmeans/client-route` — `clientRouteHelper.extractParams`
 - `@owlmeans/config` — `makeSecurityHelper`, `@owlmeans/client-config` — the config shape
 - `@owlmeans/auth-common` — the token-refresh header and the auth service it updates
-- `@owlmeans/error`, `@owlmeans/route`
+- `@owlmeans/error`, `@owlmeans/route` — `streamBodyOf` for a streamed-body route's default type
 - `axios`, `qs` (runtime)

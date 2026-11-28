@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { TransitionAction, WorkcardKind } from '@owlmeans/planning'
-import { AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, STORY_BATCH_MAX, type StoryBatchView, ConnectConfirmationRequired, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, STORY_BAND_MAX_USD, STORY_BAND_MIN_USD, VIABLE_STORY_TYPE, ViableStoryTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ViableStoryCard } from '@owlmeans/viable-common'
+import { CommitTimeout, TransitionAction, WorkcardKind } from '@owlmeans/planning'
+import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure } from '@owlmeans/viable-common'
 import {
   COMMIT_WAIT_MS, HANDOVER_WAIT_MS, NEXT_QUESTION_WAIT_MS, NEXT_TASK_WAIT_MS, STORY_PAGE_SIZE
 } from '../consts.js'
@@ -8,6 +8,7 @@ import { makeProjectEnvHelper } from '../project/env.js'
 import { makeSetupReportModel } from '../project/report.js'
 import { setupHelper } from '../project/setup.js'
 import { makeLocalRunHelper } from '../run/local.js'
+import { makeRunStateHelper } from '../run/state.js'
 import { makeTaskEnvelopeModel } from '../task/envelope.js'
 import { makeQuestionEnvelopeModel } from '../task/inquiry.js'
 import { renderPlatform } from './platform.js'
@@ -22,19 +23,45 @@ import { gitToolHelper } from './git.js'
 import { productionToolHelper } from './production.js'
 import { iamToolHelper } from './iam.js'
 import { feedToolHelper } from './feed.js'
+import { materialsToolHelper } from './materials.js'
+import { referencesToolOf } from './references.js'
 import { controlToolHelper } from './control.js'
 import { statusTextHelper } from './status.js'
-import { storyHelper } from './stories.js'
+import { storyHelper } from './workcards.js'
+import { cardsPlanMemoOf, cardsToolHelper } from './cards.js'
+import {
+  CARD_INPUTS_MAX, CARD_INPUT_NOTE_MAX, CARD_PAGE_SIZE, CARD_RERUN_SCOPES, CARD_RETYPE_WORDS, CARD_TYPE_WORDS, CARDS_UNSUPPORTED, REQUEST_ANSWER_MS,
+} from './cards/consts.js'
+import type { CardInput } from './cards/types.js'
+import { requestToolOf } from './request.js'
+import { appsToolHelper } from './apps.js'
+import { appsChangeToolHelper } from './apps-change.js'
+import { APPS_CHANGE_RUN } from './apps-change/consts.js'
+import { attendedCallHelper } from './attended.js'
+import { structureToolHelper } from './structure.js'
+import { BLUEPRINTS_MAPPING, CHOICE_INPUT, CHOICE_SAID, CHOICE_UNSUPPORTED, CONVERT_CHOICE_SAID, REVIEW_INPUT, STRUCTURE_MEANING, STRUCTURE_UNSUPPORTED, SUBMIT_INPUT } from './structure/consts.local.js'
+import { LOCAL_APP_RESTART_HINT, ONE_APP_PLATFORM, RESTART_WHOLE_PREVIEW } from './apps/consts.local.js'
 import type { ToolDeps, ToolDefinition, ToolHost, ToolResult } from './types.js'
 import type { CatalogueHelper } from './catalogue/types.js'
 import { toolHostHelper } from './host.js'
 import { makeHandoverHelper } from './handover.js'
-import { APP_GRANT_ACTIONS, APP_GROUP_ACTIONS, APP_ORGANIZATION_ACTIONS, APP_USER_ACTIONS, BARE_428, CONFIG_SCOPES, CONVERSION_COST, DESTRUCTIVE, DOMAIN_ACTIONS, DRAFT_CAP, FEED_DETAILS, FILE_READ_CAP, GIT_SYNC_DIRECTIONS, IDEMPOTENT_WRITE, INFERENCE_LEVELS, INFERENCE_MODES, PREVIEW_ACTIONS, PROCEED_UPDATE_FIELDS, PRODUCTION_ACTIONS, READ_ONLY, SOURCES_KIND, STOP_SCOPES, WRITE } from './consts.local.js'
+import { makeToolProfileModel } from './profile.js'
+import { APP_GRANT_ACTIONS, APP_GROUP_ACTIONS, APP_ORGANIZATION_ACTIONS, APP_USER_ACTIONS, BARE_428, CONFIG_SCOPES, CONVERSION_COST, DESTRUCTIVE, DOMAIN_ACTIONS, DRAFT_CAP, FEED_DETAILS, FILE_READ_CAP, GIT_SYNC_DIRECTIONS, IDEMPOTENT_WRITE, IMPLEMENT_CONFIRMED, IMPLEMENT_INPUT, IMPLEMENT_UNSUPPORTED, INFERENCE_LEVELS, INFERENCE_MODES, MATERIALS_ANSWER_MS, PREVIEW_ACTIONS, PROCEED_UPDATE_FIELDS, PRODUCTION_ACTIONS, READ_ONLY, REFERENCES_CONFIRMED, REFERENCES_READ, SOURCES_KIND, STOP_SCOPES, TASK_WITHDRAWN, WRITE } from './consts.local.js'
 
 export { ToolHostKind }
 
 const ok = <Structured extends object>(text: string, structured?: Structured) => ({ text, structured })
 const fail = (text: string) => ({ text, isError: true })
+
+/** A promise's value if it settles within `ms`, else `null` — the promise itself runs on either way. */
+const within = async <T>(promise: Promise<T>, ms: number): Promise<T | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([promise, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), ms) })])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /**
  * A conversion refusal is an ANSWER, so it comes back as one.
@@ -152,16 +179,39 @@ const projectOf = (args: Record<string, unknown>, deps: { attached: () => string
   return project
 }
 
+/** An area of the project's own as the app tools take it — a key, a kind, and its optional segment, label and restriction. */
+const AREA_FIELDS = {
+  key: z.string().regex(AREA_KEY_PATTERN).max(AREA_KEY_MAX)
+    .describe('The new area\'s key: lower-case words joined by single hyphens, never guest/user/admin/operator — e.g. "partner-portal".'),
+  kind: z.enum(Object.values(ProjectArea) as [string, ...string[]])
+    .describe('The kind it works like — guest (public, main app only), user (signed-in end users), admin (the owner\'s), operator (staff): its access and surface are that kind\'s.'),
+  segment: z.string().regex(AREA_SEGMENT_PATTERN).min(1).max(AREA_KEY_MAX).optional()
+    .describe('Its one path segment inside its app; its key when left out.'),
+  label: z.string().min(1).max(AREA_LABEL_MAX).optional().describe('What a person reads for it; the kind\'s label when left out.'),
+  restricted: z.boolean().optional()
+    .describe('Only the people the owner grants project--<key> enter it (a signed-in kind only).'),
+}
+
+/** An area the person named, as a change body carries it: the optional parts only when given. */
+const areaOf = (args: Record<string, unknown>) => ({
+  key: String(args.key), kind: String(args.kind),
+  ...(typeof args.segment === 'string' && args.segment !== '' ? { segment: args.segment } : {}),
+  ...(typeof args.label === 'string' && args.label.trim() !== '' ? { label: args.label.trim() } : {}),
+  ...(typeof args.restricted === 'boolean' ? { restricted: args.restricted } : {}),
+})
+
 const projectResult = (status: ConnectProjectStatus) => ok(
   statusTextHelper.renderProjectStatus(status), { project: status as unknown as Record<string, unknown> }
 )
 /** A story's domain status, with what its card says that the status route does not carry. */
-const storyResult = (status: ConnectStoryStatus, card: ViableStoryCard) => {
+const workcardResult = (status: ConnectStoryStatus, card: ViableWorkcard, apps?: readonly string[]) => {
   const landing = storyHelper.isLandingStory(card)
+  // Only a card that names an area carries apps: every other story reads exactly as before them.
+  const named = apps != null && apps.length > 0 ? apps : undefined
 
   return ok(
-    statusTextHelper.renderStoryStatus(status, { landing }),
-    { story: status as unknown as Record<string, unknown>, ...(landing ? { landing } : {}) }
+    statusTextHelper.renderStoryStatus(status, { landing, ...(named != null ? { apps: named } : {}) }),
+    { story: status as unknown as Record<string, unknown>, ...(landing ? { landing } : {}), ...(named != null ? { apps: named } : {}) }
   )
 }
 /** The project settings, led by what a save just did where one did. */
@@ -196,7 +246,7 @@ const pipelineResult = (status: ConnectPipelineState) => ok(
   statusTextHelper.renderPipelineStatus(status), { pipeline: status as unknown as Record<string, unknown> }
 )
 /** A story batch, led by what a call just did where one did. */
-const batchResult = (view: StoryBatchView, lead?: string) => ok(
+const batchResult = (view: WorkcardBatchView, lead?: string) => ok(
   (lead != null ? `${lead}\n\n` : '') + statusTextHelper.renderBatchStatus(view),
   { batch: view as unknown as Record<string, unknown> }
 )
@@ -205,14 +255,14 @@ const batchResult = (view: StoryBatchView, lead?: string) => ok(
  * which cancels FIRST so no next story can start in between. Nothing running is no failure: the
  * batch may have been between two stories. Answers whether a stop was requested.
  */
-const stopBatchStory = async (deps: ToolDeps, projectId: string, storyId: string): Promise<boolean> => {
+const stopBatchWorkcard = async (deps: ToolDeps, projectId: string, workcardId: string): Promise<boolean> => {
   try {
-    await deps.api.project.stop(projectId, { scope: AgentStopScope.Story, storyId, confirm: true })
+    await deps.api.project.stop(projectId, { scope: AgentStopScope.Workcard, storyId: workcardId, confirm: true })
 
     return true
   } catch (e) {
     if (e instanceof AgentNotRunning || refusalHelper.refusalMessage(e).includes(AGENT_NOT_RUNNING_MARKER)) {
-      deps.log(`cancel_story_batch: nothing to stop for ${storyId}: ${refusalHelper.refusalMessage(e)}`)
+      deps.log(`cancel_story_batch: nothing to stop for ${workcardId}: ${refusalHelper.refusalMessage(e)}`)
 
       return false
     }
@@ -248,6 +298,21 @@ const rebuildNote = (buildWarning: string | undefined): string => buildWarning !
 const slotResult = (lead: string, projectId: string, slot: ConnectSlotView) => ok(
   `${lead}\n${statusTextHelper.renderSlot(slot)}`, { projectId, slot: slot as unknown as Record<string, unknown> }
 )
+
+/** One card's composed status, led by what a call just did — or, on a platform older than the route, the lead alone. */
+const cardStatusResult = async (
+  deps: ToolDeps, projectId: string, cardId: string, lead?: string, extra: Record<string, unknown> = {},
+): Promise<ToolResult> => {
+  try {
+    const status = await deps.api.cards.status(projectId, cardId)
+
+    return ok((lead != null ? `${lead}\n\n` : '') + cardsToolHelper.renderStatus(status), { ...extra, card: status })
+  } catch (e) {
+    if (!cardsToolHelper.routeMissing(e)) throw e
+
+    return lead != null ? ok(lead, { ...extra, cardId }) : fail(CARDS_UNSUPPORTED)
+  }
+}
 
 /**
  * Attach a connector, where this host can hold one.
@@ -296,7 +361,7 @@ const unattachedSessionId = async (deps: ToolDeps): Promise<string | undefined> 
  * The delete's COMMIT is no substitute: it says the card is gone, and nothing about the
  * placeholder screens the slot is still retiring under the project lock.
  */
-const waitForStoryCleanup = async (deps: ToolDeps, projectId: string): Promise<void> => {
+const waitForWorkcardCleanup = async (deps: ToolDeps, projectId: string): Promise<void> => {
   const deadline = Date.now() + 5 * 60_000
   let unlockedAt: number | null = null
 
@@ -473,7 +538,7 @@ const renderConversion = (view: ConversionStatusView): string => {
     lines.push(
       `implementing the stories: $${view.storyEstimate.minUsd}–$${view.storyEstimate.maxUsd}`,
       `  A band, not a price: a story costs what it turns out to need, usually`
-      + ` $${STORY_BAND_MIN_USD}–$${STORY_BAND_MAX_USD} each.`
+      + ` $${WORKCARD_BAND_MIN_USD}–$${WORKCARD_BAND_MAX_USD} each.`
     )
   }
   // Phrased, exactly like a thrown one: the platform writes a failed stage's cause here with
@@ -501,7 +566,8 @@ export const catalogue: ToolDefinition[] = [
   {
     name: 'describe_blueprints',
     title: 'Supported blueprints, cases and application categories',
-    description: 'Read the installed blueprint registry, its complete case list, supported app categories, tenancy and planning resources. Call before choosing a project type. Authenticated, read-only, model-free; requires no project or connector session.',
+    description: 'Read the installed blueprint registry, its complete case list, supported app categories, tenancy and planning resources. Call before choosing a project type. '
+      + BLUEPRINTS_MAPPING + ' Authenticated, read-only, model-free; requires no project or connector session.',
     input: {},
     availability: toolHostHelper.anyHost,
     annotations: READ_ONLY,
@@ -619,8 +685,17 @@ export const catalogue: ToolDefinition[] = [
           + ` ${session.pendingQuestions()} waiting`,
         )
       }
+      if (deps.host.profile?.reportClient !== true) return ok(lines.join('\n'))
 
-      return ok(lines.join('\n'))
+      // How the platform sees this connection — a platform older than the report answers null.
+      const client = await deps.api.client().catch((e: unknown) => {
+        deps.log(`session_status: the platform did not report this connection: ${refusalHelper.refusalMessage(e)}`)
+
+        return null
+      })
+      lines.push(statusTextHelper.renderClient(client))
+
+      return ok(lines.join('\n'), { client })
     },
   },
 
@@ -629,24 +704,191 @@ export const catalogue: ToolDefinition[] = [
     title: 'Start a project from a description',
     description:
       'Describe the application in a sentence or two. The platform writes a specification, names it'
-      + ' and drafts a vision. Returns the project status; read the draft and call confirm_project.',
-    input: { prompt: z.string().min(1) },
+      + ' and drafts a vision. ' + REFERENCES_READ + ' ' + CHOICE_SAID
+      + ' Returns the project status; read the draft and call confirm_project.',
+    input: { prompt: z.string().min(1), ...CHOICE_INPUT, review_structure: REVIEW_INPUT },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
     run: async (args, deps) => {
+      // A choice made before the specification travels on its own route; a connector or a platform
+      // without it creates NOTHING — the choice is never dropped in silence.
+      const chosen = structureToolHelper.choiceOf(args)
+      if (chosen.asked && typeof deps.api.project.createWithChoice !== 'function') {
+        return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
+      }
       // In the delegated mode the platform's checks of the prompt run before the project exists, so
       // they go to a session that names no project yet — and the drafting after them to the
       // project's own, attached as soon as the platform answers with it.
       const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
-      const status = await deps.api.project.create(
-        args.prompt as string,
-        deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud,
-        sessionId,
-      )
+      const target = deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud
+      let status: ConnectProjectStatus
+      if (chosen.asked) {
+        try {
+          status = await deps.api.project.createWithChoice!({
+            prompt: args.prompt as string, target, ...(sessionId != null ? { sessionId } : {}), ...chosen.choice,
+            ...(chosen.review ? { reviewStructure: true } : {}),
+          })
+        } catch (e) {
+          if (structureToolHelper.routeMissing(e)) return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
+          throw e
+        }
+      } else {
+        // The platform reads the prompt's references (links, research requests, npm packages); an older
+        // platform without that route drafts from the released create, the prompt as plain text.
+        status = await referencesToolOf(deps.api).create(args.prompt as string, target, sessionId)
+      }
       deps.attach(status.project.id)
       if (sessionId != null) await ensureSession(deps, status.project.id)
 
       return projectResult(status)
+    },
+  },
+
+  {
+    name: 'create_project_with_files',
+    title: 'Start a project from a description and files',
+    description:
+      'Describe the application and name the files and folders on this machine that go with it — a'
+      + ' specification or brief, a logo, icons, fonts, stylesheets, sketches, an HTML prototype, media.'
+      + ' Each file is checked first (at most 50 files, 12 MiB each, 50 MiB in all; programs refused) and'
+      + ' a refusal is reported per file before anything is sent. The platform then reads the files and'
+      + ' writes the specification, name and vision from the description and their text (links and "search'
+      + ' online" requests in the description are read too, as create_project reads them) — model work that'
+      + ' spends credits (the plan\'s project allowance first). Returns the project status and what became'
+      + ' of each file; read the draft with project_status and call confirm_project. ' + CHOICE_SAID
+      + ' Each call creates another project, so calling it again spends again.',
+    input: {
+      prompt: z.string().min(1),
+      paths: z.array(z.string().min(1)).min(1).max(MATERIALS_LIMITS.files).describe(
+        'Files and folders on this machine — absolute, or relative to the project directory. A folder is'
+          + ' sent with every file under it, its own name kept as the first segment; links are never followed.'
+      ),
+      ...CHOICE_INPUT,
+      review_structure: REVIEW_INPUT,
+    },
+    availability: toolHostHelper.uploadsMaterials,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const started = Date.now()
+      const { inputs, unreadable } = await materialsToolHelper.inputsOf(args.paths as string[], deps.dir)
+      const checked = materialsToolHelper.precheck(inputs)
+      const before = [...unreadable, ...checked.refused]
+      if (checked.admitted.length === 0) {
+        return fail(`Nothing was created: none of the files can be sent.\n${materialsToolHelper.renderOutcomes(before)}`)
+      }
+
+      // A choice made before the specification travels on the create with the choice, the files announced
+      // beside it; without that route nothing is created and nothing sent.
+      const chosen = structureToolHelper.choiceOf(args)
+      if (chosen.asked && typeof deps.api.project.createWithChoice !== 'function') {
+        return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
+      }
+      // As create_project: in the delegated mode the platform's checks of the prompt go to a session
+      // that names no project yet, and everything after them to the project's own.
+      const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
+      const body = {
+        prompt: args.prompt as string,
+        materials: checked.totals,
+        target: deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud,
+        ...(sessionId != null ? { sessionId } : {}),
+      }
+      let status: ConnectProjectStatus
+      if (chosen.asked) {
+        try {
+          status = await deps.api.project.createWithChoice!({
+            ...body, ...chosen.choice, ...(chosen.review ? { reviewStructure: true } : {}),
+          })
+        } catch (e) {
+          if (structureToolHelper.routeMissing(e)) return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
+          throw e
+        }
+      } else {
+        status = await deps.api.materials.create(body)
+      }
+      const projectId = status.project.id
+      deps.attach(projectId)
+      // The seal hands the drafting to the project's delegating session: it must be attached first.
+      if (sessionId != null) await ensureSession(deps, projectId)
+
+      const sending = materialsToolHelper.send(deps, projectId, checked.admitted)
+      const remaining = MATERIALS_ANSWER_MS - (Date.now() - started)
+      const sent = remaining > 0 ? await within(sending, remaining) : null
+      if (sent == null) {
+        // Still sending: the upload goes on in this process and is sealed after its last file.
+        void sending.then(done => {
+          deps.log(`create_project_with_files ${projectId}: ${done.files.length} file(s) answered, sealed: ${done.sealed}`)
+          if (done.error != null) deps.notify?.('warning', `The files of ${projectId} were sent, but the drafting could not start: ${done.error}`)
+        }).catch((e: unknown) => deps.log(`create_project_with_files ${projectId}: ${refusalHelper.refusalMessage(e)}`))
+
+        return ok(
+          `Project ${projectId} is created; ${checked.admitted.length} file(s) are still being sent from this`
+          + ' machine. The upload is sealed after the last one and the drafting starts then — read'
+          + ` list_materials ${JSON.stringify({ projectId })} for each file, then project_status for the draft.`
+          + (before.length > 0 ? `\n${materialsToolHelper.renderOutcomes(before)}` : '')
+          + `\n\n${statusTextHelper.renderProjectStatus(status)}`,
+          { project: status as unknown as Record<string, unknown>, files: before, pending: true, sealed: false },
+        )
+      }
+
+      const files = [...before, ...sent.files]
+      const lead = sent.sealed
+        ? 'The files are in and the upload is sealed: the platform reads them and drafts the project from'
+          + ' them and the description. Read project_status until the draft is in, then confirm_project.'
+        : `The files were sent, but the drafting could not start: ${sent.error ?? 'the upload could not be sealed'}.`
+
+      return {
+        text: `${materialsToolHelper.renderOutcomes(files)}\n${lead}\n\n${statusTextHelper.renderProjectStatus(status)}`,
+        structured: { project: status as unknown as Record<string, unknown>, files, pending: false, sealed: sent.sealed },
+      }
+    },
+  },
+
+  {
+    name: 'list_materials',
+    title: 'The files a project was created with',
+    description:
+      'Every file the project was given at its creation — uploaded, or fetched for a link in its prompt'
+      + ' (under links/); accepted, refused and removed alike — with its purpose (specification, logo, icon,'
+      + ' font, prototype, media…), status, description and where it was placed, and where the files stand'
+      + ' while the platform reads them; then the references the prompt and the confirmed specification'
+      + ' pointed at (links, "search online" requests, npm packages) with what became of each, and the'
+      + ' documents the platform generated from them (research reports, reference summaries, package'
+      + ' skills). read_material reads one file\'s or document\'s text.',
+    input: { projectId: z.string().optional() },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const catalogue = await deps.api.materials.catalogue(project)
+
+      return ok(materialsToolHelper.renderCatalogue(project, catalogue), { projectId: project, ...catalogue })
+    },
+  },
+
+  {
+    name: 'read_material',
+    title: 'Read one of a project\'s files',
+    description:
+      'The text of one file the project was created with: the platform\'s markdown transcript of a'
+      + ' document (a PDF, a Word file, a page, hand notes) or a text file\'s own content — or of a document'
+      + ' the platform generated from the project\'s references (a research report, a reference summary, a'
+      + ' package skill). An image, a font or media has no text — list_materials describes it.',
+    input: {
+      projectId: z.string().optional(),
+      path: z.string().min(1).max(MATERIAL_PATH_MAX).describe('The file\'s path as list_materials prints it.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const path = pathOf(args)
+      if (path == null) return fail('Name the file with path — list_materials shows them.')
+      const project = projectOf(args, deps)
+      const text = await deps.api.materials.read(project, path)
+
+      return ok(materialsToolHelper.renderText(text), {
+        projectId: project, path: text.path, source: text.source, length: text.length,
+        ...(text.truncated === true ? { truncated: true } : {}),
+      })
     },
   },
 
@@ -656,7 +898,8 @@ export const catalogue: ToolDefinition[] = [
     description:
       'Confirm the drafted project, optionally editing what the analysis produced. This is what'
       + ' starts the build: the template lands, dependencies install, the whole application is'
-      + ' drawn. Returns the project status while the server-side run continues.',
+      + ' drawn. ' + REFERENCES_CONFIRMED + ' ' + IMPLEMENT_CONFIRMED
+      + ' Returns the project status while the server-side run continues.',
     input: {
       projectId: z.string().optional(),
       name: z.string().optional(),
@@ -664,6 +907,7 @@ export const catalogue: ToolDefinition[] = [
       specification: z.string().optional(),
       vision: z.string().optional(),
       designSystem: z.string().optional(),
+      implement: z.enum(Object.values(ViableImplementChoice) as [string, ...string[]]).optional().describe(IMPLEMENT_INPUT),
     },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
@@ -674,14 +918,30 @@ export const catalogue: ToolDefinition[] = [
       // whose connector has not filed a session yet is not queued for later — a local target
       // answers it with `ConnectSessionGone` and the step fails.
       await ensureSession(deps, project)
-      const status = await deps.api.project.confirm(project, {
+      const edits = {
         ...(typeof args.name === 'string' ? { name: args.name } : {}),
         ...(typeof args.description === 'string' ? { description: args.description } : {}),
         ...(typeof args.specification === 'string' ? { specification: args.specification } : {}),
         ...(typeof args.vision === 'string' ? { vision: args.vision } : {}),
         ...(typeof args.designSystem === 'string' ? { designSystem: args.designSystem } : {}),
-      })
-      return projectResult(status)
+      }
+      // The choice at the approval has its own route (the references refreshed too). A platform older
+      // than it — a bare 404, or a host's implementation without the member — confirms nothing: a
+      // spec asked for is never silently drawn as a preview.
+      if (typeof args.implement === 'string') {
+        if (typeof deps.api.project.confirmImplementation !== 'function') return fail(IMPLEMENT_UNSUPPORTED)
+        try {
+          return projectResult(await deps.api.project.confirmImplementation(project, {
+            ...edits, implement: args.implement as ViableImplementChoice,
+          }))
+        } catch (e) {
+          if (cardsToolHelper.routeMissing(e)) return fail(IMPLEMENT_UNSUPPORTED)
+          throw e
+        }
+      }
+      // With the references refreshed from the confirmed specification; an older platform without
+      // that route confirms through the released one.
+      return projectResult(await referencesToolOf(deps.api).confirm(project, edits))
     },
   },
 
@@ -736,8 +996,91 @@ export const catalogue: ToolDefinition[] = [
       for (const warning of [status.slot?.lastError, status.slot?.buildWarning, status.slot?.backendWarning]) {
         if (warning != null && warning !== '') lines.push(`warning: ${refusalHelper.refusalPhrase(warning)}`)
       }
+      // A draft waiting for the person with no question asked waits at its structure step.
+      if (statusTextHelper.atStructureStep(status)) {
+        lines.push(`waiting for the person: the project structure — project_structure { "projectId": "${status.project.id}" }`)
+      }
 
       return ok(lines.join('\n'), status as unknown as Record<string, unknown>)
+    },
+  },
+
+  {
+    name: 'project_structure',
+    title: 'The project\'s structure',
+    description:
+      `A project's structure: ${STRUCTURE_MEANING}, the issues the platform finds in it and the part kinds it`
+      + ' takes. While a new project waits at its structure step (create_project with review_structure) — or a'
+      + ' conversion after its intake — it also shows the platform\'s suggested case, the latest advice and its'
+      + ' changes, and the structure as JSON to edit; once the project is initialized, the structure it was built'
+      + ' with. Reading spends nothing.',
+    input: { projectId: z.string().optional() },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      if (typeof deps.api.project.structure !== 'function') return fail(STRUCTURE_UNSUPPORTED)
+      let view: ConnectProjectStructure
+      try {
+        view = await deps.api.project.structure(project)
+      } catch (e) {
+        if (structureToolHelper.routeMissing(e)) return fail(STRUCTURE_UNSUPPORTED)
+        throw e
+      }
+
+      return ok(structureToolHelper.renderStructure(view), view as unknown as Record<string, unknown>)
+    },
+  },
+
+  {
+    name: 'update_project_structure',
+    title: 'Change or accept the project\'s structure',
+    description:
+      'Submit the structure step of a project waiting at it: the revision project_structure printed, the'
+      + ' blueprint and case (the choice arguments given replace the whole choice; none given keeps it) and the'
+      + ' structure as edited (every part with its purpose; left out, the one in force stays). With advise: true'
+      + ' or ideas (the user\'s own words, links included) it is an ADVICE round: the platform proposes an updated'
+      + ' structure from the change — model work billed as part of the initialization, the plan\'s allowance for'
+      + ' the project first, then credits; when a round would spend credits the tool answers with the cost and'
+      + ' starts nothing — tell the user, and repeat it with confirm: true only after they agree. After an advice'
+      + ' round the platform may apply the advice and go on to the specification by itself; project_structure'
+      + ' says which. Without advice it takes the structure and continues: a new project\'s specification is'
+      + ' written (project_status, then confirm_project), a conversion keeps it for its analysis'
+      + ' (proceed_conversion). Calling it again with advice asks for advice again and spends again.',
+    input: { projectId: z.string().optional(), ...SUBMIT_INPUT },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      if (typeof deps.api.project.submitStructure !== 'function') return fail(STRUCTURE_UNSUPPORTED)
+      const body = structureToolHelper.submitOf(args)
+      const advice = structureToolHelper.isAdvice(body)
+      // An advice round's content check runs on the project's own session where it delegates.
+      await ensureSession(deps, project)
+      try {
+        const view = await deps.api.project.submitStructure(project, body)
+        const lead = advice
+          ? 'Advice asked: the platform proposes an updated structure from the change.'
+          : 'The structure is taken.'
+
+        return ok(`${lead}\n${structureToolHelper.renderStructure(view)}`, view as unknown as Record<string, unknown>)
+      } catch (e) {
+        if (structureToolHelper.routeMissing(e)) return fail(STRUCTURE_UNSUPPORTED)
+        // An advice round that would spend credits waits for the person's agreement: answered with its cost
+        // and the exact call to repeat — the project named, the change repeated, confirm: true.
+        const { confirm: _confirm, ...repeat } = args
+        const retry = confirmedCall('update_project_structure', { ...repeat, projectId: project })
+        const text = e instanceof ConnectConfirmationRequired
+          ? refusalHelper.confirmationRequiredPhrase(e, retry)
+          : advice && body.confirm !== true && refusalHelper.refusalMessage(e).includes(BARE_428)
+            ? refusalHelper.unconfirmedAdvicePhrase(retry)
+            : null
+        if (text == null) throw e
+        deps.log(`update_project_structure refused: ${refusalHelper.refusalMessage(e)}`)
+        deps.notify?.('warning', text)
+
+        return fail(text)
+      }
     },
   },
 
@@ -790,8 +1133,11 @@ export const catalogue: ToolDefinition[] = [
     name: 'reinitialize_project',
     title: 'Rebuild the application from the template',
     description:
-      'Wipe the generated sources and lay the template down again. The user stories are KEPT and'
-      + ' reset to planned; your own configuration and git history survive.',
+      'Wipe the generated sources and lay the template down again, then draw the application anew.'
+      + ' A rebuild counts as a NEW project generation: it uses one of the plan\'s free project'
+      + ' generations, or spends credits when none is left, and is refused when neither is available.'
+      + ' The user stories are KEPT and reset to planned; your own configuration and git history survive.'
+      + ' Calling it again rebuilds and spends again.',
     input: { projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
     annotations: DESTRUCTIVE,
@@ -1010,7 +1356,7 @@ export const catalogue: ToolDefinition[] = [
     input: {
       projectId: z.string().optional(),
       backend: z.record(z.string(), z.string()).optional()
-        .describe('NAME → value for the backend, e.g. {"STRIPE_SECRET_KEY":"sk_live_…"}. Never shown back.'),
+        .describe('NAME → value for the backend, e.g. {"PAYMENT_API_KEY":"key_live_…"}. Never shown back.'),
       frontend: z.record(z.string(), z.string()).optional()
         .describe('NAME → value for the frontend — PUBLIC, built into the pages.'),
       scope: SCOPE_INPUT,
@@ -1363,7 +1709,9 @@ export const catalogue: ToolDefinition[] = [
         sort: STORY_ORDER,
       })
 
-      return ok(storyHelper.renderStories(list.items, list.page ?? page, list.total), list)
+      const apps = await appsToolHelper.workcardApps(deps, projectOf(args, deps), list.items)
+
+      return ok(storyHelper.renderStories(list.items, list.page ?? page, list.total, apps), list)
     },
   },
 
@@ -1384,7 +1732,9 @@ export const catalogue: ToolDefinition[] = [
         sort: STORY_ORDER,
       })
 
-      return ok(storyHelper.renderStories(list.items, list.page ?? 0, list.total), list)
+      const apps = await appsToolHelper.workcardApps(deps, projectOf(args, deps), list.items)
+
+      return ok(storyHelper.renderStories(list.items, list.page ?? 0, list.total, apps), list)
     },
   },
 
@@ -1393,8 +1743,14 @@ export const catalogue: ToolDefinition[] = [
     title: 'Add a user story',
     description:
       'Add a story in your own words. The platform rewrites it in the form its pipeline needs and'
-      + ' decides which area of the application it belongs to.',
-    input: { story: z.string().min(1), projectId: z.string().optional() },
+      + ' decides which area of the application it belongs to — or, with area, puts it in that area:'
+      + ' one of the area keys project_apps lists (guest, user, admin, operator, or an area of the'
+      + ' project\'s own such as partners).',
+    input: {
+      story: z.string().min(1),
+      area: z.string().min(1).max(AREA_KEY_MAX).regex(AREA_KEY_PATTERN).optional(),
+      projectId: z.string().optional(),
+    },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
     run: async (args, deps) => {
@@ -1403,17 +1759,17 @@ export const catalogue: ToolDefinition[] = [
       // project therefore needs its connector back after an MCP restart even though this tool does
       // not itself start a long-running operation.
       await ensureSession(deps, project)
-      // The narrative goes as written and with no area: rewriting it and deciding the area is the
-      // platform's, done on the way in for a person's story — a connector that guessed an area
-      // would be a second answer the platform then has to overrule.
+      // The narrative goes as written: rewriting it is the platform's, done on the way in for a
+      // person's story. The area too, unless the person named one by its key — then it is theirs, and
+      // the platform checks it against the project's areas; a connector never guesses one.
       const receipt = await deps.api.planning.execute({
         action: TransitionAction.Create,
         card: {
           kind: WorkcardKind.Card,
-          type: VIABLE_STORY_TYPE,
+          type: VIABLE_USER_STORY_TYPE,
           parent: project,
           title: args.story as string,
-          fields: { primary: false },
+          fields: { primary: false, ...(typeof args.area === 'string' ? { area: args.area } : {}) },
         },
         cause: 'connector:create-story',
       }, { wait: true, timeout: COMMIT_WAIT_MS })
@@ -1470,7 +1826,7 @@ export const catalogue: ToolDefinition[] = [
         action: TransitionAction.Delete,
         cause: 'connector:delete-story',
       }, { wait: true, timeout: COMMIT_WAIT_MS })
-      await waitForStoryCleanup(deps, project)
+      await waitForWorkcardCleanup(deps, project)
 
       return ok('Story deleted.')
     },
@@ -1493,10 +1849,10 @@ export const catalogue: ToolDefinition[] = [
       // run once that move has COMMITTED — which is also where it is refused (the wrong status,
       // another story in progress, the balance).
       const { card, status } = await storyHelper.transit(
-        deps, project, args.storyId as string, ViableStoryTransition.Start, 'connector:develop-story',
+        deps, project, args.storyId as string, ViableWorkcardTransition.Start, 'connector:develop-story',
       )
 
-      return storyResult(status, card)
+      return workcardResult(status, card)
     },
   },
 
@@ -1514,10 +1870,10 @@ export const catalogue: ToolDefinition[] = [
       const project = projectOf(args, deps)
       await ensureSession(deps, project)
       const { card, status } = await storyHelper.transit(
-        deps, project, args.storyId as string, ViableStoryTransition.Reset, 'connector:reset-story',
+        deps, project, args.storyId as string, ViableWorkcardTransition.Reset, 'connector:reset-story',
       )
 
-      return storyResult(status, card)
+      return workcardResult(status, card)
     },
   },
 
@@ -1535,10 +1891,10 @@ export const catalogue: ToolDefinition[] = [
       const project = projectOf(args, deps)
       await ensureSession(deps, project)
       const { card, status } = await storyHelper.transit(
-        deps, project, args.storyId as string, ViableStoryTransition.Complete, 'connector:complete-story',
+        deps, project, args.storyId as string, ViableWorkcardTransition.Complete, 'connector:complete-story',
       )
 
-      return storyResult(status, card)
+      return workcardResult(status, card)
     },
   },
 
@@ -1554,8 +1910,9 @@ export const catalogue: ToolDefinition[] = [
     run: async (args, deps) => {
       const project = projectOf(args, deps)
       const card = await storyHelper.resolveStory(deps, project, args.storyId as string)
+      const apps = await appsToolHelper.workcardApps(deps, project, [card])
 
-      return storyResult(await deps.api.story.status(project, card.id!), card)
+      return workcardResult(await deps.api.story.status(project, card.id!), card, apps.get(card.id ?? card.code ?? ''))
     },
   },
 
@@ -1569,7 +1926,7 @@ export const catalogue: ToolDefinition[] = [
       + ' fails does not stop the rest. Leave storyIds out for every planned story. Takes many minutes per'
       + ' story and returns the batch — follow it with story_batch_status. For one story, use develop_story.',
     input: {
-      storyIds: z.array(z.string().min(1)).min(1).max(STORY_BATCH_MAX).optional().describe(
+      storyIds: z.array(z.string().min(1)).min(1).max(WORKCARD_BATCH_MAX).optional().describe(
         'The stories to implement, by code or id — planned ones only. Leave it out for every planned story.'
       ),
       projectId: z.string().optional(),
@@ -1583,8 +1940,8 @@ export const catalogue: ToolDefinition[] = [
       // A code is what list_stories prints; the platform keys a batch on card ids.
       const refs = Array.isArray(args.storyIds) ? args.storyIds as string[] : []
       const cards = await Promise.all(refs.map(async ref => await storyHelper.resolveStory(deps, project, ref)))
-      const stories = [...new Set(cards.map(card => card.id!))]
-      const view = await deps.api.project.batch.start(project, stories.length > 0 ? { stories } : {})
+      const workcards = [...new Set(cards.map(card => card.id!))]
+      const view = await deps.api.project.batch.start(project, workcards.length > 0 ? { stories: workcards } : {})
 
       return batchResult(view, `Batch ${view.id} started over ${view.stories.length} `
         + `${view.stories.length === 1 ? 'story' : 'stories'}: the platform orders them, then implements them one at a time.`)
@@ -1635,7 +1992,7 @@ export const catalogue: ToolDefinition[] = [
       const project = projectOf(args, deps)
       const view = await deps.api.project.batch.cancel(project)
       const current = view.current != null && view.outcomes[view.current] == null ? view.current : null
-      const stopped = current != null && await stopBatchStory(deps, project, current)
+      const stopped = current != null && await stopBatchWorkcard(deps, project, current)
 
       return ok(controlToolHelper.renderCancel(view, stopped), {
         batch: view as unknown as Record<string, unknown>, ...(stopped ? { stopped: current } : {}),
@@ -1644,11 +2001,422 @@ export const catalogue: ToolDefinition[] = [
   },
 
   {
+    name: 'list_cards',
+    title: 'The work cards of a project',
+    description:
+      'One page of the project\'s work cards of every type — specs, features, user stories, improvements and'
+      + ' tasks — with each one\'s status and the spec or feature it sits in. container lists one spec\'s or'
+      + ' feature\'s members. For user stories alone, list_stories reads them the way it always has.',
+    input: {
+      projectId: z.string().optional(),
+      type: z.enum(CARD_RETYPE_WORDS).optional().describe('Only cards of this type.'),
+      status: z.string().optional().describe('Only cards in this status (planned, in-progress, completed, failed).'),
+      container: z.string().optional().describe('A spec\'s or a feature\'s code or id: only its members.'),
+      page: z.number().int().min(0).optional(),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const page = typeof args.page === 'number' ? args.page : 0
+      const container = typeof args.container === 'string' && args.container.trim() !== ''
+        ? (await cardsToolHelper.resolveCard(deps, project, args.container.trim())).id!
+        : undefined
+      const list = await deps.api.planning.cards.list({
+        ...cardsToolHelper.cardQuery(project, {
+          ...(typeof args.type === 'string' ? { type: cardsToolHelper.typeOf(args.type).type } : {}),
+          ...(typeof args.status === 'string' ? { status: args.status } : {}),
+          ...(container != null ? { container } : {}),
+        }),
+        page,
+        size: CARD_PAGE_SIZE,
+        sort: STORY_ORDER,
+      })
+      // The containers the page's members sit in, by code: those on the page, then one read for the rest.
+      const codes = new Map(list.items.map(item => [item.id!, item.code ?? item.id!]))
+      const missing = [...new Set(list.items.map(item => viableWorkHelper.containerIdOf(item))
+        .filter((id): id is string => id != null && !codes.has(id)))]
+      if (missing.length > 0) {
+        const held = await deps.api.planning.cards.list({ ids: missing, size: missing.length }).catch(() => null)
+        for (const item of held?.items ?? []) codes.set(item.id!, item.code ?? item.id!)
+      }
+
+      return ok(cardsToolHelper.renderCards(list.items, list.page ?? page, list.total, codes), {
+        projectId: project, total: list.total, page: list.page ?? page, cards: list.items,
+      })
+    },
+  },
+
+  {
+    name: 'create_card',
+    title: 'Add a work card',
+    description:
+      'Add a card in your own words: a spec (several cards built together in one run), a feature (one capability'
+      + ' for one role), a user story, an improvement (a change to what exists) or a task (configuration,'
+      + ' secrets, a data change — no code). With type auto the platform decides the type. The platform files the'
+      + ' title the way its pipeline needs and checks the text, a short model call that spends credits. cards moves'
+      + ' existing cards into a new spec or feature; inputs names what a task needs — never a value: a secret is'
+      + ' typed by the user into the task\'s secure input in the web application. Each call adds another card.',
+    input: {
+      projectId: z.string().optional(),
+      type: z.enum(CARD_TYPE_WORDS).describe('auto lets the platform decide; otherwise the type you name is kept.'),
+      title: z.string().min(1).max(WORK_NAME_MAX),
+      description: z.string().max(WORK_TEXT_MAX).optional(),
+      cards: z.array(z.string().min(1)).min(1).max(CONNECT_CARDS_TOGETHER_MAX).optional().describe(
+        'For a spec or a feature: existing cards (codes or ids) to move in as its members.'
+      ),
+      inputs: z.array(z.object({
+        name: z.string().min(1).max(WORK_NAME_MAX),
+        secret: z.boolean().describe('A secret is never sent here: the user types it into the task\'s secure input.'),
+        note: z.string().max(CARD_INPUT_NOTE_MAX).optional(),
+      })).min(1).max(CARD_INPUTS_MAX).optional().describe('For a task: the variables and secrets it needs, by name only.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const inputs = Array.isArray(args.inputs) ? args.inputs as CardInput[] : []
+      // Inputs make a task whatever else was said; any other explicit type keeps its own word.
+      const choice = inputs.length > 0 && args.type === 'auto'
+        ? cardsToolHelper.typeOf('task')
+        : cardsToolHelper.typeOf(args.type as string)
+      if (inputs.length > 0 && choice.type !== VIABLE_TASK_TYPE) {
+        return fail('Not done: inputs belong to a task — create it with type task (or auto), or leave inputs out.')
+      }
+      const refs = Array.isArray(args.cards) ? args.cards as string[] : []
+      if (refs.length > 0 && !VIABLE_CONTAINER_TYPES.includes(choice.type)) {
+        return fail('Not done: only a spec or a feature holds cards — create it with type spec or feature, or leave cards out.')
+      }
+      // Formatting reads the target's file-backed entities: a local project needs its connector attached.
+      await ensureSession(deps, project)
+      const members = await Promise.all(refs.map(async ref => await cardsToolHelper.resolveCard(deps, project, ref)))
+      const description = cardsToolHelper.describe(typeof args.description === 'string' ? args.description : undefined, inputs)
+      const receipt = await deps.api.planning.execute({
+        action: TransitionAction.Create,
+        card: {
+          kind: WorkcardKind.Card,
+          type: choice.type,
+          parent: project,
+          title: args.title as string,
+          ...(description != null ? { description } : {}),
+          // A named type is the person's choice; auto asks the platform's type check to decide it.
+          fields: {
+            ...(choice.type === VIABLE_USER_STORY_TYPE ? { primary: false } : {}),
+            typeBy: choice.auto ? ViableTypeBy.Auto : ViableTypeBy.Person,
+          },
+        },
+        cause: 'connector:create-card',
+      }, { wait: true, timeout: COMMIT_WAIT_MS })
+      const card = receipt.card
+      const moved: string[] = []
+      if (card?.id != null) {
+        for (const member of members) {
+          if (member.id === card.id) continue
+          await deps.api.planning.execute({
+            card: member.id!, action: TransitionAction.Update, changes: { parents: [project, card.id] },
+            expectSeq: member.head ?? member.seq, cause: 'connector:create-card',
+          }, { wait: true, timeout: COMMIT_WAIT_MS })
+          moved.push(member.code ?? member.id!)
+        }
+      }
+      const filed = card != null ? `${cardsToolHelper.wordOf(card.type)} ${card.code ?? card.id}` : 'card'
+      const secrets = inputs.filter(input => input.secret).map(input => input.name)
+
+      return ok([
+        `Created the ${filed}${choice.auto ? ' — the platform decided its type' : ''}.`,
+        ...(moved.length > 0 ? [`Moved in: ${moved.join(', ')}.`] : []),
+        ...(secrets.length > 0 ? [`When it runs, the task asks for ${secrets.join(', ')} through its secure input: the user`
+          + ' types each value in the web application (card_status gives the link) — never into this conversation.'] : []),
+        `next: card_status { "projectId": "${project}", "cardId": "${card?.id ?? ''}" } — run_card starts it`,
+      ].join('\n'), { card: card ?? receipt.transition, ...(moved.length > 0 ? { moved } : {}) })
+    },
+  },
+
+  {
+    name: 'update_card',
+    title: 'Reword a work card or decide its proposals',
+    description:
+      'Change what a card says — its title or description; the platform files the new title the way its pipeline'
+      + ' needs and checks the type again, a short model call that spends credits. proposals accepts or dismisses'
+      + ' what the platform proposed on the card (card_status lists them). Its status is not changed — run_card does that.',
+    input: {
+      projectId: z.string().optional(),
+      cardId: z.string().min(1),
+      title: z.string().min(1).max(WORK_NAME_MAX).optional(),
+      description: z.string().max(WORK_TEXT_MAX).optional(),
+      proposals: z.array(z.object({
+        id: z.string().min(1).max(32),
+        decision: z.enum(['accept', 'dismiss']),
+      })).min(1).max(32).optional().describe('Proposals by id, each accepted or dismissed.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: IDEMPOTENT_WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const title = typeof args.title === 'string' ? args.title : undefined
+      const description = typeof args.description === 'string' ? args.description : undefined
+      const decisions = Array.isArray(args.proposals) ? args.proposals as Array<{ id: string, decision: 'accept' | 'dismiss' }> : []
+      if (title == null && description == null && decisions.length === 0) {
+        return fail('Not done: name a title, a description or proposals to decide.')
+      }
+      await ensureSession(deps, project)
+      let card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      const said: string[] = []
+      if (title != null || description != null) {
+        // Guarded by the head the card was read at: a change somebody made in between is refused, never overwritten.
+        const receipt = await deps.api.planning.execute({
+          card: card.id!, action: TransitionAction.Update,
+          changes: { ...(title != null ? { title } : {}), ...(description != null ? { description } : {}) },
+          expectSeq: card.head ?? card.seq, cause: 'connector:update-card',
+        }, { wait: true, timeout: COMMIT_WAIT_MS })
+        card = (receipt.card as AnyViableWorkCard | undefined) ?? card
+        said.push(`Card ${card.code ?? card.id} updated.`)
+      }
+      if (decisions.length > 0) {
+        const document = await deps.api.planning.specifications.current(card.id!, ViableSpecCategory.Proposals)
+        const body = document?.body != null ? JSON.parse(document.body) as WorkProposals : null
+        const known = new Set((body?.items ?? []).map(item => item.id))
+        const unknown = decisions.filter(decision => !known.has(decision.id)).map(decision => decision.id)
+        if (document == null || body == null || unknown.length > 0) {
+          return fail(`Not done: ${unknown.length > 0 ? `no proposal ${unknown.join(', ')} on` : 'no proposals on'} card`
+            + ` ${card.code ?? card.id} — card_status lists them.`)
+        }
+        const decided = new Map(decisions.map(decision => [decision.id, decision.decision === 'accept' ? WorkProposalStatus.Accepted : WorkProposalStatus.Dismissed]))
+        // Only an existing proposal's status changes — everything else of the document stays as the platform wrote it.
+        const next: WorkProposals = { ...body, items: body.items.map(item => decided.has(item.id) ? { ...item, status: decided.get(item.id)! } : item) }
+        await deps.api.planning.execute({
+          card: document.id!, action: TransitionAction.Update, changes: { body: JSON.stringify(next) },
+          expectSeq: document.head ?? document.seq, cause: 'connector:update-card',
+        }, { wait: true, timeout: COMMIT_WAIT_MS })
+        said.push(`Proposals decided: ${decisions.map(decision => `${decision.id} ${decision.decision === 'accept' ? 'accepted' : 'dismissed'}`).join(', ')}.`)
+      }
+
+      return ok(said.join('\n'), { card })
+    },
+  },
+
+  {
+    name: 'retype_card',
+    title: 'Change a card\'s type',
+    description:
+      'Make a planned card another type — say a user story that is really a feature, or an improvement that is'
+      + ' really a task. It gets a new code (the old one is kept as a former code), and the type you name is kept'
+      + ' until its text changes again. Refused once the generated code holds pieces the card owns.',
+    input: {
+      projectId: z.string().optional(),
+      cardId: z.string().min(1),
+      type: z.enum(CARD_RETYPE_WORDS),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: IDEMPOTENT_WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      const toType = cardsToolHelper.typeOf(args.type as string).type
+      if (card.type === toType) {
+        return ok(`Card ${card.code ?? card.id} already is a ${cardsToolHelper.wordOf(toType)}.`, { card })
+      }
+      // The fields fitted to the new type, and the type marked as the person's choice.
+      const fields = viableWorkHelper.fieldsFor(toType, { ...card.fields, typeBy: ViableTypeBy.Person })
+      const receipt = await deps.api.planning.execute({
+        card: card.id!, action: TransitionAction.Retype, toType,
+        changes: { fields }, unset: viableWorkHelper.unsetFor(toType, card.fields),
+        expectSeq: card.head ?? card.seq, cause: 'connector:retype-card',
+      }, { wait: true, timeout: COMMIT_WAIT_MS })
+      const retyped = receipt.card ?? card
+
+      return ok(`Card ${card.code ?? card.id} is now the ${cardsToolHelper.wordOf(toType)} ${retyped.code ?? retyped.id}.`, { card: retyped })
+    },
+  },
+
+  {
+    name: 'run_card',
+    title: 'Run a work card',
+    description:
+      'Start one card: a user story is designed and built; a spec builds all its members together in one run; a'
+      + ' feature or an improvement runs a planned set of steps; a task carries out its configuration or data'
+      + ' change. It takes many minutes and spends credits — a spec or a feature needs the 100,000-credit floor (a'
+      + ' spec on the Pro plan may use its free spec of the month instead), an improvement or a task a positive'
+      + ' balance; nothing new starts while the organization is in debt. A card already running is refused;'
+      + ' calling it again after its run ended starts it again and spends again. Returns the card status.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      // A card's run is its `start`: the platform begins it once the move COMMITS, and refuses it there (the
+      // flow, one run per project, the balance of the card's type).
+      try {
+        await deps.api.planning.execute({
+          card: card.id!, action: TransitionAction.Transit, transition: ViableWorkcardTransition.Start, cause: 'connector:run-card',
+        }, { wait: true, timeout: COMMIT_WAIT_MS })
+      } catch (e) {
+        if (!(e instanceof CommitTimeout)) throw e
+        deps.log(`run_card: the start of ${card.code ?? card.id} has not committed yet; answering from card status`)
+      }
+
+      return await cardStatusResult(deps, project, card.id!, `Started the ${cardsToolHelper.wordOf(card.type)} ${card.code ?? card.id}.`)
+    },
+  },
+
+  {
+    name: 'run_cards_together',
+    title: 'Build several cards together',
+    description:
+      'Put several planned cards into ONE new spec and start it: they are designed and built together in one run,'
+      + ' sharing what they need — usually cheaper and faster than one at a time. Spends credits like any spec (the'
+      + ' 100,000-credit floor, or the Pro plan\'s free spec of the month). Calling it again with the same cards'
+      + ' finds the same spec again. Returns the spec\'s status.',
+    input: {
+      projectId: z.string().optional(),
+      cards: z.array(z.string().min(1)).min(1).max(CONNECT_CARDS_TOGETHER_MAX).describe('The cards, by code or id — planned or failed ones in no spec.'),
+      title: z.string().min(1).max(WORK_NAME_MAX).optional().describe('The new spec\'s title; drawn from its cards when left out.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const cards = await Promise.all((args.cards as string[]).map(async ref => await cardsToolHelper.resolveCard(deps, project, ref)))
+      const ids = [...new Set(cards.map(card => card.id!))]
+      try {
+        const view = await deps.api.cards.together(project, { cards: ids, start: true, ...(typeof args.title === 'string' ? { title: args.title } : {}) })
+
+        return await cardStatusResult(deps, project, view.spec, cardsToolHelper.renderTogether(view), { together: view })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(CARDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'run_all_cards',
+    title: 'Run every loose card',
+    description:
+      'The web application\'s Run all for cards: without confirm it answers where the platform would place every'
+      + ' loose planned card — into the existing spec or feature it most fittingly continues, or into one new spec'
+      + ' together with the other cards it belongs with; a card that fits nothing runs on its own (it is never put'
+      + ' alone into a spec) — and starts nothing. With confirm: true it applies that placement and starts them one'
+      + ' after another, the existing specs first, the new spec next and the cards on their own last, each start'
+      + ' spending credits like run_card. Ask the user before confirming; calling it again with confirm starts'
+      + ' another round.',
+    input: {
+      projectId: z.string().optional(),
+      confirm: z.boolean().optional().describe('Set true ONLY after the user agreed to the placement this tool answered without it.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const memo = cardsPlanMemoOf(deps.api)
+      try {
+        if (args.confirm !== true) {
+          const view = await deps.api.cards.plan(project)
+          memo.remember(project, view)
+
+          return ok(cardsToolHelper.renderPlan(project, view), { projectId: project, plan: view })
+        }
+        await ensureSession(deps, project)
+        // The placement the user agreed to, where this host still holds it; else the platform plans again.
+        const view = memo.recall(project) ?? await deps.api.cards.plan(project)
+        if (view.assignment.placements.length === 0 && (view.assignment.loose ?? []).length === 0) {
+          return ok(cardsToolHelper.renderPlan(project, view), { projectId: project, plan: view })
+        }
+        const batch = await deps.api.cards.runAll(project, { assignment: view.assignment })
+        memo.forget(project)
+
+        return ok(cardsToolHelper.renderRunAll(batch), { projectId: project, plan: view, batch: batch as unknown as Record<string, unknown> })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(CARDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'rerun_card',
+    title: 'Run a spec\'s or a feature\'s cards again',
+    description:
+      'Start a spec or a feature again for exactly some of the cards inside it: scope failed builds only the ones that'
+      + ' failed, scope unfinished every one not completed (planned or failed); the completed ones are left as they'
+      + ' are, on every step. It takes many minutes and spends credits like run_card for a spec or a feature — the'
+      + ' 100,000-credit floor (a spec on the Pro plan may use its free spec of the month instead); nothing new starts'
+      + ' while the organization is in debt. Refused when nothing matches, while the card runs or while one of its'
+      + ' cards runs on its own; calling it again after its run ended starts it again and spends again. Returns the'
+      + ' card status.',
+    input: {
+      projectId: z.string().optional(),
+      cardId: z.string().min(1).describe('The spec or the feature, by code or id.'),
+      scope: z.enum(CARD_RERUN_SCOPES).describe('failed — only the cards inside it that failed; unfinished — every one not completed.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      try {
+        // The container's own Start for exactly those cards: the platform's rules, its gate and its billing.
+        const view = await deps.api.cards.rerun(project, { card: card.id!, scope: args.scope as typeof CARD_RERUN_SCOPES[number] })
+
+        return await cardStatusResult(deps, project, card.id!, cardsToolHelper.renderRerun(view, card))
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(CARDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'card_status',
+    title: 'Where a work card stands',
+    description:
+      'One card of any type: its status, a spec\'s or a feature\'s members, its plan, the proposals still open, a'
+      + ' task\'s inputs as set or missing with the link where the user types a secret, its run and any question it'
+      + ' waits on.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+
+      return await cardStatusResult(deps, project, card.id!)
+    },
+  },
+
+  {
+    name: 'delete_card',
+    title: 'Remove a work card',
+    description:
+      'Delete a card that is not running and has not been built. A spec or a feature that still holds cards is'
+      + ' refused — take its members out first. A user story\'s placeholder screens are retired.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: DESTRUCTIVE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      // A user story's delete retires its file-backed scaffold: the local session must be there.
+      await ensureSession(deps, project)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      await deps.api.planning.execute({ card: card.id!, action: TransitionAction.Delete, cause: 'connector:delete-card' }, { wait: true, timeout: COMMIT_WAIT_MS })
+      await waitForWorkcardCleanup(deps, project)
+
+      return ok(`Card ${card.code ?? card.id} deleted.`, { deleted: true, card: { id: card.id, code: card.code } })
+    },
+  },
+
+  {
     name: 'modify_project',
     title: 'Ask the agent for an open-ended change',
     description:
-      'Describe a change in words and let the platform\'s own coding agent make it. For anything'
-      + ' that is not a user story: a fix, a styling change. To rename the product, use'
+      'Describe a change in words and let the platform decide what it is: a question is answered by reading the'
+      + ' project and changes nothing, a small fix (a wording, a colour, one bug) is made by the platform\'s own'
+      + ' coding agent at once, and anything bigger is filed as cards of the right type on the board and reported'
+      + ' here — started only when the request asks for it to be done now. To rename the product, use'
       + ' rename_project. Returns project status.',
     input: { prompt: z.string().min(1), projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
@@ -1656,7 +2424,29 @@ export const catalogue: ToolDefinition[] = [
     run: async (args, deps) => {
       const project = projectOf(args, deps)
       await ensureSession(deps, project)
-      return projectResult(await deps.api.project.modify(project, args.prompt as string))
+
+      // The triaging route first; an older platform answers the released open-ended change, exactly as before.
+      // Attended: the triage may wait for the preview to wake, so an identical repeat collects what it became.
+      return await attendedCallHelper.attend(deps, {
+        tool: 'modify_project', args, waitMs: REQUEST_ANSWER_MS,
+        run: async () => {
+          const outcome = await requestToolOf(deps.api).ask(project, args.prompt as string)
+          if (outcome.view == null) return projectResult(outcome.status!)
+          const status = await deps.api.project.status(project)
+
+          return ok(`${cardsToolHelper.renderRequest(outcome.view)}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
+            project: status as unknown as Record<string, unknown>, request: outcome.view,
+          })
+        },
+        pending: async rejoinable => {
+          const status = await deps.api.project.status(project)
+
+          return ok('The platform is still reading the request — what it files or changes shows in project_activity'
+            + ' and list_cards.'
+            + (rejoinable ? ' Calling modify_project again with the same prompt waits on this request rather than sending another.' : '')
+            + `\n\n${statusTextHelper.renderProjectStatus(status)}`, { project: status as unknown as Record<string, unknown> })
+        },
+      })
     },
   },
 
@@ -1753,39 +2543,6 @@ export const catalogue: ToolDefinition[] = [
   },
 
   {
-    name: 'unlock_project_agent',
-    title: 'Release a stuck project lock',
-    description:
-      'Release the project\'s agent lock by force — the recovery when project_status keeps reporting'
-      + ' the agent locked by a run that crashed or will never finish. A run that is still working is'
-      + ' NOT stopped and may collide with whatever starts next, so ask the user first.',
-    input: {
-      projectId: z.string().optional(),
-      confirm: z.boolean().describe('Must be true. The user has to have agreed to releasing the lock.'),
-    },
-    availability: toolHostHelper.anyHost,
-    annotations: { ...DESTRUCTIVE, idempotentHint: true },
-    run: async (args, deps) => {
-      if (args.confirm !== true) {
-        return fail(
-          'Not done. Releasing the lock does not stop a run that is still working, and the next run'
-          + ' may then collide with it. Ask the user, then call it again with confirm: true.'
-        )
-      }
-      const project = projectOf(args, deps)
-      const lock = await deps.api.project.unlock(project)
-
-      return ok(
-        lock.locked
-          ? `The lock is held again${lock.task != null ? ` (${lock.task})` : ''}: a run took it as soon as it was`
-            + ' released. Read project_status.'
-          : 'The project lock is released. project_status shows the project as it now stands.',
-        { projectId: project, lock: lock as unknown as Record<string, unknown> },
-      )
-    },
-  },
-
-  {
     name: 'stop_agent',
     title: 'Stop what the agent is doing',
     description:
@@ -1817,12 +2574,12 @@ export const catalogue: ToolDefinition[] = [
         return fail(controlToolHelper.unconfirmedStop(scope))
       }
       const project = projectOf(args, deps)
-      const storyId = typeof args.storyId === 'string' && args.storyId.trim() !== ''
+      const workcardId = typeof args.storyId === 'string' && args.storyId.trim() !== ''
         ? (await storyHelper.resolveStory(deps, project, args.storyId.trim())).id!
         : undefined
       const lock = await deps.api.project.stop(project, {
         ...(scope != null ? { scope } : {}),
-        ...(storyId != null ? { storyId } : {}),
+        ...(workcardId != null ? { storyId: workcardId } : {}),
         ...(args.confirm === true ? { confirm: true } : {}),
       })
 
@@ -1897,6 +2654,8 @@ export const catalogue: ToolDefinition[] = [
       if (typeof args.taskId === 'string') {
         const known = session.taskById(args.taskId)
         if (known == null) {
+          if (session.taskWithdrawn?.(args.taskId) === true) return fail(`Task ${args.taskId} ${TASK_WITHDRAWN}`)
+
           return fail(`No task ${args.taskId} is outstanding. Call next_task with no id.`)
         }
 
@@ -1948,9 +2707,12 @@ export const catalogue: ToolDefinition[] = [
     annotations: WRITE,
     run: async (args, deps) => {
       const session = await deps.session()
-      const pending = session as unknown as { taskById?: (id: string) => unknown }
+      const pending = session as unknown as { taskById?: (id: string) => unknown, taskWithdrawn?: (id: string) => boolean }
       const task = pending.taskById?.(args.taskId as string) as never
       if (task == null) {
+        // Its deadline passed: the platform withdrew the operation and would settle nothing with it.
+        if (pending.taskWithdrawn?.(args.taskId as string) === true) return fail(`Task ${String(args.taskId)} ${TASK_WITHDRAWN}`)
+
         return fail(`No task ${String(args.taskId)} is waiting. Call next_task for the current one.`)
       }
 
@@ -2129,7 +2891,7 @@ export const catalogue: ToolDefinition[] = [
       'Bring an existing application onto the platform: it reads the code, restores the'
       + ' specification and the user stories nobody wrote down, and rebuilds it on the platform\'s'
       + ' stack. The original is kept beside it. Returns conversion status and stops at your decision after'
-      + ` each stage. ${CONVERSION_COST}`,
+      + ` each stage. ${CONVERT_CHOICE_SAID} ${CONVERSION_COST}`,
     input: {
       projectId: z.string().optional().describe('Convert into a project that already exists.'),
       name: z.string().optional(),
@@ -2137,6 +2899,7 @@ export const catalogue: ToolDefinition[] = [
       repoUrl: z.string().optional()
         .describe('A GitHub repository to convert. Named, it is converted rather than this directory.'),
       branch: z.string().optional(),
+      ...CHOICE_INPUT,
       confirm: CONFIRM_INPUT,
     },
     availability: toolHostHelper.anyHost,
@@ -2149,11 +2912,22 @@ export const catalogue: ToolDefinition[] = [
         deps, 'convert_project', { projectId }, confirm,
         async () => await deps.api.convert.start(projectId, confirm ? { confirm } : {}),
       )
+      // The blueprint and case are the conversion's from its filing on: they travel on the create with the
+      // choice, and a call that cannot carry them files nothing rather than dropping them.
+      const chosen = structureToolHelper.choiceOf(args)
       const named = typeof args.projectId === 'string' ? args.projectId : deps.attached()
       if (named != null) {
+        if (chosen.asked) {
+          return fail(`Project ${named} is filed already, and its blueprint and case were settled when it was:`
+            + ' nothing was started. Call convert_project again without blueprint, case, bot_platforms and'
+            + ' tenancy to convert it, or detach and name a repository to file a new conversion with them.')
+        }
         await ensureSession(deps, named)
 
         return await start(named)
+      }
+      if (chosen.asked && typeof deps.api.convert.createWithChoice !== 'function') {
+        return fail(CHOICE_UNSUPPORTED('convert_project', 'filed'))
       }
 
       const repoUrl = typeof args.repoUrl === 'string' && args.repoUrl.trim() !== ''
@@ -2169,7 +2943,7 @@ export const catalogue: ToolDefinition[] = [
       // Nothing is attached here, so the session is an unattached one: in the delegated mode the
       // platform hands it the checks it runs before the project exists.
       const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
-      const status = await deps.api.convert.create({
+      const body: ConnectConvertCreateBody = {
         ...(sessionId != null ? { sessionId } : {}),
         ...(typeof args.name === 'string' ? { name: args.name } : {}),
         ...(typeof args.about === 'string' ? { about: args.about } : {}),
@@ -2189,7 +2963,18 @@ export const catalogue: ToolDefinition[] = [
               ...(typeof args.branch === 'string' ? { branch: args.branch } : {}),
             },
           }),
-      })
+      }
+      let status: ConversionStatusView
+      if (chosen.asked) {
+        try {
+          status = await deps.api.convert.createWithChoice!({ ...body, ...chosen.choice })
+        } catch (e) {
+          if (structureToolHelper.routeMissing(e)) return fail(CHOICE_UNSUPPORTED('convert_project', 'filed'))
+          throw e
+        }
+      } else {
+        status = await deps.api.convert.create(body)
+      }
       deps.attach(status.projectId)
       await ensureSession(deps, status.projectId)
 
@@ -2458,6 +3243,210 @@ export const catalogue: ToolDefinition[] = [
         default:
           return fail('Say what to do with action: start, restart, stop or rebuild.')
       }
+    },
+  },
+
+  {
+    name: 'project_apps',
+    title: 'The applications of a project',
+    description:
+      'The applications a project consists of. Every project has main, at the root of its address; a'
+      + ' project split into applications adds one per group of areas — an admin app under /admin, a back'
+      + ' office under /backoffice — each with its own interface and server under its own path, all on'
+      + ' one address. For each: its path, the areas it serves and, for a project whose sources live in'
+      + ' its own slot, whether its interface built and its server runs, and why not. Then every area by'
+      + ' its key — the value a story\'s area takes (create_story) — with its kind, app, path, segment and,'
+      + ' for an area of the project\'s own that only the people the owner grants may enter, its marker'
+      + ' permission. restart_project_app restarts one of the applications.',
+    input: { projectId: z.string().optional() },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const local = deps.host.target === ConnectTarget.Local
+      let view: ConnectAppsView
+      try {
+        view = await deps.api.project.apps(project)
+      } catch (e) {
+        if (!await appsToolHelper.routeMissing(deps, project, e)) throw e
+        const legacy = appsToolHelper.legacyView(project, local)
+
+        return ok(`${ONE_APP_PLATFORM}\n${appsToolHelper.renderApps(legacy)}`, { ...legacy, olderPlatform: true })
+      }
+      // A local project: the platform answers its map, and where each app answers is this machine's.
+      const run = view.local && deps.dir != null ? await makeLocalRunHelper(deps.dir).localStatus() : null
+
+      return ok(
+        appsToolHelper.renderApps(view, run),
+        { ...view, ...(run?.apps != null ? { localRun: run.apps } : {}) } as unknown as Record<string, unknown>,
+      )
+    },
+  },
+
+  {
+    name: 'restart_project_app',
+    title: 'Restart one application of a project',
+    description:
+      'Restart ONE application of a project — its server, and with web: true its interface build too —'
+      + ' while the others keep serving: the repair for one application that stopped answering. For a'
+      + ' project whose sources live in its own slot it restarts that application in the preview (never the'
+      + ' published production site) and answers every application as it then stands; for one on this'
+      + ' machine it restarts that application\'s server in the local run. project_apps names them.',
+    input: {
+      projectId: z.string().optional(),
+      app: z.string().regex(APP_NAME_PATTERN).describe('The application by name — main, or one project_apps lists.'),
+      web: z.boolean().optional().describe('Also rebuild its interface (a preview only). Leave it out to restart the server alone.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const app = typeof args.app === 'string' ? args.app.trim() : ''
+      if (!APP_NAME_PATTERN.test(app)) return fail('Name the application with app — project_apps lists them.')
+      if (deps.host.target === ConnectTarget.Local) {
+        if (deps.dir == null) return fail('No project directory.')
+        const state = makeRunStateHelper(deps.dir)
+        const record = await state.readRun()
+        if (record == null) return fail('Nothing runs on this machine — run_local builds and starts every application.')
+        const known = app === MAIN_APP ? record.api != null : (record.apps ?? []).some(one => one.name === app && one.api != null)
+        if (!known) {
+          return fail(`The local run holds no running application ${app}. project_apps lists the project's`
+            + ' applications; run_local builds and starts every one of them.')
+        }
+        const refused = await state.restartApi(app)
+        if (refused != null) return fail(refusalHelper.refusalPhrase(refused))
+        const status = await makeLocalRunHelper(deps.dir).localStatus()
+        const address = status.apps?.find(one => one.name === app)
+
+        return ok(
+          `Restarted the ${app} server on this machine${address != null ? ` (${address.url})` : ''}; local_status says`
+          + ` when it serves.${args.web === true ? ` ${LOCAL_APP_RESTART_HINT}` : ''}`,
+          { app, local: true, ...(status.apps != null ? { localRun: status.apps } : {}) },
+        )
+      }
+
+      const project = projectOf(args, deps)
+      let view: ConnectAppsView
+      try {
+        view = await deps.api.sandbox.restartApp(project, app, args.web === true ? { api: true, web: true } : {})
+      } catch (e) {
+        // A bare 404: an older platform has no route, or the preview serves no such app — the apps read tells which.
+        if (!await appsToolHelper.routeMissing(deps, project, e)) throw e
+        const listed = await deps.api.project.apps(project).catch(() => null)
+        if (listed == null) return fail(`${ONE_APP_PLATFORM} ${RESTART_WHOLE_PREVIEW}`)
+
+        return fail(`The preview serves no application ${app}. Nothing was restarted.\n${appsToolHelper.renderApps(listed)}`)
+      }
+      const restarted = view.apps.find(one => one.name === app)
+
+      return ok(
+        `Restarted ${app}${args.web === true ? ', its interface rebuilt' : ''}; the others kept serving.\n`
+        + appsToolHelper.renderApps(view),
+        { ...view, restarted: app, ...(restarted?.cause != null ? { cause: restarted.cause } : {}) } as unknown as Record<string, unknown>,
+      )
+    },
+  },
+
+  {
+    name: 'add_app',
+    title: 'Add an application to a project',
+    description:
+      'Split the project further: add an APPLICATION — its own interface and server, served at /<mount> of the'
+      + ' project\'s address with its api at /<mount>/api — that takes over the areas named (from the applications'
+      + ' serving them now) and/or is created with a newArea of the project\'s own as its home: a separate'
+      + ' application for another group of people (partners, a field crew) starts from one. An area whose'
+      + ' stories are built or being built never moves, and the guest area stays in main. The new application'
+      + ` is stamped with the project's shell and look and its areas' placeholders are drawn. ${APPS_CHANGE_RUN}`,
+    input: {
+      projectId: z.string().optional(),
+      name: z.string().regex(APP_NAME_PATTERN)
+        .describe('2–16 lower-case letters and digits, starting with a letter — e.g. "partners".'),
+      mount: z.string().regex(TARGET_APP_MOUNT_PATTERN).optional()
+        .describe('The one path segment it is served under; its name when left out.'),
+      areas: z.array(z.string().regex(AREA_KEY_PATTERN).max(AREA_KEY_MAX)).max(16).optional()
+        .describe('Area keys it takes over, in order (project_apps lists them); its home area first unless newArea is given.'),
+      newArea: z.object(AREA_FIELDS).optional()
+        .describe('A new area of the project\'s own the application is created with, as its home area.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const areas = Array.isArray(args.areas) ? (args.areas as unknown[]).filter((key): key is string => typeof key === 'string') : []
+      const created = args.newArea != null && typeof args.newArea === 'object' ? areaOf(args.newArea as Record<string, unknown>) : undefined
+      if (areas.length < 1 && created == null) {
+        return fail('Name the areas the application takes over with areas, or the area it is created with with newArea — project_apps lists them.')
+      }
+      await ensureSession(deps, project)
+      const name = String(args.name)
+
+      return await appsChangeToolHelper.change(deps, {
+        tool: 'add_app', args, projectId: project, doing: `adding the application "${name}"`,
+        apply: async api => await api.add(project, {
+          name,
+          ...(typeof args.mount === 'string' && args.mount !== '' ? { mount: args.mount } : {}),
+          ...(areas.length > 0 ? { areas } : {}),
+          ...(created != null ? { newArea: created } : {}),
+        }),
+      })
+    },
+  },
+
+  {
+    name: 'add_area',
+    title: 'Add an area to a project',
+    description:
+      'Add an AREA of the project\'s own to one of its applications — a part of the product for another group of'
+      + ' people (a partner portal, a field crew\'s workspace), an instance of one of the four kinds under its own key'
+      + ' and path segment. Its layout, home screen and menu entry are drawn in its application; a story lands in it'
+      + ' when its card names its key (create_story\'s area). Never for a role a permission can express instead.'
+      + ` ${APPS_CHANGE_RUN}`,
+    input: {
+      projectId: z.string().optional(),
+      ...AREA_FIELDS,
+      app: z.string().regex(APP_NAME_PATTERN).optional()
+        .describe('The application serving it (project_apps lists them); main for a public area, else the one serving that kind\'s standard area.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const area = areaOf(args)
+
+      return await appsChangeToolHelper.change(deps, {
+        tool: 'add_area', args, projectId: project, doing: `adding the area "${area.key}"`,
+        apply: async api => await api.addArea(project, {
+          ...area, ...(typeof args.app === 'string' && args.app !== '' ? { app: args.app } : {}),
+        }),
+      })
+    },
+  },
+
+  {
+    name: 'bind_area',
+    title: 'Move an area to another application',
+    description:
+      'Move one AREA of a project to another of its applications: its placeholders are retired where it was and'
+      + ' drawn where it goes, and its address follows that application\'s path. Refused for an area whose stories'
+      + ' are built or being built, for the guest area (always main\'s home) and for an application\'s only area;'
+      + ` moving it back is the same call. ${APPS_CHANGE_RUN}`,
+    input: {
+      projectId: z.string().optional(),
+      area: z.string().regex(AREA_KEY_PATTERN).max(AREA_KEY_MAX).describe('The area\'s key (project_apps lists them).'),
+      app: z.string().regex(APP_NAME_PATTERN).describe('The application that serves it from now on.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const area = String(args.area)
+      const app = String(args.app)
+
+      return await appsChangeToolHelper.change(deps, {
+        tool: 'bind_area', args, projectId: project, doing: `moving the area "${area}" to "${app}"`,
+        apply: async api => await api.bindArea(project, { area, app }),
+      })
     },
   },
 
@@ -3437,6 +4426,9 @@ export const catalogue: ToolDefinition[] = [
           ? `running: api ${running.api ?? '?'} · web ${running.web ?? '?'}`
             + (running.phase != null ? ` · ${running.phase}` : '')
           : 'running: no — run_local starts it',
+        // A split project's run: one line per application, each under its path on the one web port.
+        ...(running.apps ?? []).map(app => `  ${app.name} · ${app.url} · api ${app.api} · `
+          + (app.ready ? 'serving' : `not serving${app.reason != null ? ` — ${app.reason}` : ''}`)),
       ]
 
       return ok(lines.join('\n'), { env, running } as unknown as Record<string, unknown>)
@@ -3468,7 +4460,11 @@ export const catalogue: ToolDefinition[] = [
 
       return ok(
         `Started. The app is at http://localhost:${started.web}, its API at`
-        + ` http://localhost:${started.api}. Call local_status if it does not answer yet.`,
+        + ` http://localhost:${started.api}. Call local_status if it does not answer yet.`
+        // A split project: every application on the same port, each under its own path.
+        + (started.apps != null
+          ? `\nApplications: ${started.apps.map(app => `${app.name} ${app.url}`).join(' · ')}`
+          : ''),
         started as unknown as Record<string, unknown>
       )
     },
@@ -3571,8 +4567,9 @@ export const catalogue: ToolDefinition[] = [
 ]
 
 export const createCatalogueHelper = (): CatalogueHelper => {
-  const visibleTools = (host: ToolHost): ToolDefinition[] =>
-    [...catalogue, ...(host.extensions ?? [])].filter(tool => tool.availability(host))
+  // Availability first, then the host's profile (none: the same list, as it always was).
+  const visibleTools = (host: ToolHost): ToolDefinition[] => makeToolProfileModel(host.profile)
+    .apply([...catalogue, ...(host.extensions ?? [])].filter(tool => tool.availability(host)))
 
   const toolByName = (name: string): ToolDefinition | undefined =>
     catalogue.find(tool => tool.name === name)

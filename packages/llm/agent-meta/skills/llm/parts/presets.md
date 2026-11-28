@@ -30,14 +30,17 @@ leaving room for the prompt. **A `fallback` that changes `model` must restate
 `contextWindow`/`maxOutput`** (and reset `combinedWindow`): on the same provider the fallback config
 is `{...rungAbove, ...fallback}`, so every field the patch does not name is inherited from a
 different model. `createModel` clamps `maxTokens` per rung, against that rung's own `maxOutput`.
+The capability flags `vision` and `documents` follow the same rule: inherited on the same provider,
+never across providers, restated by a fallback that changes `model` (the `media` part).
 
 ## Fallback chains and provider effort
 
 **A `fallback` may carry its own `fallback`; the chain is the escalation ladder.** `resolveFallbacks`
 (`helpers/fallback.ts`, exported) is the ONE merge: the service builds from it and hangs each rung
-off the one above as `__fallbackModel`; a consumer walking a preset (tests, a price list) calls it
-rather than re-spreading. Each rung gets `FALLBACK_AFTER_ATTEMPTS` attempts, the last keeps the rest
-(`utils/rungs.ts` — 8 retries over three rungs = 3 / 3 / 2).
+off the one above as `__fallbackModel` (private; the built chain is `capabilityHelper.ladder`); a
+consumer walking a preset (tests, a price list) calls it rather than re-spreading. Each rung gets
+`FALLBACK_AFTER_ATTEMPTS` attempts, the last keeps the rest (`utils/rungs.ts` — 8 retries over three
+rungs = 3 / 3 / 2).
 
 **A rung may name another `provider`.** It then inherits only `PROVIDER_NEUTRAL_FIELDS` (`maxTokens`,
 `maxTokensCap`, `streamTimeout`, `cacheKey`), so it must bring its own `secret`, `model`, capability,
@@ -60,6 +63,7 @@ build-with-claude/{effort,prompt-caching}):
 |---|---|---|
 | `gpt-6-sol`, `gpt-6-luna` | none, low, medium, high, xhigh, max | medium |
 | `gpt-6-astra` | low … max (`none` is a 400) | medium |
+| `gpt-6.2-sol` | low … max (`none` is a 400) | medium |
 | `gpt-5*` and older OpenAI | not sent — accepted sets vary per snapshot | — |
 | Claude Opus 5.5, Haiku 5.5 | low … max | medium |
 | Claude Sonnet 5.5, Opus 5, Fable 5.1/5, Mythos 5.1/5, Opus 4.8/4.7, Sonnet 5 | low … max | high |

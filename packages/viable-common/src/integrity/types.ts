@@ -70,3 +70,38 @@ export interface TargetLayoutManifest {
   /** Markers proving an entry file is still the framework's entry, keyed by file. */
   markers: Readonly<Record<string, readonly string[]>>
 }
+
+/** What the verifier is told about the tree beyond its file map. */
+export interface TargetIntegrityTree {
+  /**
+   * The entry names directly under `sources/`, as listed — given, every V2 package there the record
+   * does not name is checked: refused (`workspace-package`) for a tree split into apps, held to no
+   * lifecycle script otherwise. A recorded library's directory in it makes its manifest required.
+   */
+  workspaceDirs?: string[]
+}
+
+/**
+ * What a caller must read beyond `TARGET_INTEGRITY_FILES`, decided from what it has read: the extra
+ * apps' package files, every other recorded package's manifest, and whether to list `sources/` —
+ * every V2 tree, never a V1 one.
+ */
+export interface TargetIntegrityPlan {
+  extraFiles: string[]
+  listWorkspace: boolean
+}
+
+/** A tree as `collectTargetFiles` read it: the file map and, for a V2 tree, the `sources/` listing. */
+export interface TargetFileCollection extends TargetIntegrityTree {
+  files: TargetFileMap
+}
+
+/** Read one sandbox-relative file: its text, or `null` when it cannot be read. */
+export interface TargetFileReader {
+  (path: string): Promise<string | null>
+}
+
+/** List one sandbox-relative directory: the names of its entries. */
+export interface TargetDirLister {
+  (dir: string): Promise<string[]>
+}

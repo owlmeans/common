@@ -1,12 +1,23 @@
 {
   "name": "@owlmeans/storage-common",
   "type": "module",
-  "version": "0.1.18-rc.39",
+  "version": "0.2.4-rc.0",
   "license": "MIT",
+  "homepage": "https://owlmeans.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owlmeans/common.git",
+    "directory": "packages/storage-common"
+  },
+  "bugs": {
+    "url": "https://github.com/owlmeans/common/issues"
+  },
+  "author": "Igor Tkachenko <igor.tkachenko@owlmeans.com> (https://owlmeans.com)",
   "scripts": {
     "build": "tsc -b",
     "dev": "sleep 387 && nodemon -e ts,tsx,json --watch src --exec \"tsc -p ./tsconfig.json\"",
-    "watch": "tsc -b -w --preserveWatchOutput --pretty"
+    "watch": "tsc -b -w --preserveWatchOutput --pretty",
+    "test": "bun test ./tests"
   },
   "main": "build/index.js",
   "module": "build/index.js",
@@ -24,13 +35,14 @@
     "ajv": "*"
   },
   "dependencies": {
-    "@owlmeans/auth": "^0.1.18-rc.42",
-    "@owlmeans/error": "^0.1.18-rc.39"
+    "@owlmeans/auth": "^0.2.4-rc.0",
+    "@owlmeans/error": "^0.2.4-rc.0"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "workspace:*",
+    "@owlmeans/dep-config": "^0.2.4-rc.0",
     "nodemon": "^3.1.14",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@types/bun": "^1.4.4"
   },
   "publishConfig": {
     "access": "public"

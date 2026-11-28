@@ -8,21 +8,27 @@ allowed-tools: Bash(bun *)
 
 This monorepo is managed with **Bun** — always `bun`, never `yarn` or `npm`. The root pins
 `packageManager: bun@1.4.2`; every linked consumer repo pins the same version. `bunfig.toml` sets
-`linker = "hoisted"` and a 15s default `bun test` timeout. A package whose specs need longer
-raises it in its own `bunfig.toml`, and `redis-queue` is the only one that does (60s, because its
-specs drive a real broker end to end); its file repeats `linker = "hoisted"` next to the timeout.
-The one other `bunfig.toml` under `packages/` is the scaffold seed in `create-app/template`, which
-sets the linker and no timeout.
+`linker = "hoisted"`. Its `[test] timeout` lines (root 15 s, `redis-queue` 60 s) have NO effect: bun 1.4
+has no such key and reads only the `bunfig.toml` of the directory it runs in, so every test starts
+from bun's 5 s default. A spec that needs longer passes its own budget as `test`'s third argument (or
+the package's `test` script passes `--timeout`); a package that wants a different default for all its
+specs names a preload calling `setDefaultTimeout` from `bun:test` in its OWN `bunfig.toml` (the
+pattern viable uses: `scripts/test-preload.ts`). The scaffold seed in `create-app/template` sets the
+linker only.
 
 ## Package Management
 
 - Install all workspace deps: `bun install`
 - Add dep to specific workspace: `bun add <pkg> --cwd packages/<name>`
 - Add dep to root: `bun add <pkg>`
-- Lock file: `bun.lock` (untracked — listed in `.gitignore`)
+- Lock file: root `bun.lock` is committed; CI and routine reinstalls use `bun install --frozen-lockfile`.
 - Workspace config: `workspaces: ["packages/*"]` in root `package.json`
-- Pin a transitive dependency through root `overrides` (Bun's field — not yarn's `resolutions`);
-  the standing entry is `"react-router": "^8.*"`
+- Pin a transitive dependency through root `overrides` (Bun's field — not yarn's `resolutions`),
+  carrying the range the manifests declare; the standing entry is `react-router` (one copy across
+  the shared checkout)
+- Third-party ranges are `^x.y.z`, identical in every linked repo; exact only for the security
+  ledger (`oidc-versions`' four libraries). Refreshing them is library-manager's
+  `/reconcile-external-dependencies`, run only when the operator asks
 
 ## Building
 
@@ -71,16 +77,16 @@ sets the linker and no timeout.
   ```
 
   A genuine from-clean run converges in about three passes (order of ~2700 → single digits → 0).
-- `bun.lock` is **gitignored**, so it never appears in a merge conflict and any `bun install`
-  silently re-resolves every floating range. After one, re-check the versions that matter rather
-  than assuming the tree is unchanged.
+- The root `bun.lock` is **committed**. Regenerate it only in a dependency refresh
+  (`/reconcile-external-dependencies`: the lock and the nested `node_modules` removed, then
+  `bun install --no-cache --minimum-release-age=259200` in dependency order across the linked repos).
+  Routine reinstalls use `bun install --frozen-lockfile` and retain the recorded versions.
 - `dep-config` is config-only and declares no `build` script; every other package under `packages/`
   builds. A directory there holding only `build/` and `node_modules/` with no `package.json` is an
   untracked leftover from a removed package, not a workspace member — delete it rather than
   debugging why it will not compile.
 - Several packages declare a `test` script but ship no `tests/` directory, so `bun run test` reports
-  `Test filter "./tests" had no matches` and exits 1 for each: `auth-otp`, `mailer`,
-  `server-mailer-mailgun`, `web-auth`. Expected, not a regression — read the
+  `Test filter "./tests" had no matches` and exits 1 for each: `auth-otp`, `web-auth`. Expected, not a regression — read the
   per-package pass/fail counts, not the aggregate exit code.
 - **The pinned Bun floor is load-bearing for MongoDB.** `bson@7.3.x` runs a static initializer that
   calls `process.getBuiltinModule('v8').startupSnapshot.isBuildingSnapshot()`, and Bun implements
@@ -143,9 +149,9 @@ package, and a later `bun install` will not prune it. Five faces of the same bug
 | `TS2322 … Two different types with this name exist, but they are unrelated` on plain `<div>` props or `CSSProperties` | `@types/react` | the two repos resolved different patches of the same `^` range. Type identity is per-declaration-file, so one patch apart is enough. `bun update @types/react @types/react-dom` in **every** repo, then confirm they match |
 
 **A linked repo may be on a different compiler major, and that is not a copy to sweep.** `common`,
-`internal`, `viable` and `viable-agent` all declare `typescript: ^7.0.2`. `static` lists five of
-this repo's packages as workspace entries (`dep-config`, `consent`, `web-consent`, `web-gtm`,
-`astro`) while declaring `typescript: ^5.8.3` in its own manifests, so wherever its
+`internal`, `viable` and `viable-agent` all declare `typescript: ^7.0.2`. `static` lists
+this repo's packages as workspace entries (`dep-config`, `consent`, `web-consent`, `astro`, … and
+connect's `web-gtm`) while declaring `typescript: ^5.8.3` in its own manifests, so wherever its
 `libraries/common` link is in place a TypeScript 5 compiler reads this repo's emitted `.d.ts`.
 Read the consumer's own manifest before deciding a nested copy is stale, and keep emitted
 declarations readable by the oldest compiler a linked repo declares.

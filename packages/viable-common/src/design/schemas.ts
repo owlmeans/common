@@ -1,11 +1,13 @@
 import type { JSONSchemaType } from 'ajv'
-import { BotKitAction } from '../blueprint/consts.js'
+import { BotKitAction } from '../stack/consts.js'
 import { RecordInteractionPlanSchema } from '../interaction/schemas.js'
 
-import { ProjectArea } from '../areas/consts.js'
+import { AREA_KEY_MAX, AREA_KEY_PATTERN } from '../areas/consts.js'
+import { ENGLISH_NAME_NOTE } from '../dev/consts.js'
 import { StatedRequirementSchema } from '../ba/schemas.js'
-import { STORY_BOT_TRIGGERS, StoryActor, StoryAgentKind } from './consts.js'
-import type { StoryDesign, RuntimeDecision } from './types.js'
+import { WORKCARD_BOT_TRIGGERS, WorkcardActor, WorkcardAgentKind } from './consts.js'
+import { CRON_SHAPE } from './schedule/consts.js'
+import type { WorkcardDesign, RuntimeDecision } from './types.js'
 
 /**
  * The design shape, validated where the shape is DEFINED.
@@ -30,7 +32,20 @@ const specs = {
   additionalProperties: false,
 } as const
 
-export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
+const transition = {
+  type: 'object',
+  properties: {
+    from: { type: 'string' },
+    to: { type: 'string' },
+    initiator: { type: 'string' },
+    action: { type: 'string' },
+    type: { type: 'string' },
+  },
+  required: ['from', 'to', 'initiator', 'action', 'type'],
+  additionalProperties: false,
+} as const
+
+export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
   type: 'object',
   title: 'StoryDesign',
   description: 'Everything a user story will be, decided before any of it is written',
@@ -39,7 +54,9 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
     version: { type: 'integer', minimum: 1 },
     code: { type: 'string' },
     narrative: { type: 'string' },
-    area: { type: 'string', enum: Object.values(ProjectArea) },
+    // The area's KEY: a design stored with one of the four standard kinds (`'user'`) reads unchanged.
+    area: { type: 'string', minLength: 1, maxLength: AREA_KEY_MAX, pattern: AREA_KEY_PATTERN.source },
+    areas: { type: 'array', items: { type: 'string' }, nullable: true },
     reserved: {
       type: 'object',
       properties: {
@@ -105,6 +122,8 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
             required: ['kind', 'tabs', 'shared', 'weights'],
             additionalProperties: false,
           },
+          area: { type: 'string', nullable: true },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: [
           'name', 'definition', 'path', 'alias', 'url', 'parent', 'adopted', 'specs', 'components',
@@ -125,6 +144,8 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
           screen: { type: 'string' },
           entities: { type: 'array', items: { type: 'string' } },
           specs,
+          app: { type: 'string', nullable: true },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: [
           'name', 'definition', 'path', 'viewModelPath', 'adopted', 'screen', 'entities', 'specs',
@@ -141,6 +162,7 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
           entity: { type: 'string' },
           purpose: { type: 'string' },
           components: { type: 'array', items: { type: 'string' } },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['path', 'entity', 'purpose', 'components'],
         additionalProperties: false,
@@ -156,6 +178,7 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
           type: { type: 'string' },
           alias: { type: 'string' },
           purpose: { type: 'string' },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['path', 'entity', 'type', 'alias', 'purpose'],
         additionalProperties: false,
@@ -169,6 +192,8 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
           path: { type: 'string' },
           entities: { type: 'array', items: { type: 'string' } },
           solution: { type: 'string', nullable: true },
+          part: { type: 'string', nullable: true },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['path', 'entities'],
         additionalProperties: false,
@@ -198,6 +223,8 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
               additionalProperties: false,
             },
           },
+          app: { type: 'string', nullable: true },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['path', 'entity', 'type', 'model', 'endpoints'],
         additionalProperties: false,
@@ -212,26 +239,14 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
           entity: { type: 'string' },
           type: { type: 'string' },
           api: { type: 'string' },
+          app: { type: 'string', nullable: true },
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['path', 'entity', 'type', 'api'],
         additionalProperties: false,
       },
     },
-    transitions: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          from: { type: 'string' },
-          to: { type: 'string' },
-          initiator: { type: 'string' },
-          action: { type: 'string' },
-          type: { type: 'string' },
-        },
-        required: ['from', 'to', 'initiator', 'action', 'type'],
-        additionalProperties: false,
-      },
-    },
+    transitions: { type: 'array', items: transition },
     access: {
       type: 'object',
       properties: {
@@ -249,7 +264,7 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
       type: 'object',
       nullable: true,
       properties: {
-        actor: { type: 'string', enum: Object.values(StoryActor) },
+        actor: { type: 'string', enum: Object.values(WorkcardActor) },
         worker: { type: 'boolean' },
         kv: { type: 'boolean' },
         feedback: { type: 'string', nullable: true },
@@ -264,6 +279,30 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
               purpose: { type: 'string' },
               reason: { type: 'string' },
               idempotency: { type: 'string' },
+              // Optional: a job an endpoint enqueues carries none; one the broker runs on its own does.
+              schedule: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  cron: { type: 'string', nullable: true, pattern: CRON_SHAPE },
+                  every: { type: 'integer', nullable: true, minimum: 1 },
+                  tz: { type: 'string', nullable: true, minLength: 1 },
+                  immediately: { type: 'boolean', nullable: true },
+                },
+                required: [],
+                additionalProperties: false,
+                // Exactly one of the two, a time zone with a cron pattern only — the queue's own rules
+                // (`jobScheduleHelper.problemsOf` checks the values). Under `if` so `null` passes.
+                if: { type: 'object' },
+                then: {
+                  oneOf: [
+                    { required: ['cron', 'tz'], not: { required: ['every'] } },
+                    { required: ['every'], not: { anyOf: [{ required: ['cron'] }, { required: ['tz'] }] } },
+                  ],
+                },
+              },
+              worker: { type: 'string', nullable: true },
+              units: { type: 'array', items: { type: 'string' }, nullable: true },
             },
             required: ['queue', 'name', 'path', 'purpose', 'reason', 'idempotency'],
             additionalProperties: false,
@@ -277,8 +316,9 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
               alias: { type: 'string' },
               path: { type: 'string' },
               purpose: { type: 'string' },
-              kind: { type: 'string', enum: Object.values(StoryAgentKind) },
+              kind: { type: 'string', enum: Object.values(WorkcardAgentKind) },
               job: { type: 'string', nullable: true },
+              units: { type: 'array', items: { type: 'string' }, nullable: true },
             },
             required: ['alias', 'path', 'purpose', 'kind'],
             additionalProperties: false,
@@ -296,7 +336,7 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
                 properties: {
                   name: { type: 'string', minLength: 1 },
                   purpose: { type: 'string' },
-                  trigger: { type: 'string', enum: STORY_BOT_TRIGGERS },
+                  trigger: { type: 'string', enum: WORKCARD_BOT_TRIGGERS },
                   command: { type: 'string', nullable: true },
                   actions: { type: 'array', items: { type: 'string', enum: Object.values(BotKitAction) } },
                   agent: { type: 'string', nullable: true },
@@ -316,6 +356,37 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
     },
     // Optional: a story without stated requirements carries none.
     requirements: { type: 'array', items: StatedRequirementSchema, nullable: true },
+    // Optional: only a run design that builds several user stories together carries its units.
+    units: {
+      type: 'array',
+      nullable: true,
+      items: {
+        type: 'object',
+        properties: {
+          code: { type: 'string', minLength: 1 },
+          cardId: { type: 'string' },
+          narrative: { type: 'string' },
+          area: { type: 'string', minLength: 1, maxLength: AREA_KEY_MAX, pattern: AREA_KEY_PATTERN.source },
+          areas: { type: 'array', items: { type: 'string' }, nullable: true },
+          reserved: {
+            type: 'object',
+            properties: {
+              section: { type: 'string', nullable: true },
+              screen: { type: 'string', nullable: true },
+            },
+            required: [],
+            additionalProperties: false,
+          },
+          interaction: { ...RecordInteractionPlanSchema, nullable: true },
+          requirements: { type: 'array', items: StatedRequirementSchema, nullable: true },
+          transitions: { type: 'array', items: transition, nullable: true },
+          landing: { type: 'boolean', nullable: true },
+          dropped: { type: 'string', nullable: true },
+        },
+        required: ['code', 'cardId', 'narrative', 'area', 'reserved'],
+        additionalProperties: false,
+      },
+    },
     provenance: {
       type: 'object',
       properties: {
@@ -346,12 +417,12 @@ export const StoryDesignSchema: JSONSchemaType<StoryDesign> = {
     'types', 'resources', 'models', 'api', 'stores', 'transitions', 'access', 'provenance',
   ],
   additionalProperties: false,
-} as unknown as JSONSchemaType<StoryDesign>
+} as unknown as JSONSchemaType<WorkcardDesign>
 
 /**
  * What the runtime gate answers with.
  *
- * Deliberately NOT `StoryDesignRuntime`: the model is asked what the story NEEDS, and the derived
+ * Deliberately NOT `WorkcardDesignRuntime`: the model is asked what the story NEEDS, and the derived
  * half — whether that adds up to a worker, whether an agent has a job to run in — is the helper's
  * to compute. A model asked for `worker: boolean` beside a job list can answer with the two
  * disagreeing, and there is no honest way to pick a winner.
@@ -376,12 +447,12 @@ export const RuntimeDecisionSchema = {
       items: {
         type: 'object',
         properties: {
-          queue: { type: 'string', description: 'The queue name. Reuse one the project has.' },
+          queue: { type: 'string', description: `The queue name. Reuse one the project has. ${ENGLISH_NAME_NOTE}` },
           name: {
             type: 'string',
             description: 'What the job DOES, as `<entity>:<action>` — `contract:analyze`, '
               + '`report:build`. The alias, the route, the processor file name and the handler '
-              + 'symbol are all derived from it, so give the action and not an identifier.',
+              + 'symbol are all derived from it, so give the action and not an identifier. ' + ENGLISH_NAME_NOTE,
           },
           path: { type: 'string', description: 'Ignored — the processor file is derived from the '
             + 'name, so the two can never disagree. Give the name and leave this empty.' },
@@ -406,12 +477,12 @@ export const RuntimeDecisionSchema = {
       items: {
         type: 'object',
         properties: {
-          alias: { type: 'string', description: 'lowerCamelCase alias in the app agent registry.' },
-          path: { type: 'string', description: 'Module file name, without a directory.' },
+          alias: { type: 'string', description: `lowerCamelCase alias in the app agent registry. ${ENGLISH_NAME_NOTE}` },
+          path: { type: 'string', description: `Module file name, without a directory. ${ENGLISH_NAME_NOTE}` },
           purpose: { type: 'string' },
           kind: {
             type: 'string',
-            enum: Object.values(StoryAgentKind),
+            enum: Object.values(WorkcardAgentKind),
             description: '`call` for one prompt and one answer — the default and almost '
               + 'always right; `pipeline` for steps this application names in advance; `agent` '
               + 'only when the number of steps cannot be predicted and tool choice is the '

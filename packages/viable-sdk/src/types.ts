@@ -1,8 +1,8 @@
 import type { PlanningFacade } from '@owlmeans/planning'
 import type {
-  BlueprintCatalogue, ConnectAccessTokenList, ConnectAccessTokenRevoked, ConnectIntentPickup, ConnectPrivacyChoices,
+  StackCatalogue, ConnectAccessTokenList, ConnectAccessTokenRevoked, ConnectIntentPickup, ConnectPrivacyChoices,
   ConnectProfileSettingsView, ConnectProjectSettings,
-  ConnectAgentLock, ConnectBrandingBackfill, ConnectCapabilities, ConnectConfigSaveBody, ConnectConfigScope,
+  ConnectAgentLock, ConnectBrandingBackfill, ConnectCapabilities, ConnectClientView, ConnectConfigSaveBody, ConnectConfigScope,
   ConnectOrganizationBranding, ConnectOrganizationBrandingSave, ConnectProjectConfig, ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody,
   ConnectFileContent, ConnectFileMetaQuery, ConnectFileWritten, ConnectSlotView,
   ConnectGitCommit, ConnectGitCommitResult, ConnectGitRevertResult, ConnectGitState, ConnectGitStatus, ConnectGitSyncResult,
@@ -21,8 +21,16 @@ import type {
   IamOrganizationsResponse, IamPermissionDefinition, IamPermissionsResponse, IamProjectMemberInvite,
   IamProjectMemberUpdate, IamProjectUserInvite, IamProjectUserUpdate, IamRevokeGrant, IamUser, IamUsersResponse,
   ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges,
-  AgentSteerArgs, AgentSteerResult, AgentStopArgs, StoryBatchStartArgs, StoryBatchView,
+  AgentSteerArgs, AgentSteerResult, AgentStopArgs, WorkcardBatchStartArgs, WorkcardBatchView,
+  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialsState, ConnectMaterialText,
+  ConnectAppAddBody, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody, ConnectAreaBindBody,
+  ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardsTogetherView,
+  ConnectRequestView, ViableImplementChoice,
+  ConnectCreateWithChoiceBody, ConnectConvertCreateWithChoiceBody, ConnectProjectStructure, ConnectStructureSubmitBody,
 } from '@owlmeans/viable-common'
+import type { UploadInput, UploadInputResult, UploadRunOptions } from '@owlmeans/client-upload'
+import type { UploadSession } from '@owlmeans/upload'
 
 export interface SdkOptions {
   apiUrl: string
@@ -37,6 +45,9 @@ export interface SdkOptions {
   /** Where the connector's own diagnostics go. NEVER stdout for a stdio MCP server. */
   log?: (line: string) => void
 }
+
+/** How an upload of a project's files runs: inputs in flight at once, retries, progress, abort. */
+export interface MaterialsUploadOptions extends Pick<UploadRunOptions, 'concurrency' | 'retries' | 'onProgress' | 'signal'> {}
 
 /**
  * Everything the connector can ask the platform for.
@@ -58,12 +69,61 @@ export interface ConnectorApi {
      * platform runs before the project card exists. Absent, the platform performs them.
      */
     create: (prompt: string, target?: ConnectTarget, sessionId?: string) => Promise<ConnectProjectStatus>
+    /**
+     * `create`, with the prompt's references read by the platform (`connect.project.createWithReferences`):
+     * its links — pages, public S3 objects, public Google Drive folders — fetched, its "search online"
+     * requests researched and the npm packages it names screened before the drafting. A platform older
+     * than the route answers 404 (the tools then fall back to `create`).
+     */
+    createWithReferences: (prompt: string, target?: ConnectTarget, sessionId?: string) => Promise<ConnectProjectStatus>
     confirm: (projectId: string, edits: ProjectEdits) => Promise<ConnectProjectStatus>
+    /**
+     * `confirm`, with the references the confirmed specification adds fetched and researched before the
+     * files are placed (`connect.project.confirmWithReferences`). A platform older than the route answers
+     * 404 (the tools then fall back to `confirm`).
+     */
+    confirmWithReferences: (projectId: string, edits: ProjectEdits) => Promise<ConnectProjectStatus>
+    /**
+     * `confirmWithReferences` with the choice at the specification approval
+     * (`connect.project.confirmImplementation`): `preview` draws the application only, `spec` also
+     * implements the init's spec right away — asked of the spec gate at the confirm, so a Free plan
+     * without topped-up credits is refused (`ConnectOutOfCredits`). A platform older than the route
+     * answers 404 (the tool then says the choice is not offered yet — never a silent preview).
+     */
+    confirmImplementation: (projectId: string, edits: ProjectImplementEdits) => Promise<ConnectProjectStatus>
+    /**
+     * A create with the person's choice made BEFORE the specification (`connect.project.createWithChoice`):
+     * the blueprint, the case and its category, a bot's platforms, the tenancy flags (each absent is Auto),
+     * whether to stop at the structure step, and — for a create with files — the announcement
+     * (`materials.upload` then sends them). The prompt's references are read. Optional: an implementation
+     * written before it has none, and a platform older than the route answers 404 — the tools then refuse
+     * and create nothing, never dropping the choice.
+     */
+    createWithChoice?: (body: ConnectCreateWithChoiceBody) => Promise<ConnectProjectStatus>
+    /**
+     * The project's structure (`connect.project.structure.get`): the structure step's record while a
+     * creation or a conversion is at it, the project card's after the initialization. Optional, like
+     * {@link createWithChoice}.
+     */
+    structure?: (projectId: string) => Promise<ConnectProjectStructure>
+    /**
+     * Submit the structure step (`connect.project.structure.submit`) — over the revision read; an advice
+     * round (`advise`, ideas) is refused with `ConnectConfirmationRequired` unless `confirm`. Optional, like
+     * {@link createWithChoice}.
+     */
+    submitStructure?: (projectId: string, body: ConnectStructureSubmitBody) => Promise<ConnectProjectStructure>
     list: () => Promise<Array<{ id: string, name: string, alias: string }>>
     status: (projectId: string) => Promise<ConnectProjectStatus>
     attach: (args: { projectId?: string, slug?: string }) => Promise<ConnectProjectStatus>
     reinit: (projectId: string) => Promise<ConnectProjectStatus>
     modify: (projectId: string, prompt: string) => Promise<ConnectProjectStatus>
+    /**
+     * A person's request in words, triaged first (`connect.project.request`): a question is answered by
+     * reading, a small fix made at once (free flight), anything bigger filed as cards of the right type
+     * as the person's own — and started on request once the agent lets go of the project. Answers what
+     * it became. A platform older than the route answers 404 (the tool then falls back to `modify`).
+     */
+    request: (projectId: string, prompt: string) => Promise<ConnectRequestView>
     /**
      * Rename the project: its record, specification, vision and what its code calls it. The web
      * address stays. A new name starts an agent run, paid like an open-ended change.
@@ -86,11 +146,6 @@ export interface ConnectorApi {
      */
     destroy: (projectId: string) => Promise<ConnectProjectSummary>
     /**
-     * Release the project's agent lock by force — the recovery for a lock a crashed run left
-     * behind. A run still working is not stopped by it; the answer is the lock as it now stands.
-     */
-    unlock: (projectId: string) => Promise<ConnectAgentLock>
-    /**
      * Stop what the agent runs now — the web's Stop. A story run stops at its next step boundary and
      * its changes since that run started are rolled back (the story returns to planned); an
      * open-ended change stops once the model's current answer arrives and ends with a short summary,
@@ -110,14 +165,14 @@ export interface ConnectorApi {
     batch: {
       /**
        * Start one over the stories named (card ids), or every planned story when `stories` is left
-       * out. Refused `StoryBatchActive` while another runs, `StoryBatchEmpty` when nothing planned is
+       * out. Refused `WorkcardBatchActive` while another runs, `WorkcardBatchEmpty` when nothing planned is
        * selected; each story's start is admitted like a person's Start.
        */
-      start: (projectId: string, args: StoryBatchStartArgs) => Promise<StoryBatchView>
+      start: (projectId: string, args: WorkcardBatchStartArgs) => Promise<WorkcardBatchView>
       /** The project's latest batch, or `null` when none ever ran. */
-      get: (projectId: string) => Promise<StoryBatchView | null>
+      get: (projectId: string) => Promise<WorkcardBatchView | null>
       /** No further story starts; the story in progress is stopped through {@link stop}. */
-      cancel: (projectId: string) => Promise<StoryBatchView>
+      cancel: (projectId: string) => Promise<WorkcardBatchView>
     }
     /**
      * What the project's agent did after a cursor — run starts and stops, pipeline steps, card,
@@ -138,6 +193,12 @@ export interface ConnectorApi {
      * URL-configured host and the browser use; a stdio connector already running keeps its `--llm`.
      */
     setLlm: (projectId: string, llmMode: ConnectLlm | null) => Promise<ConnectProjectSettings>
+    /**
+     * The project's applications: `main` alone for a project without an apps record, every app of a
+     * split one — each with its mount and areas and, for a cloud preview, its interface build and
+     * server. A local project answers the map alone. A platform older than the route answers 404.
+     */
+    apps: (projectId: string) => Promise<ConnectAppsView>
   }
 
   /**
@@ -181,7 +242,7 @@ export interface ConnectorApi {
   /** The organization's own records. */
   account: {
     /** Installed blueprint and case catalogue; available before any project exists. */
-    blueprints: () => Promise<BlueprintCatalogue>
+    blueprints: () => Promise<StackCatalogue>
     /** The organization's branding defaults — what every new project starts with. */
     branding: {
       get: () => Promise<ConnectOrganizationBranding>
@@ -218,7 +279,64 @@ export interface ConnectorApi {
   }
 
   story: {
-    status: (projectId: string, storyId: string) => Promise<ConnectStoryStatus>
+    status: (projectId: string, workcardId: string) => Promise<ConnectStoryStatus>
+  }
+
+  /**
+   * Work cards of every type — what planning cannot answer alone. The cards themselves are read and
+   * written through {@link planning}; a platform older than these routes answers 404.
+   */
+  cards: {
+    /** One card composed: its members, plan, open proposals, a task's inputs (set or missing — never a value) and its run. */
+    status: (projectId: string, cardId: string) => Promise<ConnectCardStatus>
+    /**
+     * Run together: the selected cards (ids) become ONE new spec's members, started as the person's
+     * Start when `start` says so (its gate's non-consuming check first).
+     */
+    together: (projectId: string, body: ConnectCardsTogetherBody) => Promise<ConnectCardsTogetherView>
+    /** Run all's proposal: where each loose planned card would go. Nothing is written. */
+    plan: (projectId: string) => Promise<ConnectCardsPlanView>
+    /** Run all: the accepted assignment applied, then ONE batch — the existing specs first, the new spec next, the cards on their own last. */
+    runAll: (projectId: string, body: ConnectCardsRunAllBody) => Promise<WorkcardBatchView>
+    /**
+     * A container's re-run: the spec or feature started as the person's Start for exactly its failed
+     * (`failed`) or its unfinished (`unfinished`) members — the container's gate, spending credits.
+     */
+    rerun: (projectId: string, body: ConnectCardsRerunBody) => Promise<ConnectCardsRerunView>
+  }
+
+  /**
+   * A NEW project's files ("materials"): a create that waits for them, their upload — only where the
+   * connector reads a disk — sealed (which starts the drafting from the prompt and the files), the
+   * drafting asked again, and the two reads every host has: the catalogue and one material's text.
+   */
+  materials: {
+    /**
+     * Create a project announcing the files about to be uploaded (`materials: { files, bytes }`, what
+     * the precheck accepted). The same answer as `project.create`; nothing is drafted until the upload
+     * is sealed. `sessionId` names the caller's unattached delegated session, as for `project.create`.
+     */
+    create: (body: ConnectCreateWithMaterialsBody) => Promise<ConnectProjectStatus>
+    /**
+     * Send files into the project's upload (its session is the project): prechecked against the
+     * session's policy, `concurrency` at a time, one result per input in order — the server's
+     * decision per file (an archive answers the files it unpacked), a precheck refusal, or the
+     * failure that remained after the retries. Refused `SdkUnsupported` where no disk is read.
+     */
+    upload: (projectId: string, inputs: UploadInput[], opts?: MaterialsUploadOptions) => Promise<UploadInputResult[]>
+    /** Take one uploaded file back out before the upload is sealed (`fileId` = the upload's own id of it). */
+    remove: (projectId: string, fileId: string) => Promise<UploadSession>
+    /** Every file is in: the upload is sealed and the drafting starts. */
+    seal: (projectId: string) => Promise<UploadSession>
+    /**
+     * Ask for the drafting again — `force`: an upload still open is sealed first (Continue with what
+     * arrived), a draft that failed runs again (Retry). Answers where the files stand.
+     */
+    draft: (projectId: string, force?: boolean) => Promise<ConnectMaterialsState>
+    /** Every file of the project — accepted, rejected and removed — with its purpose and status. */
+    catalogue: (projectId: string) => Promise<ConnectMaterialCatalogue>
+    /** One material's text: its transcript, else a textual file's own text, cut at `CONNECT_MATERIAL_TEXT_MAX`. */
+    read: (projectId: string, path: string) => Promise<ConnectMaterialText>
   }
 
   /**
@@ -270,12 +388,42 @@ export interface ConnectorApi {
      * on after the answer, holding the project's agent lock until it is done.
      */
     rebuild: (projectId: string) => Promise<ConnectSlotView>
+    /**
+     * Restart ONE application of the preview — its server, and with `web` its interface build —
+     * while the others and the worker keep serving; answers the apps as they then stand. Refused for
+     * an app the preview does not serve (`slot-app:unknown:<name>`), by a preview runtime that
+     * predates apps (`slot-app:restart-unsupported` — restart the whole preview) and while the agent
+     * holds the project.
+     */
+    restartApp: (projectId: string, app: string, args?: ConnectAppRestartBody) => Promise<ConnectAppsView>
+  }
+
+  /**
+   * The project's APP STRUCTURE, changed by the person: an app added (taking over areas, or created
+   * with a new home area), an area of the project's own added to an app, an area moved to another app.
+   * Each runs free flight's app checks and applies as one short run under the project lock — the
+   * platform update first, the rebuild last — and answers the apps as they then stand with what
+   * changed. Refused as `slot-app:change-refused:<sentence>` (nothing changed) and while the agent
+   * holds the project. Optional: an implementation written before it (a platform older than the
+   * routes answers 404) offers no structural change.
+   */
+  apps?: {
+    add: (projectId: string, body: ConnectAppAddBody) => Promise<ConnectAppsChangeView>
+    addArea: (projectId: string, body: ConnectAreaAddBody) => Promise<ConnectAppsChangeView>
+    bindArea: (projectId: string, body: ConnectAreaBindBody) => Promise<ConnectAppsChangeView>
   }
 
   /** The organization's workloads, every project and kind (preview, production, local). */
   slot: {
     list: () => Promise<ConnectSlotView[]>
   }
+
+  /**
+   * How the platform sees this connection: the edition its `x-viable-client` header named, the door
+   * it came through and whether it may perform the platform's model calls. `null` from a platform
+   * older than the route (it answers 404); every other failure is thrown like any other call's.
+   */
+  client: () => Promise<ConnectClientView | null>
 
   /**
    * A cloud target's git repository — the web Git dialog's own calls. Every write waits while an
@@ -422,6 +570,12 @@ export interface ConnectorApi {
    */
   convert: {
     create: (args: ConnectConvertCreateBody) => Promise<ConversionStatusView>
+    /**
+     * `create` with the person's blueprint, case and its category, a bot's platforms and the tenancy flags
+     * (`connect.convert.createWithChoice`), settled at import. Optional: without it (or on a platform that
+     * answers 404) a conversion asked with a choice is refused, never filed without it.
+     */
+    createWithChoice?: (args: ConnectConvertCreateWithChoiceBody) => Promise<ConversionStatusView>
     check: (projectId: string) => Promise<ConvertCheck>
     /** `body.confirm`: a person agreed to what the start uses (`ConnectConfirmationRequired` otherwise). */
     start: (projectId: string, body?: ConnectConvertStartBody) => Promise<ConversionStatusView>
@@ -462,6 +616,11 @@ export interface ProjectEdits {
   target?: ConnectTarget
 }
 
+/** {@link ProjectEdits} and the choice at the specification approval — the `confirmImplementation` body. */
+export interface ProjectImplementEdits extends ProjectEdits {
+  implement: ViableImplementChoice
+}
+
 /** What a connector executes locally. Absent for a cloud target — the platform's pod does it. */
 export interface LocalExecutor {
   execute: (payload: SlotCommandPayload) => Promise<unknown>
@@ -490,6 +649,11 @@ export interface SessionRuntime {
   taskAvailable: (waitMs: number, signal?: AbortSignal) => Promise<boolean>
   /** A task already handed out and not yet answered — what an answer is checked against. */
   taskById: (taskId: string) => ModelTask | null
+  /**
+   * Whether the task's deadline passed before it was answered: the platform withdrew it, so it is
+   * neither handed out nor named any more, and an answer to it would settle nothing.
+   */
+  taskWithdrawn?: (taskId: string) => boolean
   /** Handed to the parent and still unanswered, oldest first. */
   outstandingTasks: () => ModelTask[]
   /** Hand back what the parent agent's subagent produced. */

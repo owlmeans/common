@@ -6,7 +6,7 @@ description: Build OwlMeans server applications from immutable entrypoint protoc
 
 # Server application entrypoints
 
-**Install:** `bun add @owlmeans/server-app@^0.1.18-rc.60`
+**Install:** `bun add @owlmeans/server-app@^0.2.4-rc.0`
 
 Declare routes and request/response contracts in a shared package with `protocol()` or
 `openProtocol()`. A server package supplies local implementations with `bind()` and `handlers()`;
@@ -42,4 +42,6 @@ boundary.
   that array during context initialization.
 
 `holdApiPort`, `config`, `sservice`, `service`, `AppType` and the context bootstrap exports remain
-available from this package for process wiring.
+available from this package for process wiring. A streamed upload route's handler reads its body with
+`streamedBody(request)` (`StreamedBody`, refusals `StreamBodyTooLargeError` 413 and
+`StreamBodyAbortedError` 400), re-exported from `@owlmeans/server-api` (`/server-api`).

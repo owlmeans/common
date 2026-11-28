@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/server-context
 
 **Layer:** Server
-**Install:** `"@owlmeans/server-context": "^0.1.18-rc.45"` in `dependencies`
+**Install:** `"@owlmeans/server-context": "^0.2.4-rc.0"` in `dependencies`
 
 ## Key Exports
 

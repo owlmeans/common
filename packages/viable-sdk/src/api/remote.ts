@@ -1,7 +1,11 @@
-
-import { connectRef, type AgentSteerArgs, type AgentStopArgs, type StoryBatchStartArgs, type StoryBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload } from '@owlmeans/viable-common'
+import { apiStatusHelper } from '@owlmeans/api'
+import { DEFAULT_GUARD } from '@owlmeans/auth-common'
+import { makeUploadClient } from '@owlmeans/client-upload'
+import type { UploadProtocols } from '@owlmeans/upload'
+import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody } from '@owlmeans/viable-common'
 import { TOOL_DEADLINE_MS } from '../consts.js'
-import type { ConnectorApi, OpenSessionArgs, ProjectEdits } from '../types.js'
+import { APPS_CHANGE_TIMEOUT_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
+import type { ConnectorApi, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
 import type { Ctx } from './types.local.js'
 import type { RemoteConnectorOptions } from './types.js'
 import { planningContextOf } from '@owlmeans/client-planning'
@@ -35,6 +39,28 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
     ...(query.detail != null ? { detail: query.detail } : {}),
   })
   const feedTimeout = (query: ConnectFeedQuery = {}): number => Math.max(timeout, ((query.wait ?? 0) + 10) * 1000)
+  // A change of the apps crosses only the fields its closed body names — a host's extra keys never do.
+  const areaOf = (area: ConnectAreaAddition): ConnectAreaAddition => ({
+    key: area.key, kind: area.kind,
+    ...(area.segment != null ? { segment: area.segment } : {}),
+    ...(area.label != null ? { label: area.label } : {}),
+    ...(area.restricted != null ? { restricted: area.restricted } : {}),
+  })
+  // The person's choice crosses only the keys its closed body names — a host's extra keys never do.
+  const choiceOf = (choice: CatalogueChoice): CatalogueChoice => ({
+    ...(choice.stack != null ? { stack: choice.stack } : {}),
+    ...(choice.blueprint != null ? { blueprint: choice.blueprint } : {}),
+    ...(choice.case != null ? { case: choice.case } : {}),
+    ...(choice.botPlatforms != null ? { botPlatforms: [...choice.botPlatforms] } : {}),
+    ...(choice.tenancy != null ? { tenancy: { users: choice.tenancy.users, operators: choice.tenancy.operators } } : {}),
+  })
+  // A change of the apps is a short RUN on the platform (minutes, its rebuild included): its call is
+  // named and collected (`x-viable-call`), so this bounds only a held request — the tool answers at its own deadline.
+  const appsTimeout = Math.max(timeout, APPS_CHANGE_TIMEOUT_MS)
+  // The project's upload, over the tree the context bound. The connector's tree has no `open` — the
+  // create with materials opens the session — so the client's own `open` is never called.
+  const materialsTree = connectProtocols({ guard: DEFAULT_GUARD }).project.materials
+  const uploads = makeUploadClient(context, { ...materialsTree, open: materialsTree.state } as unknown as UploadProtocols)
 
   return {
     openSession: async (args: OpenSessionArgs): Promise<ConnectSessionView> => {
@@ -70,9 +96,49 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
           body: { prompt, ...(target != null ? { target } : {}), ...(sessionId != null ? { sessionId } : {}) },
           timeout,
         }),
+      createWithReferences: async (prompt: string, target?: ConnectTarget, sessionId?: string) =>
+        await context.entrypoint(connectRef.project.createWithReferences).call({
+          body: { prompt, ...(target != null ? { target } : {}), ...(sessionId != null ? { sessionId } : {}) },
+          timeout,
+        }),
       confirm: async (id: string, edits: ProjectEdits) =>
         await context.entrypoint(connectRef.project.confirm).call({
           params: { id }, body: edits, timeout,
+        }),
+      confirmWithReferences: async (id: string, edits: ProjectEdits) =>
+        await context.entrypoint(connectRef.project.confirmWithReferences).call({
+          params: { id }, body: edits, timeout,
+        }),
+      confirmImplementation: async (id: string, edits: ProjectImplementEdits) =>
+        await context.entrypoint(connectRef.project.confirmImplementation).call({
+          params: { id }, body: edits, timeout,
+        }),
+      createWithChoice: async (body: ConnectCreateWithChoiceBody): Promise<ConnectProjectStatus> =>
+        await context.entrypoint(connectRef.project.createWithChoice).call({
+          body: {
+            prompt: body.prompt,
+            ...(body.target != null ? { target: body.target } : {}),
+            ...(body.sessionId != null ? { sessionId: body.sessionId } : {}),
+            ...choiceOf(body),
+            ...(body.reviewStructure != null ? { reviewStructure: body.reviewStructure } : {}),
+            ...(body.materials != null ? { materials: { files: body.materials.files, bytes: body.materials.bytes } } : {}),
+          },
+          timeout,
+        }),
+      structure: async (id: string): Promise<ConnectProjectStructure> =>
+        await context.entrypoint(connectRef.project.structure.get).call({ params: { id }, timeout }),
+      submitStructure: async (id: string, body: ConnectStructureSubmitBody): Promise<ConnectProjectStructure> =>
+        await context.entrypoint(connectRef.project.structure.submit).call({
+          params: { id },
+          body: {
+            revision: body.revision,
+            ...(body.choice != null ? { choice: choiceOf(body.choice) } : {}),
+            ...(body.structure != null ? { structure: body.structure } : {}),
+            ...(body.advise != null ? { advise: body.advise } : {}),
+            ...(body.ideas != null ? { ideas: body.ideas } : {}),
+            ...(body.confirm != null ? { confirm: body.confirm } : {}),
+          },
+          timeout,
         }),
       list: async () => await context.entrypoint(connectRef.project.list).call({ timeout }),
       status: async (id: string): Promise<ConnectProjectStatus> => await context
@@ -84,6 +150,10 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.project.reinit).call({ params: { id }, timeout }),
       modify: async (id: string, prompt: string) =>
         await context.entrypoint(connectRef.project.modify).call({
+          params: { id }, body: { prompt }, timeout,
+        }),
+      request: async (id: string, prompt: string): Promise<ConnectRequestView> =>
+        await context.entrypoint(connectRef.project.request).call({
           params: { id }, body: { prompt }, timeout,
         }),
       rename: async (id: string, name: string, description?: string) =>
@@ -98,8 +168,6 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         }),
       destroy: async (id: string): Promise<ConnectProjectSummary> => await context
         .entrypoint(connectRef.project.destroy).call({ params: { id }, timeout }),
-      unlock: async (id: string): Promise<ConnectAgentLock> => await context
-        .entrypoint(connectRef.project.unlock).call({ params: { id }, timeout }),
       // Only the fields named cross the wire: the body is a closed shape.
       stop: async (id: string, args: AgentStopArgs): Promise<ConnectAgentLock> => await context
         .entrypoint(connectRef.project.stop).call({
@@ -114,14 +182,14 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
       steer: async (id: string, args: AgentSteerArgs) => await context
         .entrypoint(connectRef.project.steer).call({ params: { id }, body: { prompt: args.prompt }, timeout }),
       batch: {
-        start: async (id: string, args: StoryBatchStartArgs): Promise<StoryBatchView> => await context
+        start: async (id: string, args: WorkcardBatchStartArgs): Promise<WorkcardBatchView> => await context
           .entrypoint(connectRef.project.batch.start).call({
             params: { id }, body: args.stories != null ? { stories: args.stories } : {}, timeout,
           }),
         // No batch ever ran: the platform answers `null`, and an empty body reads the same.
-        get: async (id: string): Promise<StoryBatchView | null> => (await context
+        get: async (id: string): Promise<WorkcardBatchView | null> => (await context
           .entrypoint(connectRef.project.batch.get).call({ params: { id }, timeout })) ?? null,
-        cancel: async (id: string): Promise<StoryBatchView> => await context
+        cancel: async (id: string): Promise<WorkcardBatchView> => await context
           .entrypoint(connectRef.project.batch.cancel).call({ params: { id }, timeout }),
       },
       activity: async (id: string, query?: ConnectActivityQuery) => await context
@@ -131,6 +199,8 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
       // `null` crosses as `null`: it is the value that unsets the override, not an omission.
       setLlm: async (id: string, llmMode: ConnectLlm | null): Promise<ConnectProjectSettings> => await context
         .entrypoint(connectRef.project.llm.set).call({ params: { id }, body: { llmMode }, timeout }),
+      apps: async (id: string): Promise<ConnectAppsView> => await context
+        .entrypoint(connectRef.project.apps).call({ params: { id }, timeout }),
     },
 
     projectBranding: async (id: string, scope?: ConnectConfigScope): Promise<ConnectProjectBranding> => await context
@@ -189,8 +259,63 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
     },
 
     story: {
-      status: async (id: string, storyId: string): Promise<ConnectStoryStatus> => await context
-        .entrypoint(connectRef.story.status).call({ params: { id, storyId }, timeout }),
+      status: async (id: string, workcardId: string): Promise<ConnectStoryStatus> => await context
+        .entrypoint(connectRef.story.status).call({ params: { id, storyId: workcardId }, timeout }),
+    },
+
+    cards: {
+      status: async (id: string, cardId: string): Promise<ConnectCardStatus> => await context
+        .entrypoint(connectRef.cards.status).call({ params: { id, cardId }, timeout }),
+      // Only the fields named cross the wire: the body is a closed shape.
+      together: async (id: string, body: ConnectCardsTogetherBody): Promise<ConnectCardsTogetherView> => await context
+        .entrypoint(connectRef.cards.together).call({
+          params: { id },
+          body: {
+            cards: body.cards,
+            ...(body.start != null ? { start: body.start } : {}),
+            ...(body.title != null ? { title: body.title } : {}),
+            ...(body.key != null ? { key: body.key } : {}),
+          },
+          timeout,
+        }),
+      plan: async (id: string): Promise<ConnectCardsPlanView> => await context
+        .entrypoint(connectRef.cards.plan).call({ params: { id }, timeout }),
+      runAll: async (id: string, body: ConnectCardsRunAllBody): Promise<WorkcardBatchView> => await context
+        .entrypoint(connectRef.cards.runAll).call({ params: { id }, body: { assignment: body.assignment }, timeout }),
+      rerun: async (id: string, body: ConnectCardsRerunBody): Promise<ConnectCardsRerunView> => await context
+        .entrypoint(connectRef.cards.rerun).call({ params: { id }, body: { card: body.card, scope: body.scope }, timeout }),
+    },
+
+    materials: {
+      // Only what was named crosses the wire: the body is a closed shape.
+      create: async body => await context.entrypoint(connectRef.project.createWithMaterials).call({
+        body: {
+          prompt: body.prompt,
+          materials: { files: body.materials.files, bytes: body.materials.bytes },
+          ...(body.target != null ? { target: body.target } : {}),
+          ...(body.sessionId != null ? { sessionId: body.sessionId } : {}),
+        },
+        timeout,
+      }),
+      // Prechecked against the session's own policy (one `state` read), then each file streamed.
+      upload: async (id, inputs, options = {}) => await uploads.upload(id, inputs, {
+        ...(options.concurrency != null ? { concurrency: options.concurrency } : {}),
+        ...(options.retries != null ? { retries: options.retries } : {}),
+        ...(options.onProgress != null ? { onProgress: options.onProgress } : {}),
+        ...(options.signal != null ? { signal: options.signal } : {}),
+        call: { timeout: MATERIALS_FILE_TIMEOUT_MS },
+      }),
+      remove: async (id, file) => await context.entrypoint(connectRef.project.materials.remove).call({
+        params: { id, file }, timeout,
+      }),
+      seal: async id => await context.entrypoint(connectRef.project.materials.seal).call({ params: { id }, timeout }),
+      draft: async (id, force) => await context.entrypoint(connectRef.project.materials.draft).call({
+        params: { id }, body: force === true ? { force: true } : {}, timeout,
+      }),
+      catalogue: async id => await context.entrypoint(connectRef.project.materials.catalogue).call({ params: { id }, timeout }),
+      read: async (id, path) => await context.entrypoint(connectRef.project.materials.read).call({
+        params: { id }, query: { path }, timeout,
+      }),
     },
 
     planning: planningContextOf(context).facade({}),
@@ -225,10 +350,52 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.sandbox.stop).call({ params: { id }, timeout }),
       rebuild: async (id: string): Promise<ConnectSlotView> => await context
         .entrypoint(connectRef.sandbox.rebuild).call({ params: { id }, timeout }),
+      // Only the sides named cross the wire: the body is a closed shape, and empty means the server.
+      restartApp: async (id: string, app: string, args: ConnectAppRestartBody = {}): Promise<ConnectAppsView> => await context
+        .entrypoint(connectRef.sandbox.restartApp).call({
+          params: { id, app },
+          body: {
+            ...(args.api != null ? { api: args.api } : {}),
+            ...(args.web != null ? { web: args.web } : {}),
+          },
+          timeout,
+        }),
+    },
+
+    apps: {
+      add: async (id: string, body: ConnectAppAddBody): Promise<ConnectAppsChangeView> => await context
+        .entrypoint(connectRef.apps.add).call({
+          params: { id },
+          body: {
+            name: body.name,
+            ...(body.mount != null ? { mount: body.mount } : {}),
+            ...(body.areas != null ? { areas: [...body.areas] } : {}),
+            ...(body.newArea != null ? { newArea: areaOf(body.newArea) } : {}),
+          },
+          timeout: appsTimeout,
+        }),
+      addArea: async (id: string, body: ConnectAreaAddBody): Promise<ConnectAppsChangeView> => await context
+        .entrypoint(connectRef.apps.addArea).call({
+          params: { id }, body: { ...areaOf(body), ...(body.app != null ? { app: body.app } : {}) }, timeout: appsTimeout,
+        }),
+      bindArea: async (id: string, body: ConnectAreaBindBody): Promise<ConnectAppsChangeView> => await context
+        .entrypoint(connectRef.apps.bindArea).call({
+          params: { id }, body: { area: body.area, app: body.app }, timeout: appsTimeout,
+        }),
     },
 
     slot: {
       list: async (): Promise<ConnectSlotView[]> => await context.entrypoint(connectRef.slot.list).call({ timeout }),
+    },
+
+    // A platform older than the route answers 404: it cannot say, which is not a failure.
+    client: async (): Promise<ConnectClientView | null> => {
+      try {
+        return (await context.entrypoint(connectRef.client.identify).call({ timeout })) ?? null
+      } catch (e) {
+        if (apiStatusHelper.httpStatusOf(e) === NOT_FOUND) return null
+        throw e
+      }
     },
 
     git: {
@@ -354,11 +521,13 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
     },
 
     pipeline: {
+      // A child run's id holds a `/`; the edge redirects an encoded slash, so it travels as `%2F`
+      // (encoded once more by the path), which the platform reads back as `/`.
       state: async (id: string, runId: string): Promise<ConnectPipelineState> => await context
-        .entrypoint(connectRef.pipeline.state).call({ params: { id, runId }, timeout }),
+        .entrypoint(connectRef.pipeline.state).call({ params: { id, runId: runId.replaceAll('/', '%2F') }, timeout }),
       resume: async (id: string, runId: string, args) =>
         await context.entrypoint(connectRef.pipeline.resume).call({
-          params: { id, runId }, body: args ?? {}, timeout,
+          params: { id, runId: runId.replaceAll('/', '%2F') }, body: args ?? {}, timeout,
         }),
     },
 
@@ -367,6 +536,13 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         await context.entrypoint(connectRef.convert.create).call({
           body: args, timeout,
         }),
+      createWithChoice: async (args: ConnectConvertCreateWithChoiceBody): Promise<ConversionStatusView> => {
+        const { stack: _stack, blueprint: _case, case: _category, botPlatforms: _platforms, tenancy: _tenancy, ...body } = args
+
+        return await context.entrypoint(connectRef.convert.createWithChoice).call({
+          body: { ...body, ...choiceOf(args) }, timeout,
+        })
+      },
       check: async (id: string): Promise<ConvertCheck> => await context
         .entrypoint(connectRef.convert.check).call({ params: { id }, timeout }),
       start: async (id: string, body?: ConnectConvertStartBody): Promise<ConversionStatusView> => await context

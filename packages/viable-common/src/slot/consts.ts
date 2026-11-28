@@ -19,7 +19,7 @@
  * commands are executed by the connector on that machine, and nothing about it is provisioned,
  * routed, reconciled or published.
  */
-import { TargetLayout } from '../integrity/index.js'
+import { TargetLayout } from '../integrity/consts.js'
 
 export enum WorkloadKind {
   Ephemeral = 'ephemeral',
@@ -42,10 +42,23 @@ export enum SlotCommandType {
   Database = 'database',
 }
 
-/** Inspection of the live dev database; mutations belong in target source migrations. */
+/**
+ * The database commands of a slot.
+ *
+ * `Info` and `Query` inspect the live dev database; a target's schema and data repairs belong in its
+ * source migrations. `Change`, `Dump` and `Restore` are the one narrow exception — the data change a
+ * person asked a task for: DML only, one statement, one transaction, a row cap, a statement timeout,
+ * the app role, on the preview database only, and always behind a `Dump` the agent takes first.
+ */
 export enum SlotDatabaseCommand {
   Info = 'databaseInfo',
   Query = 'databaseQuery',
+  /** One DML statement in one transaction, under an idempotency key ({@link DATABASE_CHANGE_LIMITS}). */
+  Change = 'databaseChange',
+  /** A data dump of the app schema with its schema fingerprint ({@link DATABASE_BACKUP_LIMITS}). */
+  Dump = 'databaseDump',
+  /** Put a dump back: refused unless the schema fingerprint still matches; the backend is stopped meanwhile. */
+  Restore = 'databaseRestore',
 }
 
 export const DATABASE_READ_LIMITS = {
@@ -55,6 +68,29 @@ export const DATABASE_READ_LIMITS = {
   maxQueryChars: 16_000,
   maxParams: 100,
   timeoutMs: 10_000,
+} as const
+
+/**
+ * The bounds of one task data change (`SlotDatabaseCommand.Change`): statement length, parameter
+ * count, the default and highest row cap, the statement timeout, and the idempotency key's length.
+ */
+export const DATABASE_CHANGE_LIMITS = {
+  maxStatementChars: 16_000,
+  maxParams: 100,
+  maxRows: 1_000,
+  timeoutMs: 15_000,
+  maxKeyChars: 200,
+} as const
+
+/**
+ * The bounds of one app-schema backup: a dump's size on the wire (its tables as JSON, escapes
+ * included — so a restore's request body stays under the publisher's body limit), and the statement
+ * timeouts of a dump and of a restore's one transaction.
+ */
+export const DATABASE_BACKUP_LIMITS = {
+  maxBytes: 16 * 1024 * 1024,
+  dumpTimeoutMs: 60_000,
+  restoreTimeoutMs: 120_000,
 } as const
 
 export enum SlotGitCommand {
@@ -88,7 +124,18 @@ export enum SlotFileCommand {
   ReadPossibleSource = 'readPossibleSource',
   ReadSources = 'readSources',
   WriteFile = 'writeFile',
+  /**
+   * Write bytes: `{ filePath, base64 }` → `{}`. Strict base64 of at most
+   * {@link SLOT_BINARY_MAX_BASE64_CHARS}, written beside and renamed over, confined to the tree.
+   */
   WriteBinaryFile = 'writeBinaryFile',
+  /**
+   * Read bytes: `{ filePath }` → `{ base64, size }`. Confined to the tree (a symlink resolving out
+   * of it is refused), a regular file only, at most {@link SLOT_BINARY_MAX_BYTES} — the write's own
+   * ceiling, so whatever was placed can be read back. What a multi-modal read of a placed material
+   * and file-streams' `WorkloadReader` stand on.
+   */
+  ReadBinaryFile = 'readBinaryFile',
   WriteSource = 'writeSource',
   DeleteFile = 'deleteFile',
   FindFilesWithEnvVars = 'findFilesWithEnvVars',
@@ -188,7 +235,48 @@ export enum SlotShellCommand {
    * failed build.
    */
   Integrity = 'integrity',
+  /**
+   * Restart one app's api process: `{ app }` → `{ result }` (error text or `null`).
+   *
+   * The app's own supervisor drops its process and starts it again; siblings, the worker and the
+   * web servers are untouched. Only a publisher listing {@link SlotRuntimeCapability.RestartApp}
+   * answers it — an older one says `Unknown command`.
+   */
+  RestartApp = 'restartApp',
+  /**
+   * What this runtime can do: `{ result: null, capabilities, apps, parts? }` — the capability list
+   * ({@link SLOT_RUNTIME_CAPABILITIES}), the apps it serves and, for a structure with runnable parts
+   * beyond its pairs, those parts. Reads only; an older publisher says `Unknown command`, which reads
+   * as "no capabilities".
+   */
+  RuntimeInfo = 'runtimeInfo',
+  /**
+   * Restart one worker process: `{ part }` → `{ result }` (error text or `null`). Absent `part`, or
+   * `worker`, is the stock worker; another name is a structure's extra worker. Its siblings, the apis
+   * and the web servers are untouched. Only a publisher listing {@link SlotRuntimeCapability.Structure}
+   * answers it — an older one says `Unknown command`.
+   */
+  RestartWorker = 'restartWorker',
 }
+
+/** What a slot runtime can do beyond the commands every publisher answers. */
+export enum SlotRuntimeCapability {
+  /** It serves the apps of the topology record, each under its mount, and scopes commands by `app`. */
+  Apps = 'apps',
+  /** It answers {@link SlotShellCommand.RestartApp}. */
+  RestartApp = 'restart-app',
+  /**
+   * It runs every part of the topology record's structure: libraries built in record order, an api or
+   * a web of their own under its mount, extra workers — and answers {@link SlotShellCommand.RestartWorker}.
+   * A tree whose record names a part beyond its pairs is served only by a runtime listing it.
+   */
+  Structure = 'structure',
+}
+
+/** Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}. */
+export const SLOT_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([
+  SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure,
+])
 
 /**
  * A ROLE in the target project, as it travels on the wire.
@@ -279,7 +367,25 @@ export const COMMAND_DEADLINES: Record<string, number> = {
   // Eighteen file reads and a list of string comparisons. Anything slower than this means the
   // volume itself is not answering, which is not something a longer wait improves.
   [SlotShellCommand.Integrity]: 15_000,
+  // One api process stopped and started again, waited out until it listens.
+  [SlotShellCommand.RestartApp]: 120_000,
+  // A capability list and the topology record — nothing is spawned.
+  [SlotShellCommand.RuntimeInfo]: 10_000,
+  // One worker process stopped and started again.
+  [SlotShellCommand.RestartWorker]: 120_000,
 }
+
+/**
+ * What a {@link SlotShellCommand.Build} gains per app beyond `main`, on both bounds: every extra app
+ * is one more web build and one more api build in the same chains.
+ */
+export const APP_BUILD_DEADLINE_STEP = 240_000
+
+/**
+ * What a {@link SlotShellCommand.Build} gains per runnable structure part beyond the pairs, on both
+ * bounds: an api, a web or an extra worker is one more build in the same chains.
+ */
+export const PART_BUILD_DEADLINE_STEP = 120_000
 
 export const DEFAULT_COMMAND_DEADLINE = 60_000
 
@@ -309,10 +415,29 @@ export const FILE_COMMAND_DEADLINES: Partial<Record<SlotFileCommand, number>> = 
   [SlotFileCommand.Relocate]: 300_000,
   [SlotFileCommand.RemoveTree]: 120_000,
   [SlotFileCommand.ReadHead]: 30_000,
+  // One bounded read, so the default figure — STATED, because a materials pass reads one per file
+  // and the number is then a decision rather than an inheritance.
+  [SlotFileCommand.ReadBinaryFile]: 30_000,
 }
 
 /** What every other file command gets. The value the type-level branch used to hard-code. */
 export const DEFAULT_FILE_COMMAND_DEADLINE = 30_000
+
+/**
+ * EXECUTOR-side ceilings for the database commands that do more than one bounded read.
+ *
+ * A change is one statement under a 15 s timeout plus its ledger; a dump reads the whole app schema
+ * under a 60 s one; a restore stops the backend, rewrites every table in one transaction under a
+ * 120 s timeout and restarts the backend through its two-stage boot verdict.
+ */
+export const DATABASE_COMMAND_DEADLINES: Partial<Record<SlotDatabaseCommand, number>> = {
+  [SlotDatabaseCommand.Change]: 45_000,
+  [SlotDatabaseCommand.Dump]: 120_000,
+  [SlotDatabaseCommand.Restore]: 420_000,
+}
+
+/** What `Info` and `Query` get. The value the type-level branch used to hard-code. */
+export const DEFAULT_DATABASE_COMMAND_DEADLINE = 30_000
 
 /**
  * CALLER-side ceilings per command type: how long the asker waits for an answer.
@@ -351,6 +476,9 @@ export const SHELL_COMMAND_TIMEOUTS: Record<string, number> = {
   [SlotShellCommand.DbSync]: 130_000,
   [SlotShellCommand.Reinstall]: 920_000,      // executor deadline (900s) + margin
   [SlotShellCommand.Integrity]: 25_000,       // executor deadline (15s) + margin
+  [SlotShellCommand.RestartApp]: 160_000,     // executor deadline (120s) + margin
+  [SlotShellCommand.RuntimeInfo]: 15_000,     // one read
+  [SlotShellCommand.RestartWorker]: 160_000,  // executor deadline (120s) + margin
 }
 
 /**
@@ -369,7 +497,25 @@ export const FILE_COMMAND_TIMEOUTS: Partial<Record<SlotFileCommand, number>> = {
   [SlotFileCommand.Relocate]: 340_000,
   [SlotFileCommand.RemoveTree]: 160_000,
   [SlotFileCommand.ReadHead]: 70_000,
+  [SlotFileCommand.ReadBinaryFile]: 70_000,
 }
+
+/** The database commands' caller ceilings: each executor deadline plus the same 40 s margin. */
+export const DATABASE_COMMAND_TIMEOUTS: Partial<Record<SlotDatabaseCommand, number>> = {
+  [SlotDatabaseCommand.Change]: 85_000,
+  [SlotDatabaseCommand.Dump]: 160_000,
+  [SlotDatabaseCommand.Restore]: 460_000,
+}
+
+/**
+ * The binary transport ceiling, one value for every executor and every caller: 12 MiB of bytes,
+ * which is 16 MiB of base64 characters. `WriteBinaryFile` refuses a longer payload and
+ * `ReadBinaryFile` a larger file, so anything written can be read back through the same channel.
+ */
+export const SLOT_BINARY_MAX_BYTES = 12 * 1024 * 1024
+
+/** {@link SLOT_BINARY_MAX_BYTES} as base64 characters (4 per 3 bytes). */
+export const SLOT_BINARY_MAX_BASE64_CHARS = 16 * 1024 * 1024
 
 /**
  * The one marker per layout, chosen because it exists in that layout and in no other.

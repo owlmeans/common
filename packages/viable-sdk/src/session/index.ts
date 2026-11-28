@@ -6,7 +6,8 @@ import { makeMarkerHelper } from '../project/marker.js'
 import { QuestionQueue } from './questions.js'
 import { TaskQueue } from './tasks.js'
 import type { SessionOptions } from './types.js'
-import { EMPTY_PULL_PAUSE_MS, FAST_PULL_MS } from './consts.local.js'
+import { SdkUnsupported } from '../errors.js'
+import { EMPTY_PULL_PAUSE_MS, FAST_PULL_MS, MODEL_TASKS_REFUSED } from './consts.local.js'
 
 /**
  * One attached connector, running.
@@ -93,6 +94,19 @@ export const openSession = async (opts: SessionOptions): Promise<SessionRuntime>
     }
   }
 
+  /**
+   * When the platform stops waiting for an operation, on THIS machine's clock: what was left of its
+   * deadline when it was delivered (both instants the platform's own), counted from now — a laptop's
+   * clock may be minutes off, the length of the wait is not. Undefined when the operation says neither.
+   */
+  const expiryOf = (op: ConnectOp): number | undefined => {
+    const deadline = Date.parse(op.deadlineAt)
+    const from = Date.parse(op.deliveredAt ?? op.createdAt)
+    if (!Number.isFinite(deadline) || !Number.isFinite(from)) return undefined
+
+    return Date.now() + Math.max(0, deadline - from)
+  }
+
   const perform = async (op: ConnectOp): Promise<void> => {
     const cached = answered.get(op.id)
     if (cached != null) {
@@ -102,9 +116,27 @@ export const openSession = async (opts: SessionOptions): Promise<SessionRuntime>
     }
 
     if (op.kind === ConnectOpKind.ModelTask) {
+      if (opts.modelTasks === false) {
+        // This connector never performs a model call (a plugin edition): answered once — a
+        // redelivery is answered from the cache above — and never queued for the parent, so it is
+        // not a task anybody runs. `Unavailable` stops the run instead of a retry ladder against a
+        // connector that never will.
+        log(`model task ${op.id} refused: ${MODEL_TASKS_REFUSED}`)
+        stats.opsFailed += 1
+        const refused = new SdkUnsupported('model-task')
+        await submit({
+          opId: op.id,
+          sessionId: session.id,
+          ok: false,
+          error: { type: refused.type, message: MODEL_TASKS_REFUSED, kind: ConnectOpErrorKind.Unavailable },
+        })
+
+        return
+      }
       // Not executed here at all — it is the parent agent's to run, in its own clean subagent.
-      // What this loop owes it is delivery and nothing else.
-      if (tasks.push(op.payload as ModelTask, op.id)) {
+      // What this loop owes it is delivery and nothing else — until its deadline, when the platform
+      // withdraws it (a web search waits ten minutes, a model call forty-five).
+      if (tasks.push(op.payload as ModelTask, op.id, expiryOf(op))) {
         stats.tasksDelivered += 1
         stats.lastActivityAt = Date.now()
       }
@@ -230,6 +262,8 @@ export const openSession = async (opts: SessionOptions): Promise<SessionRuntime>
     },
 
     taskById: taskId => tasks.outstandingById(taskId),
+
+    taskWithdrawn: taskId => tasks.isWithdrawn(taskId),
 
     outstandingTasks: () => tasks.outstandingTasks(),
 

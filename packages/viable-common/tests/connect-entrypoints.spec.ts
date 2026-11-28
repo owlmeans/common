@@ -8,6 +8,7 @@ import {
   CONNECT_CALL_HEADER, CONNECT_CALL_LOST_MS, CONNECT_CONFIG_SAVE_MAX, CONNECT_FILE_PATH_MAX, CONNECT_PRIVACY_KEYS_MAX,
   CONNECT_REDIRECTS_MAX, CONNECT_TOKEN_ID_MAX, ConnectCallState, ConnectPaidGate,
   CONNECT_FEED_LIMIT_MAX, CONNECT_FEED_START, CONNECT_FEED_WAIT_MAX_SEC, ConnectFeedDetail, ConnectFeedKind,
+  CONNECT_CARDS_TOGETHER_MAX,
 } from '../src/connect/consts.js'
 import {
   ConnectAccessTokenParamsSchema, ConnectIntentPickupBodySchema, ConnectLlmBodySchema, ConnectPrivacyWithdrawBodySchema,
@@ -17,11 +18,14 @@ import {
   ConnectFileSaveBodySchema, ConnectGitCommitBodySchema, ConnectGitRevertBodySchema, ConnectGithubBranchQuerySchema,
   ConnectGithubLinkBodySchema, ConnectGithubPublishBodySchema, ConnectGithubRepoQuerySchema, ConnectKitApplyBodySchema,
   ConnectProductionDomainBodySchema, ConnectProductionRedirectsBodySchema, ConnectKitApplyResultSchema, ConnectKitDescribeSchema, ConnectProjectBrandingSaveSchema,
-  PlanningKitViewSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema,
+  PlanningKitViewSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema, ConnectAppParamsSchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
+  ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
+  ConnectCardsTogetherBodySchema,
 } from '../src/connect/schemas.js'
+import { WorkRerunScope } from '../src/planning/consts.js'
 import { connectProtocols } from '../src/connect/entrypoints.js'
-import { AGENT_STEER_PROMPT_MAX, AgentStopScope, STORY_BATCH_MAX } from '../src/batch/consts.js'
-import { AgentSteerArgsSchema, AgentStopArgsSchema, StoryBatchStartArgsSchema } from '../src/batch/schemas.js'
+import { AGENT_STEER_PROMPT_MAX, AgentStopScope, WORKCARD_BATCH_MAX } from '../src/batch/consts.js'
+import { AgentSteerArgsSchema, AgentStopArgsSchema, WorkcardBatchStartArgsSchema } from '../src/batch/schemas.js'
 import { connectRef } from '../src/connect/references.js'
 
 describe('@owlmeans/viable-common — connector protocol tree', () => {
@@ -36,7 +40,6 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.files.list.alias).toBe(connect.files.list)
     expect(tree.account.base.alias).toBe(connect.account.base)
     expect(tree.project.destroy.alias).toBe(connect.project.destroy)
-    expect(tree.project.unlock.alias).toBe(connect.project.unlock)
     expect(tree.files.save.alias).toBe(connect.files.save)
     expect(tree.sandbox.run.alias).toBe(connect.sandbox.run)
     expect(tree.slot.list.alias).toBe(connect.slot.list)
@@ -57,8 +60,23 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.project.stop.alias).toBe(connect.project.stop)
     expect(tree.project.steer.alias).toBe(connect.project.steer)
     expect(tree.project.batch.start.alias).toBe(connect.project.batch.start)
-    expect(protocols(tree)).toHaveLength(113)
-    expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(113)
+    expect(tree.client.identify.alias).toBe(connect.client.identify)
+    expect(tree.project.createWithMaterials.alias).toBe(connect.project.createWithMaterials)
+    expect(tree.project.createWithReferences.alias).toBe(connect.project.createWithReferences)
+    expect(tree.project.confirmWithReferences.alias).toBe(connect.project.confirmWithReferences)
+    expect(tree.project.materials.file.alias).toBe(connect.project.materials.file)
+    expect(tree.project.request.alias).toBe(connect.project.request)
+    expect(tree.cards.status.alias).toBe(connect.cards.status)
+    expect(tree.cards.together.alias).toBe(connect.cards.together)
+    expect(tree.cards.plan.alias).toBe(connect.cards.plan)
+    expect(tree.cards.runAll.alias).toBe(connect.cards.runAll)
+    expect(tree.cards.rerun.alias).toBe(connect.cards.rerun)
+    expect(tree.project.createWithChoice.alias).toBe(connect.project.createWithChoice)
+    expect(tree.project.structure.get.alias).toBe(connect.project.structure.get)
+    expect(tree.project.structure.submit.alias).toBe(connect.project.structure.submit)
+    expect(tree.convert.createWithChoice.alias).toBe(connect.convert.createWithChoice)
+    expect(protocols(tree)).toHaveLength(140)
+    expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
   test('declares exactly the routes a connector calls — every alias, reference and path, and no socket', () => {
@@ -67,11 +85,11 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       .map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`).sort()
 
     expect(addresses).toEqual([
-      'DELETE /project/:id', 'DELETE /project/:id/files/content',
-      'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /convert/:id', 'GET /convert/:id/check',
+      'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
+      'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
       'GET /iam/users', 'GET /llm', 'GET /notifications', 'GET /pipeline/:id/:runId',
-      'GET /privacy', 'GET /project', 'GET /project/:id/activity', 'GET /project/:id/batch',
-      'GET /project/:id/branding', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
+      'GET /privacy', 'GET /project', 'GET /project/:id/activity', 'GET /project/:id/apps', 'GET /project/:id/batch',
+      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
       'GET /project/:id/files/content',
       'GET /project/:id/files/meta', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
       'GET /project/:id/github/repos', 'GET /project/:id/iam/grants', 'GET /project/:id/iam/organizations',
@@ -79,14 +97,19 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'GET /project/:id/iam/organizations/:entitySlug/members', 'GET /project/:id/iam/permissions', 'GET /project/:id/iam/users',
       'GET /project/:id/kits', 'GET /project/:id/llm', 'GET /project/:id/production',
       'GET /project/:id/production/auth', 'GET /project/:id/status',
-      'GET /project/:id/story/:storyId/status', 'GET /session/:sessionId/ops', 'GET /slot',
+      'GET /project/:id/story/:storyId/status', 'GET /project/:id/structure', 'GET /session/:sessionId/ops', 'GET /slot',
+      'POST /:id/draft', 'POST /:id/seal',
       'POST /access-tokens/:id/revoke', 'POST /branding', 'POST /branding/backfill',
-      'POST /convert', 'POST /convert/:id/proceed', 'POST /convert/:id/purge', 'POST /convert/:id/start',
+      'POST /convert', 'POST /convert/:id/proceed', 'POST /convert/:id/purge', 'POST /convert/:id/start', 'POST /convert/with-choice',
       'POST /intent/pickup', 'POST /llm',
-      'POST /pipeline/:id/:runId/resume', 'POST /privacy/withdraw', 'POST /project', 'POST /project/:id/batch',
+      'POST /pipeline/:id/:runId/resume', 'POST /privacy/withdraw', 'POST /project', 'POST /project/:id/apps/add',
+      'POST /project/:id/apps/areas/add', 'POST /project/:id/apps/areas/bind', 'POST /project/:id/batch',
       'POST /project/:id/batch/cancel', 'POST /project/:id/branding',
       'POST /project/:id/branding/copy-defaults', 'POST /project/:id/branding/credit',
-      'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/files/content',
+      'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
+      'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/confirm-implementation',
+      'POST /project/:id/confirm-with-references',
+      'POST /project/:id/files/content',
       'POST /project/:id/git/commit', 'POST /project/:id/git/discard', 'POST /project/:id/git/revert',
       'POST /project/:id/github/authorize', 'POST /project/:id/github/disconnect', 'POST /project/:id/github/link',
       'POST /project/:id/github/publish', 'POST /project/:id/github/pull', 'POST /project/:id/github/push',
@@ -106,18 +129,19 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/production/auth/redirects', 'POST /project/:id/production/domain/attach',
       'POST /project/:id/production/domain/detach', 'POST /project/:id/production/domain/verify',
       'POST /project/:id/production/publish', 'POST /project/:id/production/restart', 'POST /project/:id/production/stop',
-      'POST /project/:id/reinit', 'POST /project/:id/rename',
-      'POST /project/:id/sandbox/rebuild', 'POST /project/:id/sandbox/restart', 'POST /project/:id/sandbox/run',
-      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/stop',
-      'POST /project/:id/unlock', 'POST /project/attach', 'POST /session',
+      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request',
+      'POST /project/:id/sandbox/apps/:app/restart', 'POST /project/:id/sandbox/rebuild', 'POST /project/:id/sandbox/restart', 'POST /project/:id/sandbox/run',
+      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/stop', 'POST /project/:id/structure',
+      'POST /project/attach', 'POST /project/with-choice', 'POST /project/with-materials', 'POST /project/with-references', 'POST /session',
       'POST /session/:sessionId/close', 'POST /session/:sessionId/ops/:opId', 'POST /session/delegated',
+      'PUT /:id/file',
     ])
     expect(declared.every(protocol => protocol.route.route.protocol !== RouteProtocols.SOCKET)).toBe(true)
     // The alias table, the tree and the typed references name the same routes.
     const leaves = (value: object): string[] => Object.values(value).flatMap(entry =>
       typeof entry === 'string' ? [entry] : 'alias' in entry ? [entry.alias as string] : leaves(entry))
     expect(leaves(connect).sort()).toEqual(declared.map(protocol => protocol.alias).sort())
-    const bases = [connect.base, connect.account.base]
+    const bases = [connect.base, connect.account.base, connect.project.materials.base]
     expect(leaves(connectRef).sort()).toEqual(declared.map(protocol => protocol.alias).filter(alias => !bases.includes(alias)).sort())
   })
 
@@ -401,20 +425,19 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(connectProtocols({ guard: DEFAULT_GUARD }).session.openDelegated.gate).toBeUndefined()
   })
 
-  test('deletes and unlocks a project under the owned base, no payment gate', () => {
+  test('deletes a project under the owned base, no payment gate; no force-unlock is declared', () => {
     const paid = connectProtocols({
       guard: DEFAULT_GUARD,
       gate: { alias: 'test-gate', params: ['owner'] },
       localLlm: { alias: 'test-paid-llm', params: ['cap'] },
     })
-    const { destroy, unlock } = paid.project
+    const { destroy } = paid.project
 
-    expect([destroy.route.route.path, unlock.route.route.path]).toEqual(['/project/:id', '/project/:id/unlock'])
-    expect([destroy.route.route.method, unlock.route.route.method]).toEqual([RouteMethod.DELETE, RouteMethod.POST])
-    expect([aliasOf(destroy.route.route.parent), aliasOf(unlock.route.route.parent)]).toEqual([connect.base, connect.base])
-    expect([destroy.gate, unlock.gate]).toEqual([undefined, undefined])
-    expect([connectRef.project.destroy.alias, connectRef.project.unlock.alias])
-      .toEqual([connect.project.destroy, connect.project.unlock])
+    expect([destroy.route.route.path, destroy.route.route.method]).toEqual(['/project/:id', RouteMethod.DELETE])
+    expect(aliasOf(destroy.route.route.parent)).toBe(connect.base)
+    expect(destroy.gate).toBeUndefined()
+    expect(connectRef.project.destroy.alias).toBe(connect.project.destroy)
+    expect('unlock' in paid.project).toBe(false)
   })
 
   test('stops, steers and batches a project\'s stories under the owned base, no payment gate, closed bodies', () => {
@@ -446,7 +469,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     const ajv = new Ajv({ strict: false })
     const stopBody = ajv.compile(AgentStopArgsSchema)
     expect(stopBody({})).toBe(true)
-    expect(stopBody({ scope: AgentStopScope.Story, storyId: 'card-1', confirm: true })).toBe(true)
+    expect(stopBody({ scope: AgentStopScope.Workcard, storyId: 'card-1', confirm: true })).toBe(true)
     // A connector serialises an unset optional as `null`: the nullable enum carries it.
     expect(stopBody({ scope: null, storyId: null, confirm: null })).toBe(true)
     expect(stopBody({ scope: 'everything' })).toBe(false)
@@ -456,14 +479,14 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(steerBody({ prompt: '' })).toBe(false)
     expect(steerBody({ prompt: 'x'.repeat(AGENT_STEER_PROMPT_MAX + 1) })).toBe(false)
     expect(steerBody({ prompt: 'x', id: 'm1' })).toBe(false)
-    const startBody = ajv.compile(StoryBatchStartArgsSchema)
+    const startBody = ajv.compile(WorkcardBatchStartArgsSchema)
     expect(startBody({})).toBe(true)
     expect(startBody({ stories: null })).toBe(true)
     expect(startBody({ stories: ['c1', 'c2'] })).toBe(true)
-    // An empty selection reaches the platform, which answers it as the phrased StoryBatchEmpty.
+    // An empty selection reaches the platform, which answers it as the phrased WorkcardBatchEmpty.
     expect(startBody({ stories: [] })).toBe(true)
     expect(startBody({ stories: ['c1', 'c1'] })).toBe(false)
-    expect(startBody({ stories: Array.from({ length: STORY_BATCH_MAX + 1 }, (_, at) => `c${at}`) })).toBe(false)
+    expect(startBody({ stories: Array.from({ length: WORKCARD_BATCH_MAX + 1 }, (_, at) => `c${at}`) })).toBe(false)
     expect(startBody({ stories: ['c1'], kind: 'conversion' })).toBe(false)
   })
 
@@ -504,6 +527,79 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(leaves.map(protocol => protocol.gate)).toEqual(leaves.map(() => undefined))
     expect([connectRef.files.save.alias, connectRef.sandbox.rebuild.alias, connectRef.slot.list.alias])
       .toEqual([connect.files.save, connect.sandbox.rebuild, connect.slot.list])
+  })
+
+  test('reads a project\'s applications and restarts one of the preview\'s — owned base, no paid gate', () => {
+    const paid = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      paid: Object.fromEntries(Object.values(ConnectPaidGate).map(kind => [kind, { alias: `gate-${kind}`, params: [kind] }])),
+    })
+    const { apps } = paid.project
+    const { restartApp } = paid.sandbox
+
+    expect([apps, restartApp].map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`))
+      .toEqual(['GET /project/:id/apps', 'POST /project/:id/sandbox/apps/:app/restart'])
+    expect([apps, restartApp].map(protocol => aliasOf(protocol.route.route.parent))).toEqual([connect.base, connect.base])
+    expect([apps.gate, restartApp.gate]).toEqual([undefined, undefined])
+    expect([apps.alias, restartApp.alias]).toEqual([connect.project.apps, connect.sandbox.restartApp])
+    expect([connectRef.project.apps.alias, connectRef.sandbox.restartApp.alias])
+      .toEqual([connect.project.apps, connect.sandbox.restartApp])
+
+    const ajv = new Ajv({ strict: false })
+    const params = ajv.compile(ConnectAppParamsSchema)
+    const body = ajv.compile(ConnectAppRestartBodySchema)
+    expect(params({ id: 'p1', app: 'main' })).toBe(true)
+    expect(params({ id: 'p1', app: 'backoffice' })).toBe(true)
+    // An app's name never carries a hyphen, an upper-case letter or a path.
+    for (const app of ['admin-web', 'Admin', 'a', '../x', '']) expect([app, params({ id: 'p1', app })]).toEqual([app, false])
+    expect(params({ id: 'p1' })).toBe(false)
+    // The body is closed: the sides of the app, nothing else.
+    expect(body({})).toBe(true)
+    expect(body({ api: true, web: false })).toBe(true)
+    expect(body({ web: true })).toBe(true)
+    expect(body({ api: true, worker: true })).toBe(false)
+    expect(body({ api: 'yes' })).toBe(false)
+  })
+
+  test('changes a project\'s apps — three POSTs under the owned base, no paid gate, closed bodies', () => {
+    const paid = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      paid: Object.fromEntries(Object.values(ConnectPaidGate).map(kind => [kind, { alias: `gate-${kind}`, params: [kind] }])),
+    })
+    const { add, addArea, bindArea } = paid.apps
+    const leaves = [add, addArea, bindArea]
+
+    expect(leaves.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`))
+      .toEqual(['POST /project/:id/apps/add', 'POST /project/:id/apps/areas/add', 'POST /project/:id/apps/areas/bind'])
+    expect(leaves.map(protocol => aliasOf(protocol.route.route.parent))).toEqual(leaves.map(() => connect.base))
+    expect(leaves.map(protocol => protocol.gate)).toEqual(leaves.map(() => undefined))
+    expect(leaves.map(protocol => protocol.alias)).toEqual([connect.apps.add, connect.apps.addArea, connect.apps.bindArea])
+    expect([connectRef.apps.add.alias, connectRef.apps.addArea.alias, connectRef.apps.bindArea.alias])
+      .toEqual([connect.apps.add, connect.apps.addArea, connect.apps.bindArea])
+
+    const ajv = new Ajv({ strict: false })
+    const app = ajv.compile(ConnectAppAddBodySchema)
+    const area = ajv.compile(ConnectAreaAddBodySchema)
+    const bind = ajv.compile(ConnectAreaBindBodySchema)
+    expect(app({ name: 'partners' })).toBe(true)
+    expect(app({ name: 'partners', mount: 'partners', areas: ['admin'] })).toBe(true)
+    expect(app({ name: 'partners', newArea: { key: 'partner-portal', kind: 'user', label: 'Partner portal' } })).toBe(true)
+    // An app's name and mount are a slug; the new area's kind is one of the four.
+    for (const name of ['Partners', 'p', 'partner-portal', '']) expect([name, app({ name })]).toEqual([name, false])
+    expect(app({ name: 'partners', mount: '/partners' })).toBe(false)
+    expect(app({ name: 'partners', newArea: { key: 'partners', kind: 'partner' } })).toBe(false)
+    expect(app({ name: 'partners', areas: ['Admin Area'] })).toBe(false)
+    expect(app({ name: 'partners', extra: true })).toBe(false)
+    expect(area({ key: 'field-ops', kind: 'user' })).toBe(true)
+    expect(area({ key: 'field-ops', kind: 'operator', app: 'backoffice', segment: 'field', label: 'Field', restricted: true })).toBe(true)
+    expect(area({ key: 'field-ops' })).toBe(false)
+    expect(area({ key: 'Field Ops', kind: 'user' })).toBe(false)
+    expect(area({ key: 'field-ops', kind: 'user', segment: '/field' })).toBe(false)
+    expect(bind({ area: 'field-ops', app: 'admin' })).toBe(true)
+    expect(bind({ area: 'field-ops' })).toBe(false)
+    expect(bind({ area: 'field-ops', app: 'admin', force: true })).toBe(false)
   })
 
   test('the file query, the write body and the metadata query are closed shapes', () => {
@@ -736,5 +832,43 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(activity({ detail: null })).toBe(true)
     expect(activity({ detail: 'everything' })).toBe(false)
     expect(activity({ after: '1-0', wait: 5, detail: 'progress' })).toBe(true)
+  })
+
+  test('the cards wire: its own routes under the owned base, no paid gate, and closed bodies', () => {
+    const owned = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      localLlm: { alias: 'test-paid-llm', params: ['cap'] },
+    })
+    const routes = [owned.project.request, owned.cards.status, owned.cards.together, owned.cards.plan, owned.cards.runAll, owned.cards.rerun]
+    expect(routes.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`)).toEqual([
+      'POST /project/:id/request', 'GET /project/:id/cards/:cardId/status', 'POST /project/:id/cards/together',
+      'GET /project/:id/cards/plan', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/rerun',
+    ])
+    // The legacy modify is untouched: same path, same body schema, answering the project status.
+    expect(owned.project.modify.route.route.path).toBe('/project/:id/modify')
+    expect(routes.every(protocol => protocol.route.route.parent === connect.base)).toBe(true)
+    expect([connectRef.project.request.alias, connectRef.cards.status.alias, connectRef.cards.together.alias, connectRef.cards.plan.alias, connectRef.cards.runAll.alias, connectRef.cards.rerun.alias])
+      .toEqual([connect.project.request, connect.cards.status, connect.cards.together, connect.cards.plan, connect.cards.runAll, connect.cards.rerun])
+
+    const ajv = new Ajv({ strict: false })
+    const together = ajv.compile(ConnectCardsTogetherBodySchema)
+    expect(together({ cards: ['a', 'b'], start: true })).toBe(true)
+    expect(together({ cards: [] })).toBe(false)
+    expect(together({ cards: Array.from({ length: CONNECT_CARDS_TOGETHER_MAX + 1 }, (_, at) => `c${at}`) })).toBe(false)
+    expect(together({ cards: ['a'], value: 'x' })).toBe(false)
+    const runAll = ajv.compile(ConnectCardsRunAllBodySchema)
+    expect(runAll({ assignment: { placements: [{ card: 'a', container: null, order: 0 }], newSpec: { title: 'T', summary: 'S' } } })).toBe(true)
+    expect(runAll({ assignment: { placements: [{ card: 'a', order: -1 }] } })).toBe(false)
+    expect(runAll({ assignment: { placements: [] }, extra: 1 })).toBe(false)
+    const rerun = ajv.compile(ConnectCardsRerunBodySchema)
+    expect(rerun({ card: 'c', scope: WorkRerunScope.Failed })).toBe(true)
+    expect(rerun({ card: 'c', scope: WorkRerunScope.Unfinished })).toBe(true)
+    expect(rerun({ card: 'c', scope: 'all' })).toBe(false)
+    expect(rerun({ card: 'c' })).toBe(false)
+    expect(rerun({ card: 'c', scope: WorkRerunScope.Failed, members: ['m'] })).toBe(false)
+    const params = ajv.compile(ConnectCardParamsSchema)
+    expect(params({ id: 'p', cardId: 'c' })).toBe(true)
+    expect(params({ id: 'p' })).toBe(false)
   })
 })

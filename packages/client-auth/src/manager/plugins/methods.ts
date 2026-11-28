@@ -1,4 +1,5 @@
 import { CAUTHEN_AUTHEN_TYPED } from '@owlmeans/auth'
+import { clientBaseOf } from '@owlmeans/client'
 import type { ClientEntrypoint } from '@owlmeans/client-entrypoint'
 import { DEFAULT_METHOD_ORDER, LOGIN_SERVICE } from '../../login/consts.js'
 import type { LoginMethod, LoginMethodContext, LoginMethodSource, LoginService } from '../../login/types.js'
@@ -11,7 +12,7 @@ import { authPluginHelper } from './registry.js'
  * The registry is global and is filled by side-effect imports, so "registered" means only that
  * some module was pulled into the bundle — three separate reasons why that is not enough:
  *
- * 1. No `method`: `re-captcha` is a STEP inside another flow, not a way to sign in.
+ * 1. No `method`: `captcha` is a STEP inside another flow, not a way to sign in.
  * 2. No renderer: a plugin that declares `requiresRenderer` throws the moment its screen mounts
  *    unless a UI package (`web-panel`, `mui-panel`) assigned one. An app that imported the plugin
  *    host without that package would be offering buttons whose only outcome is a broken page.
@@ -58,7 +59,9 @@ export const pluginMethodSource: LoginMethodSource = {
         start: methodCtx => {
           const login = methodCtx.context.service<LoginService>(LOGIN_SERVICE)
           const entrypoint = methodCtx.context.entrypoint<ClientEntrypoint>(CAUTHEN_AUTHEN_TYPED)
-          const url = entrypoint.path().replace(':type', encodeURIComponent(type))
+          // A window's address (the surrogate's `next`, a redirect): with the application's base.
+          const url = clientBaseOf(methodCtx.context)
+            .href(entrypoint.path().replace(':type', encodeURIComponent(type)))
 
           return login.begin({
             url,

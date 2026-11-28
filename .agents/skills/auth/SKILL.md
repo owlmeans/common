@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/auth
 
 **Layer:** Core
-**Install:** `"@owlmeans/auth": "^0.1.18-rc.42"` in `dependencies`
+**Install:** `"@owlmeans/auth": "^0.2.4-rc.0"` in `dependencies`
 
 Types, enums, errors and schemas only — no services, no wiring. Every other auth package builds on
 this vocabulary, so a symbol belongs here exactly when both a server and a browser need to agree on
@@ -37,7 +37,7 @@ it.
 | Export | Description |
 |--------|-------------|
 | `AuthRole` | **String** enum: `User`, `Guest`, `Service`, `System`, `Admin`, `Superuser`, `Blocked` |
-| `AuthenticationType` | How identity is proven: `BasicEd25519`, `OneTimeToken`, `ReCaptcha`, `WalletDid`, `RelyHandshake`, `WalletConsumer`, `WalletProvider`, `Google` (`'google-oauth'`), `Supervisor` (`'pk-supervisor'`) |
+| `AuthenticationType` | How identity is proven: `BasicEd25519`, `OneTimeToken`, `Captcha` (`'captcha'`), `WalletDid`, `RelyHandshake`, `WalletConsumer`, `WalletProvider`, `Google` (`'google-oauth'`), `Supervisor` (`'pk-supervisor'`) |
 | `AuthroizationType` (sic) | How a request carries authorization: `AuthToken`, `Ed25519BasicToken`, `Ed25519BasicSignature` |
 | `AuthenticationStage` | Client-side flow stage: `Error`, `Init`, `Allowence`, `Authenticate`, `Authentication`, `Authenticated` |
 | `AUTH_HEADER` / `AUTH_QUERY` | `'authorization'` / `'token'` |
@@ -48,8 +48,7 @@ it.
 | `AUTHEN`, `AUTHEN_INIT`, `AUTHEN_AUTHEN`, `AUTHEN_RELY` | Backend entrypoint aliases |
 | `CAUTHEN`, `CAUTHEN_AUTHEN`, `CAUTHEN_AUTHEN_DEFAULT`, `CAUTHEN_AUTHEN_TYPED`, `CAUTHEN_FLOW_ENTER` | Front-end entrypoint aliases |
 | `DISPATCHER`, `DISPATCHER_AUTHEN`, `DISPATCHER_SURROGATE` | Dispatcher and surrogate-window entrypoint aliases |
-| `MOD_RECAPTCHA`, `CMOD_RECAPTCHA` | reCAPTCHA plugin-record ids: the server's (secret + policy, a Backend record never advertised) and the browser's (site key, a Frontend record) |
-| `RECAPTCHA_GUARD` | `'guard:re-captcha'` — the guard alias of a route a reCAPTCHA-proven guest may call once (`makeReCaptchaGuard` in `@owlmeans/server-auth`) |
+| `CAPTCHA_GUARD` | `'guard:captcha'` — the guard alias of a route a captcha-proven guest may call once (`makeCaptchaGuard` in `@owlmeans/server-auth`) |
 
 ### Errors
 
@@ -62,6 +61,7 @@ it.
 | `AuthManagerError` | The auth manager itself failed |
 | `AuthManagerUnsupported` | The manager cannot serve this request shape |
 | `AuthenFailed` | Authentication was attempted and rejected (bad challenge, bad code, bad signature) |
+| `AuthRefused` | A sign-in understood and refused for THIS person — a banned account (`account:disabled`), the app's access blocked (`profile:disabled`), a deployment's own refusal (`new AuthRefused('operator:refused')`). Extends `AuthenFailed` with the same message (`auth:manager:authen:<code>`); declares `httpStatus = 403`, and `@owlmeans/server-api` marks it `X-OwlMeans-Denial: access-denied`, production exposure included |
 | `AuthenExists` | The identity being registered already exists |
 | `AuthenPayloadError` | A required credential field is missing |
 | `AuthPluginError` / `TypeMissmatchError` | A plugin misbehaved / was handed the wrong type |
@@ -144,15 +144,19 @@ Rules of thumb:
 
 - A gate that decides "not allowed" throws `AuthForbidden` (403); a handler that finds no identity
   to act on, or a sign-in naming a method nobody serves, throws `AuthUnknown` (400); a failed
-  credential check throws `AuthenFailed`. `@owlmeans/server-api` maps the authorization family to
+  credential check throws `AuthenFailed`; a sign-in refused for who the person is (retrying with the
+  same account changes nothing) throws `AuthRefused`, so a browser can tell it from a failed attempt
+  (`loginFailureHelper`, `@owlmeans/client-auth`). `@owlmeans/server-api` maps the authorization family to
   401/403 before reading a class's declared `httpStatus`, so `AuthUnknown`'s 400 never masks them.
 - Keep ownership rules out of this package. Downstream apps compose `@owlmeans/entrypoint` gates or
   handler-level checks around these types.
 - WebSocket wiring uses `Auth`, `AuthToken` and `AuthenticationStage` to move a token-bearing
   connection into an authenticated state.
-- `AuthenticationType.ReCaptcha` proves a solved challenge, never a person: its token is a guest
-  (`GUEST_ID`, `AuthRole.Guest`, `[AUTH_SCOPE]`), travels as `Authorization: RE-CAPTCHA <token>`,
-  is accepted only by a route guarded with `RECAPTCHA_GUARD`, and never becomes a session.
+- `AuthenticationType.Captcha` proves a solved challenge, never a person: its token is a guest
+  (`GUEST_ID`, `AuthRole.Guest`, `[AUTH_SCOPE]`), travels as `Authorization: CAPTCHA <token>`, is
+  accepted only by a route guarded with `CAPTCHA_GUARD`, and never becomes a session. Which captcha
+  provider judged it is the server's business (`@owlmeans/captcha`); the provider's config records
+  live in its own package, never here.
 - A provider login (Google/OIDC, OTP, supervisor) ultimately produces an ordinary `AuthPayload` with
   `userId`, `profileId`, `entitySlug` and `scopes`; `@owlmeans/server-auth-identity` stores the local
   identity behind it and returns that payload.

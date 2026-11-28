@@ -1,7 +1,8 @@
 import { ResilientError } from '@owlmeans/error'
-import { AGENT_NOT_RUNNING_MARKER, ConnectConfirmationRequired, ConnectConsentRequired, ConnectOutOfCredits, STORY_BATCH_ACTIVE_MARKER, STORY_BATCH_EMPTY_MARKER, type ConnectConfirmation } from '@owlmeans/viable-common'
+import { AGENT_NOT_RUNNING_MARKER, ConnectConfirmationRequired, ConnectConsentRequired, ConnectOutOfCredits, WORKCARD_BATCH_ACTIVE_MARKER, WORKCARD_BATCH_EMPTY_MARKER, type ConnectConfirmation } from '@owlmeans/viable-common'
 import { settingsHelper } from './settings.js'
-import { CAPABILITY_LABELS, LIMIT_EXHAUSTED_FIELDS, MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, STACK_FRAME } from './consts.local.js'
+import { CAPABILITY_LABELS, CHANGE_GATE, LIMIT_EXHAUSTED_FIELDS, MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, RETYPE_REFUSALS, SPEC_FLOOR_CREDITS, SPEC_GATE, STACK_FRAME } from './consts.local.js'
+import { CHOICE_ISSUE_WORDS, STRUCTURE_ADVICE_COST, STRUCTURE_UNSUPPORTED_SUBMISSION } from './structure/consts.local.js'
 import { UNKNOWN_REFUSAL, UNPHRASED_REFUSAL } from './consts.js'
 import type { RefusalPhrase } from './types.js'
 import type { RefusalHelper } from './refusal/types.js'
@@ -40,7 +41,9 @@ export const createRefusalHelper = (): RefusalHelper => {
   const confirmationRequiredPhrase = (fields: ConnectConfirmation, retry?: string): string => {
     const limited = fields.cap > 0
     const said = ['Nothing was started.']
-    if (fields.action === 'convert-proceed') {
+    if (fields.action === 'structure-advise') {
+      said.push(STRUCTURE_ADVICE_COST)
+    } else if (fields.action === 'convert-proceed') {
       said.push(`The next conversion stage is estimated at about ${creditsOf(fields.estimate)} credits: ${splitOf(fields)}.`)
       said.push(limited
         ? `Conversion limit: ${creditsOf(fields.spent)} of ${creditsOf(fields.cap)} credits used,`
@@ -75,6 +78,13 @@ export const createRefusalHelper = (): RefusalHelper => {
     + ' first confirm in Billing in the OwlMeans web application, in the browser — do not retry until they say'
     + ' they did.'
 
+  const unconfirmedAdvicePhrase = (retry: string): string =>
+    'Nothing was started: the platform waits for the user\'s go-ahead. An advice round is refused like this when'
+    + ' it would spend the organization\'s credits — the plan\'s allowance for the project does not cover it. Tell'
+    + ` the user and ask; only after they agree, call ${retry}. If that call is refused the same way again, the`
+    + ' organization bought credits less than 14 days ago and a person must first confirm in Billing in the'
+    + ' OwlMeans web application, in the browser — do not retry until they say they did.'
+
   const capabilityRequiredPhrase = (params: string): string => {
     const named = params.split('|').map(param => param.trim()).filter(param => param !== '')
       .map(param => CAPABILITY_LABELS[param] ?? param)
@@ -98,6 +108,32 @@ export const createRefusalHelper = (): RefusalHelper => {
       + ' Tell the user; they free one up or change the plan in Billing in the OwlMeans web application.'
   }
 
+  /**
+   * A balance refusal, said for the gate it met: the organization in debt (no new work until the next
+   * top-up settles it), a spec or a feature (the 100,000-credit floor, or a spec's free implementation of
+   * the month on the Pro plan), an improvement or a task (a positive balance), anything else as before.
+   */
+  const outOfCreditsPhrase = (e: ConnectOutOfCredits): string => {
+    const topUp = `Ask the user to top up here: ${e.topUpUrl} — then retry.`
+    if (e.balanceUsd < 0) {
+      return 'Nothing was started: the organization is in debt — work that kept going after its credits ran out'
+        + ` left $${(-e.balanceUsd).toFixed(2)} to settle, and no new work starts until a top-up settles it. ${topUp}`
+    }
+    if (e.gate === SPEC_GATE) {
+      return `Nothing was started: a spec or a feature needs at least ${creditsOf(SPEC_FLOOR_CREDITS)} credits (about`
+        + ` $${e.requiredUsd.toFixed(2)}) to start, and the account has $${e.balanceUsd.toFixed(2)}. A spec is also covered`
+        + ' by the Pro plan\'s one free spec implementation of the month — already used, or not in this plan (the Free'
+        + ` plan has none). ${topUp}`
+    }
+    if (e.gate === CHANGE_GATE) {
+      return 'Nothing was started: an improvement or a task needs a positive balance to start, and the account has'
+        + ` $${e.balanceUsd.toFixed(2)}. ${topUp}`
+    }
+
+    return `Not enough balance to do this — it needs about $${e.requiredUsd.toFixed(2)} and the account has `
+      + `$${e.balanceUsd.toFixed(2)} left. Nothing was started. ${topUp}`
+  }
+
   /** What follows `marker` in a refusal's message, or `null` when the message does not carry it. */
   const detailOf = (message: string, marker: string): string | null => {
     const at = message.indexOf(marker)
@@ -107,9 +143,7 @@ export const createRefusalHelper = (): RefusalHelper => {
 
   const personRefusalPhrase = (e: unknown, retry?: string): string | null => {
     if (e instanceof ConnectOutOfCredits) {
-      return `Not enough balance to do this — it needs about $${e.requiredUsd.toFixed(2)} and the account has `
-        + `$${e.balanceUsd.toFixed(2)} left. Nothing was started. Ask the user to top up here: `
-        + `${e.topUpUrl} — then retry.`
+      return outOfCreditsPhrase(e)
     }
     if (e instanceof ConnectConsentRequired) {
       return consentRequiredPhrase(e.consentUrl, e.deadline)
@@ -144,6 +178,10 @@ export const createRefusalHelper = (): RefusalHelper => {
 
   /** ` (detail)`, or nothing at all: a phrase must read as a sentence when there is no detail. */
   const aside = (detail: string): string => detail !== '' ? ` (${detail})` : ''
+
+  /** `blueprint-unknown,case-required` → the tools' words for each, an unknown code as it came. */
+  const choiceIssuesOf = (codes: string): string => codes.split(',').map(code => code.trim()).filter(code => code !== '')
+    .map(code => CHOICE_ISSUE_WORDS[code] ?? code).join('; ')
 
   const refusals: RefusalPhrase[] = [
     // ── The connector itself is not signed in ───────────────────────────────────────────────────
@@ -369,6 +407,29 @@ export const createRefusalHelper = (): RefusalHelper => {
         + ' codes it has; a story of another project is named together with that projectId.',
     },
     {
+      // Before the generic refusal below: a story named an area the project's map does not know.
+      marker: 'viable-project:story:missconfigured:unknown-area:',
+      phrase: key => `This project has no area${key !== '' ? ` "${key}"` : ''}. project_apps lists the area keys a`
+        + ' story may name (guest, user, admin, operator and the project\'s own areas); leave area out to let the'
+        + ' platform decide it.',
+    },
+    {
+      // Before the generic refusal below: a retype the card's state or the client refuses.
+      marker: 'viable-project:story:missconfigured:retype:',
+      phrase: why => RETYPE_REFUSALS[why.split(/[\s:]/)[0] ?? ''] ?? `The card cannot change its type now${aside(why)}; card_status says where it stands.`,
+    },
+    {
+      // A person may write a card's design prose, its requirements' texts and a proposal's decision — nothing else.
+      marker: 'viable-project:story:missconfigured:artifact-locked:',
+      phrase: where => `That part of the card is the platform's to write${aside(where)}: a proposal is decided`
+        + ' (accept or dismiss) and nothing else of it changes; a plan and a task\'s operations are never written by hand.',
+    },
+    {
+      marker: 'planning:card-type-not-allowed:',
+      phrase: detail => `That card cannot sit there${aside(detail)}: a spec holds features, user stories, improvements`
+        + ' and tasks; a feature holds user stories, improvements and tasks; nothing else holds cards.',
+    },
+    {
       marker: 'viable-project:story:missconfigured:',
       phrase: reason => `The story is not in a state that change applies to${aside(reason)}. A completed`
         + ' story has generated code behind it and is neither reworded nor deleted; story_status says'
@@ -494,7 +555,77 @@ export const createRefusalHelper = (): RefusalHelper => {
         + ' list_access_tokens shows them.',
     },
 
+    // ── A project's applications ─────────────────────────────────────────────────────────────────
+    {
+      marker: 'slot-app:unknown:',
+      phrase: app => `The preview serves no application${aside(app)}. project_apps lists the project's`
+        + ' applications by name. Nothing was restarted.',
+    },
+    {
+      marker: 'slot-app:restart-unsupported',
+      phrase: () => 'This project\'s preview runs a runtime older than restarting one application on its own,'
+        + ' so nothing was restarted. Restart the whole preview with preview_control { action: restart } —'
+        + ' that also brings the current runtime.',
+    },
+    {
+      // The platform's `AppsChangeRefused`: the sentence is the platform's own reading of the map.
+      marker: 'slot-app:change-refused:',
+      phrase: sentence => `${sentence !== '' ? `${sentence} ` : 'The platform refused that change of the project\'s applications. '}`
+        + 'Nothing was changed — project_apps lists the applications and areas as they stand.',
+    },
+    {
+      marker: 'slot-app:apps-unsupported',
+      phrase: () => 'This project\'s preview runs a runtime that addresses only its main application. Restart'
+        + ' the whole preview with preview_control { action: restart } — that brings the current runtime.',
+    },
+
+    // ── A project's structure step ───────────────────────────────────────────────────────────────
+    // The platform's preliminary refusals, by marker: their classes are the platform's own. The rule
+    // breach first — its marker sits inside the family's.
+    {
+      marker: 'preliminary:structure-invalid:',
+      phrase: issues => `The structure breaks the platform's rules${aside(issues)}, so nothing was changed.`
+        + ' project_structure lists the issues and the part kinds this platform takes; fix them and submit again.',
+    },
+    {
+      marker: 'preliminary:case-choice:',
+      // The codes and the phrase speak the same words (a blueprint, its case).
+      phrase: codes => `The blueprint or case cannot stand as chosen${aside(choiceIssuesOf(codes))}, so nothing was created or changed.`
+        + ' describe_blueprints lists the blueprints (the cases of its stack entry) with their cases (the categories) and bot'
+        + ' platforms; choose again, or leave the blueprint out to let the platform decide.',
+    },
+    {
+      marker: 'preliminary:not-found:',
+      phrase: () => 'This project has no structure step: the platform decided its structure while drafting it.'
+        + ' Read project_status; once the specification is in, project_structure shows the project\'s structure.',
+    },
+    {
+      marker: 'preliminary:stale:',
+      phrase: revision => `The structure changed since it was read${revision !== '' ? ` (it is at revision ${revision} now)` : ''},`
+        + ' so nothing was changed. Read project_structure again and make the change over its new revision.',
+    },
+    {
+      marker: 'preliminary:closed:',
+      phrase: status => `The structure step takes no change now${status !== '' ? ` — it is ${status}` : ''}.`
+        + ' project_structure says where it stands.',
+    },
+    {
+      marker: 'preliminary:unsupported:',
+      phrase: what => STRUCTURE_UNSUPPORTED_SUBMISSION[what.split(/[\s:]/)[0] ?? ''] ?? `The structure step does not take that submission from a connector${aside(what)}; project_structure shows what it holds.`,
+    },
+
     // ── The project is busy ──────────────────────────────────────────────────────────────────────
+    {
+      // Before the generic refusal below: a re-run of a spec or a feature while it runs, or one of its cards does.
+      marker: 'viable-project:agent:occupied:rerun:running',
+      phrase: () => 'That card is running now, so nothing of it starts again. card_status follows the run; once it'
+        + ' ends, rerun_card builds the cards it left failed or unfinished.',
+    },
+    {
+      marker: 'viable-project:agent:occupied:rerun:member',
+      phrase: () => 'One of the cards inside it is running on its own, so the card does not start beside it.'
+        + ' card_status follows that run; ask again once it ends.',
+    },
     {
       marker: 'viable-project:agent:occupied:',
       phrase: verb => `The platform is already working on this project${aside(verb)}.`
@@ -516,12 +647,22 @@ export const createRefusalHelper = (): RefusalHelper => {
         + ' reaches only an open-ended change while it works — modify_project starts one.',
     },
     {
-      marker: `${STORY_BATCH_ACTIVE_MARKER}:`,
+      marker: `${WORKCARD_BATCH_ACTIVE_MARKER}:`,
       phrase: batch => `A story batch is already running on this project${aside(batch)} — one runs at a time.`
         + ' story_batch_status shows it; cancel_story_batch stops it, once the user agreed, before another starts.',
     },
     {
-      marker: STORY_BATCH_EMPTY_MARKER,
+      // Before the batch's own refusal below: a re-run that found nothing to build.
+      marker: `${WORKCARD_BATCH_EMPTY_MARKER}:rerun:failed`,
+      phrase: () => 'Nothing was started: none of the cards inside it failed. card_status lists them; rerun_card'
+        + ' { scope: unfinished } builds every card inside it that is not completed.',
+    },
+    {
+      marker: `${WORKCARD_BATCH_EMPTY_MARKER}:rerun:unfinished`,
+      phrase: () => 'Nothing was started: every card inside it is completed, so nothing is left to run.',
+    },
+    {
+      marker: WORKCARD_BATCH_EMPTY_MARKER,
       phrase: () => 'Nothing was started: the selection holds no planned story of this project, and a batch'
         + ' implements planned stories only. list_stories shows where each stands; reset_story puts one back to'
         + ' planned.',
@@ -698,7 +839,7 @@ export const createRefusalHelper = (): RefusalHelper => {
   }
 
   return {
-    consentRequiredPhrase, confirmationRequiredPhrase, unconfirmedConversionPhrase, capabilityRequiredPhrase,
+    consentRequiredPhrase, confirmationRequiredPhrase, unconfirmedConversionPhrase, unconfirmedAdvicePhrase, capabilityRequiredPhrase,
     limitExhaustedPhrase, personRefusalPhrase, refusalMessage, refusalPhrase, refusals,
   }
 }

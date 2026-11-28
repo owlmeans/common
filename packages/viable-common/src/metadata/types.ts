@@ -74,27 +74,27 @@ export interface EntityMeta extends Record<string, unknown> {
 }
 
 /** Ref to a screen inside a docs/stories/<code>.md index */
-export interface StoryScreenRef {
+export interface WorkcardScreenRef {
   name: string
   path: string
   /** Top-menu group this screen renders under. A label, never a URL segment. */
   section?: string
-  components: StoryComponentRef[]
+  components: WorkcardComponentRef[]
 }
 
 /** Ref to a component inside a docs/stories/<code>.md index */
-export interface StoryComponentRef {
+export interface WorkcardComponentRef {
   name: string
   path: string
 }
 
 /** Frontmatter for docs/stories/<code>.md */
-export interface StoryMeta extends Record<string, unknown> {
+export interface WorkcardMeta extends Record<string, unknown> {
   interaction?: import('../interaction/types.js').RecordInteractionPlan
   code: string
   status: string
   primary: boolean
-  /** The audience this story serves; its screens live under that area's entrypoint. */
+  /** The area this story serves, by KEY; its screens live under that area's entrypoint. */
   area: string
   /**
    * The top-menu section the scaffold reserved for this story, inside its area.
@@ -118,7 +118,7 @@ export interface StoryMeta extends Record<string, unknown> {
   requirements?: Partial<Record<RequirementPart, string[]>>
   entity: string
   entities: string[]
-  screens: StoryScreenRef[]
+  screens: WorkcardScreenRef[]
   transitions: Array<{
     from: string
     to: string
@@ -146,27 +146,27 @@ export interface ComponentMeta extends Record<string, unknown> {
 }
 
 /**
- * Payload the agent passes to store.writeStory — all data the developer
+ * Payload the agent passes to store.writeWorkcard — all data the developer
  * collected during one develop run.
  */
-export interface StoryWriteInput {
+export interface WorkcardWriteInput {
   interaction?: import('../interaction/types.js').RecordInteractionPlan
   code: string
   narrative: string
   status: string
   primary: boolean
-  /** The card's landing flag — see {@link StoryMeta.landing}. Absent reads as `false`. */
+  /** The card's landing flag — see {@link WorkcardMeta.landing}. Absent reads as `false`. */
   landing?: boolean
   /** Carried through a develop run so the rewrite does not drop the scaffold's assignment. */
   section?: string
   /** Likewise the reserved screen name. */
   screen?: string
-  /** The story's stated requirement ids per part — see {@link StoryMeta.requirements}. */
+  /** The story's stated requirement ids per part — see {@link WorkcardMeta.requirements}. */
   requirements?: Partial<Record<RequirementPart, string[]>>
   userStory: import('../ba/types.js').UserStory
-  /** Each entry maps a StoryScreen to its source path in the target project */
+  /** Each entry maps a UserStoryScreen to its source path in the target project */
   screenPaths: Record<string, string>
-  /** Each entry maps a StoryComponent to its source path in the target project */
+  /** Each entry maps a UserStoryComponent to its source path in the target project */
   componentPaths: Record<string, string>
   transitions: Array<{
     from: string
@@ -208,10 +208,31 @@ export interface RegistryAllocation extends Record<string, unknown> {
   url?: string
   /** Parent entrypoint alias — for a screen that is its AREA, for an endpoint its group */
   parent?: string
-  /** The area a screen belongs to — one of the four {@link ProjectArea} values. */
+  /** The area a screen belongs to, by KEY — a standard key (the kind's word) or a custom area of the map. */
   area?: string
-  /** Top-menu group of a screen. A label, never a URL segment. */
+  /**
+   * The app whose package holds the allocation, by name — written ONLY when it is not `main`, so
+   * every registry of a one-app project stays byte for byte what it was.
+   */
+  app?: string
+  /**
+   * The structure part whose package holds the allocation, by name — a library or shared library
+   * holding a domain model, an extra worker holding a processor. Written ONLY for a part beyond the
+   * stock ones, so every registry of a project without a structure stays byte for byte what it was.
+   */
+  part?: string
+  /**
+   * Top-menu group of a screen: an English NAME, never a URL segment. What the menu SHOWS for it is
+   * {@link RegistryAllocation.sectionLabel}.
+   */
   section?: string
+  /**
+   * What a person READS for this allocation — a screen's menu label, an entity's heading — in the
+   * project's language. Absent: the label is derived from the English name.
+   */
+  label?: string
+  /** What the menu shows for the screen's {@link RegistryAllocation.section}, in the project's language. */
+  sectionLabel?: string
   /**
    * A SCAFFOLD placeholder — drawn at initialization, replaced or deleted later.
    *
@@ -240,7 +261,7 @@ export interface RegistryAllocation extends Record<string, unknown> {
    * steps of one flow that act on the same record through the same shape share ONE widget, and
    * then the widget belongs to a SET. `story` stays the code the file is named after, because
    * `widgetDefinition(code)` derives the filename from exactly one; this is what lets
-   * `byStory` answer to every member, and what stops a departing member from retiring an
+   * `byWorkcard` answer to every member, and what stops a departing member from retiring an
    * artifact the others still name.
    *
    * Absent on an artifact nobody shares — the ordinary case, and the shape every slot drawn

@@ -24,9 +24,9 @@ export const contractActions = new Set(['update-contract'])
 export const structuredActions: Record<string, AgentStructuredKind> = {
   'choose-files-for-fix': AgentStructuredKind.ArtifactSelection,
   'list-files-to-fix': AgentStructuredKind.ArtifactSelection,
-  'extract-user-stories-from-spec': AgentStructuredKind.StoryPlan,
-  'derive-connecting-stories': AgentStructuredKind.StoryPlan,
-  'derive-area-scaffold-stories': AgentStructuredKind.StoryPlan,
+  'extract-user-stories-from-spec': AgentStructuredKind.WorkcardPlan,
+  'derive-connecting-stories': AgentStructuredKind.WorkcardPlan,
+  'derive-area-scaffold-stories': AgentStructuredKind.WorkcardPlan,
   'describe-ux-story-transitions': AgentStructuredKind.TransitionPlan,
   'find-entrypoint-for-screen': AgentStructuredKind.EntrypointSelection,
   'describe-api-access': AgentStructuredKind.AccessPolicy,
@@ -51,3 +51,10 @@ export const agentLoopActions = new Set([
   'coding-agent-ask', 'arbitrary-modification', 'fix-agent', 'architect', 'declaration-lookup',
   'source-extract',
 ])
+
+/**
+ * The action prefix of a HYBRID pipeline step's conversation rounds (`hybrid:<step>:<phase>`, the
+ * agent library's `HYBRID_ACTION_PREFIX` and its separator). Such a round is loop activity like the
+ * actions above: its `read_file`/`search`-like tool calls must never render as a selection card.
+ */
+export const HYBRID_LOOP_ACTION_PREFIX = 'hybrid:'

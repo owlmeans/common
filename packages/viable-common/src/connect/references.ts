@@ -1,5 +1,5 @@
-import type { BlueprintCatalogue } from '../blueprint/catalogue/types.js'
-import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, StoryBatchStartArgs, StoryBatchView } from '../batch/types.js'
+import type { StackCatalogue } from '../stack/catalogue/types.js'
+import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, WorkcardBatchStartArgs, WorkcardBatchView } from '../batch/types.js'
 import { entrypointRef } from '@owlmeans/entrypoint'
 import { connect } from './consts.js'
 import type {
@@ -11,7 +11,8 @@ import type { ConnectBrandingCreditBody, ConnectProjectBranding, ConnectProjectB
 import type { ConnectConfigSaveBody, ConnectProjectConfig, ConnectScopeQuery } from './config/types.js'
 import type { ConnectCallCollectParams, ConnectCallCollectQuery, ConnectCallResult } from './call/types.js'
 import type {
-  ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody, ConversionStatusView, ConvertCheck
+  ConnectConvertCreateBody, ConnectConvertCreateWithChoiceBody, ConnectConvertProceedBody, ConnectConvertStartBody,
+  ConversionStatusView, ConvertCheck,
 } from './conversion/types.js'
 import type {
   ConnectFileContent, ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
@@ -23,14 +24,30 @@ import type {
   ConnectGithubPublishBody, ConnectGithubRepoList, ConnectGithubRepoQuery,
 } from './git/types.js'
 import type { ConnectKitApplyBody, ConnectKitApplyResult, ConnectKitDescribe } from './kit/types.js'
+import type {
+  ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
+  ConnectAreaBindBody,
+} from './apps/types.js'
+import type {
+  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
+  ConnectMaterialsState, ConnectMaterialText,
+} from './materials/types.js'
+import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
+import type { BinaryBody } from '@owlmeans/entrypoint'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from './feed/types.js'
 import type { ConnectInquiryAnswerBody, ConnectOp, ConnectOpResult, ConnectOpSubmission } from './ops/types.js'
 import type { ConnectPipelineParams, ConnectPipelineResumeBody, ConnectPipelineState } from './pipeline/types.js'
 import type {
-  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
-  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus
+  ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
+  ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
+  ConnectStructureSubmitBody,
 } from './project/types.js'
 import type { ConnectReferences } from './references/types.js'
+import type {
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
+  ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardsTogetherView, ConnectRequestView,
+} from './cards/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
 } from './iam/types.js'
@@ -47,6 +64,7 @@ import type {
 } from './production/types.js'
 import type { ConnectPullQuery, ConnectSessionOpen, ConnectSessionParams, ConnectSessionView } from './session/types.js'
 import type { ConnectSlotView } from './slot/types.js'
+import type { ConnectClientView } from './client/types.js'
 import type { ConnectLlmBody, ConnectProfileSettingsView, ConnectProjectLlmBody, ConnectProjectSettings } from './settings/types.js'
 
 /**
@@ -56,7 +74,7 @@ import type { ConnectLlmBody, ConnectProfileSettingsView, ConnectProjectLlmBody,
  */
 export const connectRef: ConnectReferences = {
   account: {
-    blueprints: entrypointRef<{}, BlueprintCatalogue>(connect.account.blueprints),
+    blueprints: entrypointRef<{}, StackCatalogue>(connect.account.blueprints),
     branding: {
       get: entrypointRef<{}, ConnectOrganizationBranding>(connect.account.branding.get),
       save: entrypointRef<{ body: ConnectOrganizationBrandingSave }, ConnectOrganizationBranding>(connect.account.branding.save),
@@ -95,23 +113,55 @@ export const connectRef: ConnectReferences = {
   },
   project: {
     create: entrypointRef<{ body: ConnectCreateBody }, ConnectProjectStatus>(connect.project.create),
+    createWithMaterials: entrypointRef<{
+      body: ConnectCreateWithMaterialsBody
+    }, ConnectProjectStatus>(connect.project.createWithMaterials),
+    createWithReferences: entrypointRef<{ body: ConnectCreateBody }, ConnectProjectStatus>(connect.project.createWithReferences),
+    createWithChoice: entrypointRef<{ body: ConnectCreateWithChoiceBody }, ConnectProjectStatus>(connect.project.createWithChoice),
+    structure: {
+      get: entrypointRef<{ params: { id: string } }, ConnectProjectStructure>(connect.project.structure.get),
+      submit: entrypointRef<{
+        params: { id: string }, body: ConnectStructureSubmitBody
+      }, ConnectProjectStructure>(connect.project.structure.submit),
+    },
+    confirmWithReferences: entrypointRef<{
+      params: { id: string }, body: ConnectConfirmBody
+    }, ConnectProjectStatus>(connect.project.confirmWithReferences),
+    confirmImplementation: entrypointRef<{
+      params: { id: string }, body: ConnectConfirmImplementationBody
+    }, ConnectProjectStatus>(connect.project.confirmImplementation),
+    materials: {
+      state: entrypointRef<{ params: { id: string } }, UploadSession>(connect.project.materials.state),
+      file: entrypointRef<{
+        params: { id: string }, query: UploadFileQuery, body: BinaryBody
+      }, UploadFileResult>(connect.project.materials.file),
+      remove: entrypointRef<{ params: { id: string, file: string } }, UploadSession>(connect.project.materials.remove),
+      seal: entrypointRef<{ params: { id: string } }, UploadSession>(connect.project.materials.seal),
+      draft: entrypointRef<{
+        params: { id: string }, body: ConnectMaterialsDraftBody
+      }, ConnectMaterialsState>(connect.project.materials.draft),
+      catalogue: entrypointRef<{ params: { id: string } }, ConnectMaterialCatalogue>(connect.project.materials.catalogue),
+      read: entrypointRef<{
+        params: { id: string }, query: ConnectMaterialQuery
+      }, ConnectMaterialText>(connect.project.materials.read),
+    },
     confirm: entrypointRef<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>(connect.project.confirm),
     list: entrypointRef<{}, ConnectProjectSummary[]>(connect.project.list),
     status: entrypointRef<{ params: { id: string } }, ConnectProjectStatus>(connect.project.status),
     attach: entrypointRef<{ body: ConnectAttachBody }, ConnectProjectStatus>(connect.project.attach),
     reinit: entrypointRef<{ params: { id: string } }, ConnectProjectStatus>(connect.project.reinit),
     modify: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>(connect.project.modify),
+    request: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>(connect.project.request),
     rename: entrypointRef<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>(connect.project.rename),
     destroy: entrypointRef<{ params: { id: string } }, ConnectProjectSummary>(connect.project.destroy),
-    unlock: entrypointRef<{ params: { id: string } }, ConnectAgentLock>(connect.project.unlock),
     stop: entrypointRef<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>(connect.project.stop),
     steer: entrypointRef<{ params: { id: string }, body: AgentSteerArgs }, AgentSteerResult>(connect.project.steer),
     batch: {
       start: entrypointRef<{
-        params: { id: string }, body: StoryBatchStartArgs
-      }, StoryBatchView>(connect.project.batch.start),
-      get: entrypointRef<{ params: { id: string } }, StoryBatchView | null>(connect.project.batch.get),
-      cancel: entrypointRef<{ params: { id: string } }, StoryBatchView>(connect.project.batch.cancel),
+        params: { id: string }, body: WorkcardBatchStartArgs
+      }, WorkcardBatchView>(connect.project.batch.start),
+      get: entrypointRef<{ params: { id: string } }, WorkcardBatchView | null>(connect.project.batch.get),
+      cancel: entrypointRef<{ params: { id: string } }, WorkcardBatchView>(connect.project.batch.cancel),
     },
     activity: entrypointRef<{
       params: { id: string }, query?: ConnectActivityQuery
@@ -128,6 +178,7 @@ export const connectRef: ConnectReferences = {
         params: { id: string }, body: ConnectKitApplyBody
       }, ConnectKitApplyResult>(connect.project.kit.apply),
     },
+    apps: entrypointRef<{ params: { id: string } }, ConnectAppsView>(connect.project.apps),
     branding: {
       get: entrypointRef<{
         params: { id: string }, query?: ConnectScopeQuery
@@ -155,8 +206,20 @@ export const connectRef: ConnectReferences = {
       params: { id: string, storyId: string }
     }, ConnectStoryStatus>(connect.story.status),
   },
+  cards: {
+    status: entrypointRef<{ params: ConnectCardParams }, ConnectCardStatus>(connect.cards.status),
+    together: entrypointRef<{
+      params: { id: string }, body: ConnectCardsTogetherBody
+    }, ConnectCardsTogetherView>(connect.cards.together),
+    plan: entrypointRef<{ params: { id: string } }, ConnectCardsPlanView>(connect.cards.plan),
+    runAll: entrypointRef<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>(connect.cards.runAll),
+    rerun: entrypointRef<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>(connect.cards.rerun),
+  },
   convert: {
     create: entrypointRef<{ body: ConnectConvertCreateBody }, ConversionStatusView>(connect.convert.create),
+    createWithChoice: entrypointRef<{
+      body: ConnectConvertCreateWithChoiceBody
+    }, ConversionStatusView>(connect.convert.createWithChoice),
     check: entrypointRef<{ params: { id: string } }, ConvertCheck>(connect.convert.check),
     start: entrypointRef<{
       params: { id: string }, body: ConnectConvertStartBody
@@ -189,6 +252,17 @@ export const connectRef: ConnectReferences = {
     restart: entrypointRef<{ params: { id: string } }, ConnectSlotView>(connect.sandbox.restart),
     stop: entrypointRef<{ params: { id: string } }, ConnectSlotView>(connect.sandbox.stop),
     rebuild: entrypointRef<{ params: { id: string } }, ConnectSlotView>(connect.sandbox.rebuild),
+    restartApp: entrypointRef<{
+      params: ConnectAppParams, body: ConnectAppRestartBody
+    }, ConnectAppsView>(connect.sandbox.restartApp),
+  },
+  apps: {
+    add: entrypointRef<{ params: { id: string }, body: ConnectAppAddBody }, ConnectAppsChangeView>(connect.apps.add),
+    addArea: entrypointRef<{ params: { id: string }, body: ConnectAreaAddBody }, ConnectAppsChangeView>(connect.apps.addArea),
+    bindArea: entrypointRef<{ params: { id: string }, body: ConnectAreaBindBody }, ConnectAppsChangeView>(connect.apps.bindArea),
+  },
+  client: {
+    identify: entrypointRef<{}, ConnectClientView>(connect.client.identify),
   },
   slot: {
     list: entrypointRef<{}, ConnectSlotView[]>(connect.slot.list),

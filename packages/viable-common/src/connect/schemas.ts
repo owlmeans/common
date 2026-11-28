@@ -10,6 +10,7 @@ import {
   CONNECT_GITHUB_PAGE_MAX, CONNECT_GITHUB_SEARCH_MAX, CONNECT_DOMAIN_MAX, CONNECT_DOMAIN_MIN, CONNECT_DOMAIN_PATTERN,
   CONNECT_REDIRECT_URI_MAX, CONNECT_REDIRECTS_MAX,
   CONNECT_INQUIRY_MAX_TEXT, CONNECT_PRIVACY_KEY_MAX, CONNECT_PRIVACY_KEYS_MAX, CONNECT_TOKEN_ID_MAX, ConnectCallState, ConnectHarness, ConnectLlm, ConnectOpErrorKind,
+  CONNECT_CLIENT_RAW_MAX, CONNECT_CLIENT_VERSION_MAX, ConnectClientKind,
   ConnectSessionStatus, ConnectTarget, ConnectTransport, ModelTaskResultKind,
   CONNECT_FEED_CURSOR_MAX, CONNECT_FEED_CURSOR_PATTERN, CONNECT_FEED_LIMIT_MAX, CONNECT_FEED_WAIT_MAX_SEC, ConnectFeedDetail,
 } from './consts.js'
@@ -33,7 +34,7 @@ import type {
 import type { ConnectKitApplyBody, ConnectKitApplyResult, ConnectKitDescribe, PlanningKitView } from './kit/types.js'
 import type { ConnectOpResult, InquiryAnswerPayload } from './ops/types.js'
 import type { ConnectPipelineParams, ConnectPipelineResumeBody } from './pipeline/types.js'
-import type { ConnectAttachBody, ConnectConfirmBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody } from './project/types.js'
+import type { ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody } from './project/types.js'
 import type { ConnectProductionDomainBody, ConnectProductionRedirectsBody } from './production/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
@@ -41,6 +42,24 @@ import type {
 import { EntitySlugSchema, GroupKeySchema, ProfileIdSchema } from '../iam-console/consts.local.js'
 import type { ConnectPullQuery, ConnectSession, ConnectSessionOpen, ConnectSessionParams } from './session/types.js'
 import type { ConnectLlmBody, ConnectProjectLlmBody } from './settings/types.js'
+import { MATERIAL_PATH_MAX, MATERIALS_LIMITS } from '../materials/consts.js'
+import type {
+  ConnectCreateWithMaterialsBody, ConnectMaterialQuery, ConnectMaterialsAnnouncement, ConnectMaterialsDraftBody,
+} from './materials/types.js'
+import { APP_NAME_PATTERN, TARGET_APP_MOUNT_PATTERN } from '../topology/apps/consts.js'
+import { AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, ProjectArea } from '../areas/consts.js'
+import type {
+  ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAreaAddBody, ConnectAreaAddition, ConnectAreaBindBody,
+} from './apps/types.js'
+import { WORKCARD_BATCH_MAX } from '../batch/consts.js'
+import { WORK_NAME_MAX, WORK_TEXT_MAX } from '../work/consts.js'
+import { ViableImplementChoice, WorkRerunScope } from '../planning/consts.js'
+import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
+import type { ConnectCardParams, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody } from './cards/types.js'
+import { CatalogueChoiceSchema } from '../stack/choice/schemas.js'
+import { ProjectStructureSchema } from '../topology/structure/schemas.js'
+import type { ConnectCreateWithChoiceBody, ConnectStructureSubmitBody } from './project/types.js'
+import type { ConnectConvertCreateWithChoiceBody } from './conversion/types.js'
 
 /**
  * A nullable ENUM carries `null` as one of its values.
@@ -126,6 +145,18 @@ export const ConnectSessionSchema = {
     llm: { type: 'string', enum: Object.values(ConnectLlm) },
     harness: { type: 'string', enum: Object.values(ConnectHarness) },
     clientVersion: { type: 'string', maxLength: 64 },
+    // Optional: a record written before the client header existed has none.
+    client: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        kind: { type: 'string', enum: Object.values(ConnectClientKind) },
+        version: { type: 'string', maxLength: CONNECT_CLIENT_VERSION_MAX, nullable: true },
+        raw: { type: 'string', maxLength: CONNECT_CLIENT_RAW_MAX, nullable: true },
+      },
+      required: ['kind'],
+      additionalProperties: false,
+    },
     capabilities: ConnectCapabilitiesSchema,
     status: { type: 'string', enum: Object.values(ConnectSessionStatus) },
     transport: { type: 'string', enum: [...Object.values(ConnectTransport), null], nullable: true },
@@ -294,6 +325,16 @@ export const ConnectConfirmBodySchema = {
   required: [],
   additionalProperties: false,
 } as JSONSchemaType<ConnectConfirmBody>
+
+/** `connect.project.confirmImplementation`: the confirm's own body plus the choice, required. */
+export const ConnectConfirmImplementationBodySchema = {
+  ...ConnectConfirmBodySchema,
+  properties: {
+    ...ConnectConfirmBodySchema.properties,
+    implement: { type: 'string', enum: Object.values(ViableImplementChoice) },
+  },
+  required: ['implement'],
+} as unknown as JSONSchemaType<ConnectConfirmImplementationBody>
 
 export const ConnectModifyBodySchema = {
   type: 'object',
@@ -838,3 +879,239 @@ export const ConnectActivityQuerySchema = {
   required: [],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ConnectActivityQuery>
+
+/**
+ * What a create with files announces — within the limits of the expanded set (an archive counted as
+ * one file of its own size), numbers only: the platform keeps the announcement on the slot, whose
+ * schema is re-applied as a Mongo `$jsonSchema`.
+ */
+export const ConnectMaterialsAnnouncementSchema = {
+  type: 'object',
+  properties: {
+    files: { type: 'number', minimum: 1, maximum: MATERIALS_LIMITS.files, multipleOf: 1 },
+    bytes: { type: 'number', minimum: 0, maximum: MATERIALS_LIMITS.totalBytes, multipleOf: 1 },
+  },
+  required: ['files', 'bytes'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectMaterialsAnnouncement>
+
+/** The create body — exactly `ConnectCreateBodySchema`'s properties — plus the announcement. */
+export const ConnectCreateWithMaterialsBodySchema = {
+  type: 'object',
+  properties: {
+    ...ConnectCreateBodySchema.properties,
+    materials: ConnectMaterialsAnnouncementSchema,
+  },
+  required: ['prompt', 'materials'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectCreateWithMaterialsBody>
+
+/** One material, by the original relative path the upload accepted. */
+export const ConnectMaterialQuerySchema = {
+  type: 'object',
+  properties: { path: { type: 'string', minLength: 1, maxLength: MATERIAL_PATH_MAX } },
+  required: ['path'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectMaterialQuery>
+
+export const ConnectMaterialsDraftBodySchema = {
+  type: 'object',
+  properties: { force: { type: 'boolean', nullable: true } },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectMaterialsDraftBody>
+
+/** One app of a project by name — `main`, or an app its map names. */
+export const ConnectAppParamsSchema = {
+  type: 'object',
+  properties: { id: idValue, app: { type: 'string', pattern: APP_NAME_PATTERN.source } },
+  required: ['id', 'app'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAppParams>
+
+/** Which sides of one app a restart takes — a closed shape; nothing named is the app's server. */
+export const ConnectAppRestartBodySchema = {
+  type: 'object',
+  properties: {
+    api: { type: 'boolean', nullable: true },
+    web: { type: 'boolean', nullable: true },
+  },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAppRestartBody>
+
+/** An area's key as a change of the apps names it — the key a story's `area` takes. */
+const areaKeyValue = { type: 'string', minLength: 1, maxLength: AREA_KEY_MAX, pattern: AREA_KEY_PATTERN.source } as const
+
+/** An app's name — `main`, or one the project's map names or a new one takes. */
+const appNameValue = { type: 'string', pattern: APP_NAME_PATTERN.source } as const
+
+/**
+ * A new area of the project's own: its key, its kind, and optionally its segment, label and
+ * restriction — the map's own rules (`appMapHelper.validate`) are the platform's, after this shape.
+ */
+export const ConnectAreaAdditionSchema = {
+  type: 'object',
+  properties: {
+    key: areaKeyValue,
+    kind: { type: 'string', enum: Object.values(ProjectArea) },
+    segment: { type: 'string', nullable: true, minLength: 1, maxLength: AREA_KEY_MAX, pattern: AREA_SEGMENT_PATTERN.source },
+    label: { type: 'string', nullable: true, minLength: 1, maxLength: AREA_LABEL_MAX },
+    restricted: { type: 'boolean', nullable: true },
+  },
+  required: ['key', 'kind'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAreaAddition>
+
+/** A new app: its name, its mount, the areas it takes over and/or the home area it is created with. */
+export const ConnectAppAddBodySchema = {
+  type: 'object',
+  properties: {
+    name: appNameValue,
+    mount: { type: 'string', nullable: true, pattern: TARGET_APP_MOUNT_PATTERN.source },
+    areas: { type: 'array', nullable: true, items: areaKeyValue, maxItems: 16 },
+    newArea: { ...ConnectAreaAdditionSchema, nullable: true },
+  },
+  required: ['name'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAppAddBody>
+
+/** A new area of the project's own and the app serving it. */
+export const ConnectAreaAddBodySchema = {
+  type: 'object',
+  properties: {
+    ...ConnectAreaAdditionSchema.properties,
+    app: { ...appNameValue, nullable: true },
+  },
+  required: ['key', 'kind'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAreaAddBody>
+
+/** One area moved to another app. */
+export const ConnectAreaBindBodySchema = {
+  type: 'object',
+  properties: { area: areaKeyValue, app: appNameValue },
+  required: ['area', 'app'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectAreaBindBody>
+
+/** One card a card route addresses, under its project. */
+export const ConnectCardParamsSchema = {
+  type: 'object',
+  properties: { id: idValue, cardId: idValue },
+  required: ['id', 'cardId'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectCardParams>
+
+/** Run together — the web's own body (`CardsTogetherArgs`), every limit the same. */
+export const ConnectCardsTogetherBodySchema = {
+  type: 'object',
+  properties: {
+    cards: { type: 'array', items: idValue, minItems: 1, maxItems: CONNECT_CARDS_TOGETHER_MAX },
+    start: { type: 'boolean', nullable: true },
+    title: { type: 'string', nullable: true, maxLength: WORK_NAME_MAX },
+    key: { type: 'string', nullable: true, minLength: 1, maxLength: CONNECT_CARDS_KEY_MAX },
+  },
+  required: ['cards'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectCardsTogetherBody>
+
+/** Run all — the assignment the person accepted, as Run all's proposal answered it. */
+export const ConnectCardsRunAllBodySchema = {
+  type: 'object',
+  properties: {
+    assignment: {
+      type: 'object',
+      properties: {
+        placements: {
+          type: 'array',
+          maxItems: WORKCARD_BATCH_MAX,
+          items: {
+            type: 'object',
+            properties: {
+              card: idValue,
+              container: { ...idValue, nullable: true },
+              order: { type: 'integer', minimum: 0 },
+              reason: { type: 'string', nullable: true, maxLength: WORK_TEXT_MAX },
+            },
+            required: ['card', 'order'],
+            additionalProperties: false,
+          },
+        },
+        newSpec: {
+          type: 'object',
+          nullable: true,
+          properties: {
+            title: { type: 'string', maxLength: WORK_NAME_MAX },
+            summary: { type: 'string', maxLength: WORK_TEXT_MAX },
+          },
+          required: ['title', 'summary'],
+          additionalProperties: false,
+        },
+        loose: { type: 'array', nullable: true, maxItems: WORKCARD_BATCH_MAX, items: idValue },
+      },
+      required: ['placements'],
+      additionalProperties: false,
+    },
+  },
+  required: ['assignment'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectCardsRunAllBody>
+
+/** Re-run a container's members — the web's own body (`CardRerunArgs`): the container and the scope. */
+export const ConnectCardsRerunBodySchema = {
+  type: 'object',
+  properties: {
+    card: idValue,
+    scope: { type: 'string', enum: Object.values(WorkRerunScope) },
+  },
+  required: ['card', 'scope'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectCardsRerunBody>
+
+/**
+ * `connect.project.createWithChoice`: the create body's properties exactly, the person's choice
+ * (`CatalogueChoiceSchema`'s keys, each nullable — absent is Auto), the stop at the structure step and
+ * the files about to be uploaded.
+ */
+export const ConnectCreateWithChoiceBodySchema = {
+  type: 'object',
+  properties: {
+    ...ConnectCreateBodySchema.properties,
+    ...CatalogueChoiceSchema.properties,
+    reviewStructure: { type: 'boolean', nullable: true },
+    materials: { ...ConnectMaterialsAnnouncementSchema, nullable: true },
+  },
+  required: ['prompt'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectCreateWithChoiceBody>
+
+/** `connect.convert.createWithChoice`: the convert create body's properties exactly and the person's choice. */
+export const ConnectConvertCreateWithChoiceBodySchema = {
+  type: 'object',
+  properties: {
+    ...ConnectConvertCreateBodySchema.properties,
+    ...CatalogueChoiceSchema.properties,
+  },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectConvertCreateWithChoiceBody>
+
+/**
+ * A structure step's submission: the revision read, and what changed — the choice and the structure (each
+ * absent kept), the advice asked, the ideas text, the person's agreement. The structure's own rules
+ * (`projectStructureHelper.validate` with the environment's kinds) are the platform's, after this shape.
+ */
+export const ConnectStructureSubmitBodySchema = {
+  type: 'object',
+  properties: {
+    revision: { type: 'number', minimum: 0, multipleOf: 1 },
+    choice: { ...CatalogueChoiceSchema, nullable: true },
+    structure: { ...ProjectStructureSchema, nullable: true },
+    advise: { type: 'boolean', nullable: true },
+    ideas: { type: 'string', minLength: 1, maxLength: CONNECT_STRUCTURE_IDEAS_MAX, nullable: true },
+    confirm: { type: 'boolean', nullable: true },
+  },
+  required: ['revision'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectStructureSubmitBody>

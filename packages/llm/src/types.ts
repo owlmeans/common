@@ -1,13 +1,16 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import type { AIMessage, BaseMessage, MessageFieldWithRole } from '@langchain/core/messages'
 import type { BaseCallbackHandler, CallbackHandlerMethods } from '@langchain/core/callbacks/base'
+import type { StructuredToolInterface } from '@langchain/core/tools'
 import type { JSONSchemaType } from 'ajv'
 import type { InitializedService } from '@owlmeans/context'
 import type {
-  CumulativeResults, FileProviderRef, LlmPurpose, ModelEffort, ModelProvider, NullCapture,
+  CumulativeResults, FileProviderRef, LlmPurpose, ModelCapabilities, ModelEffort, ModelProvider, NullCapture,
   PromptFocus, SpectatorArgument, SpectatorEntryLogged,
 } from '@owlmeans/llm-common'
+import type { LlmNoticeKind } from './consts.js'
 import type { PromptInput, PromptService } from './prompt/types.js'
+import type { WebSearch, WebSearchConfig } from './search/types.js'
 
 export type MaybeArray<T> = T | T[]
 
@@ -20,6 +23,11 @@ export interface RefferedResult<T> {
   spectatorEntry?: SpectatorEntryLogged
   value?: T
   callback?: (arg: T) => Promise<void>
+  /**
+   * The conversation of a call made with {@link LlmCallTools} (`ask` / `invoke`), set when it
+   * succeeds — before `value` and the callback. A call without `tools` never sets it.
+   */
+  conversation?: LlmToolConversation
 }
 
 export interface LlmLogging {
@@ -59,6 +67,15 @@ export interface LlmModelOptions extends LlmLogging {
    * Composed into `PromptBlock.Results`; ignored, like `prompt`, without a `prompts` resolver.
    */
   results?: CumulativeResults
+  /**
+   * `invoke` only: when the call is about to end on a schema refusal — the same refusal repeated
+   * on the last rung, or the last attempt refused — drop what the schema allows to be missing
+   * instead of failing: along each error's path the nearest `nullable` node is set to `null`, else
+   * the nearest key its object does not require is deleted (an `anyOf`/`oneOf`/`allOf` node as a
+   * whole; an array item never). The caller's `filter` then runs again and the result must
+   * validate; the pruned paths reach `LlmSpectator.notice`. Off by default.
+   */
+  prune?: boolean
 }
 
 /** OpenAI prompt-cache mode — automatic (`implicit`) or breakpoints only (`explicit`). */
@@ -117,14 +134,137 @@ export interface LlmCallOptions {
   fatal?: (e: unknown) => Error | null
 }
 
+/**
+ * One attempt that was refused for what the model ANSWERED — what a {@link LlmGuide} is handed.
+ *
+ * Only an output refusal reaches a guide: a `filter` that returned null or threw (an
+ * {@link LlmOutputRejection} carries the caller's own `details`), or the schema validation of
+ * `invoke`/`request` — an {@link LlmSchemaRejection}: `validation-failed:` and the first errors in
+ * its message, EVERY Ajv error on `details`, the first on `cause`. A stalled stream, an empty
+ * answer and a fatal error never do — there is nothing in them to correct.
+ */
+export interface LlmFailedAttempt<T> {
+  /** Why the attempt was refused. */
+  error: unknown
+  /** The refused attempt's index, from 0. */
+  attempt: number
+  /**
+   * What the attempt produced before it was refused: the text (`ask`), the message (`talk`,
+   * `request`), the parsed object (`invoke`, after coercion — after the caller's filter when the
+   * schema refused it).
+   */
+  output: T
+}
+
+/**
+ * Guided regeneration: the messages the NEXT attempt appends after the call's own input, written
+ * from the refusal of the previous one — the reason, the bad parts, what may be used instead.
+ *
+ * Without a guide a refused attempt is asked again with the same prompt, and a model that does not
+ * know why its answer was refused tends to give the same answer. The latest refusal's guidance
+ * REPLACES the previous one: the model is told what was wrong with its LAST answer, never a history.
+ * `null` asks again unguided — except after a schema refusal, which then gets the default
+ * correction: up to eight errors with their paths, rules and the refused fragments, and the order
+ * to return the whole answer corrected. A guide that throws is logged and treated as absent — it
+ * never replaces the attempt's own error. The guidance follows the caller's messages, so every
+ * cached prefix holds.
+ */
+export type LlmGuide<T> = (failed: LlmFailedAttempt<T>) => ModelInput | null | undefined
+  | Promise<ModelInput | null | undefined>
+
+/**
+ * A tool whose call ENDS the model call at once with a value the caller supplies — a verdict, not a
+ * look-up ("this file needs no change"). Nothing runs for it: `value` is the call's answer, and it
+ * bypasses `filter`, `guide` and, for `invoke`, the schema.
+ */
+export interface LlmStopTool<T> {
+  /** The name the model calls. */
+  name: string
+  /** When to call it — the only thing the model reads about it. */
+  description: string
+  /** JSON Schema of its arguments. Omitted: an object with no properties. */
+  parameters?: Record<string, unknown>
+  /** The call's answer, from the arguments the model called the tool with. */
+  value: (args: Record<string, unknown>) => T | Promise<T>
+}
+
+/**
+ * Read-only tools ONE `ask` / `invoke` may use before it answers — the call becomes a bounded
+ * conversation and keeps everything it has without them: the retry ladder with its fallbacks and
+ * growing output budget, `filter` and `guide`, `ref`, `stable`, focus and skills, cache marking and
+ * the spectator.
+ *
+ * Within one attempt the model is asked with the tools bound; every look-up it calls runs (a thrown
+ * error becomes the tool message's text, an error `retryHelper.isFatalError` names fatal — the call's
+ * `fatal` first — ends the call), and it is asked again — until it answers (`ask`: a text answer; `invoke`: the
+ * structured-output tool, which is bound beside the look tools and one of which it must call), calls a
+ * {@link LlmStopTool}, or spends {@link maxRounds}. The answer then goes through the call's usual
+ * path. A retry carries the look-ups of the failed attempt: nothing is read twice.
+ *
+ * A rung whose client has no `bindTools`, or whose plugin refuses tools (`LlmPlugin.toolCalling`),
+ * takes the plain call; {@link LlmToolConversation.tooled} tells which happened.
+ */
+export interface LlmCallTools<T> {
+  /** The look tools: they run when the model calls them, and their output is what it reads back. */
+  tools: StructuredToolInterface[]
+  /** Tools that end the call with a caller-supplied answer — see {@link LlmStopTool}. */
+  stop?: LlmStopTool<T>[]
+  /**
+   * Look rounds per attempt — model turns whose tool calls run. Once spent, or once
+   * {@link exhausted} says so, the model is told to answer now: look-ups are no longer run (`ask` is
+   * then asked with no tools bound, `invoke` with its output tool pinned); a stop tool stays
+   * callable for one more turn. Default `DEFAULT_TOOL_ROUNDS`.
+   */
+  maxRounds?: number
+  /**
+   * The caller's own budget — reads, time, a pool shared by several calls. Asked before every look
+   * round; `true` ends looking exactly as a spent {@link maxRounds} does.
+   */
+  exhausted?: () => boolean
+  /** Every look or stop tool call the model makes, before it runs — for the caller's counters. */
+  onToolCall?: (name: string, args: Record<string, unknown>) => void
+  /**
+   * The action (run name in the spectator) of a turn that ran look-ups, so a trace tells the rounds
+   * from the answer. Default: the call's own `action`, which the answering turn always keeps.
+   */
+  action?: string
+}
+
+/**
+ * What a call made with {@link LlmCallTools} leaves on {@link RefferedResult.conversation}: enough to
+ * meter it and to continue it — the caller sends `messages` plus its next turn as the input of
+ * another call, which composes the same system prompt around it.
+ */
+export interface LlmToolConversation {
+  /** The answering rung conversed with the tools bound — `false`: it took the plain call. */
+  tooled: boolean
+  /** Look rounds the successful attempt ran. */
+  rounds: number
+  /** The stop tool that ended the call, when one did. */
+  stop?: string
+  /**
+   * The successful attempt as provider-neutral messages, in order: the caller's input, what an earlier
+   * attempt looked up, the guidance it was asked with, its look rounds (an assistant turn with tool
+   * calls, then their results), and the answer as the model gave it (`invoke`: its JSON as text) —
+   * or the stop call and its acknowledgement. Never the composed system prompt or the Tail.
+   */
+  messages: ModelMessage[]
+}
+
 export interface LlmAskOptions extends LlmCallOptions {
   ref?: RefferedResult<AIMessage>
   filter?: (output: string, result: AIMessage) => (string | null) | Promise<string | null>
+  /** Guided regeneration after a refused answer — see {@link LlmGuide}. */
+  guide?: LlmGuide<string>
+  /** Look tools this call may use before it answers — see {@link LlmCallTools}. Omitted: one plain request. */
+  tools?: LlmCallTools<string>
 }
 
 export interface LlmTalkOptions extends LlmCallOptions {
   ref?: RefferedResult<AIMessage>
   filter?: (result: AIMessage) => Promise<AIMessage | null>
+  /** Guided regeneration after a refused answer — see {@link LlmGuide}. */
+  guide?: LlmGuide<AIMessage>
 }
 
 /**
@@ -145,12 +285,25 @@ export interface LlmStructuredOptions {
 export interface LlmInvokeOptions<T> extends LlmCallOptions, LlmStructuredOptions {
   temperature?: number | undefined
   ref?: RefferedResult<AIMessage>
+  /**
+   * Refuse or amend the parsed answer: `null` refuses it; throwing an {@link LlmOutputRejection}
+   * refuses it with `details` the {@link LlmInvokeOptions.guide} can turn into a correction.
+   */
   filter?: (output: T, result: AIMessage) => (T | null) | Promise<T | null>
+  /** Guided regeneration after a refused answer — see {@link LlmGuide}. */
+  guide?: LlmGuide<T>
+  /**
+   * Look tools this call may use before it answers — see {@link LlmCallTools}. On a rung that takes
+   * them the answer is always the structured-output tool: `schemaPlacement` applies to the plain call.
+   */
+  tools?: LlmCallTools<T>
 }
 
 export interface LlmRequestOptions extends LlmCallOptions, LlmStructuredOptions {
   ref?: RefferedResult<AIMessage>
   filter?: (result: AIMessage) => Promise<AIMessage | null>
+  /** Guided regeneration after a refused answer — see {@link LlmGuide}. */
+  guide?: LlmGuide<AIMessage>
 }
 
 /**
@@ -167,6 +320,12 @@ export interface LlmModel {
   talk: (input: ModelInput, options: LlmTalkOptions) => Promise<AIMessage>
   invoke: <T>(input: ModelInput, schema: JSONSchemaType<T>, options: LlmInvokeOptions<T>) => Promise<T>
   request: <T>(input: ModelInput, schema: JSONSchemaType<T>, options: LlmRequestOptions) => Promise<AIMessage>
+  /**
+   * What the model behind this object accepts, rung by rung. A call carrying images or documents
+   * is sent only to the rungs that accept them, and refused with `LlmMediaUnsupportedError`
+   * before any request when none does.
+   */
+  capabilities: () => ModelCapabilities
 }
 
 /**
@@ -185,11 +344,35 @@ export interface LlmSpectator {
    * not turn one exhausted budget into a notification storm.
    */
   error?: (event: LlmSpectatorError) => Promise<void>
+  /**
+   * Optional observer of what happens INSIDE a call's retry ladder: a refused attempt, a repeated
+   * refusal that stopped a rung or the call, an accepted pruned answer, a resumed provider stream. Best effort — an observer
+   * that throws or rejects is logged and never changes the call's outcome.
+   */
+  notice?: (event: LlmSpectatorNotice) => Promise<void> | void
 }
 
 export interface LlmSpectatorError {
   action: string
   error: unknown
+}
+
+/** One event inside a call's retry ladder — never the model's content. */
+export interface LlmSpectatorNotice {
+  action: string
+  kind: LlmNoticeKind
+  /** The attempt the event belongs to, from 0 — the index a `guide` and the spectator entry carry. */
+  attempt: number
+  /**
+   * Why: `filter-rejected[:<reason>]` or `validation-failed:<path> <rule> <detail>` (`rejected`),
+   * `next-rung` or `last-rung` (`stopped`), `after:<sequence>` — the last event delivered before
+   * the drop (`resumed`).
+   */
+  reason?: string
+  /** A schema refusal's signature — every distinct `path|rule|detail`, sorted. */
+  signature?: string
+  /** The instance paths a schema refusal names (`rejected`, `stopped`), or the pruned ones (`pruned`). */
+  paths?: string[]
 }
 
 /** Resolves a model of the same role at a different temperature. */
@@ -262,6 +445,15 @@ export interface ModelConfig {
    * prompt spends" and keeps presets honest about leaving room for input.
    */
   combinedWindow?: boolean
+  /**
+   * The model accepts image input (png, jpeg, gif, webp). Unset means it does NOT: a call carrying
+   * an image skips this rung, and is refused when no rung accepts it. A fact about the model, like
+   * `maxOutput` — a same-provider `fallback` inherits it, so a fallback that changes `model` must
+   * restate it; one on another provider never inherits it.
+   */
+  vision?: boolean
+  /** The model accepts PDF documents. Same rules as {@link ModelConfig.vision}. */
+  documents?: boolean
   topP?: number
   baseUrl?: string
   organization?: string
@@ -305,10 +497,26 @@ export interface ModelConfig {
    */
   structuredOutput?: boolean
   /**
-   * Idle/inactivity timeout (ms) for a streamed response. NOT a total cap — the timer
-   * resets on every chunk. Falls back to {@link MODEL_STREAM_TIMEOUT_MS}.
+   * Connection deadline (ms) of a streamed response: the longest SILENCE an attempt waits out. NOT
+   * a total cap — re-armed on every chunk and, where the plugin observes the client's traffic, on
+   * every byte (keepalives and pings included). Falls back to {@link MODEL_STREAM_TIMEOUT_MS}.
    */
   streamTimeout?: number
+  /**
+   * Progress deadline (ms): the longest an attempt whose client sent a request waits for a chunk
+   * of content while its connection stays alive. Used as `max(progressTimeout, streamTimeout)`;
+   * never applies to a call that makes no request of its own (a delegated performer). A preset that
+   * must notice a hang sooner than the connection does (a provider streaming processing comments
+   * forever) sets it equal to its `streamTimeout`. Falls back to {@link MODEL_PROGRESS_TIMEOUT_MS}.
+   */
+  progressTimeout?: number
+  /**
+   * OpenAI background mode on the direct route (Responses-API models, no transport attached):
+   * unset — a streamed call at effort `high` or above runs in background (status polling, a
+   * dropped stream resumed where it stopped, cancelled when abandoned); `true` — every streamed
+   * call does; `false` — none. A proxied route and every other provider ignore it.
+   */
+  background?: boolean
   /**
    * Stronger model the retry escalator switches to once the current rung has failed
    * {@link FALLBACK_AFTER_ATTEMPTS} times. A partial config merged over the rung above it; it
@@ -316,7 +524,7 @@ export interface ModelConfig {
    *
    * Same provider: it inherits every field it does not name (`secret`, `headers`, …).
    * Different `provider`: it inherits only the provider-neutral budget fields
-   * (`maxTokens`, `maxTokensCap`, `streamTimeout`, `cacheKey`) and must bring its own
+   * (`maxTokens`, `maxTokensCap`, `streamTimeout`, `progressTimeout`, `cacheKey`) and must bring its own
    * `secret`, `model` and capability — see `resolveFallbacks`.
    */
   fallback?: Partial<ModelConfig>
@@ -342,18 +550,30 @@ export interface ModelConfig {
    * value per role, never per user or per request. Defaults to the config alias.
    */
   cacheKey?: string
+  /**
+   * How this model runs a provider-hosted web search (`LlmService.webSearch`): a forced dialect,
+   * the Anthropic tool version, the OpenRouter engine. Unset, the provider plugin decides. Never
+   * inherited by a fallback on another provider.
+   */
+  webSearch?: WebSearchConfig
 }
 
 export interface LlmServiceOptions {
   /** The full config list; resolved by `alias` on every `getModel` call. */
   models: () => ModelConfig[]
   /**
-   * Idle deadline (ms) applied to every model this service builds, unless the model's own
+   * Connection deadline (ms) applied to every model this service builds, unless the model's own
    * config overrides it. This is the knob an application sets where it composes its
    * context — one place to tune how long the whole deployment waits on a silent provider,
    * without touching a preset. Falls back to {@link MODEL_STREAM_TIMEOUT_MS}.
    */
   streamTimeout?: number
+  /**
+   * Progress deadline (ms) applied to every model this service builds, unless the model's own config
+   * overrides it — how long a kept-alive connection may deliver no content. Falls back to
+   * {@link MODEL_PROGRESS_TIMEOUT_MS}.
+   */
+  progressTimeout?: number
 }
 
 /**
@@ -373,6 +593,19 @@ export interface LlmService extends InitializedService {
 
   /** The configured model list, as supplied by {@link LlmServiceOptions.models}. */
   configs: () => ModelConfig[]
+
+  /**
+   * A provider-hosted web search on the model registered under `alias` — resolved exactly as
+   * {@link getModel} resolves it (presets, override, the output fit), primary rung only. The
+   * search goes to the provider directly, so an installed LLM proxy never reroutes it.
+   */
+  webSearch: (alias: string, override?: Partial<ModelConfig>) => WebSearch
+
+  /**
+   * What the model registered under `alias` accepts, rung by rung — resolved exactly as
+   * {@link getModel} resolves it (presets, override, the fallback chain), without building a client.
+   */
+  capabilities: (alias: string, override?: Partial<ModelConfig>) => ModelCapabilities
 }
 
 export interface WithLlmService {
@@ -380,4 +613,4 @@ export interface WithLlmService {
 }
 
 /** The part of {@link LlmService} this package implements — see {@link llmServiceApi}. */
-export interface LlmServiceApi extends Pick<LlmService, 'models' | 'callbacks' | 'addCallbacks' | 'getModel' | 'configs'> {}
+export interface LlmServiceApi extends Pick<LlmService, 'models' | 'callbacks' | 'addCallbacks' | 'getModel' | 'configs' | 'webSearch' | 'capabilities'> {}

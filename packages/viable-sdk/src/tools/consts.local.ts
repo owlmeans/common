@@ -1,5 +1,5 @@
-import { AgentStopScope, ConnectFeedDetail, IamGrantMode, ModerationCategory, StoryBatchOutcome, WorkloadKind } from '@owlmeans/viable-common'
-import type { ToolAnnotations } from './types.js'
+import { AgentStopScope, ConnectFeedDetail, IamGrantMode, ModerationCategory, WorkcardBatchOutcome, WorkloadKind } from '@owlmeans/viable-common'
+import type { MaterialOutcomeStatus } from './materials/types.js'
 
 /** What a production body leaves of a confirmation or consent refusal (`@owlmeans/api` `ApiStatusError`). */
 export const BARE_428 = 'api:client:status:428'
@@ -26,7 +26,8 @@ export const MODERATION: Record<string, string> = {
   [ModerationCategory.CredentialHarvesting]:
     'collecting other people\'s passwords, one-time codes or card details',
   [ModerationCategory.BrandImpersonation]:
-    'presenting itself as another company or as a real person',
+    'passing itself off as an existing brand — by that brand\'s name or its look — or as a real bank;'
+    + ' a name and a look of its own fix it, and a product similar to that brand is fine',
   [ModerationCategory.PaymentCapture]:
     'taking payment details on behalf of a merchant the requester does not run',
   [ModerationCategory.AbuseTooling]:
@@ -98,25 +99,8 @@ export const STATUS_TOOL_OF: Readonly<Record<string, string>> = {
  */
 export const HANDOVER_SLICE_MS = 1_000
 
-/** A tool that changes nothing — a read, a description, a status. */
-export const READ_ONLY: ToolAnnotations = Object.freeze({
-  readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
-})
-
-/** A tool that changes something, additively: a second call is a second change. */
-export const WRITE: ToolAnnotations = Object.freeze({
-  readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
-})
-
-/** A tool that sets something to a value: repeating it with the same arguments changes nothing more. */
-export const IDEMPOTENT_WRITE: ToolAnnotations = Object.freeze({
-  readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false,
-})
-
-/** A tool that deletes or irreversibly replaces something — the host should ask before it runs. */
-export const DESTRUCTIVE: ToolAnnotations = Object.freeze({
-  readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false,
-})
+// The annotation presets are public (`./consts.js`); re-exported so the catalogue's imports stay as they are.
+export { DESTRUCTIVE, IDEMPOTENT_WRITE, READ_ONLY, WRITE } from './consts.js'
 
 /** The edits `proceed_conversion` carries — flat in its input, nested in the call's `update`. */
 export const PROCEED_UPDATE_FIELDS = ['name', 'description', 'specification', 'vision', 'designSystem'] as const
@@ -265,18 +249,43 @@ export const FEED_LINE_MAX = 400
 export const FEED_TOAST_WORDS: Readonly<Record<string, string>> = {
   'out-of-tokens': 'a run stopped: the organization ran out of credits — the user tops up in the web application\'s Billing',
   'allowance-exhausted': 'a run stopped: the plan allowance it started on is used up — the user reads their plan in Billing',
+  'credits-finishing': 'the organization ran out of credits while a run worked: it finishes, and what it uses past the'
+    + ' balance is settled first from the next top-up — no new work starts until then; the user tops up in Billing',
+  'credits-stopping': 'the organization ran out of credits while an open-ended change or a conversion stage worked: the'
+    + ' step in progress finishes, then it stops; what it used past the balance is settled first from the next top-up',
+}
+
+/**
+ * The balance gates a connector refusal names (`ConnectOutOfCredits.gate`) that the cards tools phrase
+ * on their own — the platform's spec gate (a spec or a feature start) and change gate (an improvement or
+ * a task start). Plain strings: the gate vocabulary is the platform's, read off the refusal as it came.
+ */
+export const SPEC_GATE = 'spec'
+export const CHANGE_GATE = 'change'
+
+/** The spec gate's floor in credits — three times a story's: what a spec or a feature start needs in the balance. */
+export const SPEC_FLOOR_CREDITS = 100_000
+
+/** Why a retype was refused (`retype:<why>`), in words. */
+export const RETYPE_REFUSALS: Readonly<Record<string, string>> = {
+  client: 'This connector does not change card types through this platform (it predates the cards tools). Nothing was changed.',
+  status: 'Only a planned card can change its type. Nothing was changed; card_status says where it stands.',
+  primary: 'The project\'s primary user story stays a user story. Nothing was changed.',
+  landing: 'The landing gate story stays a user story. Nothing was changed.',
+  members: 'A spec or a feature that holds cards cannot become another type; take its members out first. Nothing was changed.',
+  owned: 'The generated code already holds pieces this card owns, so its type is fixed now. Nothing was changed.',
 }
 
 /** What `stop_agent` can address: the run in progress, the story in progress, or the whole batch. */
-export const STOP_SCOPES = [AgentStopScope.Run, AgentStopScope.Story, AgentStopScope.Batch] as const
+export const STOP_SCOPES = [AgentStopScope.Run, AgentStopScope.Workcard, AgentStopScope.Batch] as const
 
 /** What became of a story of a batch, in the words every batch answer uses. */
 export const BATCH_OUTCOME_WORDS: Readonly<Record<string, string>> = {
-  [StoryBatchOutcome.Completed]: 'completed',
-  [StoryBatchOutcome.Failed]: 'failed — story_status says why; the batch went on with the next one',
-  [StoryBatchOutcome.Stopped]: 'stopped by a person — its changes were rolled back and it is planned again',
-  [StoryBatchOutcome.Skipped]: 'skipped — it left the project before its turn',
-  [StoryBatchOutcome.Refused]: 'refused — its start was refused; the batch went on with the next one',
+  [WorkcardBatchOutcome.Completed]: 'completed',
+  [WorkcardBatchOutcome.Failed]: 'failed — story_status says why; the batch went on with the next one',
+  [WorkcardBatchOutcome.Stopped]: 'stopped by a person — its changes were rolled back and it is planned again',
+  [WorkcardBatchOutcome.Skipped]: 'skipped — it left the project before its turn',
+  [WorkcardBatchOutcome.Refused]: 'refused — its start was refused; the batch went on with the next one',
 }
 
 /** Why a batch halted when the story it started stopped moving and nothing runs it any more. */
@@ -284,6 +293,105 @@ export const BATCH_STALLED_WORDS = 'the story it started stopped moving and noth
   + ' (the run behind it ended without finishing it)'
 
 /** What every rolled-back story stop says it does: what is lost, and what is kept. */
-export const STORY_STOP_ROLLBACK = 'the story in progress stops at its next step, and every change made since'
+export const WORKCARD_STOP_ROLLBACK = 'the story in progress stops at its next step, and every change made since'
   + ' that run started — edits saved in the web editor meanwhile included — is rolled back; the story returns'
   + ' to planned'
+
+/**
+ * How long `create_project_with_files` waits for its files before it answers — inside the tool
+ * deadline and the delegated handover's wait. An upload still running then goes on in this process
+ * and is sealed when its last file is in; the answer says so and names the status to read.
+ */
+export const MATERIALS_ANSWER_MS = 35_000
+
+/** Files `create_project_with_files` sends at once. */
+export const MATERIALS_UPLOAD_CONCURRENCY = 3
+
+/**
+ * Why a file was refused (an upload reason) or taken out (a removal reason), in a few words — the
+ * value itself stays in the structured part. A reason this table does not know is shown as it is.
+ */
+export const MATERIAL_REASON_PHRASES: Readonly<Record<string, string>> = Object.freeze({
+  limits: 'over the limits (50 files, 12 MiB each, 50 MiB in all)',
+  limit: 'over the limits (50 files, 12 MiB each, 50 MiB in all)',
+  'type-mismatch': 'its bytes are not what its name says',
+  dangerous: 'active content (scripts or macros) the platform does not keep',
+  'refused-kind': 'a program or a compiled binary',
+  executable: 'a program or a compiled binary',
+  'archive-invalid': 'an archive that cannot be unpacked safely',
+  'path-invalid': 'a path that escapes the upload or names a reserved place',
+  duplicate: 'a second file at the same path',
+  'prompt-injection': 'text that addresses the agent instead of describing the product',
+  unreadable: 'it could not be read on this machine',
+  empty: 'nothing to send there (an empty folder, or a link — links are never followed)',
+})
+
+/**
+ * What a project's files are doing, by the platform's upload state — said after the catalogue. A
+ * state this table does not know is shown as it is.
+ */
+export const MATERIALS_STATE_PHRASES: Readonly<Record<string, string>> = Object.freeze({
+  uploading: 'files are still arriving; the drafting starts once the upload is sealed',
+  sealed: 'the upload is sealed; the platform is about to read the files',
+  drafting: 'the platform is reading the files and drafting the project from them — project_status shows the draft',
+  drafted: 'the project was drafted from the files — read project_status, then confirm_project builds it',
+  placing: 'the files are being placed into the project\'s tree',
+  placed: 'the files are in the project\'s tree (docs/materials, and web assets under sources/web/public/assets)',
+  purged: 'the files were discarded',
+  failed: 'reading the files failed',
+})
+
+/** The order `create_project_with_files` counts and lists what became of each file in. */
+export const MATERIAL_OUTCOME_ORDER: readonly MaterialOutcomeStatus[] = Object.freeze([
+  'accepted', 'rejected', 'refused', 'failed', 'unreadable',
+])
+
+/** How each outcome is counted. */
+export const MATERIAL_OUTCOME_LABELS: Readonly<Record<MaterialOutcomeStatus, string>> = Object.freeze({
+  accepted: 'accepted',
+  rejected: 'rejected by the platform',
+  refused: 'refused before sending',
+  failed: 'failed to send',
+  unreadable: 'not readable here',
+})
+
+/** The longest description a `list_materials` line quotes. */
+export const MATERIAL_DESCRIPTION_CUT = 200
+
+/**
+ * What `create_project` says the platform does with the prompt's references — the one sentence its
+ * description (and the listings') carries.
+ */
+export const REFERENCES_READ = 'Links in the description — web pages, public S3 objects, public Google Drive'
+  + ' folders — are fetched and read, a "search online …" request is researched, and the npm packages it names'
+  + ' are checked (a suspicious or look-alike package is refused); list_materials shows what was fetched,'
+  + ' researched and generated.'
+
+/** What `confirm_project` says about references the confirmed specification adds. */
+export const REFERENCES_CONFIRMED = 'Links and "search online" requests the edited specification adds are fetched'
+  + ' and researched before the build.'
+
+/** What `confirm_project` says about its `implement` choice — the one sentence its description (and the listings') carries. */
+export const IMPLEMENT_CONFIRMED = 'Pass implement: spec to also implement the specification right away once the'
+  + ' application is drawn (it costs a spec), or preview to draw the application only.'
+
+/** The `implement` argument of `confirm_project`, described for the model. */
+export const IMPLEMENT_INPUT = 'The choice at the specification approval. preview: draw the application only, as'
+  + ' without the argument. spec: also implement the specification right away — it costs a spec: the Pro plan\'s'
+  + ' free spec of the month, otherwise 100,000 credits; the Free plan needs topped-up credits and is refused'
+  + ' without them. Ask the user which they want.'
+
+/** `confirm_project` with `implement` on a platform older than the choice: nothing was confirmed. */
+export const IMPLEMENT_UNSUPPORTED = 'This platform does not offer the implement choice yet (it is older than it), so'
+  + ' nothing was confirmed. Call confirm_project again without implement: the application is drawn as a preview.'
+
+/** The most references lines of each kind (links, research requests, packages) `list_materials` prints. */
+export const REFERENCES_SHOWN = 20
+
+/**
+ * A task whose deadline passed before it was answered: the platform withdrew it. Said by
+ * `next_task { taskId }` and refused by `submit_task_result` — the id follows the phrase.
+ */
+export const TASK_WITHDRAWN = 'was withdrawn: the platform stopped waiting for its answer at its deadline (a web'
+  + ' search waits ten minutes, a model call forty-five), so nothing was sent. Drop it — do not run or submit it'
+  + ' again — and call next_task with no id for the current work.'

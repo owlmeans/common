@@ -1,13 +1,13 @@
 ---
 name: auth-common
-description: How to use @owlmeans/auth-common — the auth vocabulary both sides of the wire share, covering guard aliases (DEFAULT_GUARD, GUARD_ED25519), the shared auth protocol trees, the Ed25519 signature guard, the TRUSTED-record trust() helper, and the organization-entity resolver contract (ENTITY_RESOLVER, makeEntityScope). Auto-invoked when importing guard constants, shared auth protocols, or entity-resolution helpers.
+description: How to use @owlmeans/auth-common — the auth vocabulary both sides of the wire share, covering guard aliases (DEFAULT_GUARD, GUARD_ED25519), the shared auth protocol trees, the Ed25519 signature guard and its context-free signer (signBasicEd25519Request), the TRUSTED-record trust() helper, and the organization-entity resolver contract (ENTITY_RESOLVER, makeEntityScope). Auto-invoked when importing guard constants, shared auth protocols, or entity-resolution helpers, or when signing a GUARD_ED25519 request outside a context.
 user-invocable: false
 ---
 
 # @owlmeans/auth-common
 
 **Layer:** Core
-**Install:** `"@owlmeans/auth-common": "^0.1.18-rc.54"` in `dependencies`
+**Install:** `"@owlmeans/auth-common": "^0.2.4-rc.0"` in `dependencies`
 
 Everything a server and a browser must agree on to talk authentication: aliases, the shared
 protocol declarations, the signature guard, and the contract for resolving the organization
@@ -27,7 +27,7 @@ entity a token names.
 | `ENTITY_RESOLVER` | `'entity-resolver'` — the organization-entity resolver's service alias |
 | `ENTITY_SLUG_PATTERN` | A lowercase DNS label. Slugs compose hostnames, cluster object names and OIDC client ids, so anything needing sanitising is rejected where it is chosen |
 | `RELY_PIN_PERFIX`, `RELY_TOKEN_PREFIX`, `RELY_CALL_TIMEOUT`, `RELY_ACTION_TIMEOUT` | Rely-handshake constants |
-| `BED255_TIME_HEADER`, `BED255_NONCE_HEADER`, `BED255_SIG_TTL`, `BED255_CASHE_RESOURCE` | Ed25519 signature-guard headers, replay window and nonce-cache alias |
+| `BED255_TIME_HEADER`, `BED255_NONCE_HEADER`, `BED255_SIG_TTL`, `BED255_DELIVERY_TTL`, `BED255_CASHE_RESOURCE` | Ed25519 signature-guard headers, replay window, a queued claim's lifetime and nonce-cache alias |
 | `authApi` | Alias tree for the manager API entrypoints (`profile`, `entity`, `auth`) |
 
 ### Entrypoints, guard and middleware
@@ -36,7 +36,8 @@ entity a token names.
 |--------|-------------|
 | `authProtocols` | The shared auth protocol tree — `AUTHEN*`, `CAUTHEN*`, `DISPATCHER`, `DISPATCHER_SURROGATE`, `DISPATCHER_AUTHEN`. Server and client packages bind the entries they serve |
 | `managerProtocols` | The auth-manager web API protocol tree (profile → entity slug, auth delegation) |
-| `makeBasicEd25519Guard(resource, opts?)` | The `GUARD_ED25519` guard service: signs outgoing requests as a client, verifies time/nonce/signature as a server |
+| `makeBasicEd25519Guard(resource, opts?)` | The `GUARD_ED25519` guard service: signs outgoing requests as a client, verifies time/nonce/signature as a server; raw bytes sign as `{}` |
+| `signBasicEd25519Request({ body?, credential, key })` | The guard's signing half as a pure helper: `{ authorization, headers }` for a request the guard accepts — no context needed; raw bytes sign as `{}` |
 | `authMiddleware` | Loading-stage context middleware that attaches the guard's token to every guarded backend entrypoint's `invoke`/`call` |
 | `SurrogateQuery`, `SurrogateQuerySchema` | The surrogate window's `intent` / `next` / `method` query |
 
@@ -140,6 +141,35 @@ token's slug only; both write `'-'` when neither is available. Read the gate you
   accepts only canonical timestamps inside its symmetric 60-second window and claims the
   credential-and-nonce pair until that timestamp's absolute expiry; a replay-store error refuses
   authentication rather than disabling deduplication.
+- **A queued request's redelivery is not a replay.** A request the queue bridge rebuilt from a job
+  carries `delivery` (`{ id: '<queue>:<job id>', attempt }`, in-process only, never from the wire).
+  Its claim is bound to that id (`claim(id, expiresAt, owner)`) and lives `deliveryTtl` (default
+  `BED255_DELIVERY_TTL`, 1 h) past the first admission. The SAME job at a later attempt (a stall, a
+  retry) is admitted on the claim it holds (`holder(id) === delivery.id`) — inside the window and,
+  because the claim proves an in-window first admission, past it. The same nonce on another job, on
+  the same job's first attempt, or over HTTP stays a replay (`nonce`), and a request past the window
+  with no such claim stays `expired`. A custom `SignedRequestReplayStore` without `holder` (or a
+  resource without `load`) recognises no redelivery.
+- **A queued request is judged fresh at its enqueue.** A delivery carrying `enqueuedAt` (the broker's
+  own stamp) AND `maxAge` (the queue's `envelopeTtl`) is fresh when its signature lies within 60 s of
+  that enqueue and the enqueue within `maxAge` of now — a job that waited behind a backlog or a deploy
+  gap is admitted; one past the queue's window is `expired`, redelivery or not. Its claim then lives
+  until `signedAt + 60 s + maxAge` (or `deliveryTtl` from now, whichever is later), so a copy of it
+  that could still pass the enqueue test always meets the claim. A delivery without both, and every
+  HTTP request, keeps the 60-second window at arrival.
+- A process that holds a trusted record's private key but no context (a Node test helper, a
+  script) signs with `signBasicEd25519Request`, never a re-derived copy: `credential` is the
+  record's `id` (OwlMeans deployments use the key's address, `ed25519:<address>`), `key` a
+  `KeyPairModel` with the private key. Send `authorization` plus BOTH returned headers (lowercase
+  `x-auth-time`, `x-auth-nonce`) and the body byte-for-byte as signed — an absent body is signed as
+  `{}`, the time precedes the nonce in the signed payload, and the guard rebuilds exactly that.
+- **Raw bytes are never signed.** A body of raw bytes — a `Blob`, an `ArrayBuffer`, a typed array or
+  `Buffer`, a Node stream: what a streamed-body route (`streamBody()`, `@owlmeans/route`) carries — is
+  signed as `{}` by both halves (one private `signedPayloadOf`), because the caller cannot read its
+  stream twice and the server's guard runs before the body is read. Such a call passes the guard
+  as it is (never dress the stream with a `toJSON`); the signature proves the caller and the moment,
+  not the bytes, and — as on every route — not the path or query. A route that must prove its bytes
+  takes their digest in the query and refuses a stored body whose digest differs.
 - OIDC used only to sign in authorizes with a product gate, not `OIDC_GATE` (`server-oidc-rp` → Rules).
 - The trust resource (`TRUSTED`, from `@owlmeans/config`) is the system's source of truth for known
   signing identities — the auth service, peer services, wallet providers, supervisors.

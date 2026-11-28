@@ -15,7 +15,9 @@ export interface CatalogueHelper {
    * The plan an entity holds: its highest-ranked subscription in an entitling status (the catalogue
    * rank, the stored one for a plan the catalogue no longer declares; the newest first on a tie),
    * else the declared free plan. The plan answered carries the winning row's `overrides`
-   * (`overriddenPlan`), so every reader — ceilings, the view, the gates — sees one answer.
+   * (`overriddenPlan`) and the capability grants in force (`withCapabilities`), so every reader —
+   * ceilings, the view, the gates — sees one answer. The grants in force ride along as `grants`
+   * (units grants are not folded into `plan.limits`: the usage ledger consumes them after the plan).
    *
    * @throws PlanRequired when there is neither.
    */
@@ -25,8 +27,8 @@ export interface CatalogueHelper {
    * Empty when the plan is not of one of `productSkus`.
    */
   entitlementsOf: (entityId: string, productSkus?: string[]) => Promise<PermissionSet[]>
-  /** Every product sold through Stripe with the plans it sells there. */
-  stripePlansOf: () => Promise<Array<{ product: PaymentProduct, plans: PaymentPlan[] }>>
-  /** The plan an amount/quantity checkout of a consumable product sells: the named one, else the first. */
+  /** Every product with a plan sold through a paygate, with the plans it sells there (`planHelper.isSoldThrough`). */
+  plansSoldThrough: (paygate: string) => Promise<Array<{ product: PaymentProduct, plans: PaymentPlan[] }>>
+  /** The plan an amount/quantity checkout of a consumable product sells: the named one, else the first plan for sale. */
   consumablePlanOf: (productSku: string, planSku?: string) => Promise<{ product: PaymentProduct, plan: PaymentPlan }>
 }

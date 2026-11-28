@@ -1,7 +1,7 @@
 import { ConnectLlm, ConnectTarget, ConnectWaitReason } from '@owlmeans/viable-common'
 import { NEXT_QUESTION_WAIT_MS, NEXT_TASK_WAIT_MS, TOOL_DEADLINE_MS } from '../consts.js'
 import type { WorkcardQuery } from '@owlmeans/planning'
-import type { PlatformCatalogue, ProjectSetting } from './types.js'
+import type { PlatformCatalogue, ProjectSetting, ToolAnnotations } from './types.js'
 
 /**
  * What the platform can build, as data.
@@ -18,14 +18,36 @@ import type { PlatformCatalogue, ProjectSetting } from './types.js'
  */
 export const EXTENSION_TOOLS: readonly string[] = Object.freeze(['describe_harness', 'install_harness'])
 
+/** A tool that changes nothing — a read, a description, a status. */
+export const READ_ONLY: ToolAnnotations = Object.freeze({
+  readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+})
+
+/** A tool that changes something, additively: a second call is a second change. */
+export const WRITE: ToolAnnotations = Object.freeze({
+  readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false,
+})
+
+/** A tool that sets something to a value: repeating it with the same arguments changes nothing more. */
+export const IDEMPOTENT_WRITE: ToolAnnotations = Object.freeze({
+  readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+})
+
+/** A tool that deletes or irreversibly replaces something — the host should ask before it runs. */
+export const DESTRUCTIVE: ToolAnnotations = Object.freeze({
+  readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false,
+})
+
 export const PLATFORM_CATALOGUE: PlatformCatalogue = {
   pipelines: [
     {
       id: 'vib:project:create',
       title: 'Draft a project from a description',
       what: 'Writes the specification, names the application and drafts its vision. Nothing is'
-        + ' built and no code is generated until the draft is confirmed.',
-      startedBy: ['create_project'],
+        + ' built and no code is generated until the draft is confirmed. A project may start from files'
+        + ' as well: each is checked and catalogued, documents are transcribed, and the draft is written'
+        + ' from the description and their text.',
+      startedBy: ['create_project', 'create_project_with_files'],
       resumable: false,
     },
     {
@@ -65,10 +87,43 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
     },
     {
+      id: 'vib:spec:develop',
+      title: 'Build a spec — several cards together',
+      what: 'Plans the spec\'s members, designs them together, implements every piece once for all the members it'
+        + ' serves, then checks the application still boots. Members that pass complete and the rest fail ("k of n");'
+        + ' running it again runs only the members still open — or only the failed ones (rerun_card).',
+      startedBy: ['run_card', 'run_cards_together', 'run_all_cards', 'rerun_card'],
+      stages: ['plan', 'design', 'implement', 'widget', 'landing', 'boot gate'],
+      resumable: true,
+      waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
+    },
+    {
+      id: 'vib:work:run',
+      title: 'An improvement or a standalone feature',
+      what: 'An architect picks the shortest set of steps the change needs, then the platform runs exactly those'
+        + ' (a feature first scopes its capability and the user stories it needs; its re-run builds only the stories'
+        + ' inside it that failed or are unfinished).',
+      startedBy: ['run_card', 'rerun_card'],
+      stages: ['scope', 'plan', 'design', 'implement', 'report'],
+      resumable: true,
+      waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
+    },
+    {
+      id: 'vib:task:run',
+      title: 'A task — no code',
+      what: 'Configuration variables, secrets the person types into the task\'s secure input, one guarded data'
+        + ' change at a time behind an automatic backup, backups and restores. It asks before it changes data.',
+      startedBy: ['run_card'],
+      stages: ['prepare', 'execute', 'verify', 'record'],
+      resumable: true,
+      waitsFor: [ConnectWaitReason.Person, ConnectWaitReason.ModelTask],
+    },
+    {
       id: 'free flight',
       title: 'An open-ended change',
       what: 'The platform\'s own coding agent makes a change described in words — a fix, a styling'
-        + ' pass, or restating a new name through the code. For anything that is not a user story.',
+        + ' pass, or restating a new name through the code. A request is read first: a question is answered'
+        + ' without changes, and work bigger than a fix is filed as cards instead (started only when asked now).',
       startedBy: ['modify_project', 'rename_project'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
@@ -193,16 +248,41 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
     {
       id: 'projects',
       title: 'Projects',
-      what: 'Create one, read what was drafted, list what this account has and every workload it runs'
-        + ' (previews, production sites, local targets), point the connector at an existing one,'
-        + ' release a lock a crashed run left behind, and delete a project — the last two only once the'
-        + ' user agreed (confirm: true).',
+      what: 'Create one — its blueprint and case chosen or left to the platform, and its structure (applications,'
+        + ' workers, libraries) reviewed before the specification when asked — read what was drafted, list what'
+        + ' this account has and every workload it runs (previews, production sites, local targets), point the'
+        + ' connector at an existing one, and delete a project — only once the user agreed (confirm: true).',
       tools: [
         'describe_blueprints', 'describe_capabilities', 'create_project', 'confirm_project', 'project_status',
+        'project_structure', 'update_project_structure',
         'list_projects', 'list_slots', 'attach_project', 'reinitialize_project', 'rename_project',
-        'unlock_project_agent', 'delete_project',
+        'delete_project',
       ],
       absent: 'no project tools are offered here',
+    },
+    {
+      id: 'apps',
+      title: 'A project\'s applications',
+      what: 'Every project has main, at the root of its address; a project split into applications serves'
+        + ' each of them under its own path (/admin, /backoffice, …) of that one address, each with its own'
+        + ' interface and server. List them — the areas each serves, and how its interface and server stand'
+        + ' — and restart one while the others keep serving: in the preview, or in the run on this machine.'
+        + ' Change the structure too: add an application (taking over areas, or with a new area of its own),'
+        + ' add an area of the project\'s own to one, or move an area with nothing built in it to another —'
+        + ' each a short run of the platform\'s, paid like an open-ended change.',
+      tools: ['project_apps', 'restart_project_app', 'add_app', 'add_area', 'bind_area'],
+      absent: 'a project\'s applications are not offered here',
+    },
+    {
+      id: 'materials',
+      title: 'A new project\'s files',
+      what: 'A project may start from files — a specification or brief, a logo, icons, fonts, stylesheets,'
+        + ' sketches, an HTML prototype, media — sent where the connector reads a disk: each is checked'
+        + ' first (at most 50 files, 12 MiB each, 50 MiB in all; programs refused) and a refusal is'
+        + ' reported per file. Every connector reads what a project was given: the catalogue with each'
+        + ' file\'s purpose, status and description, and one file\'s text.',
+      tools: ['create_project_with_files', 'list_materials', 'read_material'],
+      absent: 'a project\'s files are attached and read in the web application from here',
     },
     {
       id: 'settings',
@@ -291,6 +371,21 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       absent: 'no story tools are offered here',
     },
     {
+      id: 'cards',
+      title: 'Work cards: specs, features, improvements and tasks',
+      what: 'Every kind of work is a card: a spec (several cards built together in one run), a feature (one'
+        + ' capability for one role), a user story, an improvement (a change to what exists) and a task'
+        + ' (configuration, secrets, a data change — no code). List, add (type auto lets the platform decide),'
+        + ' reword, retype, decide proposals, run one, build several together, run every loose card, build a spec\'s or'
+        + ' a feature\'s failed or unfinished cards again, follow one and delete it. A task\'s secrets are typed by the'
+        + ' user into its secure input — never sent here.',
+      tools: [
+        'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'run_cards_together',
+        'run_all_cards', 'rerun_card', 'card_status', 'delete_card',
+      ],
+      absent: 'no cards tools are offered here',
+    },
+    {
       id: 'runs',
       title: 'Runs and statuses',
       what: 'Read where a run stopped, continue it, stop what the agent runs now (a story run is rolled'
@@ -312,8 +407,8 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
     {
       id: 'free-flight',
       title: 'An open-ended change',
-      what: 'Describe a change in words and let the platform\'s own coding agent make it — for'
-        + ' anything that is not a user story — and send it messages while it works.',
+      what: 'Describe a change in words: a question is answered, a small fix is made by the platform\'s own'
+        + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.',
       tools: ['modify_project', 'steer_agent'],
       absent: 'open-ended changes are not offered here',
     },

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.0.48-rc.11",
-  "generatedAt": "2026-10-27T13:25:25.436Z",
+  "version": "0.2.4-rc.1",
+  "generatedAt": "2026-11-25T14:32:53.702Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -17,7 +17,68 @@
       "name": "viable-common",
       "category": "package-specific",
       "file": "skills/viable-common/SKILL.md",
-      "canonicalPath": ".agents/skills/viable-common/SKILL.md"
+      "canonicalPath": ".agents/skills/viable-common/SKILL.md",
+      "parts": [
+        {
+          "name": "material-references",
+          "file": "skills/viable-common/parts/material-references.md",
+          "description": "References in the materials contract — links, online research requests and npm packages a person points at instead of uploading: the links budget and policy, the reserved links/ prefix and places, the references.json ledger, fetched-file provenance, the reference scan with its eight-language research cues, generated documents and the connector's reference routes.",
+          "purposes": [
+            "data",
+            "agent",
+            "config"
+          ],
+          "mentions": [
+            "MaterialLinkIntent",
+            "MATERIALS_LINK_LIMITS",
+            "MATERIALS_LINK_POLICY",
+            "MATERIALS_LINKS_PREFIX",
+            "MATERIALS_RESEARCH_PURPOSE",
+            "MATERIALS_REFERENCES",
+            "ReferencesLedger",
+            "referencesLedgerHelper",
+            "MaterialLinkDetails",
+            "materialLinkOf",
+            "referenceScanHelper",
+            "REFERENCE_RESEARCH_CUES",
+            "MaterialGeneratedKind",
+            "ModelRole.Researcher"
+          ]
+        },
+        {
+          "name": "materials",
+          "file": "skills/viable-common/parts/materials.md",
+          "description": "The materials contract — files a person attaches to a NEW project's prompt and the references they point at instead (links, online research, npm packages): purposes, statuses, removal reasons and uses, the platform's catalogue record and its schema, the target's docs/materials/index.md document (render, parse, relevance, generated documents), the workload directories and keep list, the upload limits and the brief budget.",
+          "purposes": [
+            "data",
+            "agent",
+            "config"
+          ],
+          "mentions": [
+            "MaterialPurpose",
+            "MaterialStatus",
+            "MaterialRemoval",
+            "MaterialUseBy",
+            "MaterialUseTarget",
+            "ProjectMaterialRecord",
+            "ProjectMaterialRecordSchema",
+            "MaterialIndexEntry",
+            "MaterialIndexEntrySchema",
+            "materialIndexHelper",
+            "MATERIALS_DIR",
+            "MATERIALS_INDEX",
+            "MATERIALS_ASSETS_DIR",
+            "MATERIALS_ASSET_PURPOSES",
+            "MATERIALS_KEEP",
+            "MATERIALS_LIMITS",
+            "MATERIALS_UPLOAD_POLICY",
+            "MATERIAL_TEXT_KINDS",
+            "MATERIALS_BRIEF_TOKENS",
+            "MATERIALS_SCOPE_PURPOSE",
+            "materialPathHelper"
+          ]
+        }
+      ]
     }
   ]
 }
