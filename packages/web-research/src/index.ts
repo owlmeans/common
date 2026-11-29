@@ -22,8 +22,10 @@ export { DEFAULT_DESIGN_ENTRY } from './design/consts.js'
 export { implementationSpec, PLAN_INSTRUCTION, SYNTHESIZE_INSTRUCTION } from './pipelines/implementation/consts.js'
 export { projectSpec, SUMMARIZE_INSTRUCTION } from './pipelines/project/consts.js'
 export { designSpec } from './pipelines/design/consts.js'
-export { packagesSpec, NOTES_INSTRUCTION } from './pipelines/packages/consts.js'
-export { skillSpec, SKILL_INSTRUCTION, REPAIR_INSTRUCTION } from './pipelines/skill/consts.js'
+export {
+  packagesSpec, NOTES_INSTRUCTION, NEED_INSTRUCTION, CODE_INSTRUCTION, NEED_CODE_INSTRUCTION, NEED_DECLARATIONS_HEADING,
+} from './pipelines/packages/consts.js'
+export { skillSpec, SKILL_INSTRUCTION, SKILL_NEED_INSTRUCTION, SKILL_NEED_CODE_INSTRUCTION, REPAIR_INSTRUCTION } from './pipelines/skill/consts.js'
 export * from './models.js'
 export * from './store.js'
 export * from './screen.js'

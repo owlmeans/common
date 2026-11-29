@@ -94,6 +94,15 @@ export enum ResearchGapCode {
   InspectorUnavailable = 'inspector-unavailable',
   /** The package's documentation site could not be read. */
   DocsUnavailable = 'docs-unavailable',
+  /** The readme and documentation were thin: the notes lean on the package's own code. */
+  DocsThin = 'docs-thin',
+  /** The docs were thin (or did not show the need) and the package's code could not be read. */
+  CodeUnavailable = 'code-unavailable',
+  /**
+   * The readme and documentation did not show the need (no code block naming it), or the notes said their
+   * sources lack its API: the notes lean on the package's own code for it.
+   */
+  NeedUncovered = 'need-uncovered',
   /** The registry holds no readme for the package. */
   ReadmeMissing = 'readme-missing',
   /** The written text carries no citation. */
@@ -166,6 +175,12 @@ export const RESEARCH_LIMITS: Readonly<ResearchLimits> = Object.freeze({
   contextChars: 6_000,
   instructionChars: 2_000,
   readmeChars: 30_000,
+  maxRepoDocs: 4,
+  thinDocsChars: 3_000,
+  maxCodeFiles: 12,
+  codeFileChars: 12_000,
+  codeChars: 40_000,
+  needCodeChars: 10_000,
   notesChars: 60_000,
   skillChars: 12_000,
   judgeChars: 24_000,

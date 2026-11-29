@@ -19,8 +19,8 @@ or pages, gaps ≤ `maxGaps`). Output paths are the CALLER's (`input.outputs`), 
 | `research:implementation` | `topic`, `questions?`, `instruction?`, `context?`, `maxQueries?` (≤ 3), `maxResults?` (≤ 5), `blockedDomains?`, `outputs.doc` | `plan` → `search` → `collect` → `screen` → `synthesize` → `cleanup` | `{ doc?, sources, gaps }` |
 | `research:project` | `url`, `instruction?`, `maxPages?` (≤ 8), `depth?` (≤ 2), `outputs.doc` | `crawl` → `screen` → `summarize` → `cleanup` | `{ doc?, sources, pages, gaps }` |
 | `research:design` | `url?` or `bundleRoot?` (+ `entry?`), `instruction?`, `outputs.{doc, designMd?, tokens?}` | `collect` → `analyze` → `pack` → `cleanup` | `{ doc?, url?, by?, rendered?, marks?, gaps }` |
-| `research:packages` | `packages: { name, intent? }[]` (≤ 5), `context?`, `maxPages?` (≤ 6), `outputs.{doc, notesDir?}` | `inspect` → `read` → `screen` → `notes` → `cleanup` | `{ doc?, verdicts, notes: { name, doc? }[], gaps }` |
-| `research:skill` | `name`, `skillName` (`^[a-z0-9-]{1,64}$`), `intent?`, `notes?` (an outputs path), `context?`, `audience?`, `outputs.{doc, notes?}` | `notes` → `write` → `validate` → `cleanup` | `{ doc?, notes?, verdict?, chars?, repaired?, gaps }` |
+| `research:packages` | `packages: { name, intent? }[]` (≤ 5), `context?`, `need?`, `maxPages?` (≤ 6), `outputs.{doc, notesDir?}` | `inspect` → `read` → `screen` → `notes` → `cleanup` | `{ doc?, verdicts, notes: { name, doc? }[], gaps }` |
+| `research:skill` | `name`, `skillName` (`^[a-z0-9-]{1,64}$`), `intent?`, `need?`, `notes?` (an outputs path), `context?`, `audience?`, `outputs.{doc, notes?}` | `notes` → `write` → `validate` → `cleanup` | `{ doc?, notes?, verdict?, chars?, repaired?, gaps }` |
 
 ## research:implementation
 
@@ -70,10 +70,19 @@ Data entities, Pricing model, Integrations, Differentiators, every statement `[n
 
 ## research:packages
 
-- `inspect` — `inspector.inspectAll` (full verdicts kept in the area, summaries in the output).
+- `inspect` — `inspector.inspectAll` (full verdicts kept in the area, summaries in the output — with
+  `chosen`, the release an install-policy inspector chose; the notes then describe that version).
 - `read` — per genuine package (unit record): the registry readme (`readmeChars`) as a source cited by
   the registry page, and `reader.crawl(homepage ?? repository page, { intent: DOCS_CRAWL_INTENT,
   maxPages ≤ maxDocsPages, depth: docsDepth })`. No start page or nothing read ⇒ `docs-unavailable`.
+  Then, with `wiring.repositoryDocs`, the repository's documentation index pages it names (raw
+  `docs/README.md`, `docs/index.md`, `examples/README.md`, the package directory first) cloned through
+  the reader (role `repo-docs`, ≤ `maxRepoDocs` read; a missing candidate is no gap). Then, when the
+  readme and documentation read hold fewer than `thinDocsChars` characters, `wiring.code.files({ name,
+  version })` (version = `chosen` else latest): `package.json` first, then `.d.ts`, then the rest, ≤
+  `maxCodeFiles`, each capped at `codeFileChars`, ≤ `codeChars` in all, each a source of role `code`
+  (`package:<name>@<version>/<path>`, fenced). Thin ⇒ `docs-thin`; the reader throwing ⇒
+  `code-unavailable`. Every repository page and code file goes through `screen` like any source.
 - `notes` — per genuine package one Writer call (Install, Imports — FIRST the root's canonical import,
   ESM and CJS, default vs named, then subpaths; Core API with signatures, Usage, Configuration, Pitfalls
   and breaking changes for the current major), cited per package. The facts it reads carry the
@@ -92,7 +101,9 @@ Data entities, Pricing model, Integrations, Differentiators, every statement `[n
   with `asStep` (child run `<runId>/notes`, notes at `outputs.notes ?? <doc>.notes.md`). Its gaps and
   verdict go to the step record.
 - `write` — one Writer call from the notes (`notesChars`), normalized (`skillValidator.normalize`) and
-  kept as a draft in the area. No notes (not genuine) ⇒ no draft, no skill.
+  kept as a draft in the area. No notes (not genuine) ⇒ no draft, no skill. `need` is passed to the
+  composed packages run and read as `Needed for: …` with `SKILL_NEED_INSTRUCTION` (the first recipe does
+  exactly that). Notes written from code alone are notes: a thin package still gets its skill.
 - `validate` — `skillValidator.validate(text, skillName, { package, rootImport })`: `rootImport` when
   the notes import the root or say it is importable — the `## Imports` section must then show the root's
   import; and no code example may take the package (its root binding, else its camel-cased name) as a

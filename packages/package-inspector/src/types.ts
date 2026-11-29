@@ -1,5 +1,7 @@
 import type { LazyService } from '@owlmeans/context'
-import type { PackageReason, PackageVerdictKind, ReasonEffect } from './consts.js'
+import type {
+  AdvisorySeverity, LockEntryVerdict, PackagePolicy, PackageReason, PackageVerdictKind, ReasonEffect,
+} from './consts.js'
 
 /** A source repository as a registry declares it. */
 export interface PackageRepository {
@@ -121,6 +123,190 @@ export interface PackageRegistry {
    *   inconclusive.
    */
   repositoryManifest: (repository: PackageRepository) => Promise<RepositoryManifest | null>
+  /**
+   * Packages matching a free-text query, best match first — what a research agent discovers
+   * candidates with. Optional: an adapter without search omits it.
+   *
+   * @throws {PackageRegistryError}
+   */
+  search?: (text: string, options?: PackageSearchOptions) => Promise<PackageSearchResult[]>
+  /**
+   * Every published version with its publish date, deprecation and install hooks — what the install
+   * policy picks a release from. `null` when the registry has no such name. A registry document too
+   * large to read whole answers `partial` (dates absent; an insights source supplies them).
+   *
+   * @throws {PackageRegistryError}
+   */
+  versions?: (name: string) => Promise<PackageVersions | null>
+  /**
+   * The registry's own security advisories affecting each coordinate. A coordinate without a version
+   * is skipped by an adapter that can only ask about versions.
+   *
+   * @throws {PackageRegistryError}
+   */
+  advisories?: (batch: PackageCoordinate[]) => Promise<PackageAdvisory[]>
+  /**
+   * One release's published archive, its integrity verified against the registry's own digest and
+   * its size capped; `null` when the registry has no such release.
+   *
+   * @throws {PackageRegistryError} for an archive larger than the cap, a digest that does not match
+   *   or none declared.
+   */
+  tarball?: (name: string, version: string) => Promise<PackageTarball | null>
+  /**
+   * Names whose install hooks the ecosystem's installer trusts by default — the install policy lets
+   * them run scripts. Optional; the inspector's `trustedInstallScripts` option wins.
+   */
+  trustedInstallScripts?: readonly string[]
+}
+
+export interface PackageSearchOptions {
+  /** At most this many results; the adapter's default when absent. */
+  size?: number
+}
+
+/** One package a registry search found. */
+export interface PackageSearchResult {
+  name: string
+  /** The version the registry installs by default. */
+  version: string
+  description?: string
+  links: PackageSearchLinks
+  license?: string
+  /** When the found version was published (ISO date-time). */
+  published?: string
+  weeklyDownloads?: number
+  /** How many packages depend on it, when the registry says. */
+  dependents?: number
+  /** The registry's own relevance score (higher is better); comparable only within one answer. */
+  score?: number
+}
+
+export interface PackageSearchLinks {
+  /** The registry's own page of the package. */
+  page?: string
+  homepage?: string
+  repository?: string
+  bugs?: string
+}
+
+/** A package, or one release of it. */
+export interface PackageCoordinate {
+  name: string
+  /** Absent: every version of the package. */
+  version?: string
+}
+
+/** One published version, as the install policy reads it. */
+export interface PackageVersionFacts {
+  version: string
+  /** When it was published (ISO date-time); absent when the registry document was too large to read whole. */
+  published?: string
+  /** Its deprecation message. */
+  deprecated?: string
+  /** The install-time hooks it runs (names only); absent when unknown. */
+  installScripts?: string[]
+  /** A prerelease (`1.0.0-rc.1`) or not a semantic version at all — never chosen. */
+  prerelease: boolean
+}
+
+export interface PackageVersions {
+  name: string
+  /** The version the registry installs by default. */
+  latest?: string
+  /** Every version, in the registry's order. */
+  versions: PackageVersionFacts[]
+  /** The registry's document was too large to read whole: `published` is absent. */
+  partial?: boolean
+}
+
+/** One security advisory affecting a package or one of its releases, normalised across sources. */
+export interface PackageAdvisory {
+  /** The advisory's id — a GHSA id when the source carries one, so sources merge. */
+  id: string
+  /** The source that reported it (`osv`, `npm`). */
+  source: string
+  severity: AdvisorySeverity
+  /** The source marks the package as malicious (malware, not a flaw). */
+  malicious: boolean
+  title?: string
+  url?: string
+  /** The coordinate asked about that it affects. */
+  affects: PackageCoordinate
+  /** The affected range as the source states it, when it does. */
+  range?: string
+  /** Other ids of the same advisory (CVE, the source's own id). */
+  aliases?: string[]
+}
+
+/** One release's archive, integrity-checked. */
+export interface PackageTarball {
+  name: string
+  version: string
+  /** The archive as published (a gzipped tar for npm). */
+  bytes: Uint8Array
+  /** The digest it was verified against (SRI form, `sha512-…`). */
+  integrity: string
+  size: number
+}
+
+/**
+ * A security advisory database (`@owlmeans/package-advisories-osv` for OSV.dev). Answers every
+ * advisory affecting each coordinate; throws only when the source cannot be asked.
+ */
+export interface PackageAdvisories {
+  /** The source's id (`'osv'`) — named in an `unavailable` finding. */
+  id: string
+  /** @throws {PackageSourceError} when the source fails, times out or answers something unreadable. */
+  query: (batch: PackageCoordinate[]) => Promise<PackageAdvisory[]>
+}
+
+/** A project (a source repository) a release is related to, as an insights source records it. */
+export interface PackageProjectRef {
+  /** The project id — `<host>/<owner>/<name>`, e.g. `github.com/iamkun/dayjs`. */
+  id: string
+  /** `source` for the source repository, `issues` for the issue tracker, `other` otherwise. */
+  kind: 'source' | 'issues' | 'other'
+  /** The relation is attested (build provenance), not only declared in metadata. */
+  attested: boolean
+}
+
+/** What an insights source knows about one release. */
+export interface PackageVersionInsight {
+  /** When it was published (ISO date-time). */
+  publishedAt?: string
+  /** Ids of the advisories the source links to the release. */
+  advisoryKeys: string[]
+  projects: PackageProjectRef[]
+  deprecated?: boolean
+  licenses?: string[]
+  /** A verified build provenance attestation. */
+  provenance?: boolean
+}
+
+/** What an insights source knows about a project. */
+export interface PackageProjectInsight {
+  id: string
+  stars?: number
+  forks?: number
+  openIssues?: number
+  /** The OpenSSF Scorecard overall score, 0–10. */
+  scorecard?: number
+  license?: string
+  description?: string
+}
+
+/**
+ * A package reputation source (`@owlmeans/package-insights-depsdev` for deps.dev). `null` = unknown to
+ * it; throws only when the source cannot be asked.
+ */
+export interface PackageInsights {
+  /** The source's id (`'deps.dev'`) — named in an `unavailable` finding. */
+  id: string
+  /** @throws {PackageSourceError} */
+  version: (name: string, version: string) => Promise<PackageVersionInsight | null>
+  /** @throws {PackageSourceError} */
+  project: (id: string) => Promise<PackageProjectInsight | null>
 }
 
 /** The numbers the rules compare against. */
@@ -141,6 +327,22 @@ export interface PackageInspectorThresholds {
   maxDescriptionChecks: number
   /** The edit distance within which a workspace root's name counts as a near name. */
   nearDistance: number
+  /** Install policy: first published fewer than this many days ago is `young` (blocking with `low-downloads`). */
+  installYoungDays: number
+  /** Install policy: at least this many weekly downloads (with a verified repository and age) vouch for a name. */
+  vouchDownloads: number
+  /** Install policy: at least this many days since first publish (with downloads and a verified repository) vouch for a name. */
+  vouchAgeDays: number
+  /** Install policy: how many aged releases are asked about before the package is refused as vulnerable. */
+  maxReleaseTries: number
+  /** Install policy: how many publish dates are asked of the insights source when the registry's document was partial. */
+  maxDateLookups: number
+  /** Install policy: an OpenSSF Scorecard below this is a caution, at or above a positive. */
+  scorecardCaution: number
+  /** Install policy: at least this many repository stars are a positive. */
+  starsPositive: number
+  /** Install policy: fewer repository stars than this are a caution. */
+  starsCaution: number
 }
 
 /** One sign the inspector found, with its weight and an English explanation. */
@@ -185,11 +387,61 @@ export interface PackageVerdict {
   docs: PackageDocs
   /** The person's stated purpose, carried for the consumer unchanged; no rule reads it. */
   intent?: string
+  /** Where the package will run (`server`, `browser`), carried unchanged; no rule reads it. */
+  side?: string
+  /** Install policy: the release to install — absent when none passes. */
+  chosen?: PackageChosenVersion
+  /** Install policy: the facts the install rules judged by. */
+  install?: PackageInstallFacts
+}
+
+/** The release the install policy chose. */
+export interface PackageChosenVersion {
+  version: string
+  /** When it was published (ISO date-time). */
+  published: string
+}
+
+/** One release the install policy considered, newest first. */
+export interface PackageConsideredRelease {
+  version: string
+  published?: string
+  /** Ids of the advisories that passed it over (moderate or above, or malicious). */
+  advisories: string[]
+  chosen?: boolean
+}
+
+/** What the install policy read, beside the registry facts. */
+export interface PackageInstallFacts {
+  policy: PackagePolicy
+  minReleaseAgeDays: number
+  /** When the name was first published (ISO date-time), from the registry or the insights source. */
+  firstPublished?: string
+  /** The aged, stable, non-deprecated releases asked about, newest first. */
+  considered: PackageConsideredRelease[]
+  /** Every advisory found for the package and the releases considered, merged by id. */
+  advisories: PackageAdvisory[]
+  /** The insights source's facts of the chosen (else the latest) release. */
+  insight: PackageVersionInsight | null
+  /** The insights source's facts of its source repository. */
+  project: PackageProjectInsight | null
+  /** The cited sources that name the package and are not its own pages. */
+  sources: string[]
+  /** The install hooks the chosen (else the latest) release runs. */
+  installScripts: string[]
 }
 
 export interface PackageInspectOptions {
   /** What the person wants the package for ("for dates"); carried onto the verdict. */
   intent?: string
+  /**
+   * Install policy: addresses of independent cited sources that name the package (a search answer's
+   * citations). One that is the package's own homepage, repository or registry page is not
+   * independent and is ignored.
+   */
+  sources?: string[]
+  /** Where the package will run (`server`, `browser`); carried onto the verdict. */
+  side?: string
 }
 
 export interface PackageInspectRequest extends PackageInspectOptions {
@@ -203,6 +455,18 @@ export interface PackageInspectorOptions {
   concurrency?: number
   /** The clock `young` is measured against, in epoch ms. Default `Date.now`. */
   now?: () => number
+  /** The rule set. Default `drafting` — the original verdicts, unchanged. */
+  policy?: `${PackagePolicy}`
+  /** Install policy (and `auditLock`): the advisory database asked beside the registry's own advisories. */
+  advisories?: PackageAdvisories | null
+  /** Install policy (and `auditLock`): the reputation and publish-date source. */
+  insights?: PackageInsights | null
+  /** Install policy: the youngest release age chosen, in days. Default `DEFAULT_MIN_RELEASE_AGE_DAYS` (7). */
+  minReleaseAgeDays?: number
+  /** Install policy: names allowed to run install hooks. Default: the registry's `trustedInstallScripts`, else none. */
+  trustedInstallScripts?: readonly string[]
+  /** Install policy: the SPDX license ids admitted. Default `DEFAULT_ALLOWED_LICENSES`. */
+  licenses?: readonly string[]
 }
 
 /** The verdict engine over one registry. Deterministic for the same registry answers and clock. */
@@ -215,8 +479,38 @@ export interface PackageInspector {
    * `unavailable`.
    */
   inspect: (name: string, options?: PackageInspectOptions) => Promise<PackageVerdict>
-  /** Verdicts in request order, with bounded concurrency; a name asked twice is inspected once. */
+  /**
+   * Verdicts in request order, with bounded concurrency; a name asked twice (with the same `sources`)
+   * is inspected once.
+   */
   inspectAll: (requests: Array<string | PackageInspectRequest>) => Promise<PackageVerdict[]>
+  /** The rule set its verdicts are judged by. */
+  policy: PackagePolicy
+  /**
+   * A transitive audit of installed entries (a lockfile diff): malicious entries and advisories of
+   * high, critical or unknown severity block, lower ones are cautions; each entry dated through the
+   * insights source, else the registry. Never throws: a source that cannot be asked makes the
+   * entries `unknown`.
+   */
+  auditLock: (entries: PackageCoordinate[]) => Promise<PackageLockAudit[]>
+}
+
+/** An advisory as a lock audit weighs it. */
+export interface PackageLockAdvisory extends PackageAdvisory {
+  effect: ReasonEffect
+}
+
+/** The audit of one installed entry. */
+export interface PackageLockAudit {
+  name: string
+  version: string
+  verdict: LockEntryVerdict
+  malicious: boolean
+  advisories: PackageLockAdvisory[]
+  /** When the entry was published (ISO date-time), when a source knows. */
+  published?: string
+  /** Every sign, blocking first: `malicious`, `vulnerable`, `young` (published within `minReleaseAgeDays`), `unavailable`. */
+  findings: PackageFinding[]
 }
 
 /**

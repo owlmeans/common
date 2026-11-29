@@ -1,5 +1,5 @@
 import { CodeScope, CodeStyle, type CodePolicy } from '@owlmeans/planning'
-import type { ViableBlueprintBy } from './types.js'
+import type { ViableBlueprintBy, ViableCapabilityBy } from './types.js'
 
 /**
  * The OwlMeans Viable vocabulary over `@owlmeans/planning`.
@@ -226,6 +226,9 @@ export const VIABLE_TYPE_REASON_MAX = 1024
  * (`person`), or the classifier (`model`). Absent on a project created before the choice existed.
  */
 export const VIABLE_BLUEPRINT_SOURCES: readonly ViableBlueprintBy[] = Object.freeze(['person', 'model'])
+
+/** Who granted a project's capabilities (`fields.capabilities.by`): a card's run that needed one (`agent`). */
+export const VIABLE_CAPABILITY_SOURCES: readonly ViableCapabilityBy[] = Object.freeze(['agent'])
 
 export enum ViableInitScope {
   Preview = 'preview',

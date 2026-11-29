@@ -3,7 +3,7 @@ name: testing
 description: The package's specs — real local fixture sites, a real llm-reader, recorded registry facts for the inspector, a fixture search port, the scripted model double behind real llm models, the directory store; what each spec covers; the gated live spec.
 metadata:
   purposes: test
-  mentions: WEB_RESEARCH_LIVE, entry.spec.ts, screen.spec.ts, ANTHROPIC_SECRET, OPENAI_SECRET, scriptedResearch, fixtureSearch, packageInspector, startArticles, startProductSite, startDocsSite, startDesignSite, startCdn, live.spec.ts
+  mentions: WEB_RESEARCH_LIVE, entry.spec.ts, screen.spec.ts, study.spec.ts, ANTHROPIC_SECRET, OPENAI_SECRET, scriptedResearch, fixtureSearch, packageInspector, thinInspector, startArticles, startProductSite, startDocsSite, startRepositorySite, startDesignSite, startCdn, live.spec.ts
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -22,7 +22,9 @@ behind a gate). Build first; specs import the built sibling packages.
   model calls — the resume specs assert on it.
 - `fixtureSearch(answers)` answers each query with recorded citations and sources (real local URLs);
   `packageInspector(docsUrl)` is a real `createPackageInspector` over recorded registry facts
-  (`tinydate` genuine with the docs site as homepage, `tinydaet` its lookalike).
+  (`tinydate` genuine with the docs site as homepage, `tinydaet` its lookalike); `thinInspector()`
+  holds `tinycode` (genuine, no readme, no homepage) for the thin-docs path, `startRepositorySite()` a
+  raw repository host (a docs index, an examples index carrying a hidden order, the rest 404).
 - Specs: `screen` (every signal kind, `kind: html`, strong signals, the judge's verbatim-quote rule),
   `entry` (a manifest's entry points, the readme's root imports, the validator's root-import and
   package-as-parameter rules),
@@ -30,8 +32,11 @@ behind a gate). Build first; specs import the built sibling packages.
   run store caught by the durable records, no search), `project` (robots, a dropped page, a judge
   that drops, a judge that clears), `design` (URL → reference with marks apart, a caller's bundle in
   place with the facts fallback, the analyzer alone with every server stopped), `packages` (verdicts,
-  readme + docs crawl, notes for the genuine package only, no inspector), `skill` (validator faults,
-  normalize, a repair round, notes researched through the composed packages run, a repair that fails).
+  readme + docs crawl, notes for the genuine package only, no inspector), `study` (repository docs
+  pages with one screened out, code study bounded and ordered with an injected file dropped, the need
+  and code instructions, thick docs not studied, a code reader that throws, a skill written from code),
+  `skill` (validator faults, normalize, a repair round, notes researched through the composed packages
+  run, a repair that fails).
 - `live.spec.ts` (`WEB_RESEARCH_LIVE=1` plus `ANTHROPIC_SECRET` — `claude-haiku-5-5` — or
   `OPENAI_SECRET` — `gpt-5.4-mini` — from the repo-root `.env`): `research:implementation` ("lead
   scoring best practices for B2B CRM", 2 searches, 3 pages, the shipped judge) and `research:project`

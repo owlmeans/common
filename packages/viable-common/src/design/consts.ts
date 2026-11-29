@@ -6,7 +6,7 @@
  * the fields it is missing were absent because they had not been designed and which because the
  * shape did not have them yet. Those are different questions with different answers.
  */
-import type { WorkcardDesignBotTrigger, WorkcardDesignRuntime } from './types.js'
+import type { WorkcardActionMethod, WorkcardActionModel, WorkcardDesignBotTrigger, WorkcardDesignRuntime } from './types.js'
 
 export const WORKCARD_DESIGN_VERSION = 1
 
@@ -72,3 +72,12 @@ export const NO_RUNTIME: WorkcardDesignRuntime = {
 
 /** Every {@link WorkcardDesignBotTrigger}, for a schema's `enum`. */
 export const WORKCARD_BOT_TRIGGERS: WorkcardDesignBotTrigger[] = ['keywords', 'all', 'command', 'addressed']
+
+/** Every {@link WorkcardActionMethod}, for a schema's `enum`. */
+export const WORKCARD_ACTION_METHODS: readonly WorkcardActionMethod[] = Object.freeze(['POST', 'GET'])
+
+/** The method of an action that names none. */
+export const WORKCARD_ACTION_DEFAULT_METHOD: WorkcardActionMethod = 'POST'
+
+/** Every {@link WorkcardActionModel}, for a schema's `enum`. */
+export const WORKCARD_ACTION_MODELS: readonly WorkcardActionModel[] = Object.freeze(['call', 'job'])
