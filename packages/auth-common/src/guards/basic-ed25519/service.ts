@@ -6,7 +6,7 @@ import { nonceKey, timeKey } from './consts.local.js'
 import { trust } from '../../utils/trusted.js'
 import type { Config, Context } from '../../utils/types.js'
 import type { BasicEd25519Guard, BasicEd25519GuardOptions } from './types.js'
-import { AuthenPayloadError, AuthroizationType, AuthRole } from '@owlmeans/auth'
+import { AuthenSignatureError, AuthroizationType, AuthRole } from '@owlmeans/auth'
 import type { Auth } from '@owlmeans/auth'
 import { extractAuthToken } from '@owlmeans/auth-common/utils'
 import {
@@ -73,7 +73,7 @@ export const makeBasicEd25519Guard = (resource: string, opts?: BasicEd25519Guard
 
       if (typeof signature.credential !== 'string' || signature.credential.length === 0
         || typeof signature.signature !== 'string' || signature.signature.length === 0) {
-        throw new AuthenPayloadError('signature')
+        throw new AuthenSignatureError('signature')
       }
 
       const trusted = await trust(context, resource, signature.credential, "id")
@@ -90,13 +90,13 @@ export const makeBasicEd25519Guard = (resource: string, opts?: BasicEd25519Guard
       }
 
       if (typeof timestamp !== 'string') {
-        throw new AuthenPayloadError('timestamp')
+        throw new AuthenSignatureError('timestamp')
       }
 
       const createdAt = new Date(timestamp)
       const signedAt = createdAt.getTime()
       if (!Number.isFinite(signedAt) || createdAt.toISOString() !== timestamp) {
-        throw new AuthenPayloadError('timestamp')
+        throw new AuthenSignatureError('timestamp')
       }
 
       const now = Date.now()
@@ -113,7 +113,7 @@ export const makeBasicEd25519Guard = (resource: string, opts?: BasicEd25519Guard
           || now - queued.enqueuedAt > queued.maxAge
         : Math.abs(now - signedAt) > BED255_SIG_TTL
       if (typeof nonce !== 'string' || nonce.length === 0) {
-        throw new AuthenPayloadError(expired ? 'expired' : 'nonce')
+        throw new AuthenSignatureError(expired ? 'expired' : 'nonce')
       }
 
       // The replay identity is the signing credential plus its nonce. A nonce used by one trusted
@@ -132,7 +132,7 @@ export const makeBasicEd25519Guard = (resource: string, opts?: BasicEd25519Guard
         // Past the window only a redelivery stands, and only where the queue sets no window of its
         // own: its claim proves the job was admitted inside the signature's.
         if (queued != null || !await redelivered().catch(() => false)) {
-          throw new AuthenPayloadError('expired')
+          throw new AuthenSignatureError('expired')
         }
       } else {
         try {
@@ -146,10 +146,10 @@ export const makeBasicEd25519Guard = (resource: string, opts?: BasicEd25519Guard
             ))
             : new Date(signedAt + BED255_SIG_TTL), delivery?.id)
           if (!claimed && !await redelivered()) {
-            throw new AuthenPayloadError('nonce')
+            throw new AuthenSignatureError('nonce')
           }
         } catch {
-          throw new AuthenPayloadError('nonce')
+          throw new AuthenSignatureError('nonce')
         }
       }
 

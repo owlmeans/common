@@ -1,9 +1,9 @@
 ---
 name: retries
-description: The connection and progress deadlines (bytes vs content, the per-attempt traffic observer), escalation by failure class (climb vs attempt), passing an outer attempt into the escalator, isFatalError for loops above the model, guided regeneration and the default correction after a schema refusal, the repeat stop, opt-in pruning, ladder notices and the terminal failure observation hook.
+description: The rate-limit wait (a 429 waits a random 2–10 s and spends no attempt), the connection and progress deadlines (bytes vs content, the per-attempt traffic observer), escalation by failure class (climb vs attempt), passing an outer attempt into the escalator, isFatalError for loops above the model, guided regeneration and the default correction after a schema refusal, the repeat stop, opt-in pruning, ladder notices and the terminal failure observation hook.
 metadata:
   purposes: agent
-  mentions: MODEL_STREAM_TIMEOUT_MS, MODEL_PROGRESS_TIMEOUT_MS, streamTimeout, progressTimeout, LlmFetchObserver, observe, stream-stalled, escalation, LlmCallOptions, retryHelper, isFatalError, withRetry, RetryOptions, FALLBACK_AFTER_ATTEMPTS, LlmSpectator, LlmSpectatorNotice, LlmNoticeKind, LlmGuide, LlmOutputRejection, LlmSchemaRejection, LlmRetryExceededError, prune, climb
+  mentions: rateLimitHelper, RATE_LIMIT_WAIT_BUDGET_MS, 429, MODEL_STREAM_TIMEOUT_MS, MODEL_PROGRESS_TIMEOUT_MS, streamTimeout, progressTimeout, LlmFetchObserver, observe, stream-stalled, escalation, LlmCallOptions, retryHelper, isFatalError, withRetry, RetryOptions, FALLBACK_AFTER_ATTEMPTS, LlmSpectator, LlmSpectatorNotice, LlmNoticeKind, LlmGuide, LlmOutputRejection, LlmSchemaRejection, LlmRetryExceededError, prune, climb
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -44,6 +44,26 @@ with comments forever (OpenRouter's `: OPENROUTER PROCESSING`) is noticed by the
 a preset that must notice it sooner sets `progressTimeout` equal to its `streamTimeout`. Neither
 bounds retries: a fatal error misclassified as retryable still multiplies its own latency by
 `DEFAULT_MODEL_RETRIES`.
+
+## A rate limit waits and spends no attempt
+
+A provider out of capacity for now (HTTP `429`, through a proxy too: `429 Codex model temporarily at capacity`)
+is not a bad answer. `withRetry` asks `rateLimitHelper.isRateLimited(e)` — a `status` / `statusCode` /
+`response.status` of 429, LangChain's `lc_error_code: MODEL_RATE_LIMIT`, a message leading with `429` or `[429]`, an
+error `type` `rate_limit_error`, or a `code` `rate_limit_exceeded` / `model_cooldown` (OmniRoute streams its capacity
+errors with NO status: `[429]: Codex is at capacity…`, `All credentials for model … are cooling down`), read
+through a carrier's `cause` / `realError` chain (`RATE_LIMIT_CAUSE_DEPTH`) — and on a hit waits
+`rateLimitHelper.delayMs()`, a RANDOM 2–10 s (`RATE_LIMIT_DELAY_MIN_MS` / `_MAX_MS`), then asks the SAME attempt
+again: no attempt spent, no rung climbed, no `next`. The randomness is the point: callers refused together and
+retried at once come back in step with the provider's cooldown and meet the refusal on every attempt until
+they run out (SPEC-3YJRH: four design conversations, six attempts each, all 429). A spent quota
+(`insufficient_quota`, `exceeded your current quota`) is never a rate limit — no wait clears it — and counts.
+The uncounted waits of one loop are capped at `RATE_LIMIT_WAIT_BUDGET_MS` (10 min): past it a 429 counts like
+any failure, so a provider that stays at capacity ends the call instead of hanging the run. The provider's own
+`retry-after` is not read here (web search's backoff only applies to counted attempts). The wait line is
+`Rate limited, the same attempt is asked again after a wait` (`attempt`, `delayMs`, `waitedMs`, `reason`; warn
+under `outputErrors`, debug otherwise), and `Retry error on attempt` now carries `reason` — the formatter drops
+the error object itself. `createRetryHelper({ sleep, rateLimit })` injects both for tests (`tests/rate-limit.spec.ts`).
 
 ## Escalation follows the failure class
 

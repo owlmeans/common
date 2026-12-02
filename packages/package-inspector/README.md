@@ -70,7 +70,8 @@ clean release tried); young and hardly used packages, unlisted install hooks, li
 MIT/ISC/BSD/Apache-2.0/MPL-2.0 and names nothing vouches for (no independent cited source, nor
 downloads + a verified repository + age) blocked. A source that cannot be asked makes the verdict
 `unknown`. `auditLock(entries)` audits a lockfile diff. The default `drafting` policy is unchanged.
-Adapters: `@owlmeans/package-advisories-osv`, `@owlmeans/package-insights-depsdev`.
+Adapters: `@owlmeans/package-advisories-osv` (OSV.dev advisories) and `@owlmeans/package-insights-depsdev`
+(deps.dev insights) live in OwlMeans connect and are not yet published to npm.
 
 ## The rules
 

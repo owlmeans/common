@@ -26,8 +26,9 @@ bun run dev
 - Web: http://localhost:3001
 
 > **Note:** The API runs over plain HTTP in dev (`cfg.security = { unsecure: true }` in
-> `sources/common/src/config.ts`). If you edit `sources/common`, restart `bun run dev` to
-> rebuild it before the API and web pick up the changes.
+> `sources/common/src/config.ts`). `bun run dev` builds `sources/common` once, then runs every
+> workspace's `dev` script in parallel (`tsc -b -w` for common, `bun --watch` for the api, `vite`
+> for the web), so edits to `sources/common` are rebuilt while it runs.
 
 ## Logging
 
@@ -44,13 +45,16 @@ per environment, not in code:
 
 ## Adding your first feature
 
-1. **`sources/common/src/entrypoints.ts`** — declare the route as an OwlMeans *entrypoint* and
-   give it an AJV filter. Both sides import this one declaration; neither re-declares the route.
+1. **`sources/common/src/entrypoints.ts`** — declare the route as an OwlMeans *protocol* under
+   `appProtocols.api`, with its AJV schemas in `contract.request(...)`. Both sides import this one
+   declaration; neither re-declares the route.
 2. **`sources/api`** — register a resource in `src/context.ts` (widening `Context` in
-   `src/types.ts`), then `bind()` the entrypoint with a handler in `src/entrypoints.ts`.
-3. **`sources/web`** — add a screen under `src/screens`, hang it off a frontend route in
-   `src/entrypoints.ts`, list it in `src/nav.ts`, and call the backend with
-   `context.entrypoint(protocol).call({ params, body })`.
+   `src/types.ts`), then `bind()` the protocol with a handler in `appBindings`
+   (`src/entrypoints.ts`).
+3. **`sources/web`** — add a screen under `src/screens`, declare its frontend route under
+   `appProtocols.web`, bind the screen with `bindScreen` in `src/entrypoints.ts` (the API branch is
+   already bound there through `bindAll(appProtocols.api)`), list it in `src/nav.ts`, and call the
+   backend with `context.entrypoint(protocol).call({ params, body })`.
 
 See the [OwlMeans getting-started guide](https://github.com/owlmeans/common/blob/main/docs/getting-started.md)
 for a worked example of all three steps.

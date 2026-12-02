@@ -4,9 +4,10 @@ React i18next adapter that loads translations registered via `@owlmeans/i18n` in
 
 ## Overview
 
-- `I18nContext` — React provider component that initializes i18next with resources from `i18nStorage`
-- `useI18nApp(ns?)` — hook that returns a translation function scoped to the app namespace
-- `useCommonI18n(ns?)` — hook for shared/common i18n strings
+- `I18nContext` — React provider component that creates the document's i18next instance from the client config; bundles registered with `@owlmeans/i18n` are loaded into it lazily by the hooks
+- `useI18nApp(appName?, prefix?)` — hook that returns a translation function for the app's strings (resource and namespace `appName`, defaulting to the context's `cfg.service`)
+- `useI18nLib(libName, prefix?)` — hook for a library's strings (namespace `lib`)
+- `useI18n(resource, ns?, prefix?)` — low-level hook with an explicit namespace; `useLanguage()` returns `[currentLng, setLng]`
 - Bridges `@owlmeans/i18n`'s storage format to react-i18next's resource bundles
 
 ## Installation
@@ -24,7 +25,7 @@ import { I18nContext } from '@owlmeans/client-i18n'
 
 function App() {
   return (
-    <I18nContext lng="en">
+    <I18nContext config={clientConfig}>
       <AppContent />
     </I18nContext>
   )
@@ -37,7 +38,7 @@ Translate strings in a component:
 import { useI18nApp } from '@owlmeans/client-i18n'
 
 function ProjectTitle({ titleKey }: { titleKey: string }) {
-  const t = useI18nApp('manager-web')
+  const t = useI18nApp('my-web')
   return <h1>{t(titleKey)}</h1>
 }
 ```
@@ -46,15 +47,18 @@ function ProjectTitle({ titleKey }: { titleKey: string }) {
 
 ### `I18nContext`
 
-React provider component. Props: `lng: string`, `children: ReactNode`.
+React provider component. Props: `config: ClientConfig` (its optional `i18n` section sets the
+supported and fallback languages), `children: ReactNode`.
 
-### `useI18nApp(ns?): TFunction`
+### `useI18nApp(appName?, prefix?): TFunction`
 
-Returns a react-i18next `t()` function scoped to the app-level namespace.
+Returns a react-i18next `t()` function for app-tier strings: resource and namespace are `appName`,
+which defaults to the context's `cfg.service`; `prefix` narrows the key prefix.
 
-### `useCommonI18n(ns?): TFunction`
+### `useI18nLib(libName, prefix?): TFunction`
 
-Returns a `t()` function for shared/common translations.
+Returns a `t()` function for a library's strings registered with `i18nHelper.addI18nLib`
+(namespace `lib`).
 
 ## Related Packages
 

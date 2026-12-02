@@ -6,6 +6,8 @@ export interface BrowserHelper {
    * Launch (or return) a single shared chromium instance for the current
    * `bun test` process. UI specs hold a fixture page off this browser; the
    * suite calls {@link BrowserHelper.closeBrowser} from `afterAll` to tear it down once.
+   * It keeps chromium's own transport (HTTP/3 where the edge offers it): forcing HTTP/2
+   * (`--disable-quic`) loses far more page loads to an edge-closed connection.
    */
   launchBrowser: (opts?: LaunchOptions) => Promise<Browser>
   /**

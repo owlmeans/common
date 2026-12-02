@@ -1,6 +1,6 @@
 # OwlMeans Client Auth Manager
 
-The **OwlMeans Client Auth Manager** is a comprehensive React-based authentication management system for client-side applications within the OwlMeans Common Libraries ecosystem. This manager provides React components, hooks, and utilities for handling authentication flows, credential management, and secure communication with authentication services.
+The **OwlMeans Client Auth Manager** is a comprehensive React-based authentication management system for client-side applications within the OwlMeans Common Libraries ecosystem. This manager provides React components and utilities for handling authentication flows, credential management, and secure communication with authentication services.
 
 ## Purpose
 
@@ -9,23 +9,23 @@ This manager provides client-side authentication capabilities designed for:
 - **React Authentication Components**: Pre-built UI components for authentication flows
 - **Authentication State Management**: Centralized authentication state handling
 - **Credential Security**: Secure credential management and validation
-- **Authentication HOCs**: Higher-Order Components for protected routes and features
+- **Authentication HOC**: `AuthenticationHOC` builds the authentication screen that hosts a registered authentication plugin
 - **WebSocket Tunneling**: Real-time authentication tunnel management
-- **Multi-Authentication Types**: Support for various authentication methods (password, wallet, etc.)
+- **Multi-Authentication Types**: Plugins for Ed25519 key, captcha and wallet-tunnel authentication, extensible through the plugin registry
 
 ## Key Concepts
 
 ### Authentication Components
 React components that handle various authentication scenarios:
-- **Authentication HOC**: Higher-Order Component that wraps other components with authentication
+- **Authentication HOC**: Builds an authentication screen around a plugin's `Implementation` and an optional `Renderer`
 - **Tunnel Consumer**: Component for handling WebSocket authentication tunnels
 - **Credential Management**: Secure handling of user credentials
 
 ### Entrypoint Integration
 The manager integrates with the OwlMeans entrypoint system to provide:
-- **Enhanced Entrypoints**: Entrypoints with client-specific authentication handling
-- **Route Protection**: Automatic authentication requirements for protected routes
-- **API Integration**: Seamless integration with authentication APIs
+- **Browser bindings**: `@owlmeans/client-auth/manager/entrypoints` binds the shared `authProtocols`
+  declarations of `@owlmeans/auth-common` — the authentication API calls and the login screens
+- **API Integration**: The control a plugin drives calls the `init` and `authenticate` endpoints
 
 ### Error Management
 Comprehensive error handling for authentication scenarios:
@@ -48,43 +48,42 @@ npm install @owlmeans/client-auth@^0.2.5-beta.0
 Props interface for tunnel authentication components.
 
 ```typescript
-interface TunnelAuthenticationProps {
-  type: AuthenticationType
-  onAuthenticated?: (auth: Auth) => void
-  onError?: (error: Error) => void
-  // Additional authentication props
+interface TunnelAuthenticationProps extends AuthenticationProps {
+  // AuthenticationProps: type?, callback?, source?, plus the entrypoint context params
+  callback: TunnelAuthCallback // (token: AuthToken, wallet: WalletFacade) => Promise<boolean>
 }
 ```
 
 ### Components
 
-#### `AuthenticationHOC(component?, type?)`
-Higher-Order Component that adds authentication capabilities to wrapped components.
+#### `AuthenticationHOC(Renderer?, type?)`
+Builds the authentication screen for one authentication type: it creates the control
+(`makeControl`) and renders the registered plugin's `Implementation` with the given `Renderer`.
 
 ```typescript
 function AuthenticationHOC(
-  component?: ComponentType, 
-  type?: AuthenticationType
-): ComponentType<AuthenticationProps>
+  Renderer?: AuthenticationRenderer,
+  type?: string
+): FC<AuthenticationProps>
 ```
 
 **Parameters:**
-- `component`: Optional base component to wrap
-- `type`: Authentication type to use
+- `Renderer`: Optional UI the plugin's `Implementation` draws; it receives `stage`, `type`, `control` and `params`
+- `type`: Authentication type to use; the screen's `type` prop or route param wins, and `basic-ed25519` is the default
 
-**Returns:** Enhanced component with authentication capabilities
+**Returns:** The screen component (`AuthenticationProps`: `type?`, `callback?`, `source?`)
+
+A type with no registered plugin throws `SyntaxError` when the screen mounts.
 
 ```typescript
 import { AuthenticationHOC } from '@owlmeans/client-auth/manager'
+import { AuthenticationType } from '@owlmeans/auth'
 
-// Create an authentication-protected component
-const ProtectedComponent = AuthenticationHOC(MyComponent)
+// The screen for the registered type taken from the route
+const LoginScreen = AuthenticationHOC()
 
-// Or with specific authentication type
-const WalletAuthComponent = AuthenticationHOC(
-  MyComponent, 
-  AuthenticationType.WalletDid
-)
+// Or with a specific renderer and authentication type
+const KeyLoginScreen = AuthenticationHOC(KeyForm, AuthenticationType.BasicEd25519)
 ```
 
 #### `TunnelConsumer`
@@ -101,9 +100,11 @@ import { TunnelConsumer } from '@owlmeans/client-auth/manager'
 
 function App() {
   return (
-    <TunnelConsumer 
-      onAuthenticated={(auth) => console.log('Authenticated:', auth)}
-      onError={(error) => console.error('Auth error:', error)}
+    <TunnelConsumer
+      callback={async (token, wallet) => {
+        console.log('Authenticated:', token)
+        return true
+      }}
     />
   )
 }
@@ -137,15 +138,17 @@ try {
 ### Entrypoints
 
 #### `entrypoints`
-The shared, immutable authentication declarations. Bind them into the client context alongside
-the application's own entrypoints.
+Exported from `@owlmeans/client-auth/manager/entrypoints`: browser bindings of the shared
+`authProtocols` declarations — `authen`, `init`, `authenticate`, `rely`, `client`, `login`, the
+`loginDefault` / `loginTyped` screens (rendered by `AuthenticationHOC()`) and the dispatcher.
+Register them in the client context alongside the application's own entrypoints.
 
 ## Usage Examples
 
 ### Basic Authentication Setup
 
 ```typescript
-import { entrypoints } from '@owlmeans/client-auth/manager'
+import { entrypoints } from '@owlmeans/client-auth/manager/entrypoints'
 import { makeContext } from '@owlmeans/web-client'
 
 const context = makeContext(config)
@@ -157,56 +160,20 @@ await context.configure().init()
 ### Authentication HOC Usage
 
 ```typescript
-import React from 'react'
 import { AuthenticationHOC } from '@owlmeans/client-auth/manager'
-import { AuthenticationType } from '@owlmeans/auth'
+import type { AuthenticationRenderer } from '@owlmeans/client-auth/manager'
+import { AuthenticationStage, AuthenticationType } from '@owlmeans/auth'
 
-// Protected dashboard component
-const Dashboard = () => (
-  <div>
-    <h1>Protected Dashboard</h1>
-    <p>This content requires authentication</p>
-  </div>
-)
+// The renderer the basic Ed25519 plugin draws once the allowance has been requested
+const KeyForm: AuthenticationRenderer = ({ stage, control }) =>
+  stage === AuthenticationStage.Authenticate
+    ? <KeyInput onSubmit={(userId, privateKey) => control.authenticate({ userId, credential: privateKey })} />
+    : null
 
-// Wrap with authentication
-const ProtectedDashboard = AuthenticationHOC(Dashboard, AuthenticationType.PasswordLogin)
+const KeyLoginScreen = AuthenticationHOC(KeyForm, AuthenticationType.BasicEd25519)
 
-// Use in your app
 function App() {
-  return (
-    <div>
-      <ProtectedDashboard />
-    </div>
-  )
-}
-```
-
-### Wallet Authentication Component
-
-```typescript
-import { AuthenticationHOC } from '@owlmeans/client-auth/manager'
-import { AuthenticationType } from '@owlmeans/auth'
-
-const WalletComponent = () => (
-  <div>
-    <h2>Wallet Connected</h2>
-    <p>Decentralized identity verified</p>
-  </div>
-)
-
-const WalletAuth = AuthenticationHOC(
-  WalletComponent, 
-  AuthenticationType.WalletDid
-)
-
-function WalletApp() {
-  return (
-    <div>
-      <h1>DeFi Application</h1>
-      <WalletAuth />
-    </div>
-  )
+  return <KeyLoginScreen callback={async token => { console.log('Token:', token); return false }} />
 }
 ```
 
@@ -224,14 +191,11 @@ function RealtimeApp() {
       <h1>Real-time Application</h1>
       <p>Auth Status: {authStatus}</p>
       
-      <TunnelConsumer 
-        onAuthenticated={(auth) => {
+      <TunnelConsumer
+        callback={async (token) => {
           setAuthStatus('authenticated')
-          console.log('User authenticated via tunnel:', auth)
-        }}
-        onError={(error) => {
-          setAuthStatus('error')
-          console.error('Tunnel authentication failed:', error)
+          console.log('User authenticated via tunnel:', token)
+          return true
         }}
       />
     </div>
@@ -245,18 +209,18 @@ Use the typed authentication protocols from `@owlmeans/auth-common`; the context
 registered client binding and infers the request and response types from the protocol.
 
 ```typescript
-import { AuthenticationType } from '@owlmeans/auth'
+import { AuthenticationType, AuthRole } from '@owlmeans/auth'
 import { authProtocols } from '@owlmeans/auth-common'
 import { AuthenCredError } from '@owlmeans/client-auth/manager'
 import type { ClientContext } from '@owlmeans/client-context'
 
-async function authenticate(context: ClientContext, credentials: { username: string, password: string }) {
+async function authenticate(context: ClientContext, credentials: { userId: string, credential: string }) {
   try {
     const allowance = await context.entrypoint(authProtocols.init).call({
-      body: { type: AuthenticationType.PasswordLogin },
+      body: { type: AuthenticationType.BasicEd25519 },
     })
     return await context.entrypoint(authProtocols.authenticate).call({
-      body: { ...credentials, challenge: allowance.challenge },
+      body: { ...credentials, type: AuthenticationType.BasicEd25519, role: AuthRole.User, challenge: allowance.challenge },
     })
   } catch (error) {
     if (error instanceof AuthenCredError) console.error('Invalid credentials:', error.message)
@@ -295,24 +259,6 @@ function AuthErrorHandler({ children }) {
 
 ## Integration Patterns
 
-### State Management Integration
-
-```typescript
-import { AuthenticationHOC } from '@owlmeans/client-auth/manager'
-import { useDispatch } from 'react-redux'
-
-const AuthenticatedApp = AuthenticationHOC(() => {
-  const dispatch = useDispatch()
-  
-  useEffect(() => {
-    // Update Redux store with authentication state
-    dispatch(setAuthenticationStatus('authenticated'))
-  }, [dispatch])
-
-  return <MainApp />
-})
-```
-
 ### Context Provider Pattern
 
 ```typescript
@@ -326,7 +272,7 @@ function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={auth}>
-      <TunnelConsumer onAuthenticated={setAuth} />
+      <TunnelConsumer callback={async token => { setAuth(token); return true }} />
       {children}
     </AuthContext.Provider>
   )
@@ -342,30 +288,31 @@ function useAuth() {
 
 ## Authentication Types Supported
 
-The manager supports various authentication types:
+Importing `@owlmeans/client-auth/manager` registers plugins for these authentication types:
 
-### Password-based Authentication
+### Key-based Authentication
 ```typescript
-AuthenticationType.PasswordLogin
+AuthenticationType.BasicEd25519
 ```
-Traditional username/password authentication.
+Signs the server's challenge with an Ed25519 private key. Needs a `Renderer` from a UI package.
+
+### Captcha
+```typescript
+AuthenticationType.Captcha
+```
+A solved captcha challenge — proves a person, never an identity.
 
 ### Wallet-based Authentication
 ```typescript
-AuthenticationType.WalletDid
 AuthenticationType.WalletConsumer
 ```
-Decentralized identity authentication using blockchain wallets.
+Authentication through a wallet tunnel (`TunnelConsumer`).
 
-### Token-based Authentication
-```typescript
-AuthenticationType.OneTimeToken
-```
-Single-use token authentication for enhanced security.
+Other types are added with `authPluginHelper.registerAuthPlugin(plugin)` (`@owlmeans/client-auth/manager/plugins`).
 
 ## Best Practices
 
-1. **Component Wrapping**: Use AuthenticationHOC for protecting entire component trees
+1. **Plugin Screens**: Render authentication through `AuthenticationHOC` and registered plugins; authorization stays server-side
 2. **Error Boundaries**: Implement proper error boundaries around authentication components
 3. **State Management**: Integrate authentication state with your app's state management solution
 4. **Type Safety**: Leverage TypeScript for type-safe authentication handling
@@ -374,7 +321,7 @@ Single-use token authentication for enhanced security.
 
 ## Entrypoint wiring
 
-The manager exports a ready-to-use `entrypoints` collection. Compose it with the application's
+The manager exports a ready-to-use `entrypoints` collection from `@owlmeans/client-auth/manager/entrypoints`. Compose it with the application's
 own declarations and use `bind`/`bindScreen` from `@owlmeans/client-entrypoint` when adding a
 custom client handler; handlers are attached to declaration objects, never looked up by alias.
 
@@ -390,7 +337,7 @@ This manager depends on:
 
 ## Related Packages
 
-- [`@owlmeans/client-auth`](../../../README.md) - Parent client authentication package
+- [`@owlmeans/client-auth`](../../README.md) - Parent client authentication package
 - [`@owlmeans/server-auth/manager`](../../../server-auth/src/manager/README.md) - Server-side authentication manager
 - [`@owlmeans/auth`](../../../auth/README.md) - Core authentication library
 - [`@owlmeans/client`](../../../client/README.md) - Client-side framework

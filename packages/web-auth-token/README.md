@@ -41,9 +41,10 @@ Mount the routes the contracts declare, then render the panel:
 
 ```tsx
 import { makeAuthTokenEntrypoints } from '@owlmeans/auth-token'
+import { bindAll } from '@owlmeans/client-entrypoint'
 import { ConnectedAccessTokensPanel } from '@owlmeans/web-auth-token'
 
-context.registerEntrypoints(makeAuthTokenEntrypoints({ parent: account.base }))
+context.registerEntrypoints(bindAll(makeAuthTokenEntrypoints({ parent: account.base })))
 
 export const TokensScreen: FC = () => <ConnectedAccessTokensPanel
   usageHint="curl -H 'Authorization: Bearer <token>' https://api.example.com/v1/me"

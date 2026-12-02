@@ -7,6 +7,7 @@ import type { AccessList } from '../dev/types.js'
 import type { UXTransition } from '../ux/types.js'
 
 import { WorkcardActor, WorkcardAgentKind, type WorkcardLearnedKind } from './consts.js'
+import type { JobTriggerOn } from './trigger/consts.js'
 import type { WorkcardDesignCapabilities } from './capabilities/types.js'
 
 /**
@@ -454,6 +455,14 @@ export interface WorkcardDesignJob {
    */
   schedule?: WorkcardDesignJobSchedule
   /**
+   * The PLANNING commit that starts it — on a project whose record the planning mount stores, where no
+   * endpoint of the application writes the record and none can enqueue. Its producer is the target's
+   * planning producer chain (`sources/backend/src/planning/producers.ts`), which enqueues the job with the
+   * committed card's id. Optional: a job an endpoint enqueues or a schedule produces carries none. Read
+   * through `jobTriggerHelper.triggerOf`, which answers only a valid one.
+   */
+  trigger?: WorkcardDesignJobTrigger
+  /**
    * The structure's extra worker consuming the job's queue, by part name — derived from the queue
    * (the worker listing it), never asked. Absent: the stock `worker`, where every job of a project
    * without extra workers runs.
@@ -480,6 +489,20 @@ export interface WorkcardDesignJobSchedule {
   tz?: string
   /** Run once as soon as the schedule is created or changed, then follow the pattern. With `cron` only. */
   immediately?: boolean
+}
+
+/**
+ * The planning write that produces a job (`WorkcardDesignJob.trigger`): a person creates a record of `type`,
+ * or moves one INTO `status`. Never a plain field update — a processor writing its result back onto the
+ * record would start its own job again.
+ */
+export interface WorkcardDesignJobTrigger {
+  /** The planning record type whose committed write starts it — `app:<entity>`, as the planning plugin declares it. */
+  type: string
+  /** Which write starts it. */
+  on: JobTriggerOn
+  /** The status key the record moves into — with `on: 'status'` only. */
+  status?: string
 }
 
 /** An LLM agent or pipeline generated INTO the target. */

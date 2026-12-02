@@ -10,6 +10,7 @@ import {
   WORKCARD_ACTION_METHODS, WORKCARD_ACTION_MODELS, WORKCARD_BOT_TRIGGERS, WORKCARD_LEARNED_MAX, WORKCARD_LEARNED_TEXT_MAX, WorkcardActor,
   WorkcardAgentKind, WorkcardLearnedKind,
 } from './consts.js'
+import { JOB_TRIGGER_TYPE, JobTriggerOn } from './trigger/consts.js'
 import {
   WORKCARD_CAPABILITY_KINDS, WORKCARD_CAPABILITY_SIDES, WORKCARD_CAPABILITY_SOURCES, WORKCARD_CAPABILITY_STATUSES,
 } from './capabilities/consts.js'
@@ -388,6 +389,18 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
                     { required: ['every'], not: { anyOf: [{ required: ['cron'] }, { required: ['tz'] }] } },
                   ],
                 },
+              },
+              // Optional: a job a planning commit starts carries one (`jobTriggerHelper.triggerOf` checks the values).
+              trigger: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  type: { type: 'string', pattern: JOB_TRIGGER_TYPE.source },
+                  on: { type: 'string', enum: Object.values(JobTriggerOn) },
+                  status: { type: 'string', nullable: true, minLength: 1 },
+                },
+                required: ['type', 'on'],
+                additionalProperties: false,
               },
               worker: { type: 'string', nullable: true },
               units: { type: 'array', items: { type: 'string' }, nullable: true },

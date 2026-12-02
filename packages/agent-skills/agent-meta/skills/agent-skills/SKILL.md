@@ -40,7 +40,7 @@ The CLI is a thin shell over these, so a build script can drive an install witho
 | `run(args)` | The whole flow: refuse-if-linked → discover → plan → print → apply. Returns `{ code }`, never calls `process.exit`. |
 | `discover(dir, { extras?, only? })` | Every installable entry found in the tree, deduped by name. |
 | `detectLinked(dir)` | `{ linked, evidence }` — the exit-4 check. |
-| `planInstall(entries, dir, { force? })` · `AUTO_GENERATED_BANNER` | Entry → `install` / `update` / `skip-uptodate` / `conflict`, decided by the banner and a byte comparison. |
+| `planInstall(entries, dir, { force? })` · `AUTO_GENERATED_BANNER` | Entry → `install` / `update` / `skip-uptodate` / `conflict`, decided by the banner and a byte comparison, plus `prune` for a bannered part its skill no longer lists. |
 | `applyInstall(items, dir)` | Writes the plan and maintains the Claude Code symlinks. Returns the counts. |
 
 ## The Agent Skills standard
@@ -140,30 +140,35 @@ Only `kind: 'skill'` entries install. A package published before manifest schema
 `kind: 'instruction'` twin of the same knowledge — the Copilot format that predates the Agent Skills
 standard — and those are dropped, so a mixed `node_modules` never writes both halves.
 
-Two rules the discovery half must keep:
+Two discovery rules that are easy to assume wrongly:
 
-- **Dedup compares prereleases.** Every version on the current line is an `-rc.N`, so a comparison
-  that stopped at major/minor/patch would call every contest a tie and keep whichever copy the
-  walk reached first. Precedence is semver's: a release outranks any prerelease of the same
-  version, identifiers compare field by field, numeric ones numerically and below alphanumeric.
-- **`--only` filters before dedup, not after.** Two packages may ship a same-named skill; judging
-  the filter against whichever copy won the dedup drops a skill the named package really ships.
+- **Dedup compares `major.minor.patch` only.** Same-named skills keep the higher numeric version;
+  prerelease identifiers are not compared, so two `-rc.N` copies of one version tie and the copy
+  found first wins — installed packages before the bundled extras.
+- **`--only` filters after dedup.** It matches the package of the copy that won (with or without
+  the `@owlmeans/` prefix), so a same-named skill that lost the dedup is not considered, and an
+  `--only` list without `agent-skills` also drops the bundled extras.
 
-An unresolved conflict costs one file, never the run: the clean skills are written first, then the
-conflicts are reported, and only then does a non-interactive run without `--yes` or `--force`
-return exit 5. A conflicted skill is still symlinked into `.claude/skills/` — it exists on disk,
-and Claude Code has to see it. Exit codes: 2 argument parse, 3 nothing found, 4 linked monorepo,
-5 unresolved conflicts, 1 fatal.
+Each planned file gets `install` (missing), `skip-uptodate` (byte-identical), `update` (carries the
+`AUTO-GENERATED` banner and differs), `conflict` (no banner and differs; `update` under `--force`)
+or `prune`. On a TTY without `--yes`, one confirmation covers the run; a TTY then asks about each
+conflict, even with `--yes`. Off a TTY, unresolved conflicts with neither `--yes` nor `--force`
+return exit 5 before anything is written; with `--yes` the conflicts are skipped and the rest is
+applied. Symlinks into `.claude/skills/` are made only when the project already has `.claude/`,
+and never for a skill left entirely in conflict. Exit codes: 0 done (also a dry run, nothing to
+do, or a declined confirmation), 1 fatal, 2 argument parse, 3 nothing found, 4 linked monorepo,
+5 unresolved conflicts.
 
-It refuses (exit 4) in a **linked** monorepo, where the root `.agents/skills/` is already
-canonical and `sh .agents/scripts/link-skills.sh` — run by the committed `SessionStart` hook —
-already puts it in front of every agent, so installing would only add stale copies. That check
+It refuses (exit 4, unless `--force`) in a **linked** monorepo, where the root `.agents/skills/`
+is already canonical and `sh .agents/scripts/link-skills.sh` — run by the committed `SessionStart`
+hook — already puts it in front of every agent, so installing would only add stale copies. That check
 scans the ROOT scope alone, on purpose: a dev-linked monorepo hoists escaping symlinks there, while
 a scaffolded workspace app keeps its dependencies nested and must install normally.
 
-Flags: `--dir` · `--yes` · `--only <pkg,...>` · `--extras` / `--no-extras` · `--force` ·
-`--dry-run` · `--help`. `--claude-only` and `--copilot-only` are accepted and do nothing — one
-skill store serves every agent. Full flag and conflict reference: package `README.md`.
+Flags: `--dir <path>` · `--yes`/`-y` · `--only <pkg,...>` · `--extras` (default) / `--no-extras` ·
+`--force` · `--dry-run` · `--help`/`-h`. `--claude-only` and `--copilot-only` are accepted and do
+nothing beyond a note — one skill store serves every agent. Full flag and conflict reference:
+package `README.md`.
 
 ### Extras — the guidance that belongs to no package
 

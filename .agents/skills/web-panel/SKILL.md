@@ -28,6 +28,8 @@ root unless the import column names a subpath.
 | An image upload | `ImageUploader` (react-dropzone options) | root | `<ImageUploader accept={{ 'image/*': [] }} onDrop={files => upload(files[0])} previewUrl={url} />` |
 | "Connection lost" prompt | `SocketReloadDialog` (mounted by `PanelApp`) | root | `cfg.socket = { reloadDialog: true }` |
 | The sign-in screen | `LoginScreen` / `LocalizedLoginScreen` / `appendLoginScreen` | root | `appendLoginScreen(context, { Logo })` |
+| A layout, screen or whole app only a signed-in person may see — loading until the session is confirmed, then sign-in | `RequireAuth` | root | `<RequireAuth fallback={<PanelLoading page />}>{shell}</RequireAuth>` |
+| A neutral loading state (a status region, the spinner after a delay) | `PanelLoading` | root | `<PanelLoading page label={t('loading')} />` |
 | Cookie consent | `PanelCookieConsent`, `PanelConsentMenuWidget` | `./consent` | `<PanelCookieConsent />` as a `PanelApp` child |
 | A person picks an icon AND a colour (a type's, a flow's, a label's mark) | `IconColorPicker` | `./picker` | `<IconColorPicker label="Mark" value={{ icon, color }} onChange={next => …} translate={usePickerTranslate()} />` |
 | A person picks a colour only | `ColorPicker` | `./picker` | `<ColorPicker label="Colour" value={color} onChange={setColor} />` |
@@ -46,6 +48,11 @@ root unless the import column names a subpath.
 - **A missing `@source`.** The app's Tailwind entry must scan this package's `src`
   (`@source "../../../node_modules/@owlmeans/web-panel/src";`) or every class used only here — the
   shell, the footer, the picker — silently never reaches the stylesheet.
+- **A guarded layout that renders before the session is known**, or a hand-rolled
+  `authenticated()` + `nav.go(DISPATCHER)` effect (or `useSelfAuth`) in its place. Both paint the
+  signed-in UI for a signed-out visitor before the redirect. Wrap the signed-in layout in
+  `RequireAuth` instead — and never wrap the dispatcher, a sign-in screen, a legal page or a guest
+  screen: those must render at once (see [require-auth](parts/require-auth.md)).
 - **Two `Toaster`s.** Mount it once, in the layout: two render every toast twice.
 - **`Form decorate` plus an own submit button.** `decorate` already renders the `Card`, the root
   error and a `SubmitButton` whenever `onSubmit` is given; without `decorate` there is no submit
@@ -191,5 +198,6 @@ Load a part on top of this core when its job is in play.
 | [theme](parts/theme.md) | Adding the light/dark switch (`ThemeToggle`, `useColorScheme`), the head bootstrap from `./scheme`, or CSS that follows the scheme |
 | [reload](parts/reload.md) | Opting into the "connection lost" prompt (`cfg.socket.reloadDialog`, `SocketReloadDialog`) |
 | [sign-in](parts/sign-in.md) | Changing the sign-in screen's terms confirmation, privacy notice or provider disclosure |
+| [require-auth](parts/require-auth.md) | Keeping a signed-in layout, screen or app off the page until a session is confirmed (`RequireAuth`, `PanelLoading`) |
 | [consent](parts/consent.md) | Mounting cookie consent through `./consent`, its geo gate, or a host menu's cookie-settings row |
 | [picker](parts/picker.md) | Letting a person choose an icon or a colour, or rendering a stored mark (`./picker`) |

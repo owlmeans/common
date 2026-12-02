@@ -29,7 +29,7 @@ the browser.
 | Symbol | Kind | Purpose |
 |--------|------|---------|
 | `IamService` | type | Unified IAM interface — all provisioning + authorization operations |
-| `IamClient` | type | Provisioned OIDC client `{ id?, clientId, secret?, name?, realm?, config? }` |
+| `IamClient` | type | OIDC client `{ id?, clientId, secret?, name?, realm?, config?, provisioned? }` — `provisioned: false` = a bare `claimClient` reservation |
 | `IamClientInfo` | type | `IamClient` without `secret` — what `getClient` answers |
 | `IamClientConfig` | type | `{ operators?, users?, [key]: unknown }` — the two tenancy flags plus the client's arbitrary configuration |
 | `IamClientOptions` | type | `{ redirectUris?, config? }` — explicit `ensureClient` hardening (omitting `redirectUris` is a keycloak-only legacy shape, see the `clients` part); `config` merges shallowly |

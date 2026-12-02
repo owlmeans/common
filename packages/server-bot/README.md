@@ -19,7 +19,8 @@ bun add @owlmeans/server-bot@^0.2.5-beta.0
 
 ```typescript
 import { botTextHelper } from '@owlmeans/bot'
-import { appendBot, botHandler, serveBotEntrypoints, serveBotHookEntrypoints } from '@owlmeans/server-bot'
+import { BOT_SERVICE, appendBot, botHandler, serveBotEntrypoints, serveBotHookEntrypoints } from '@owlmeans/server-bot'
+import type { BotService } from '@owlmeans/server-bot'
 
 // backend context — after the three resources are registered (bot-connection, bot-update, bot-activity);
 // `platforms` are the plugin instances of the platforms this product supports
@@ -41,6 +42,26 @@ const moderate = botHandler('moderate', async (update, bot, ctx) => {
 })
 await context.service<BotService>(BOT_SERVICE).runtime([moderate]).start()
 ```
+
+## Hook URL and credentials secret
+
+- **Public HTTPS hook origin.** There is no origin setting. `serveBotEntrypoints` takes the origin of
+  the request that saves or verifies a connection — `x-forwarded-proto` + `x-forwarded-host`, else
+  the `host` header, `http` when no protocol is forwarded (`botOriginHelper.originOf`) — so preview,
+  production and a custom domain each get their own hook URL,
+  `${origin}/api/bot/hook/<platform>/<connection>` (`BOT_HOOK_PATH`). Behind a proxy, forward both
+  headers. An auto-setup platform registers its webhook only when that URL is HTTPS on a public host
+  (`botOriginHelper.isPublicHttps`); otherwise the connection polls where the platform can, uses the
+  platform's gateway where that is its mode, or shows manual setup steps. When the hook tree is
+  mounted elsewhere, the `hookUrl` option of `appendBot` / `makeBotService` replaces the URL
+  builder: `(origin, platform, connection) => string`.
+- **Credentials secret.** Bot credentials are sealed with AES-256-GCM under a key derived as
+  HKDF-SHA256(secret, `owlmeans-bot`, `credentials`), with the connection's scope as associated data.
+  The secret is the `secret` option (`() => string | undefined`), else `process.env.APP_SECRET`
+  (`BOT_SECRET_ENV`). Give the API and the worker the same value: without one, a save that writes
+  credentials fails with `BotSecretMissing`, and credentials sealed under another secret do not open
+  (`BotCredentialsUnreadable`). The random per-connection `hookSecret`, which a platform echoes on
+  every delivery, is separate and never leaves the server.
 
 ## API
 

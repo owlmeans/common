@@ -1,10 +1,19 @@
 # @owlmeans/agent
 
-Context-aware LLM agents and pipelines over the LangGraph functional API, with pluggable memory and
-storage-independent persistence.
+Context-aware LLM agents over the LangGraph functional API, and resumable pipelines over a
+checkpointed LangGraph `StateGraph`, with pluggable memory and storage-independent persistence.
 
 Contracts live in [`@owlmeans/agent-common`](../agent-common); LangGraph and LangChain core are
 **peer** dependencies.
+
+## Installation
+
+```bash
+bun add @owlmeans/agent@^0.2.5-beta.0
+```
+
+Install the peers `@langchain/core`, `@langchain/langgraph` and `@langchain/langgraph-checkpoint`
+alongside it.
 
 ## Building an agent
 
@@ -93,9 +102,11 @@ implements. An unbound port is not an error — the plugin that needs it becomes
 purpose is streamed to the client, so without it the summary of a run types itself out in the
 user's view of that run, right after it finished.
 
-**No LangGraph checkpointer.** Recoverability lives in the OwlMeans execution and flow layers, which
-already own a serializable state model; `makeAgentExecutionPlugin` is the first real implementation
-of `@owlmeans/llm`'s `ExecutionPlugin` seam.
+**No LangGraph checkpointer for an agent run.** `makeAgentModel` creates its `entrypoint` inside
+`invoke()` with no checkpointer: a tool loop is not a resumable unit, because its tool results are
+side effects already applied to the world. What is resumable is a pipeline — `makePipeline` runs a
+checkpointed `StateGraph` (`makeCheckpointSaver(store)` over the `CheckpointStore` port) — and an
+agent run belongs inside one of its steps.
 
 <!-- owlmeans:agent-guidance:start -->
 ## Agent guidance

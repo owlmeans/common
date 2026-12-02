@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
-    "build": "tsc -b",
-    "typecheck": "tsc -b"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@owlmeans/log": "^0.2.5-beta.0",

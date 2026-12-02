@@ -87,7 +87,10 @@ There is no update. A token's scopes and lifetime are fixed at issuance, because
 widened later is a grant nobody can reason about from the moment it was created.
 
 ```typescript
-context.registerEntrypoints(makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' }))
+const tokens = makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' })
+// a tree of declarations: a client registers bindAll(tokens) (@owlmeans/client-entrypoint);
+// a server binds each route to its @owlmeans/server-auth-token handler with bind(...)
+context.registerEntrypoints(bindAll(tokens))
 ```
 
 Mount it under an account section: the ownership gate that already guards a person's own settings

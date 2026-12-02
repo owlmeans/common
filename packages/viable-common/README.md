@@ -1,15 +1,16 @@
 # @owlmeans/viable-common
 
-Runtime-free contracts of the OwlMeans Viable platform.
+Runtime-free contracts of the OwlMeans Platform.
 
-Viable turns a description into a running full-stack application. Four runtimes have to agree
+The OwlMeans Platform turns a description into a running full-stack application. Four runtimes have to agree
 about every name involved — the platform API services, the agent, the publisher that runs inside a project
 slot, and the connector SDK on a developer's machine — so each of those names is declared here
 once and imported by all of them. There is no runtime in this package: no `@langchain/*`, no
 filesystem, no inference SDK. It is safe to import from a browser bundle, so it holds names and
 shapes only: data that only the agent library reads (skill bodies, persona prompts, the blueprint
-case table, BA model-answer schemas) belongs in `@owlmeans/viable`, not here. An application outside
-the Viable platform has no use for it. The package's skills are `viable-common` and
+case table, BA model-answer schemas) belongs in the platform's private agent package
+(`@owlmeans/viable`, not published to npm), not here. An application outside the OwlMeans Platform
+has no use for it. The package's skills are `viable-common` and
 `agent-presentation`.
 
 ## Installation
@@ -22,7 +23,7 @@ bun add @owlmeans/viable-common@^0.2.5-beta.0
 
 | Subpath | Contents |
 |---|---|
-| `.` | The shapes a generated project is described by: the planning module (Viable card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles and personas, blueprint types, moderation categories, slot metadata, the agent-output presentation taxonomy, the materials contract (files and references — links, online research, package skills — attached to a new project). Re-exports every subpath except `./intent` |
+| `.` | The shapes a generated project is described by: the planning module (the platform's card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles and personas, blueprint types, moderation categories, slot metadata, the agent-output presentation taxonomy, the materials contract (files and references — links, online research, package skills — attached to a new project). Re-exports every subpath except `./intent` |
 | `@owlmeans/viable-common/slot` | The slot command vocabulary — file (binary write and read included), shell, git and database commands, the binary transport ceiling, the sub-project roles and layouts, the target's ports and process markers |
 | `@owlmeans/viable-common/connect` | The connector protocol: sessions, operations, model tasks, questions, domain statuses, capabilities, the error family, and `connectProtocols()` — the one declaration both the platform and the SDK bind |
 | `@owlmeans/viable-common/convert` | Converting an application that already exists: the stages and their transitions, the origin and stack taxonomy, the census classifiers, and the `docs/conversion/` layout |
@@ -33,8 +34,8 @@ bun add @owlmeans/viable-common@^0.2.5-beta.0
 
 ## Concepts
 
-- **Viable card** — a project, user story or specification is an `@owlmeans/planning` workcard of a
-  `VIABLE_*_TYPE`; what is Viable's lives under the card's `fields`, validated by
+- **Platform card** — a project, user story or specification is an `@owlmeans/planning` workcard of a
+  `VIABLE_*_TYPE`; what belongs to the platform lives under the card's `fields`, validated by
   `ViableProjectFieldsSchema` / `ViableWorkcardFieldsSchema`.
 - **Story code** — `US-` + five uppercase characters; the vocabulary of a target's files. A card id
   never reaches a target file.
@@ -205,7 +206,7 @@ provider's structured output writes an unset optional as `null`, and a wire body
 means "inherit" has no other spelling. `tests/convert.spec.ts` walks every exported schema for
 both faults, and for draft-04 tuple `items`.
 
-**A field that crosses a version skew carries no `enum`.** The Viable MCP connector is installed
+**A field that crosses a version skew carries no `enum`.** The OwlMeans Platform MCP connector is installed
 from a moving `npx` range and talks to a separately deployed platform, so an executor kind it sends
 must remain an unused capability on an older platform rather than a refused session.
 

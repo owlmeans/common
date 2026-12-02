@@ -204,7 +204,6 @@ action and, on a spend-consent refusal, asks and retries exactly once; a decline
 | `makeAsker`, `makeConsentGate`, `passThroughGate` | function / const | The React-free asking state machine and gate |
 | `consentRefusalHelper`, `consentRefusalKindOf`, `isPerformanceConsentRefusal`, `ConsentDeclined` | object / function / class | Recognising consent refusals and declines |
 | `fixedTextHelper`, `paymentTextOf`, `legalTextOf`, `usePaymentText`, `useLegalText` | object / function / hook | Interface and legal text in any language |
-| `Field`, `Choice`, `Honeypot`, `isEmail`, `EMAIL_PATTERN` | component / function / const | Form building blocks |
 
 ## Common pitfalls
 
