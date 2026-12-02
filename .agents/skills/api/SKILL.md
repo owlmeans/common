@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/api
 
 **Layer:** Core
-**Install:** `"@owlmeans/api": "^0.2.4-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/api": "^0.2.4-rc.1"` in `dependencies`
 
 ## Key Exports
 
@@ -126,7 +126,9 @@ none of the typed errors above. A caller that bounds a call has to catch that to
 
 An `auth-token-refresh` response header is consumed here: when the context has an auth service, the
 rotated token is handed to it, which is what keeps a long session alive without the caller doing
-anything.
+anything. A 401 ends that session only when the request presented a session credential: a request
+signed under `BED255_AUTH_SCHEME` (a service's Ed25519 signature) leaves it alone, and a context
+whose `auth` service has no `update` (a server's bearer guard) is never touched.
 
 Building a URL without making the call is a different question — that is
 `apiCallOf(ref).entrypointUrl(req, opts)` from `@owlmeans/client-entrypoint/utils`, or

@@ -9,7 +9,7 @@ synchronize group membership: those remain the authentication host's job (@owlme
 ## Installation
 
 ```bash
-bun add @owlmeans/planning-auth@^0.2.4-rc.1
+bun add @owlmeans/planning-auth@^0.2.4-rc.2
 ```
 
 ## Concepts
@@ -83,12 +83,14 @@ const scope = await auth.scopeFor({ entityId: verifiedEntityId, profileId: 'app:
 // scope.assigneeId (reporter / comment author), scope.defaultAssigneeId (non-human default)
 ```
 
-### Viable
+### OwlMeans Platform
 
-Viable uses this plugin through its planning integration (`makeViablePlanningAuthPlugin`): a
-verified user-story creator is the default reporter, and the stable internal non-human agent is the
-default assignee. Compatibility backfill verifies creator membership before linking historical
-stories. Generated applications may opt into the same integration without depending on viable.
+The OwlMeans Platform uses this plugin through its planning integration
+(`makeViablePlanningAuthPlugin`, in the platform's private `@owlmeans/planning-viable` package, not
+published to npm): a verified user-story creator is the default reporter, and the stable internal
+non-human agent is the default assignee. Compatibility backfill verifies creator membership before
+linking historical stories. Generated applications may opt into the same integration without
+depending on the platform.
 
 ## API
 
@@ -134,7 +136,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

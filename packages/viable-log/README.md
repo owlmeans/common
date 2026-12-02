@@ -1,24 +1,25 @@
 # @owlmeans/viable-log
 
-A generated (target) application's link to the OwlMeans platform (viable), expressed as two
+A generated (target) application's link to the OwlMeans Platform, expressed as two
 `@owlmeans/log` plugins plus the wire contract the platform reads them with. `viablePreviewPlugin`
 sends the target web's analytics events to the manager frame that embeds the preview;
 `viableSlotPlugin` writes the target backend's error records and analytics events as marked JSON
 lines on stdout, where the platform's publisher picks them up. A generated app registers both
 unconditionally — each is inert wherever the platform is absent — and the platform side imports the
-same package to parse what the app emits. An application that is not generated and run by viable has
-no use for it: count events with `@owlmeans/web-log` (tag manager) instead. The `viable-log` skill
-covers this package; the `logging` skill sets the policy for the log calls that feed it.
+same package to parse what the app emits. An application that is not generated and run by the
+OwlMeans Platform has no use for it: count events with `@owlmeans/web-log` (tag manager) instead.
+The `viable-log` skill covers this package; the `logging` skill sets the policy for the log calls
+that feed it.
 
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-log@^0.2.4-rc.0
+bun add @owlmeans/viable-log@^0.2.4-rc.1
 ```
 
 ## Concepts
 
-- **Target application** — an app generated and hosted by viable. It logs only through
+- **Target application** — an app generated and hosted by the OwlMeans Platform. It logs only through
   `@owlmeans/log`; these plugins decide what reaches the platform.
 - **Preview channel** — `window[PREVIEW_REPORTER_FLAG]`, an object with `post(type, payload)`
   installed by the platform's injected reporter in a framed preview. Absent in production.
@@ -153,7 +154,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

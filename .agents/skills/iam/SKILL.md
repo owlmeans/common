@@ -7,7 +7,7 @@ metadata:
 
 # Using `@owlmeans/iam`
 
-**Install:** `"@owlmeans/iam": "^0.2.4-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/iam": "^0.2.4-rc.1"` in `dependencies`
 
 Provider-agnostic IAM abstraction: the `IamService` interface, the permission and grant shapes, the
 gate-param grammar, `hasPermission`, and the declarations of the provider's runtime IAM API. It
@@ -28,7 +28,7 @@ the browser.
 | Symbol | Kind | Purpose |
 |--------|------|---------|
 | `IamService` | type | Unified IAM interface — all provisioning + authorization operations |
-| `IamClient` | type | Provisioned OIDC client `{ id?, clientId, secret?, name?, realm?, config? }` |
+| `IamClient` | type | OIDC client `{ id?, clientId, secret?, name?, realm?, config?, provisioned? }` — `provisioned: false` = a bare `claimClient` reservation |
 | `IamClientInfo` | type | `IamClient` without `secret` — what `getClient` answers |
 | `IamClientConfig` | type | `{ operators?, users?, [key]: unknown }` — the two tenancy flags plus the client's arbitrary configuration |
 | `IamClientOptions` | type | `{ redirectUris?, config? }` — explicit `ensureClient` hardening (omitting `redirectUris` is a keycloak-only legacy shape, see the `clients` part); `config` merges shallowly |

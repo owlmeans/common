@@ -14,7 +14,7 @@ shared auth protocols and organization-entity resolution (`makeEntityScope(req)`
 ## Installation
 
 ```bash
-bun add @owlmeans/auth@^0.2.4-rc.0
+bun add @owlmeans/auth@^0.2.4-rc.1
 ```
 
 `ajv` is a **peer** dependency — install it alongside, or `authHelper.verifyAuth` /
@@ -258,6 +258,7 @@ an optional message suffix (default `'error'`).
 | `AuthenFailed` | class | Authentication attempted and rejected (bad challenge, code, signature) |
 | `AuthenExists` | class | The identity being registered already exists |
 | `AuthenPayloadError` | class | A required credential field is missing |
+| `AuthenSignatureError` | class | A signed request's signature is refused — a malformed header, a timestamp that is not an exact instant, a missing or replayed nonce, an expired signature. Extends `AuthenPayloadError` and declares `httpStatus = 401` |
 | `AuthPluginError` | class | An auth plugin misbehaved |
 | `TypeMissmatchError` | class | A plugin was handed the wrong authentication type |
 | `AuthorizationError` | class | Authenticated, but no usable authorization |
@@ -331,7 +332,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -8,15 +8,32 @@ import { streamBodyOf } from '@owlmeans/route'
 import { DEFAULT_ALIAS, UNAUTHORIZED_ERROR } from './consts.js'
 import { responseUtils } from './utils/response.js'
 import { makeSecurityHelper } from '@owlmeans/config'
-import { AUTH_HEADER, DEF_AUTH_SRV, TOKEN_UPDATE, type AuthService } from '@owlmeans/auth-common'
+import { AUTH_HEADER, BED255_AUTH_SCHEME, DEF_AUTH_SRV, TOKEN_UPDATE, type AuthService } from '@owlmeans/auth-common'
 import type { Config, Context } from './types.local.js'
 import { bodyUtils } from './utils/body.js'
 
-/** Whether a request carried an authentication header of its own. */
+/**
+ * Whether a request presented a session credential of its own. A service's Ed25519 request signature
+ * is not a session: a 401 answering it says that one signature was refused, not that a signed-in
+ * person's session ended.
+ */
 const presented = (headers?: Record<string, unknown>): boolean =>
   headers != null && Object.entries(headers).some(
-    ([key, value]) => key.toLowerCase() === AUTH_HEADER && value != null && value !== ''
+    ([key, value]) => key.toLowerCase() === AUTH_HEADER && typeof value === 'string' && value !== ''
+      && !value.startsWith(`${BED255_AUTH_SCHEME} `)
   )
+
+/**
+ * The context's client auth service, when it has one. On a server the `auth` alias names the
+ * bearer guard, which keeps no session of its own to update.
+ */
+const sessionAuthOf = (context: Context): AuthService | null => {
+  if (!context.hasService(DEF_AUTH_SRV)) {
+    return null
+  }
+  const auth = context.service<AuthService>(DEF_AUTH_SRV)
+  return typeof (auth as Partial<AuthService>).update === 'function' ? auth : null
+}
 
 /** The transport-neutral report a caller's listener gets for one axios progress event. */
 const progressOf = (listener: TransferProgressListener) => (event: AxiosProgressEvent): void => listener({
@@ -90,14 +107,14 @@ export const createApiService = (alias: string = DEFAULT_ALIAS): ApiClient => {
 
       // @TODO Move somewhere else - desirably into auth package via some middleware
       const headers = response.headers as AxiosHeaders
-      if (headers.has(TOKEN_UPDATE) && context.hasService(DEF_AUTH_SRV)) {
-        const auth = context.service<AuthService>(DEF_AUTH_SRV)
+      const sessionAuth = sessionAuthOf(context)
+      if (headers.has(TOKEN_UPDATE) && sessionAuth != null) {
         const update = headers.get(TOKEN_UPDATE) as string
-        await auth.update(update == null || update === '' ? undefined : update)
+        await sessionAuth.update(update == null || update === '' ? undefined : update)
       } else if (
         response.status === UNAUTHORIZED_ERROR
         && presented(request.headers)
-        && context.hasService(DEF_AUTH_SRV)
+        && sessionAuth != null
       ) {
         /**
          * A session the server has refused is not a session, and keeping it is worse than having
@@ -111,7 +128,7 @@ export const createApiService = (alias: string = DEFAULT_ALIAS): ApiClient => {
          * so a 401 from an authentication attempt — bad code, wrong password, an expired challenge
          * — never clears the session of whoever is already signed in.
          */
-        await context.service<AuthService>(DEF_AUTH_SRV).update(undefined)
+        await sessionAuth.update(undefined)
       }
 
       responseUtils.processResponse(response, reply)

@@ -12,7 +12,7 @@ legacy). The server-side counterpart is `@owlmeans/server-auth`.
 ## Installation
 
 ```bash
-bun add @owlmeans/client-auth@^0.2.4-rc.1
+bun add @owlmeans/client-auth@^0.2.4-rc.5
 ```
 
 ## Concepts
@@ -215,15 +215,14 @@ Importing it registers `basic-ed25519`, `captcha` and `wallet-consumer`, plus
 
 | Symbol | Kind | Purpose |
 |---|---|---|
-| `plugins`, `authPluginHelper` (`registerAuthPlugin`, `getAuthPlugin`, `listAuthPlugins`), `AuthPluginHelper` | registry | The module-global authentication-plugin registry |
+| `plugins`, `authPluginHelper` — `.registerAuthPlugin(plugin)`, `.getAuthPlugin(type)`, `.listAuthPlugins()`; `AuthPluginHelper` | registry | The module-global authentication-plugin registry |
 | `AuthenticationHOC(Renderer?, type?)` | HOC | The authentication screen hosting a plugin |
 | `AuthenticationProps`, `TAuthenticationHOC` | type | Screen props (`type?`, `callback?`, `source?`) |
 | `makeControl(context, callback?)` | function | The control a plugin drives: `requestAllowence`, `authenticate`, `persist` / `restore` / `hasPersistentState` / `cleanUpState`, `setError`, `flow` |
-| `AuthenticationControl`, `AuthenticationControlState` | type | Control shape and the state persisted across a provider redirect |
+| `AuthenticationControl`, `AuthenticationControlState` | type | Control shape and the state persisted across a provider redirect (record id `'auth-control-state'`) |
 | `AuthenticationRenderer`, `AuthenticationRendererProps`, `ClientAuthType`, `ClientAuthenticationMethod`, `AuthenticationCallback` | type | Rendering contract |
 | `TunnelConsumer`, `TunnelAuthenticationProps`, `TunnelAuthCallback` | component, type | Wallet-tunnel consumer screen |
 | `AuthenCredError` | class | The entered credential cannot be used |
-| `CONTROL_STATE_ID` | const | Resource id of the persisted control state |
 
 ### `@owlmeans/client-auth/manager/entrypoints`
 
@@ -268,7 +267,7 @@ The plugin-authoring surface, with no registration side effect.
 | `enterOidcAuthorization(model)` | function | Move a flow to the step that can authorize; idempotent |
 | `loginTokenOf(ctx)` — `.adoptToken(token)`, `.revokeToken()`; `makeLoginTokenHelper`, `LoginTokenHelper` | helper | The single adoption and de-adoption paths |
 | `loginLandingOf(ctx)` — `.landAfterLogin(opts?)`, `.continueLogin(opts?)`, `.landingUrl(landing)`; `makeLoginLandingHelper`, `LoginLandingHelper`, `useContinueLogin()` | helper, hook | Where a finished sign-in lands: pending steps, landing hooks, a suspended flow, else the fallback |
-| `loginEnvHelper` — `isEmbedded`, `isSurrogate`, `markSurrogate`, `clearSurrogate`, `defaultLoginEnv`; `LoginEnvHelper` | helper | Environment probes behind `LoginEnv` |
+| `loginEnvHelper` — `.isEmbedded()`, `.isSurrogate()`, `.markSurrogate()`, `.clearSurrogate()`, `.defaultLoginEnv()`; `LoginEnvHelper` | helper | Environment probes behind `LoginEnv` |
 | `LOGIN_SERVICE`, `DEFAULT_ALIAS`, `DEFAULT_LOGIN_PRIORITY`, `DEFAULT_METHOD_ORDER`, `LOGIN_SURROGATE_NAME`, `LOGIN_TOKEN_MESSAGE`, `LOGIN_LOGOUT_MESSAGE`, `LOGIN_SURROGATE_MARKER`, `LOGIN_SURROGATE_FEATURES`, `LOGIN_WATCH_INTERVAL`, `LOGIN_INTENT_QUERY`, `LOGIN_NEXT_QUERY`, `LOGIN_METHOD_QUERY`, `LOGIN_TERMS_STORAGE` | const | Service alias, ordering defaults and cross-document wire values |
 
 Importing `./login` also registers the `login` strings of the `auth` library namespace in all
@@ -322,7 +321,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

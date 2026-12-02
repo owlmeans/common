@@ -14,7 +14,7 @@ imports everything from here. Server code never uses this package; its equivalen
 ## Installation
 
 ```bash
-bun add @owlmeans/client@^0.2.4-rc.1
+bun add @owlmeans/client@^0.2.4-rc.5
 ```
 
 `react` and `@remix-run/router` are peer dependencies.
@@ -113,8 +113,9 @@ export const DashboardScreen: RoutedComponent = () => {
 }
 ```
 
-The app's `useContext` is typically `() => useBasicContext<Config, Context>()` over the one exported
-here (or re-exported by `web-panel`), so app-level accessors are typed.
+The app's `useContext` is typically `() => useBasicContext<Config, Context>()`, where
+`useBasicContext` is the `useContext` exported here imported under another name (or `web-panel`'s
+typed wrapper of it), so app-level accessors are typed.
 
 ### Navigate by protocol
 
@@ -273,7 +274,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/viable-common
 
 **Layer:** Cross-cutting domain (contracts only)
-**Install:** `"@owlmeans/viable-common": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/viable-common": "^0.2.4-rc.2"` in `dependencies`
 **Subpaths:** `.` · `./slot` · `./connect` · `./convert` · `./integrity` · `./intent` · `./legal` · `./iam-console` — the barrel
 re-exports every subpath except `./intent`.
 **Runtime-free:** no `@langchain/*`, no filesystem, no Ajv at run time (a devDependency, for the
@@ -771,7 +771,7 @@ hold).
   side per area (a pair counts as both), guest (and every public area) on `main` as its home; mounts, names
   and segments as `appMapHelper`'s; mounted parts share index space 1..9, extra workers their own 1..9, at
   most `STRUCTURE_PARTS_MAX` (24) parts; purposes trimmed, ≤ `STRUCTURE_PURPOSE_MAX`; a kind outside `kinds`
-  (the environment's `structure-kinds` lever) is `kind-disabled`.
+  (the kinds the caller admits; the platform admits every addable kind) is `kind-disabled`.
 - **Edges** (`STRUCTURE_EDGE_RULES`): library → common/library; shared, api, worker, pair →
   common/library/shared; web → common/library plus exactly ONE api or pair it CALLS (its
   `BACKEND_BASE_URL`); acyclic; `STRUCTURE_REQUIRED_EDGES` are the edges the stamped packages always import

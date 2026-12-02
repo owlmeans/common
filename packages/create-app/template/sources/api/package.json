@@ -7,17 +7,17 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun src/index.ts",
-    "build": "tsc -b",
-    "typecheck": "tsc -b"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@owlmeans/log": "^0.2.4-rc.0",
-    "@owlmeans/server-app": "^0.2.4-rc.0",
-    "@owlmeans/static-resource": "^0.2.4-rc.0",
+    "@owlmeans/log": "^0.2.4-rc.1",
+    "@owlmeans/server-app": "^0.2.4-rc.1",
+    "@owlmeans/static-resource": "^0.2.4-rc.1",
     "__APP_SLUG__-common": "workspace:^"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "^0.2.4-rc.0",
+    "@owlmeans/dep-config": "^0.2.4-rc.1",
     "@types/node": "^26.6.5",
     "typescript": "^7.0.2"
   }

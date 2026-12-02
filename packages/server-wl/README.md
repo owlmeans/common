@@ -5,14 +5,14 @@ Server-side whitelabeling — provides entity-specific branding and configuratio
 ## Overview
 
 - Exports `entrypoints`: local server bindings that serve the shared WL protocol to clients
-- Provides `provide` action — the handler for the WL configuration endpoint
+- The bound `provide` handler calls every `WlProvider` service named in `cfg.wlProviders` and returns their answers keyed by service alias
 - Integrates with `@owlmeans/wled` for whitelabel data definitions
-- Apps add WL DNS service from `@owlmeans/server-wl-dns` for domain-based entity resolution
+- An optional `WlEntityIdentifier` service (`cfg.wlIdentifierService`) resolves a public identifier, such as a custom domain, to an entity id. The OwlMeans Platform's own DNS resolver, `@owlmeans/server-wl-dns`, is a private package and is not published to npm
 
 ## Installation
 
 ```bash
-bun add @owlmeans/server-wl@^0.2.4-rc.0
+bun add @owlmeans/server-wl@^0.2.4-rc.1
 ```
 
 ## Usage
@@ -26,14 +26,13 @@ import { main, entrypoints } from '@owlmeans/server-app'
 await main(context, [...entrypoints, ...wlEntrypoints, ...serverBindings])
 ```
 
-With DNS-based entity resolution (from viable):
+Name the provider services, and optionally an entity identifier service, in the config:
 
 ```typescript
-import { appendWlDnsService } from '@owlmeans/server-wl-dns'
-import { wlDnsEntrypoints } from '@owlmeans/server-wl-dns'
-
-appendWlDnsService(context)
-await main(context, [...entrypoints, ...wlDnsEntrypoints, ...serverBindings])
+// aliases of services registered on this context that implement WlProvider
+cfg.wlProviders = ['wl-info', 'wl-styles', 'wl-logo']
+// optional: a WlEntityIdentifier that maps a public identifier (e.g. a domain) to an entity id
+cfg.wlIdentifierService = 'wl-dns'
 ```
 
 ## API
@@ -43,9 +42,12 @@ await main(context, [...entrypoints, ...wlDnsEntrypoints, ...serverBindings])
 Local bound server entrypoints providing the WL configuration API endpoint. The shared immutable
 declaration is `wledEntrypoints.provide` from `@owlmeans/wled`; this package supplies its handler.
 
-### `WlConfig` / `WlRecord` (types)
+### Types
 
-Whitelabel configuration types defining branding, theme, and entity-specific settings.
+- `WlProvider` — service seam a whitelabel section implements: `provide(entityId) => Promise<ProvidedWL>`
+- `WlEntityIdentifier` — optional seam: `identifyEntity(identifier) => Promise<string | null>`; a `null` answer keeps the identifier as the entity id
+- `WlProviderAppend` — the config this package reads: `{ wlProviders: string[], wlIdentifierService?: string }`
+- `Config` / `Context` — `ServerConfig` / `ServerContext` carrying `WlProviderAppend`
 
 ## Related Packages
 
@@ -60,7 +62,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

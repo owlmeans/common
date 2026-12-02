@@ -1,9 +1,9 @@
 # @owlmeans/viable-sdk
 
-Drive the OwlMeans Viable platform from outside it.
+Drive the OwlMeans Platform from outside it.
 
-Viable turns a description into a running full-stack application. This package is what lets
-something that is not the Viable manager do that: a coding agent through
+The OwlMeans Platform turns a description into a running full-stack application. This package is
+what lets something other than the platform's own web application do that: a coding agent through
 [`@owlmeans/viable-mcp`](https://www.npmjs.com/package/@owlmeans/viable-mcp), a CLI, a test. It owns the four things such a client
 needs and the platform cannot supply:
 
@@ -14,14 +14,20 @@ needs and the platform cannot supply:
   commands and git against a project on the user's own machine;
 - **the tool catalogue and the model-task protocol** a parent agent reads.
 
+## Installation
+
+```bash
+bun add @owlmeans/viable-sdk@^0.2.4-rc.2
+```
+
 ## The two axes
 
 A session has a **target** and an **llm**, and they are independent.
 
 |  | `cloud` | `local` |
 |---|---|---|
-| **target** | the project lives in a Viable preview slot | the project lives in a directory here, and this package executes every command against it |
-| **llm** | Viable performs the model calls | the parent agent performs them, one at a time, in a clean subagent |
+| **target** | the project lives in an OwlMeans Platform preview slot | the project lives in a directory here, and this package executes every command against it |
+| **llm** | the platform performs the model calls | the parent agent performs them, one at a time, in a clean subagent |
 
 ## Using it
 
@@ -111,7 +117,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

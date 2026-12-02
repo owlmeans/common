@@ -1,6 +1,6 @@
 # @owlmeans/wled
 
-Whitelabel ("wled") core — shared types, models, and entrypoint declarations for organization-entity-specific branding/content.
+Whitelabel ("wled") core — shared types, schemas, and entrypoint declarations for organization-entity-specific branding/content.
 
 ## Overview
 
@@ -8,12 +8,12 @@ Whitelabel ("wled") core — shared types, models, and entrypoint declarations f
 - `WL_TYPE_COMPANY_INFO`, `WL_TYPE_STYLES`, `WL_TYPE_MEDIA`, `WL_TYPE_DNS` — whitelabel content type discriminators
 - Type definitions: `CompanyInfo`, `CustomStyles`, `CustomColors`, `CustomFont`, `CustomMedia`, `CustomBrand`, `ProvideParams`, `ProvidedWL<T>`
 - `wledEntrypoints.provide` — immutable protocol for `GET /wl/provide/:entity`
-- AJV schemas in `schemas.ts` (e.g., `ProvideParamsSchema`)
+- AJV schemas exported from the root entry (e.g., `ProvideParamsSchema`)
 
 ## Installation
 
 ```bash
-bun add @owlmeans/wled@^0.2.4-rc.0
+bun add @owlmeans/wled@^0.2.4-rc.1
 ```
 
 ## Usage
@@ -25,12 +25,13 @@ import { wledEntrypoints } from '@owlmeans/wled'
 import type { ProvidedWL, CompanyInfo, CustomStyles } from '@owlmeans/wled'
 ```
 
-Reference content type discriminators when filtering whitelabel records:
+Tag a provided whitelabel section with its content type discriminator:
 
 ```typescript
-import { WL_TYPE_COMPANY_INFO, WL_TYPE_STYLES } from '@owlmeans/wled'
+import { WL_TYPE_COMPANY_INFO } from '@owlmeans/wled'
+import type { CompanyInfo, ProvidedWL } from '@owlmeans/wled'
 
-const companyInfo = await wlResource.load(`${entityId}:${WL_TYPE_COMPANY_INFO}`)
+const section: ProvidedWL<CompanyInfo> = { ...companyInfo, type: WL_TYPE_COMPANY_INFO, exists: true }
 ```
 
 The actual server handlers live in `@owlmeans/server-wl`; web UI in `@owlmeans/web-wl` / `@owlmeans/client-wl`.
@@ -56,9 +57,10 @@ Immutable protocol tree with one declaration: `provide` is `GET /wl/provide/:ent
 `WL_PROVIDE`) with a `params` filter using `ProvideParamsSchema`. Server and browser packages bind
 that exact object into their own local binding lists.
 
-### `model`
+### Schemas
 
-Submodule exporting AJV schemas (e.g., `ProvideParamsSchema`) and helpers for whitelabel records.
+AJV schemas for whitelabel records, exported from the root entry: `CompanyInfoSchema`,
+`CustomFontSchema`, `ColorSchema`, `CustomColorsSchema`, `CustomStylesSchema`, `ProvideParamsSchema`.
 
 ## Related Packages
 
@@ -74,7 +76,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

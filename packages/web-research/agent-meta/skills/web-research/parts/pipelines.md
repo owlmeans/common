@@ -78,11 +78,16 @@ Data entities, Pricing model, Integrations, Differentiators, every statement `[n
   Then, with `wiring.repositoryDocs`, the repository's documentation index pages it names (raw
   `docs/README.md`, `docs/index.md`, `examples/README.md`, the package directory first) cloned through
   the reader (role `repo-docs`, ≤ `maxRepoDocs` read; a missing candidate is no gap). Then, when the
-  readme and documentation read hold fewer than `thinDocsChars` characters, `wiring.code.files({ name,
-  version })` (version = `chosen` else latest): `package.json` first, then `.d.ts`, then the rest, ≤
-  `maxCodeFiles`, each capped at `codeFileChars`, ≤ `codeChars` in all, each a source of role `code`
-  (`package:<name>@<version>/<path>`, fenced). Thin ⇒ `docs-thin`; the reader throwing ⇒
-  `code-unavailable`. Every repository page and code file goes through `screen` like any source.
+  readme and documentation read hold fewer than `thinDocsChars` characters — or, with a `need`, when no
+  fenced code block of them names all but one of the need's first four key words (the internal
+  `needUtils`: stop words out, singular, known forms — `http` also `request`/`response`/`fetch`/`streamable`,
+  `serve` also `server`/`handler`) — `wiring.code.files({ name, version, need? })` (version = `chosen` else
+  latest): `package.json` first, then the files with `matches` (the need's declarations, role
+  `code-need`, titled `… — declarations for the need: <exports>`), then `.d.ts`, then the rest, ≤
+  `maxCodeFiles`, each capped at `codeFileChars`, ≤ `codeChars` in all, the others of role `code`
+  (`package:<name>@<version>/<path>`, fenced). Thin ⇒ `docs-thin`, uncovered ⇒ `need-uncovered`
+  (`detail` the files read); the reader throwing ⇒ `code-unavailable`. Every repository page and code
+  file goes through `screen` like any source.
 - `notes` — per genuine package one Writer call (Install, Imports — FIRST the root's canonical import,
   ESM and CJS, default vs named, then subpaths; Core API with signatures, Usage, Configuration, Pitfalls
   and breaking changes for the current major), cited per package. The facts it reads carry the
@@ -91,9 +96,15 @@ Data entities, Pricing model, Integrations, Differentiators, every statement `[n
 `packageEntryUtils`);
   a CommonJS main with no named root import in the sources is a DEFAULT import. The package renders the
   same as `## Entry points (package manifest)` right under each notes title (ending
-  `The package root is importable: \`<name>\`` when it is). The doc: a verdict table (suspicious ones
-  with "did you mean …?"), then each package's notes one heading level down; `notesDir` also gets
-  `<name>.md` per package.
+  `The package root is importable: \`<name>\`` when it is). With a need and `code-need` sources the writer
+  also gets `NEED_CODE_INSTRUCTION`, and the package renders those sources verbatim (≤ `needCodeChars`,
+  every fence closed) as `## Declarations for the need (the package's own code)` after the model's prose,
+  before Sources. Notes of a need written WITHOUT code that say their sources lack the API (signatures or
+  declarations missing, the docs not showing how) get ONE second look, guarded by the notes record's
+  `checked`: the code is read for the need, the screen runs over the new sources, and the notes are
+  written again (`restudied` files; `need-uncovered` … after the notes lacked the need's API; a reader
+  throwing ⇒ `code-unavailable`). The doc: a verdict table (suspicious ones with "did you mean …?"), then
+  each package's notes one heading level down; `notesDir` also gets `<name>.md` per package.
 
 ## research:skill
 
@@ -103,7 +114,10 @@ Data entities, Pricing model, Integrations, Differentiators, every statement `[n
 - `write` — one Writer call from the notes (`notesChars`), normalized (`skillValidator.normalize`) and
   kept as a draft in the area. No notes (not genuine) ⇒ no draft, no skill. `need` is passed to the
   composed packages run and read as `Needed for: …` with `SKILL_NEED_INSTRUCTION` (the first recipe does
-  exactly that). Notes written from code alone are notes: a thin package still gets its skill.
+  exactly that) — and `SKILL_NEED_CODE_INSTRUCTION` when the notes hold the need's declarations (the first
+  recipe calls exactly those exports with the options they declare; Core API gives their signatures as
+  declared; never another way the notes show for something else). Notes written from code alone are
+  notes: a thin package still gets its skill.
 - `validate` — `skillValidator.validate(text, skillName, { package, rootImport })`: `rootImport` when
   the notes import the root or say it is importable — the `## Imports` section must then show the root's
   import; and no code example may take the package (its root binding, else its camel-cased name) as a

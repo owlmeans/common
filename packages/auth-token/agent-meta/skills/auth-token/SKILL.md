@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/auth-token
 
 **Layer:** Auth shared
-**Install:** `"@owlmeans/auth-token": "^0.2.4-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/auth-token": "^0.2.4-rc.1"` in `dependencies`
 
 The contract half of long-lived access tokens: the record shape, the route declarations, the
 format helpers, and one client-side guard that presents a token it was handed. The server half —
@@ -87,7 +87,10 @@ There is no update. A token's scopes and lifetime are fixed at issuance, because
 widened later is a grant nobody can reason about from the moment it was created.
 
 ```typescript
-context.registerEntrypoints(makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' }))
+const tokens = makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' })
+// a tree of declarations: a client registers bindAll(tokens) (@owlmeans/client-entrypoint);
+// a server binds each route to its @owlmeans/server-auth-token handler with bind(...)
+context.registerEntrypoints(bindAll(tokens))
 ```
 
 Mount it under an account section: the ownership gate that already guards a person's own settings

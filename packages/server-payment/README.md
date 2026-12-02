@@ -9,6 +9,12 @@ request before its handler runs. The contracts — plans, limits, promos, the en
 refusal errors — live in `@owlmeans/payment`. A paygate is a payment provider package registered in
 the context: the host names none and depends on none.
 
+## Installation
+
+```bash
+bun add @owlmeans/server-payment@^0.2.4-rc.1
+```
+
 ## Declare the catalogue
 
 ```typescript
@@ -176,7 +182,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them
