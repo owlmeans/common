@@ -450,6 +450,7 @@
         "@owlmeans/context": "^0.2.5-beta.0",
         "@owlmeans/entrypoint": "^0.2.5-beta.0",
         "@owlmeans/error": "^0.2.5-beta.0",
+        "@owlmeans/log": "^0.2.5-beta.0",
         "@owlmeans/resource": "^0.2.5-beta.0",
         "@owlmeans/router": "^0.2.5-beta.0",
         "@owlmeans/state": "^0.2.5-beta.0",
