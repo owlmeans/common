@@ -56,6 +56,15 @@ export const LOG_LIMIT = 20
 
 export const STATUS_FILES_CAP = 50
 
+/** The most paths one `changes` answer lists and hashes — `@owlmeans/git`'s `GIT_CHANGES_LIMIT`. */
+export const CHANGES_LIMIT = 2000
+
+/**
+ * The base a `changes` call may name: an abbreviated or full object id, never a ref expression and
+ * never option-shaped, because it lands in argv. Anything else reads as an unknown base.
+ */
+export const COMMIT_HASH_RE = /^[0-9a-f]{7,64}$/
+
 // Unit separator: it cannot appear in any of the fields, so a subject with tabs or spaces in it
 // still parses.
 export const LOG_FORMAT = '--format=%H%x1f%h%x1f%an%x1f%ae%x1f%cI%x1f%s'

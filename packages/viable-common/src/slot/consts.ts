@@ -104,6 +104,13 @@ export enum SlotGitCommand {
    */
   Clone = 'clone',
   Status = 'status',
+  /**
+   * Which files differ between a commit (`since`, HEAD when absent) and the working tree, each
+   * with the blob oid of its working-tree content (`null` for a deleted file). Read-only: tracked
+   * changes, staged or not, plus untracked files that are not ignored. `files` is `null` when the
+   * base commit cannot be resolved — the caller then treats everything as possibly changed.
+   */
+  Changes = 'changes',
   Commit = 'commit',
   Log = 'log',
   Discard = 'discard',
