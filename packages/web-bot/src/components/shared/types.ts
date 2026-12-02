@@ -17,17 +17,6 @@ export interface CopyButtonProps {
   what: string
 }
 
-export interface ConfirmDialogProps {
-  open: boolean
-  title: string
-  description: string
-  confirm: string
-  busy?: boolean
-  error?: Error | null
-  onConfirm: () => void
-  onCancel: () => void
-}
-
 export interface PlatformIconProps {
   platform: BotPlatformId
   /** The descriptor's glyph; absent (an unregistered platform): a generic bot. */

@@ -227,15 +227,15 @@ Browser-specific React (DOM, IndexedDB) plus the Astro integration. The panel an
 - [`web-client`](packages/web-client) → `auth`, `auth-common`, `client`, `client-auth`, `client-context`, `client-entrypoint`, `client-i18n`, `client-resource`, `client-route`, `config`, `context`, `error`, `i18n`, `log`, `route`, `web-db`, `web-router`
 - [`web-flow`](packages/web-flow) → `client`, `client-context`, `client-entrypoint`, `client-flow`, `client-resource`, `context`, `error`, `flow`
 - [`web-auth`](packages/web-auth) → `auth`, `auth-common`, `basic-ids`, `basic-keys`, `client`, `client-auth`, `client-flow`, `config`, `context`, `log`, `web-client`
-- [`web-auth-token`](packages/web-auth-token) → `auth-token`, `client`, `client-entrypoint`, `client-i18n`, `context`, `entrypoint`, `error`, `i18n`
+- [`web-auth-token`](packages/web-auth-token) → `auth-token`, `client`, `client-entrypoint`, `client-i18n`, `context`, `entrypoint`, `error`, `i18n`, `web-panel`
 - [`web-auth-email`](packages/web-auth-email) → `api`, `auth`, `auth-common`, `auth-email`, `client`, `client-auth`, `client-context`, `client-entrypoint`, `client-flow`, `client-i18n`, `config`, `context`, `entrypoint`, `error`, `i18n`, `log`, `web-captcha`
-- [`web-bot`](packages/web-bot) → `bot`, `client`, `client-entrypoint`, `client-i18n`, `entrypoint`, `error`, `i18n`, `log`
+- [`web-bot`](packages/web-bot) → `bot`, `client`, `client-entrypoint`, `client-i18n`, `entrypoint`, `error`, `i18n`, `log`, `web-panel`
 - [`web-oauth`](packages/web-oauth) → `auth-common`, `client`, `client-auth`, `client-context`, `client-entrypoint`, `client-flow`, `client-i18n`, `context`, `entrypoint`, `error`, `flow`, `i18n`, `oauth`, `route`
 - [`web-oidc-provider`](packages/web-oidc-provider) → `auth`, `client-flow`, `oidc`, `resource`, `web-client`
 - [`web-oidc-rp`](packages/web-oidc-rp) → `auth`, `basic-envelope`, `client`, `client-auth`, `client-flow`, `client-i18n`, `context`, `entrypoint`, `flow`, `log`, `oidc`, `resource`, `web-client`, `web-flow`
 - [`web-wl`](packages/web-wl) → `client`, `client-entrypoint`, `context`, `wled`
 - [`web-panel`](packages/web-panel) → `api`, `api-config-client`, `auth`, `auth-common`, `basic-envelope`, `client`, `client-auth`, `client-config`, `client-context`, `client-entrypoint`, `client-flow`, `client-i18n`, `client-panel`, `client-route`, `client-socket`, `config`, `context`, `entrypoint`, `error`, `flow`, `i18n`, `log`, `route`, `state`, `web-captcha`, `web-client`, `web-consent`, `web-db`, `web-flow`, `web-router`
-- [`web-payment`](packages/web-payment) → `api`, `client-i18n`, `client-payment`, `entrypoint`, `error`, `i18n`, `payment`
+- [`web-payment`](packages/web-payment) → `api`, `client-i18n`, `client-payment`, `entrypoint`, `error`, `i18n`, `payment`, `web-panel`
 - [`mui-panel`](packages/mui-panel) → `api-config-client`, `auth`, `auth-common`, `basic-envelope`, `client`, `client-auth`, `client-config`, `client-context`, `client-entrypoint`, `client-flow`, `client-i18n`, `client-panel`, `client-route`, `config`, `context`, `entrypoint`, `error`, `flow`, `i18n`, `log`, `route`, `web-captcha`, `web-client`, `web-db`, `web-flow`, `web-router`
 - [`mui-oidc-rp`](packages/mui-oidc-rp) → `auth`, `basic-envelope`, `client`, `client-auth`, `client-flow`, `client-i18n`, `context`, `entrypoint`, `flow`, `log`, `oidc`, `resource`, `web-client`, `web-flow`
 - [`astro`](packages/astro) → `consent`
@@ -267,7 +267,7 @@ A handful of dependencies cross the obvious layer boundaries. They are intention
 - **`client-iam` → `web-client`, `web-oidc-rp`.** `client-iam` wires the IAM login and consent surface onto a browser app, so despite the `client-` prefix it is browser-only and Native applications do not consume it. Anything in it that must reach React Native belongs in `iam` or `client-auth` instead.
 - **`viable-sdk` → `api`, `client-context`, `client-entrypoint`, `client-planning`, `auth-token`.** The connector SDK builds an OwlMeans client context so an external process authenticates and calls entrypoints exactly as a browser does — with a long-lived access token instead of a session. It is Node/Bun and pulls in no React or DOM, so despite the `client-*` edges it is not a client-layer package; it is tooling, and the closed-source `@owlmeans/viable-mcp` is the npx CLI over it.
 - **OAuth sign-in: `oauth` ← `server-oauth`, `web-oauth`, `cli-auth`.** `oauth` is the shared layer — constants, schemas, the consent protocols, the `oauthFlow` definition and fetch-only client helpers usable in any runtime. `server-oauth` is the authorization server (raw Fastify routes, `server-auth-token` for issuance), `web-oauth` the consent, device-code and done screens, `cli-auth` the command-line credential holder; none of the three depends on another. `web-oauth → client-auth` is the same browser-only edge as `client-iam`: the consent screen signs a person in through the dispatcher and is returned by `client-flow`'s landing.
-- **E-mail sign-in: `auth-email` ← `server-auth-email`, `web-auth-email`; captcha: `captcha` (server) / `web-captcha` (browser).** The same contract-and-halves split as OAuth. `web-auth-email → client-auth` is the browser-only edge again (its method plugin, login step and landing); it does NOT depend on `web-panel` — it ships private shadcn primitives like `web-auth-token`. `web-captcha` has no `@owlmeans/*` deps on purpose, so an embedded widget bundle can carry it without an ajv-pulling package index. `server-auth → captcha` serves the guest plugin's host, resolver and policy; `web-panel`, `mui-panel → web-captcha` is the neutral captcha renderer; providers live in connect. `test-ui → auth-email, auth-common` (the e-mail tech client and form driver) is a test-helper edge, out of scope here.
+- **E-mail sign-in: `auth-email` ← `server-auth-email`, `web-auth-email`; captcha: `captcha` (server) / `web-captcha` (browser).** The same contract-and-halves split as OAuth. `web-auth-email → client-auth` is the browser-only edge again (its method plugin, login step and landing); it does NOT depend on `web-panel` — it ships its private shadcn primitives and renders no dialog (a package that renders one depends on `web-panel` for `./dialog`, like `web-auth-token`). `web-captcha` has no `@owlmeans/*` deps on purpose, so an embedded widget bundle can carry it without an ajv-pulling package index. `server-auth → captcha` serves the guest plugin's host, resolver and policy; `web-panel`, `mui-panel → web-captcha` is the neutral captcha renderer; providers live in connect. `test-ui → auth-email, auth-common` (the e-mail tech client and form driver) is a test-helper edge, out of scope here.
 - **`web-auth`, `web-oidc-rp`, `client-auth` → `client-flow`.** After sign-in the dispatcher, the supervisor plugin and the Google plugin resume a flow suspended in `client-flow` (`suspendFlow` / `resumeSuspendedFlow`) instead of always navigating home; `web-auth` gained the direct edge, `client-auth` and `web-oidc-rp` already had it.
 - **Tooling → domain (`create-app` → `agent-skills` → `llm`, `llm-common`).** The scaffolder and the skills installer are CLIs, not framework layers: they sit in [Configuration & tooling](#1-configuration--tooling) but build after the packages they drive. No runtime framework package depends on either.
 - **`astro` → `consent`.** The Astro integration composes the browser consent defaults with a neutral head tag a provider builds (connect's `web-gtm`) for static sites; it is a web-layer package that ships no React.
@@ -276,6 +276,7 @@ A handful of dependencies cross the obvious layer boundaries. They are intention
 - **`web-research` → `llm-reader`, `agent`, `package-inspector`.** Online-research pipelines (implementation research, an existing product's summary, a design reference, package notes and skills) composed from the reader's clone and crawl, `agent` pipelines and the package verdict engine; models and search are `llm` ports. It sits in the server layer beside `llm-reader`, without the `server-` prefix.
 - **`file-streams` → `file-inspector`, `storage-resource` → `file-inspector`.** Byte-level detection lives in its own package so that `storage-resource` — which `file-streams` itself depends on — can verify an upload without depending on `file-streams`. Both edges stay inside the storage layer and point one way: `file-inspector` depends on neither.
 - **Uploads: `upload` ← `server-upload`, `client-upload`, `web-upload`; `upload` → `file-inspector`.** The same contract-and-halves split as OAuth. The contract (cross-cutting domain) imports only `@owlmeans/file-inspector/kinds` — the `FileKind` enum with no detectors — so it stays browser-safe while naming the kinds the server detects; this upward edge into the storage layer is deliberate. `server-upload` → `file-streams`, `file-inspector`, `storage-common` is the server-side intake (workspace spool, archive guards, verification). `client-upload` calls the bound protocols through `ctx.entrypoint(…)` (the client context's `api` carries the streamed body and its progress) and imports only `@owlmeans/api/status` to classify a failed file for retry; its `./node` subpath reads local paths. `web-upload` → `client-upload` and ships private shadcn primitives instead of depending on `web-panel`, like `web-auth-email`.
+- **`web-auth-token`, `web-bot`, `web-payment` → `web-panel`.** The standard dialogs: each imports only the `./dialog` subpath (`Dialog*`, `ConfirmDialog`) and keeps its other shadcn primitives private, so no web package vendors a dialog of its own. `web-panel` depends on none of them; the edge lifts all three to L13.
 - **`marketing-consent-mongo`, `marketing-consent-postgres` → `server-marketing-consent`; `planning-postgres` → `server-planning`; `bot-postgres` → `server-bot`.** A store package registers the resources whose aliases and record types its server package declares, so it builds above it although it sits in the storage layer.
 
 If you add a new cross-layer dependency, document it here and explain why.
@@ -293,11 +294,11 @@ Lower levels are compiled before higher ones. `bun run build` orchestrates this 
 - **L6**: `agent`, `api-config-client`, `auth-email`, `cli-auth`, `client-planning`, `client-resource`, `client-upload`, `job`, `kluster`, `mailer-smtp`, `mongo-resource`, `oidc`, `postgres-resource`, `queue`, `redis-resource`, `server-api`, `storage-resource`
 - **L7**: `api-config-server`, `client`, `file-streams`, `iam`, `image-resource`, `llm-reader`, `mongo`, `postgres`, `redis`, `server-auth-identity`, `server-auth-session`, `server-bot`, `server-oidc-provider`, `server-wl`, `web-db`
 - **L8**: `bot-agent`, `bot-postgres`, `client-did`, `client-flow`, `client-i18n`, `client-socket`, `llm-reader-playwright`, `redis-queue`, `server-auth-token`, `server-upload`, `viable-common`, `web-research`, `web-wl`, `{server-auth | server-socket}`
-- **L9**: `server-app`, `server-auth-otp`, `server-job`, `server-marketing-consent`, `server-oauth`, `server-oidc-rp`, `server-planning`, `viable-sdk`, `web-auth-token`, `web-bot`, `web-flow`, `web-upload`
+- **L9**: `server-app`, `server-auth-otp`, `server-job`, `server-marketing-consent`, `server-oauth`, `server-oidc-rp`, `server-planning`, `viable-sdk`, `web-flow`, `web-upload`
 - **L10**: `client-auth`, `marketing-consent-mongo`, `marketing-consent-postgres`, `planning-postgres`, `server-auth-email`, `server-iam`, `server-payment`
 - **L11**: `client-job`, `client-panel`, `client-payment`, `web-auth-email`, `web-client`, `web-marketing-consent`, `web-oauth`
-- **L12**: `mui-oidc-rp`, `mui-panel`, `web-auth`, `web-oidc-provider`, `web-oidc-rp`, `web-panel`, `web-payment`
-- **L13**: `client-iam`
+- **L12**: `mui-oidc-rp`, `mui-panel`, `web-auth`, `web-oidc-provider`, `web-oidc-rp`, `web-panel`
+- **L13**: `client-iam`, `web-auth-token`, `web-bot`, `web-payment`
 
 
 > Levels are computed from `dependencies` + `peerDependencies` over the `@owlmeans/*` namespace, with strongly connected components collapsed. They are advisory — the authoritative build order is whatever Bun resolves at install time.
@@ -312,7 +313,7 @@ Dependencies flow downward: every package can only import from the layers below 
 
 ```
  ╔══════════════════════════════════════════════════════════════════════════════╗
- ║  WEB  (browser-specific React / DOM / shadcn / MUI / Astro)      L0–L12      ║
+ ║  WEB  (browser-specific React / DOM / shadcn / MUI / Astro)      L0–L13      ║
  ║                                                                              ║
  ║  web-panel        web-client      web-flow        web-router                 ║
  ║  web-oidc-rp      web-oidc-provider  web-auth     web-wl        web-db       ║
@@ -388,16 +389,16 @@ Dependencies flow downward: every package can only import from the layers below 
 ### Build pyramid (L0 compiles first, L13 last)
 
 ```
-  L13  █ client-iam
-  L12  ███████ mui-oidc-rp  mui-panel  web-auth  web-oidc-provider  web-oidc-rp
-               web-panel  web-payment
+  L13  ████ client-iam  web-auth-token  web-bot  web-payment
+  L12  ██████ mui-oidc-rp  mui-panel  web-auth  web-oidc-provider  web-oidc-rp
+               web-panel
   L11  ███████ client-job  client-panel  client-payment  web-auth-email  web-client
                web-marketing-consent  web-oauth
   L10  ███████ client-auth  marketing-consent-mongo  marketing-consent-postgres
                planning-postgres  server-auth-email  server-iam  server-payment
-   L9  ████████████ server-app  server-auth-otp  server-job  server-marketing-consent
-               server-oauth  server-oidc-rp  server-planning  viable-sdk  web-auth-token
-               web-bot  web-flow  web-upload
+   L9  ██████████ server-app  server-auth-otp  server-job  server-marketing-consent
+               server-oauth  server-oidc-rp  server-planning  viable-sdk  web-flow
+               web-upload
    L8  █████████████ bot-agent  bot-postgres  client-did  client-flow  client-i18n
                client-socket  llm-reader-playwright  redis-queue  server-auth-token
                server-upload  viable-common  web-research  web-wl

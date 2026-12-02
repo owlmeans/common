@@ -149,7 +149,11 @@ the hex field `data-picker-hex`, the sheet's Done `data-picker-done`; `IconTile`
 - `@radix-ui/react-popover` is a peer, like the other Radix primitives: keep it on the SAME Radix
   generation as `@radix-ui/react-dialog` (update them together). The two share the dismissable-layer
   and focus-scope stacks; a popover from another generation inside a Dialog is treated as an outside
-  click and loses focus to the dialog. `react-colorful` is a dependency of this package.
+  click and loses focus to the dialog. Equal versions are not enough — it takes ONE installed copy: a
+  stale nested `node_modules/@radix-ui/react-popover/node_modules/@radix-ui/*` (left by Bun's hoisted
+  linker after an upgrade; `bun install` reports no changes and keeps it) splits the stacks the same
+  way. When the lockfile lists no nested Radix entry, `find node_modules -path '*@radix-ui/*/node_modules/@radix-ui'`
+  must print nothing; move what it prints out. `react-colorful` is a dependency of this package.
 - The `@source` line for this package's `src` (see *Consumer setup — package boundary and Tailwind* in [SKILL.md](../SKILL.md)) is what brings the
   picker's classes — including its `[.dark_&]:` and `pointer-coarse:` variants — into the stylesheet.
 - Tokens read: `--popover`, `--popover-foreground`, `--border`, `--input`, `--ring`, `--accent`,

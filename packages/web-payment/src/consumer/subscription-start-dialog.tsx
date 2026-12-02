@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
-import { cn } from '@/lib/utils'
+import {
+  Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@owlmeans/web-panel/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useLegalText, usePaymentText } from './hooks.js'
 import { ErrorLine, LanguageToggle, LegalLinks, linksFor, useShownLanguage } from './legal.js'
@@ -55,14 +54,14 @@ export const SubscriptionStartDialog = ({
       data-start-dialog="" data-subscription-start="" data-language={language.shown}
       data-contract-language={language.contract} data-plan-sku={view.planSku} data-text-version={view.textVersion}
       data-start-context={view.context}
-      className={cn('max-h-[90vh] overflow-y-auto', className)}
+      className={className}
     >
       <DialogHeader>
         <DialogTitle lang={language.shown}>{legal('subscription-start.title', { plan: planTitle }, view.context)}</DialogTitle>
         <DialogDescription lang={language.shown}>{legal('subscription-start.intro', {}, view.context)}</DialogDescription>
       </DialogHeader>
       <LanguageToggle language={language} hook="data-start-language-toggle" />
-      <div className="grid gap-4" lang={language.shown}>
+      <DialogBody className="grid gap-4" lang={language.shown}>
         {price != null && <div className="text-sm" data-start-price="">{price}</div>}
         <div className="flex items-start gap-3 rounded-md border p-3">
           <Checkbox
@@ -76,7 +75,7 @@ export const SubscriptionStartDialog = ({
         </div>
         <LegalLinks links={shownLinks} legal={legal} onWithdraw={onWithdraw} />
         <ErrorLine error={error} text={text} />
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" data-start-decline="" disabled={pending}
           onClick={() => onDecline != null ? onDecline() : onOpenChange(false)}>

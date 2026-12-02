@@ -20,21 +20,25 @@ contracts they are written against live in `@owlmeans/bot`.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-bot@^0.2.4-rc.1
+bun add @owlmeans/web-bot@^0.2.6-alpha.0
 ```
 
-The package ships its own private shadcn primitives and imports them with relative specifiers.
-Consumers provide the React, Radix (`dialog`, `label`, `select`, `slot`) and Tailwind peers.
+The package ships its own private shadcn primitives (`alert`, `badge`, `button`, `card`, `input`,
+`label`, `select`, `switch`) and imports them with relative specifiers. Its dialogs — the connect
+dialog and the remove confirmation (`ConfirmDialog`) — are the standard ones from
+`@owlmeans/web-panel/dialog`, a dependency. Consumers provide the React, Radix (`dialog`,
+`alert-dialog`, `label`, `select`, `slot`) and Tailwind peers.
 
-## The `@source` line — required
+## The `@source` lines — required
 
-Tailwind's scanner excludes `node_modules`, so classes that exist only inside this package never
-reach the application's stylesheet and the panels render unstyled. Add the package's shipped `src`
-directory to the app's Tailwind entry:
+Tailwind's scanner excludes `node_modules`, so classes that exist only inside this package — or only
+inside web-panel's dialogs — never reach the application's stylesheet and the panels render
+unstyled. Add both packages' shipped `src` directories to the app's Tailwind entry:
 
 ```css
 @import "tailwindcss";
 
+@source "../../../node_modules/@owlmeans/web-panel/src";
 @source "../../../node_modules/@owlmeans/web-bot/src";
 ```
 
@@ -111,7 +115,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.6-alpha.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

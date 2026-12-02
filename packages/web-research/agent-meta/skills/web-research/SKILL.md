@@ -1,6 +1,6 @@
 ---
 name: web-research
-description: "How to use @owlmeans/web-research — generic, resumable online-research pipelines over @owlmeans/agent: research:implementation (≤ 3 provider web searches → ≤ 5 cloned pages → a cited business + technical report), research:project (a bounded crawl of an existing product's site → a cited functional summary), research:design (a page bundle read offline → a style reference with the brand marks apart), research:packages (package-inspector verdicts → readme + docs crawl + repository docs pages, the package's own code when docs are thin → cited usage notes for genuine packages only, a need's recipe) and research:skill (notes → a validated Agent Skills SKILL.md). Covers the ports, makeResearchPipelines, the hidden-instruction signal pass, the judge, the skill validator, the standalone design analyzer, limits and gaps. Auto-invoked when importing makeResearchPipelines, makeResearchModels, createDirectoryResearchStore, injectionSignalsHelper, makeResearchJudge, skillValidator or makeDesignAnalyzer."
+description: "How to use @owlmeans/web-research — generic, resumable online-research pipelines over @owlmeans/agent: research:implementation (≤ 3 provider web searches → ≤ 5 cloned pages → a cited business + technical report), research:project (a bounded crawl of an existing product's site → a cited functional summary), research:design (a page bundle read offline → a style reference with the brand marks apart), research:packages (package-inspector verdicts → readme + docs crawl + repository docs pages, the package's own code when docs are thin or do not show the need → cited usage notes for genuine packages only, the need's declarations and recipe) and research:skill (notes → a validated Agent Skills SKILL.md). Covers the ports, makeResearchPipelines, the hidden-instruction signal pass, the judge, the skill validator, the standalone design analyzer, limits and gaps. Auto-invoked when importing makeResearchPipelines, makeResearchModels, createDirectoryResearchStore, injectionSignalsHelper, makeResearchJudge, skillValidator or makeDesignAnalyzer."
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/web-research
 
 **Layer:** Server (Node / Bun — it clones through `@owlmeans/llm-reader`)
-**Install:** `"@owlmeans/web-research": "^0.2.4-rc.1"` in `dependencies`, plus the `@langchain/core`,
+**Install:** `"@owlmeans/web-research": "^0.2.6-alpha.0"` in `dependencies`, plus the `@langchain/core`,
 `@langchain/langgraph`, `@langchain/langgraph-checkpoint`, `@langchain/openai` and `@langchain/anthropic` **peers**
 
 Online research as five `@owlmeans/agent` pipelines. Nothing in it names an application: the
@@ -41,7 +41,7 @@ await pipelines.implementation.resume(runId, { deps: {} })   // a failed or cras
 |---|---|
 | `makeResearchPipelines(wiring)` → `{ implementation, project, design, packages, skill }` | Each a `PipelineModel<State, ResearchDeps>`; cheap — build per run when models or store are per run. |
 | `ResearchWiring` | `models`, `store`, `reader` (required); `search?`, `inspector?`, `repositoryDocs?`, `code?`, `screen?` (judge), `renderer?`, `spectator?` (handed to every search), `strongSignals?`, `limits?`; runner: `runs?`, `checkpointer?`, `fatal?`, `maxStateChars?`, `trace?`, `onProgress?`. |
-| `ResearchRepositoryDocs` · `ResearchCodeReader` (`ResearchCodeRequest`, `ResearchCodeFile`) | Packages research ports: `pages(repository)` → raw addresses of the repository's `docs/`/`examples/` index pages (connect's `repositoryLocator.docsPages` is one); `files({ name, version? })` → `{ path, text }[]` of the package's own code (`package.json`, `.d.ts`, entry) — the caller extracts an integrity-checked archive. |
+| `ResearchRepositoryDocs` · `ResearchCodeReader` (`ResearchCodeRequest`, `ResearchCodeFile`) | Packages research ports: `pages(repository)` → raw addresses of the repository's `docs/`/`examples/` index pages (connect's `repositoryLocator.docsPages` is one); `files({ name, version?, need? })` → `{ path, text, matches? }[]` of the package's own code (`package.json`, with a `need` the declarations matching it — `matches` names the exports each excerpt is for — then `.d.ts`, entry) — the caller extracts an integrity-checked archive and ranks the declarations. |
 | `ResearchDeps` | Per run: `key?` — the reader's proxy key. |
 | `ResearchModels` · `createResearchModels({ model, helper? })` · `makeResearchModels(exec, { executions, roles?, efforts?, outputs?, spectator? })` | Role calls: `text(role, { instruction, content }, { action })`, `json(role, input, schema, { action })` (ajv-validated, `ResearchModelError` on mismatch), `reader()` (llm-reader `ReaderModels` = the Analyst's). `make…` mirrors llm-reader's `makeReaderModels`: one helper per role, `research:<role>` dedication, the persona as `prompt.role`. |
 | `ResearchRole` · `RESEARCH_PERSONAS` · `RESEARCH_OUTPUT_TOKENS` | `Analyst`, `Writer`, `Summarizer`, `Judge` — default model aliases `analyst`, `writer`, `summarizer`, `judge` (`roles` maps them); each role's persona (`prompt.role`) and initial output budget (8192 for Analyst and Writer). |
@@ -52,7 +52,7 @@ await pipelines.implementation.resume(runId, { deps: {} })   // a failed or cras
 | `skillValidator` · `createSkillValidator({ maxChars?, sections? })` | `validate(text, skillName, expect?)` (every fault at once; `expect: SkillExpectation { package, rootImport? }` adds the root import in `## Imports` and no package-as-parameter example), `normalize(text, skillName)`, `parts(text)`; `SKILL_SECTIONS`. |
 | `makeDesignAnalyzer({ models?, renderer?, maxStylesheets? })` · `DEFAULT_DESIGN_ENTRY` | The design analysis stage alone: `analyze({ root, entry? })` → `DesignAnalysis` (DESIGN.md, tokens, outline, marks, fonts) — offline; the entry defaults to the manifest's, else `index.html`. |
 | `ResearchPipeline`, `ImplementationStep`, `ProjectStep`, `DesignStep`, `PackagesStep`, `SkillStep` · `implementationSpec`, `projectSpec`, `designSpec`, `packagesSpec`, `skillSpec` | Aliases (`research:*`), step ids, specs (all `version: 1`). |
-| `PLAN_INSTRUCTION`, `SYNTHESIZE_INSTRUCTION`, `SUMMARIZE_INSTRUCTION`, `NOTES_INSTRUCTION`, `SKILL_INSTRUCTION`, `REPAIR_INSTRUCTION` · `NEED_INSTRUCTION`, `CODE_INSTRUCTION`, `SKILL_NEED_INSTRUCTION` | The constant lead message of each model step; the parts appended only when a `need` is given or code was studied. |
+| `PLAN_INSTRUCTION`, `SYNTHESIZE_INSTRUCTION`, `SUMMARIZE_INSTRUCTION`, `NOTES_INSTRUCTION`, `SKILL_INSTRUCTION`, `REPAIR_INSTRUCTION` · `NEED_INSTRUCTION`, `CODE_INSTRUCTION`, `NEED_CODE_INSTRUCTION`, `SKILL_NEED_INSTRUCTION`, `SKILL_NEED_CODE_INSTRUCTION` · `NEED_DECLARATIONS_HEADING` | The constant lead message of each model step; the parts appended only when a `need` is given, code was studied, or the need's declarations were read; the heading the notes render those declarations under. |
 | `ResearchGapCode`, `ScreenVerdict`, `SourceStatus`, `ScreenTextKind`, `InjectionSignalKind` | Vocabularies. |
 | `RESEARCH_LIMITS`, `IMPLEMENTATION_COLLECT_LIMITS`, `DESIGN_COLLECT_LIMITS`, `PROJECT_CRAWL_INTENT`, `DOCS_CRAWL_INTENT`, `SKILL_NAME_PATTERN`, `SKILL_DESCRIPTION_CHARS` | Limits and fixed strings; every limit is overridable through `wiring.limits`. |
 | `WebResearchError` › `ResearchConfigError`, `ResearchStoreError`, `ResearchModelError`, `ResearchSkillError` (`errors[]`) | `ResilientError` family. |
@@ -91,12 +91,21 @@ await pipelines.implementation.resume(runId, { deps: {} })   // a failed or cras
 - **Only genuine packages get notes or skills**; suspicious and unknown ones keep their verdict in the
   output (and a `not-genuine` gap). `research:packages` without an inspector writes nothing. An
   install-policy inspector's `chosen` release is the version the notes describe.
-- **Thin docs → code study.** Readme + documentation under `thinDocsChars` and a `code` port: the
-  package's own files become sources (`package.json`, `.d.ts`, entry; bounded) and pass the same
-  screen; notes from code are notes, so the skill is written (`docs-thin` gap). Repository docs pages
-  come through `repositoryDocs` and the reader, screened too.
+- **Code study — thin docs, or docs that do not show the need.** With a `code` port the package's own
+  files become sources (`package.json`, the need's declarations, `.d.ts`, entry; bounded) and pass the
+  same screen when: the readme + documentation hold fewer than `thinDocsChars` (`docs-thin`); a `need` is
+  given and no fenced code block of them names all but one of its first four key words — prose never
+  shows how, however long (`need-uncovered`); or the notes written without code say their sources lack
+  the API (signatures missing, the need not shown) — then the code is read once, screened, and the notes
+  written again (`need-uncovered`, "… after the notes lacked the need's API"). Notes from code are notes,
+  so the skill is written. Repository docs pages come through `repositoryDocs` and the reader, screened too.
 - **`need`** (a work card's need) adds a `## For this need` section to the notes and a first recipe to
-  the skill; absent, every prompt is byte-identical to before.
+  the skill, and goes to the code port, whose need-matching declarations (`matches`) are read right
+  after `package.json` (role `code-need`) and rendered verbatim into the notes under
+  `## Declarations for the need (the package's own code)` — the package's structure, never the model's;
+  the notes writer and the skill writer are then told to build the need from exactly those exports
+  (`NEED_CODE_INSTRUCTION`, `SKILL_NEED_CODE_INSTRUCTION`). Absent a need, every prompt is byte-identical
+  to before.
 - **A generated SKILL.md carries only `name` and `description`** — `normalize` drops every other field
   (never `allowed-tools`) and quotes the description; validation failing again after ONE repair round
   fails the run with `ResearchSkillError` and writes nothing.

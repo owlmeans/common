@@ -1,6 +1,9 @@
 import { useCallback, useId, useState, type FC, type FormEvent } from 'react'
 import { useI18nLib, useLanguage } from '@owlmeans/client-i18n'
 import { AUTH_TOKEN_NAME_MAX } from '@owlmeans/auth-token'
+import {
+  ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
+} from '@owlmeans/web-panel/dialog'
 import { Check, Copy, Loader2, Plus, Trash2 } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '../@/components/ui/alert.js'
@@ -9,9 +12,6 @@ import { Button } from '../@/components/ui/button.js'
 import {
   Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle
 } from '../@/components/ui/card.js'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle
-} from '../@/components/ui/dialog.js'
 import { Input } from '../@/components/ui/input.js'
 import { Label } from '../@/components/ui/label.js'
 import {
@@ -46,7 +46,6 @@ export const AccessTokensPanel: FC<AccessTokensPanelProps> = ({
   const [submitting, setSubmitting] = useState(false)
   const [copied, setCopied] = useState(false)
   const [revokeTarget, setRevokeTarget] = useState<string | null>(null)
-  const [revoking, setRevoking] = useState(false)
 
   // An issued token FORCES the dialog open: it exists nowhere else, and a dialog that could be
   // closed while it is set would lose the one copy the user was ever going to see.
@@ -96,16 +95,12 @@ export const AccessTokensPanel: FC<AccessTokensPanelProps> = ({
     }
   }, [issued])
 
+  // `ConfirmDialog` holds the busy state and closes once this resolves; a throw keeps it open.
   const confirmRevoke = useCallback(async () => {
-    if (revokeTarget == null || revoking) return
-    setRevoking(true)
-    try {
+    if (revokeTarget != null) {
       await onRevoke(revokeTarget)
-      setRevokeTarget(null)
-    } finally {
-      setRevoking(false)
     }
-  }, [revokeTarget, revoking, onRevoke])
+  }, [revokeTarget, onRevoke])
 
   return <Card>
     <CardHeader>
@@ -269,30 +264,15 @@ export const AccessTokensPanel: FC<AccessTokensPanelProps> = ({
       </DialogContent>
     </Dialog>
 
-    <Dialog
+    <ConfirmDialog
       open={revokeTarget != null}
       onOpenChange={next => { if (!next) setRevokeTarget(null) }}
-    >
-      <DialogContent closeLabel={t('revoke-confirm.cancel')}>
-        <DialogHeader>
-          <DialogTitle>{t('revoke-confirm.title')}</DialogTitle>
-          <DialogDescription>{t('revoke-confirm.description')}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => setRevokeTarget(null)}>
-            {t('revoke-confirm.cancel')}
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={revoking}
-            onClick={() => { void confirmRevoke() }}
-          >
-            {revoking && <Loader2 className="animate-spin" aria-hidden />}
-            {t('revoke-confirm.confirm')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      destructive
+      title={t('revoke-confirm.title')}
+      description={t('revoke-confirm.description')}
+      confirmLabel={t('revoke-confirm.confirm')}
+      cancelLabel={t('revoke-confirm.cancel')}
+      onConfirm={confirmRevoke}
+    />
   </Card>
 }

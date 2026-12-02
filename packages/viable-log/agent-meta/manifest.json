@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-log",
-  "version": "0.2.4-rc.0",
-  "generatedAt": "2026-11-25T14:32:53.669Z",
+  "version": "0.2.6-alpha.0",
+  "generatedAt": "2026-11-30T16:48:07.426Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

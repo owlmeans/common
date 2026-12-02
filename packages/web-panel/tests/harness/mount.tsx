@@ -25,6 +25,7 @@ import { LoginOutcome, ensureLoginService } from '@owlmeans/client-auth/login'
 import type { LoginMethod } from '@owlmeans/client-auth/login'
 import { EditorHarness } from './editor.js'
 import { PickerScreen, TranslatedPickerScreen } from './picker.js'
+import { DialogScreen } from './dialog.js'
 
 // A real app: a context, a layout entrypoint rendering NavLayout, and screens under it.
 // The nav model resolves the active screen from the router, so nothing here may be faked.
@@ -44,6 +45,7 @@ const alias = {
   lazy: `${SERVICE}:web:lazy`,
   lazyEntry: `${SERVICE}:web:lazy-entry`,
   picker: `${SERVICE}:web:picker`,
+  dialog: `${SERVICE}:web:dialog`,
 }
 
 /** A harness id for the ONE tracked connection this screen simulates — a real `ws()`/`useWs()`
@@ -181,8 +183,11 @@ const FooterBlock: FC = () => <div id="footer-block" className="flex flex-wrap j
 const pickerPage = window.location.pathname.startsWith('/picker')
 // `/picker?bare=1` is mounted with no `PanelApp` and no i18n instance at all — the parts must render.
 const pickerBare = pickerPage && new URLSearchParams(window.location.search).get('bare') === '1'
+// `/dialog` is a page of its own too; `/dialog?bare=1` renders the dialogs with no `PanelApp`.
+const dialogPage = window.location.pathname.startsWith('/dialog')
+const dialogBare = dialogPage && new URLSearchParams(window.location.search).get('bare') === '1'
 
-const Layout: FC<PropsWithChildren> = ({ children }) => pickerPage ? <>{children}</> : <>
+const Layout: FC<PropsWithChildren> = ({ children }) => pickerPage || dialogPage ? <>{children}</> : <>
   <NavLayout
     nav={navConfig}
     navTestId="harness-nav"
@@ -415,6 +420,7 @@ const protocols = {
   lazy: openProtocol(route(alias.lazy, '/lazy', frontend({ parent: BASE }))),
   lazyEntry: openProtocol(route(alias.lazyEntry, '/lazy-entry', frontend({ parent: BASE }))),
   picker: openProtocol(route(alias.picker, '/picker', frontend({ parent: BASE }))),
+  dialog: openProtocol(route(alias.dialog, '/dialog', frontend({ parent: BASE }))),
 }
 
 const entrypoints = [
@@ -437,6 +443,7 @@ const entrypoints = [
   bindScreen(protocols.lazy, lazyScreen),
   bindScreen(protocols.lazyEntry, handler(LazyEntry)),
   bindScreen(protocols.picker, handler(TranslatedPickerScreen)),
+  bindScreen(protocols.dialog, handler(() => <DialogScreen />)),
 ]
 
 context.registerEntrypoints(entrypoints)
@@ -445,6 +452,8 @@ context.registerEntrypoints(entrypoints)
 // branches, since its first-visit overlay covers the page every other test clicks through.
 createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('editor') ? <EditorHarness /> : pickerBare
   ? <div className="min-h-screen bg-background text-foreground"><PickerScreen /></div>
+  : dialogBare
+  ? <div className="min-h-screen bg-background text-foreground"><DialogScreen bare /></div>
   : <PanelApp context={context as never}>
   {consentMode != null && <PanelCookieConsent
     policyHref="/cookies"

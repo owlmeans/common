@@ -14,6 +14,9 @@ describe('AmountCheckoutDialog', () => {
     const { page, close } = await mountComponent({ url: `${await harnessUrl()}?details=true&disabled=true` })
     try {
       await page.locator('[data-amount-details] [data-test-details]').waitFor()
+      // The standard dialog (`@owlmeans/web-panel/dialog`): the side column widens it to `lg`.
+      expect(await page.locator('[data-amount-checkout]').getAttribute('data-size')).toBe('lg')
+      expect(await page.locator('[data-amount-checkout] > [data-slot="dialog-body"] [data-amount-details]').count()).toBe(1)
       expect(await page.getByLabel('Custom amount').isDisabled()).toBe(true)
       expect(await page.getByRole('button', { name: 'Continue to checkout' }).isDisabled()).toBe(true)
       expect(await page.getByRole('button', { name: 'Cancel' }).isDisabled()).toBe(false)
@@ -39,6 +42,8 @@ describe('AmountCheckoutDialog', () => {
     try {
       const dialog = page.getByRole('dialog')
       await dialog.waitFor()
+      expect(await dialog.getAttribute('data-size')).toBe('md')
+      expect(await dialog.getAttribute('data-slot')).toBe('dialog-content')
       for (const amount of ['$10.00', '$20.00', '$50.00', '$100.00']) {
         await expect(dialog.getByRole('button', { name: amount }).count()).resolves.toBe(1)
       }

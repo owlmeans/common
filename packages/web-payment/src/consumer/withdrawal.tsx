@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { type WithdrawalBody, type WithdrawalCandidate, type WithdrawalReceipt, consumerRightsPolicyHelper } from '@owlmeans/payment'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@owlmeans/web-panel/dialog'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { fixedTextHelper } from './copy.js'
 import { useLegalText, usePaymentText } from './hooks.js'
 import { Choice, Field, Honeypot, isEmail } from './fields.js'
@@ -256,7 +256,7 @@ export const WithdrawalDialog = ({ open, onOpenChange, className, ...props }: Wi
       frame={(frame, body) => <DialogContent
         closeLabel={fixedTextHelper.paymentTextOf(frame.language)('consumer.close')}
         data-withdrawal-dialog="" data-language={frame.language} data-step={frame.step}
-        className={cn('max-h-[90vh] overflow-y-auto', className)}
+        className={className}
       >
         <div className="grid gap-2" lang={frame.language}>
           <DialogTitle>{frame.title}</DialogTitle>

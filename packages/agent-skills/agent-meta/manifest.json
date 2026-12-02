@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent-skills",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.668Z",
+  "version": "0.2.6-alpha.0",
+  "generatedAt": "2026-11-30T16:48:07.424Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

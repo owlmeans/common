@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/viable-sdk
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
-**Install:** `"@owlmeans/viable-sdk": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/viable-sdk": "^0.2.6-alpha.0"` in `dependencies`
 **Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
@@ -248,11 +248,13 @@ under `transportAlias('http')`, which every client entrypoint asks for before th
 of the context's API client — the connector routes and the planning client both go through it, with no
 per-method code:
 
-- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode, the always-collected
-  writes (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}` — a
-  short run with its rebuild — and `connect.project.request` — the triage may wait for the preview to
-  wake) — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
-  one keeps it, so a retry of that request is the same call to the platform;
+- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode and whatever its method,
+  an always-collected call (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}`
+  — a short run with its rebuild —, `connect.project.request` — the triage may wait for the preview to
+  wake — and `connect.cards.plan`, Run all's proposal: a GET holding one model call of up to three minutes)
+  — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
+  one keeps it, so a retry of that request is the same call to the platform; a platform that does not
+  defer the route ignores the header and answers held open, as before;
 - an answer `{ pending: <that id> }` (202, after the platform's `CONNECT_CALL_ACCEPT_MS` hold) becomes
   `connect.call.collect` long polls (`wait` = `CONNECT_CALL_COLLECT_WAIT_SEC`, HTTP deadline wait +
   10 s), repeated while `pending` (an unheld one — under 1 s — rests 1 s first) until `settled`: its
@@ -262,8 +264,8 @@ per-method code:
   status tool before repeating);
 - a hop the LINE dropped (a transient transport error, axios's own timeout, an edge 502/503/504) is
   asked again, up to `COLLECT_DROPPED_HOPS` in a row; any other answer — a direct value, a `pending`
-  of another id, a refusal, every GET, a cloud-mode write outside the always-collected set — passes
-  through untouched.
+  of another id, a refusal, every GET outside the always-collected set, a cloud-mode write outside it —
+  passes through untouched.
 
 `collect` is the transport's route, not a `ConnectorApi` member. Every request and collect hop stays
 under `TOOL_DEADLINE_MS` (a change of the apps: its first request `APPS_CHANGE_TIMEOUT_MS`, a bound for a
@@ -1374,8 +1376,8 @@ transport playing the platform: refusals reported before anything is sent, the a
 bytes streamed, the seal, a refused seal drafting with what arrived, the delegated attach before the first
 file; plus `list_materials` / `read_material` and the members' routes. `call-collect.spec.ts` drives the
 transport through the same captured client (`captureTransport` replaces the context's API CLIENT, so
-the SDK's transport stays in front): the header only in the delegated mode and only on writes, a
-reused id, pending → collect → settled for a connector call and a planning execute, a settled error
+the SDK's transport stays in front): the header only in the delegated mode and only on writes (the
+always-collected calls in every mode, Run all's proposal the one GET), a reused id, pending → collect → settled for a connector call and a planning execute, a settled error
 rethrown as its class, `lost` → `ConnectCallLost`, a dropped hop retried, ordinary answers untouched,
 and the handover over a call that went pending. `catalogue.spec.ts` also pins the manual story moves
 over the real planning service (order, the refusal, a late commit), `delete_project`

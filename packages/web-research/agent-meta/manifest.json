@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-research",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.711Z",
+  "version": "0.2.6-alpha.0",
+  "generatedAt": "2026-11-30T16:48:07.509Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -15,7 +15,7 @@
         {
           "name": "pipelines",
           "file": "skills/web-research/parts/pipelines.md",
-          "description": "The five research pipelines \u2014 inputs, steps, what each step records, outputs and gaps; resume and crash behaviour; the composed packages run inside research:skill; the design reference format.",
+          "description": "The five research pipelines — inputs, steps, what each step records, outputs and gaps; resume and crash behaviour; the composed packages run inside research:skill; the design reference format.",
           "purposes": [
             "agent",
             "job",
@@ -43,11 +43,7 @@
             "ResearchGapCode",
             "RESEARCH_LIMITS",
             "asStep",
-            "makeDesignAnalyzer",
-            "ResearchRepositoryDocs",
-            "ResearchCodeReader",
-            "NEED_INSTRUCTION",
-            "CODE_INSTRUCTION"
+            "makeDesignAnalyzer"
           ]
         },
         {
@@ -78,7 +74,7 @@
         {
           "name": "testing",
           "file": "skills/web-research/parts/testing.md",
-          "description": "The package's specs \u2014 real local fixture sites, a real llm-reader, recorded registry facts for the inspector, a fixture search port, the scripted model double behind real llm models, the directory store; what each spec covers; the gated live spec.",
+          "description": "The package's specs — real local fixture sites, a real llm-reader, recorded registry facts for the inspector, a fixture search port, the scripted model double behind real llm models, the directory store; what each spec covers; the gated live spec.",
           "purposes": [
             "test"
           ],
@@ -86,20 +82,21 @@
             "WEB_RESEARCH_LIVE",
             "entry.spec.ts",
             "screen.spec.ts",
+            "study.spec.ts",
             "ANTHROPIC_SECRET",
             "OPENAI_SECRET",
             "scriptedResearch",
             "fixtureSearch",
             "packageInspector",
+            "thinInspector",
+            "mcpInspector",
             "startArticles",
             "startProductSite",
             "startDocsSite",
+            "startRepositorySite",
             "startDesignSite",
             "startCdn",
-            "live.spec.ts",
-            "study.spec.ts",
-            "thinInspector",
-            "startRepositorySite"
+            "live.spec.ts"
           ]
         }
       ]
