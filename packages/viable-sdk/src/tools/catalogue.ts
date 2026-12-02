@@ -1837,8 +1837,11 @@ export const catalogue: ToolDefinition[] = [
     title: 'Implement a user story',
     description:
       'Ask the platform to design and build one story: its screens, its data, its endpoints, its'
-      + ' navigation. Stories may extend an existing collection/detail host; editing, deletion and'
-      + ' owned children are contextual controls. This takes many minutes. Returns the story status.',
+      + ' navigation. A planned story is designed first and then developed in the same go; a designed one is'
+      + ' developed from its design as it stands (a story whose text changed since its design is built as is, with a'
+      + ' warning — design_card realigns the design first). Stories may extend an existing collection/detail host;'
+      + ' editing, deletion and owned children are contextual controls. This takes many minutes. Returns the story'
+      + ' status.',
     input: { storyId: z.string(), projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
@@ -1858,11 +1861,12 @@ export const catalogue: ToolDefinition[] = [
 
   {
     name: 'reset_story',
-    title: 'Put a story back to planned',
+    title: 'Put a story back',
     description:
-      'Move a story back to planned from any status — the manual recovery for a story that failed,'
-      + ' is stuck in progress, or was completed and must be developed again. The code already'
-      + ' generated for it stays; develop_story starts it again. Returns the story status.',
+      'The manual recovery: a story that failed (its design or its development) or was completed returns to'
+      + ' planned, to be designed and developed again; a story stuck in progress goes back to designed, its design'
+      + ' kept. A designed story cannot be put back, and neither can one being designed. The code already generated'
+      + ' for it stays; develop_story starts it again. Returns the story status.',
     input: { storyId: z.string(), projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
     annotations: IDEMPOTENT_WRITE,
@@ -1920,14 +1924,16 @@ export const catalogue: ToolDefinition[] = [
     name: 'start_story_batch',
     title: 'Implement several stories, one after another',
     description:
-      'Hand several planned stories to the platform at once — the web application\'s Run all. It first'
-      + ' orders them for building (a story comes after the records, screens and navigation it builds on),'
-      + ' then implements them one at a time, each exactly as a single development would; a story that'
-      + ' fails does not stop the rest. Leave storyIds out for every planned story. Takes many minutes per'
-      + ' story and returns the batch — follow it with story_batch_status. For one story, use develop_story.',
+      'Hand several planned or designed stories to the platform at once — the web application\'s Run all. It'
+      + ' first orders them for building (a story comes after the records, screens and navigation it builds on),'
+      + ' then implements them one at a time, each exactly as a single development would (a planned story is'
+      + ' designed, then developed; a designed one is developed from its design); a story that fails does not stop'
+      + ' the rest. Leave storyIds out for every planned or designed story. Takes many minutes per story and returns'
+      + ' the batch — follow it with story_batch_status. For one story, use develop_story.',
     input: {
       storyIds: z.array(z.string().min(1)).min(1).max(WORKCARD_BATCH_MAX).optional().describe(
-        'The stories to implement, by code or id — planned ones only. Leave it out for every planned story.'
+        'The stories to implement, by code or id — planned or designed ones only. Leave it out for every planned or'
+        + ' designed story.'
       ),
       projectId: z.string().optional(),
     },
@@ -1963,7 +1969,8 @@ export const catalogue: ToolDefinition[] = [
       const view = await deps.api.project.batch.get(project)
       if (view == null) {
         return ok(
-          'No story batch has run on this project.\nnext: start_story_batch implements its planned stories one after another',
+          'No story batch has run on this project.\nnext: start_story_batch implements its planned and designed stories one'
+          + ' after another',
           { projectId: project, batch: null },
         )
       }
@@ -1976,13 +1983,13 @@ export const catalogue: ToolDefinition[] = [
     name: 'cancel_story_batch',
     title: 'Stop a story batch',
     description:
-      'Stop the project\'s running story batch: no further story of it starts, and the story it is'
-      + ' implementing now stops at its next step and is ROLLED BACK to where that run started — it'
-      + ' returns to planned. Stories it already completed stay. Ask the user first.',
+      'Stop the project\'s running story batch: no further story of it starts, and the story it runs now stops at'
+      + ' its next step and is ROLLED BACK to where that run started — one being developed returns to designed, one'
+      + ' being designed ends design-failed. Stories it already completed stay. Ask the user first.',
     input: {
       projectId: z.string().optional(),
       confirm: z.boolean().describe(
-        'Must be true. The user has to have agreed to stopping the batch and rolling back the story in progress.'
+        'Must be true. The user has to have agreed to stopping the batch and rolling back the story it runs.'
       ),
     },
     availability: toolHostHelper.anyHost,
@@ -2010,7 +2017,9 @@ export const catalogue: ToolDefinition[] = [
     input: {
       projectId: z.string().optional(),
       type: z.enum(CARD_RETYPE_WORDS).optional().describe('Only cards of this type.'),
-      status: z.string().optional().describe('Only cards in this status (planned, in-progress, completed, failed).'),
+      status: z.string().optional().describe(
+        'Only cards in this status (planned, in-design, design-failed, designed, in-progress, completed, failed).',
+      ),
       container: z.string().optional().describe('A spec\'s or a feature\'s code or id: only its members.'),
       page: z.number().int().min(0).optional(),
     },
@@ -2233,8 +2242,10 @@ export const catalogue: ToolDefinition[] = [
     name: 'run_card',
     title: 'Run a work card',
     description:
-      'Start one card: a user story is designed and built; a spec builds all its members together in one run; a'
-      + ' feature or an improvement runs a planned set of steps; a task carries out its configuration or data'
+      'Start one card: a planned card is designed, then developed in the same go; a designed card is developed from'
+      + ' its design (a card whose text changed since its design is built as is, with a warning — design_card'
+      + ' realigns it first). A user story is designed and built; a spec builds all its members together in one run;'
+      + ' a feature or an improvement runs a planned set of steps; a task carries out its configuration or data'
       + ' change. It takes many minutes and spends credits — a spec or a feature needs the 100,000-credit floor (a'
       + ' spec on the Pro plan may use its free spec of the month instead), an improvement or a task a positive'
       + ' balance; nothing new starts while the organization is in debt. A card already running is refused;'
@@ -2262,16 +2273,52 @@ export const catalogue: ToolDefinition[] = [
   },
 
   {
+    name: 'design_card',
+    title: 'Design a work card',
+    description:
+      'Design one card without building it: the run decides its screens, data, endpoints and steps (a spec or a'
+      + ' feature: its members too, and an overview of how they fit together) and stops at designed, so the user can'
+      + ' read the design (card_design) before any code is written; run_card afterwards develops it. On a card that'
+      + ' already holds a design it realigns that design with what changed and keeps everything else as it is.'
+      + ' It takes minutes and spends credits like run_card, under the same floors; designing a card and then'
+      + ' developing it count as one run. A card already running is refused; calling it again after its design'
+      + ' ended designs it again and spends again. Returns the card status.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      // A design is the card's `design` move: the platform begins the design run once it COMMITS, and refuses it
+      // there (the flow, one run per project, the balance of the card's type).
+      try {
+        await deps.api.planning.execute({
+          card: card.id!, action: TransitionAction.Transit, transition: ViableWorkcardTransition.Design, cause: 'connector:design-card',
+        }, { wait: true, timeout: COMMIT_WAIT_MS })
+      } catch (e) {
+        if (!(e instanceof CommitTimeout)) throw e
+        deps.log(`design_card: the design of ${card.code ?? card.id} has not committed yet; answering from card status`)
+      }
+
+      return await cardStatusResult(deps, project, card.id!, `Designing the ${cardsToolHelper.wordOf(card.type)} ${card.code ?? card.id}.`)
+    },
+  },
+
+  {
     name: 'run_cards_together',
     title: 'Build several cards together',
     description:
-      'Put several planned cards into ONE new spec and start it: they are designed and built together in one run,'
+      'Put several cards that are not running (planned, design-failed, designed or failed) into ONE new spec and'
+      + ' start it: they are designed and built together in one run,'
       + ' sharing what they need — usually cheaper and faster than one at a time. Spends credits like any spec (the'
       + ' 100,000-credit floor, or the Pro plan\'s free spec of the month). Calling it again with the same cards'
       + ' finds the same spec again. Returns the spec\'s status.',
     input: {
       projectId: z.string().optional(),
-      cards: z.array(z.string().min(1)).min(1).max(CONNECT_CARDS_TOGETHER_MAX).describe('The cards, by code or id — planned or failed ones in no spec.'),
+      cards: z.array(z.string().min(1)).min(1).max(CONNECT_CARDS_TOGETHER_MAX).describe(
+        'The cards, by code or id — planned, design-failed, designed or failed ones in no spec.',
+      ),
       title: z.string().min(1).max(WORK_NAME_MAX).optional().describe('The new spec\'s title; drawn from its cards when left out.'),
     },
     availability: toolHostHelper.anyHost,
@@ -2297,8 +2344,8 @@ export const catalogue: ToolDefinition[] = [
     title: 'Run every loose card',
     description:
       'The web application\'s Run all for cards: without confirm it answers where the platform would place every'
-      + ' loose planned card — into the existing spec or feature it most fittingly continues, or into one new spec'
-      + ' together with the other cards it belongs with; a card that fits nothing runs on its own (it is never put'
+      + ' loose planned or designed card — into the existing spec or feature it most fittingly continues, or into one'
+      + ' new spec together with the other cards it belongs with; a card that fits nothing runs on its own (it is never put'
       + ' alone into a spec) — and starts nothing. With confirm: true it applies that placement and starts them one'
       + ' after another, the existing specs first, the new spec next and the cards on their own last, each start'
       + ' spending credits like run_card. Ask the user before confirming; calling it again with confirm starts'
@@ -2341,7 +2388,8 @@ export const catalogue: ToolDefinition[] = [
     title: 'Run a spec\'s or a feature\'s cards again',
     description:
       'Start a spec or a feature again for exactly some of the cards inside it: scope failed builds only the ones that'
-      + ' failed, scope unfinished every one not completed (planned or failed); the completed ones are left as they'
+      + ' failed (their design or their development), scope unfinished every one not completed (planned, designed or'
+      + ' failed); the completed ones are left as they'
       + ' are, on every step. It takes many minutes and spends credits like run_card for a spec or a feature — the'
       + ' 100,000-credit floor (a spec on the Pro plan may use its free spec of the month instead); nothing new starts'
       + ' while the organization is in debt. Refused when nothing matches, while the card runs or while one of its'
@@ -2385,6 +2433,26 @@ export const catalogue: ToolDefinition[] = [
       const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
 
       return await cardStatusResult(deps, project, card.id!)
+    },
+  },
+
+  {
+    name: 'card_design',
+    title: 'What a work card\'s design says',
+    description:
+      'Read one card\'s design without changing anything: the screens, components, entities and endpoints it decides,'
+      + ' what its development learned that the design did not say, and for a spec or a feature its overview — what'
+      + ' each card inside it is, and the integration requirements that bind them, met or unmet once it is built.'
+      + ' A card gets its design from design_card or from run_card.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      const view = await cardsToolHelper.designOf(deps, project, card)
+
+      return ok(cardsToolHelper.renderDesign(view), view)
     },
   },
 
@@ -2546,19 +2614,20 @@ export const catalogue: ToolDefinition[] = [
     name: 'stop_agent',
     title: 'Stop what the agent is doing',
     description:
-      'Stop the run the platform\'s agent works on now — the web application\'s Stop. A story being'
-      + ' implemented stops at its next step and is ROLLED BACK to where that run started (it returns to'
-      + ' planned); an open-ended change (modify_project, rename_project) stops once the model\'s current'
-      + ' answer arrives and ends with a short summary, its edits kept; scope batch also cancels the story'
-      + ' batch. Every stop but scope run needs the user\'s agreement (confirm: true).',
+      'Stop the run the platform\'s agent works on now — the web application\'s Stop. A story being designed or'
+      + ' developed stops at its next step and is ROLLED BACK to where that run started: a design ends design-failed'
+      + ' ("Stopped by the person"), a development returns the story to designed with its changes since then rolled'
+      + ' back; an open-ended change (modify_project, rename_project) stops once the model\'s current answer arrives'
+      + ' and ends with a short summary, its edits kept; scope batch also cancels the story batch. Every stop but'
+      + ' scope run needs the user\'s agreement (confirm: true).',
     input: {
       scope: z.enum(STOP_SCOPES).optional().describe(
-        'run — an open-ended change: it stops and keeps its edits; story — the story in progress, rolled back;'
-        + ' batch — the story batch: no further story starts and the story in progress is rolled back. Leave it'
-        + ' out to stop whatever runs.'
+        'run — an open-ended change: it stops and keeps its edits; story — the running story, rolled back (its design'
+        + ' to design-failed, its development to designed); batch — the story batch: no further story starts and the'
+        + ' story it runs is rolled back. Leave it out to stop whatever runs.'
       ),
       storyId: z.string().optional().describe(
-        'The story in progress a story stop is meant for, by code or id — refused when another one is in progress.'
+        'The running story a story stop is meant for, by code or id — refused when another one is running.'
       ),
       confirm: z.boolean().optional().describe(
         'Must be true for every scope but run: the user has to have agreed to rolling the story back.'

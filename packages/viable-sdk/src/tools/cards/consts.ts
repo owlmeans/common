@@ -58,3 +58,9 @@ export const CARD_RERUN_WORDS: Readonly<Record<WorkRerunScope, string>> = Object
   [WorkRerunScope.Failed]: 'failed',
   [WorkRerunScope.Unfinished]: 'unfinished',
 })
+
+/** How many names of one kind (screens, components, entities, endpoints) `card_design` prints before `+n more`. */
+export const CARD_DESIGN_NAMES_MAX = 12
+
+/** How many documents of one category `card_design` reads to find the current one (the kept revisions fit). */
+export const CARD_DOCUMENT_PAGE = 16

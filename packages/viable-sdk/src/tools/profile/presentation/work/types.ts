@@ -111,6 +111,8 @@ export interface WorkPresenters {
   card: Presenter
   /** A card's composed status (`{ card: status, together? }`) — `card_status`, `run_card`, `run_cards_together`. */
   cardStatus: Presenter
+  /** `card_design`: the card, its design digest, what was learned, a container's overview. */
+  cardDesign: Presenter
   /** `run_all_cards`: the placement, and the batch once confirmed. */
   cardsRunAll: Presenter
   /** `delete_card`. */

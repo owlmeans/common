@@ -6,7 +6,7 @@ import type { RecordInteractionPlan } from '../interaction/types.js'
 import type { AccessList } from '../dev/types.js'
 import type { UXTransition } from '../ux/types.js'
 
-import { WorkcardActor, WorkcardAgentKind } from './consts.js'
+import { WorkcardActor, WorkcardAgentKind, type WorkcardLearnedKind } from './consts.js'
 import type { WorkcardDesignCapabilities } from './capabilities/types.js'
 
 /**
@@ -349,7 +349,24 @@ export interface WorkcardDesign {
    * every design a one-story run writes, and every member's own slice.
    */
   units?: WorkcardDesignUnit[]
+  /**
+   * What the development learned that the design did not say — deferred and retried pieces, undelivered
+   * labels, smoke failures, type repairs, refused packages, deviations — appended by its alignment, oldest
+   * first. Optional: a design never developed, or written before alignment existed, carries none.
+   */
+  learned?: WorkcardLearnedFact[]
   provenance: WorkcardDesignProvenance
+}
+
+/** One fact a development learned about the card (`WorkcardDesign.learned`). */
+export interface WorkcardLearnedFact {
+  kind: WorkcardLearnedKind
+  /** The fact, in plain words. */
+  text: string
+  /** The piece it concerns — a registry identity (`screen:orders-list`) or a path — when it concerns one. */
+  piece?: string
+  /** When it was learned (ISO 8601). */
+  at?: string
 }
 
 /**

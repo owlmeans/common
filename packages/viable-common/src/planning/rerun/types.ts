@@ -31,18 +31,19 @@ export type WorkRerunBlock = 'running' | 'member'
  */
 export interface WorkRerunHelper {
   /**
-   * The members a re-run of `scope` builds, in the order given: `failed` — the failed ones and the
-   * completed ones a run left UNDELIVERED ({@link WorkRerunHelper.isUndelivered}); `unfinished` — every one
-   * not completed (planned or failed), and the undelivered completed ones. A member in progress is never
-   * taken, and a feature takes only its user stories (what a feature's planned run builds; its
-   * improvements and tasks are not built by it). `members` are the container's members (their container is
-   * `container`).
+   * The members a re-run of `scope` builds, in the order given: `failed` — the failed ones (`failed` and
+   * `design-failed`) and the completed ones a run left UNDELIVERED ({@link WorkRerunHelper.isUndelivered});
+   * `unfinished` — every one not completed (planned, design-failed, designed or failed), and the undelivered
+   * completed ones. A member that runs (`in-design` or `in-progress`) is never taken, and a feature takes only
+   * its user stories (what a feature's planned run builds; its improvements and tasks are not built by it).
+   * `members` are the container's members (their container is `container`).
    */
   membersOf: <T extends WorkRerunMember>(container: Pick<Workcard, 'type'>, members: readonly T[], scope: WorkRerunScope) => T[]
 
   /**
-   * What blocks every re-run of the container now: `running` — the container is in progress; `member` —
-   * one of its members runs alone. `null` when nothing does.
+   * What blocks every re-run of the container now: `running` — the container runs (`in-design` or
+   * `in-progress`); `member` — one of its members runs alone (in design or in development). `null` when
+   * nothing does.
    */
   blockOf: (container: Pick<Workcard, 'status'>, members: readonly Pick<Workcard, 'status'>[]) => WorkRerunBlock | null
 

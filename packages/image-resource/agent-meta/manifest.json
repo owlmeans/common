@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/image-resource",
-  "version": "0.2.4-rc.0",
-  "generatedAt": "2026-11-25T14:32:53.682Z",
+  "version": "0.2.5-beta.0",
+  "generatedAt": "2026-11-30T14:50:48.439Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
