@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/iam",
   "version": "0.2.6-alpha.0",
-  "generatedAt": "2026-11-30T16:48:07.434Z",
+  "generatedAt": "2026-12-02T12:12:48.966Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -22,6 +22,8 @@
           ],
           "mentions": [
             "claimClient",
+            "claimant",
+            "provisioned",
             "deleteClient",
             "getIssuerUrl",
             "redirectUris",

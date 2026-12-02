@@ -430,7 +430,7 @@ stacks over it; Confirm is never disabled, and the dialog stays open when `onCon
 | `ButtonSelector`, `SelectorProps` | component, type | One button per option, the current one `contained` |
 | `Block`, `Text`, `Link`, `Status` | component | Card panel with `Actions`, translated text, entrypoint link, translated `Alert` |
 | `BlockProps`, `TextProps`, `LinkProps`, `StatusProps`, `StyledProps`, `TextVariant` | type | Their props |
-| `ImageUploader`, `ImageUploaderProps` | component, type | Drop target with a `previewUrl` |
+| `ImageUploader` | component | Drop target with a `previewUrl` (its props type is not exported) |
 | `Toaster` | component | `sonner` surface themed from app tokens; follows `.dark` on the document element |
 | `ThemeToggle`, `ThemeToggleProps`, `ThemeToggleLabels` | component, type | The light/dark switcher |
 | `useColorScheme()`, `ColorSchemeModel` | hook, type | `{ scheme, choice, setChoice }` — the resolved scheme, the stored choice (`null` = follow the OS), and the setter |
@@ -470,8 +470,7 @@ relying party.
 | `makeContext`, `useContext` | function, hook | Client context with IndexedDB, router, `apiConfigMiddleware` and flow service, without the relying-party auth service |
 | `AppConfig`, `AppContext` | type | With `flow()` |
 | `render` | function | Same as the root `render` |
-| `plugins` | registry | `@owlmeans/client-auth/manager`'s registry with the shadcn renderers assigned |
-| `Ed22519BasicAuthUIPlugin`, `CaptchaAuthUIPlugin`, `TunnelConsumerUIPlugin` | component | Those renderers; the captcha one renders the registered captcha client's `widget` (`@owlmeans/web-captcha`), nothing without one |
+| `plugins` | registry | `@owlmeans/client-auth/manager`'s registry with the shadcn renderers assigned for basic Ed25519, captcha and tunnel-consumer authentication; the captcha renderer renders the registered captcha client's `widget` (`@owlmeans/web-captcha`), nothing without one. The renderer components themselves are not exported |
 | `AuthenticationHOC`, `AuthenticationType`, `DISPATCHER`, `CAUTHEN`, `EntrypointOutcome`, `RouteMethod`, `FLOW_ALIAS`, type `Navigator` / `AbstractRequest` / `Request` / `ServiceRoute` / `FlowService`, and the `@owlmeans/client-panel/auth` exports | re-export | Authentication-manager vocabulary |
 
 `@owlmeans/web-panel/auth/entrypoints` exports `entrypoints`: `@owlmeans/client-auth/manager`'s

@@ -6,8 +6,8 @@ HTTP API client service for OwlMeans client contexts — carries entrypoint call
 
 - `createApiService(alias?)` — creates an HTTP API client service
 - `appendApiClient(ctx, alias?)` — registers the API client in the context
-- `ApiClient` — the service interface; handles `GET`/`POST`/`PUT`/`DELETE` requests
-- Error classes: `ApiError`, `ApiClientError`, `ServerCrashedError`, `ServerAuthError`
+- `ApiClient` — the service interface; its `handler` performs an entrypoint's HTTP request (any `RouteMethod`: `GET`/`POST`/`PATCH`/`PUT`/`DELETE`)
+- Error classes: `ApiError`, `ApiClientError`, `ServerCrashedError`, `ServerAuthError`, `ApiStatusError`
 
 ## Installation
 
@@ -28,7 +28,7 @@ appendApiClient(context)
 HTTP status constants:
 
 ```typescript
-import { OK, CREATED, UNAUTHORIZED_ERROR, NOT_FOUND_ERROR } from '@owlmeans/api'
+import { OK, CREATED, UNAUTHORIZED_ERROR, FORBIDDEN_ERROR } from '@owlmeans/api'
 ```
 
 ## API
@@ -70,13 +70,14 @@ const material = await context.entrypoint(materialProtocols.upload).call({
 ### Error Classes
 
 - `ApiError` — base API error
-- `ApiClientError` — client-side request error
-- `ServerCrashedError` — 5xx response
-- `ServerAuthError` — 401/403 response
+- `ApiClientError` — a request the peer answered with a failure; carries the answered `status` and the server's `incidentId` (a bare 403 arrives as an `ApiClientError` with the `api:client:forbidden` marker)
+- `ServerCrashedError` — 500 response
+- `ServerAuthError` — 401 response. A 401 clears the caller's session only when the request presented a session credential; a request signed under the Ed25519 signature scheme (`BED255_AUTH_SCHEME` from `@owlmeans/auth-common`) and a server context without a session service are left alone
+- `ApiStatusError` — any other non-2xx status without a typed error in the body
 
 ### Constants
 
-`DEFAULT_ALIAS`, `OK`, `CREATED`, `UNAUTHORIZED_ERROR`, `NOT_FOUND_ERROR`, `SERVER_ERROR`
+`DEFAULT_ALIAS`, `OK`, `CREATED`, `ACCEPTED`, `FINISHED`, `UNAUTHORIZED_ERROR`, `FORBIDDEN_ERROR`, `SERVER_ERROR`, `INCIDENT_ID_HEADER`
 
 ## Related Packages
 

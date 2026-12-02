@@ -2,8 +2,8 @@ import { type FC, type PropsWithChildren, isValidElement, memo, useEffect } from
 import type { EntrypointContextParams, RoutedComponent } from '../types.js'
 import { clientRequestHelper } from '@owlmeans/client-entrypoint'
 import { provideResponse, type GuardService } from '@owlmeans/entrypoint'
-import { AuthorizationError } from '@owlmeans/auth'
 import type { HandledRenderer, RendererParams } from './types.js'
+import { guardRefusalOf } from '../guard-refusal.js'
 
 
 export const createRouteRenderer: (params: RendererParams) => FC = ({ context, module, hasChildren }) => {
@@ -29,31 +29,32 @@ export const createRouteRenderer: (params: RendererParams) => FC = ({ context, m
     // Own guards plus every ancestor's — the same set the request would be judged by. Whether a
     // screen is guarded is a question about THIS list being non-empty, never about the declaration
     // carrying a `guards` property: binding always assigns the array, empty when nothing was
-    // declared, and an empty list means an open screen. Asking the wrong question refuses every
-    // guest screen with `frontend-guard`, since no guard can match when there are none.
+    // declared, and an empty list means an open screen.
     const aliases = module.getGuards()
 
+    // Judged by each guard's CLIENT half — `authenticated()`, the session it holds — never by its
+    // server half (`match`/`handle` read a request's headers, which a screen has none of). Any guard
+    // answering a session admits the screen, exactly as any matching guard admits a request; none
+    // refuses it (`guardRefusalOf`): the dispatcher replaces the page, unless a component inside
+    // claims the refusal and answers the visitor itself.
     useEffect(() => {
       if (aliases.length > 0) {
         const guards = aliases.map(guard => context.service<GuardService>(guard))
         const request = clientRequestHelper.provideRequest(module.alias, module.path())
-        const reply = provideResponse()
         let canceled = false
-        Promise.all(guards.map(async guard => {
-          if (canceled) return
-          return await guard.match(request, reply) ? guard : undefined
-        })).then(async guards => {
-          if (canceled) return
-          const guard = guards.find(guard => guard != null)
-          if (guard == null) {
-            throw new AuthorizationError('frontend-guard')
+        void Promise.all(guards.map(async guard => {
+          try {
+            return await guard.authenticated(request)
+          } catch {
+            return null
           }
-          await guard.handle(request, reply)
-        }).catch(e => {
-          if (canceled) return
-          // @TODO Process error properly - redirect somewhere
-          throw e
+        })).then(async tokens => {
+          if (canceled || tokens.some(token => token != null && token !== '')) {
+            return
+          }
+          await guardRefusalOf(context).refuse(module.alias)
         })
+
         return () => { canceled = true }
       }
     }, aliases)

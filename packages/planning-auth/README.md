@@ -83,12 +83,14 @@ const scope = await auth.scopeFor({ entityId: verifiedEntityId, profileId: 'app:
 // scope.assigneeId (reporter / comment author), scope.defaultAssigneeId (non-human default)
 ```
 
-### Viable
+### OwlMeans Platform
 
-Viable uses this plugin through its planning integration (`makeViablePlanningAuthPlugin`): a
-verified user-story creator is the default reporter, and the stable internal non-human agent is the
-default assignee. Compatibility backfill verifies creator membership before linking historical
-stories. Generated applications may opt into the same integration without depending on viable.
+The OwlMeans Platform uses this plugin through its planning integration
+(`makeViablePlanningAuthPlugin`, in the platform's private `@owlmeans/planning-viable` package, not
+published to npm): a verified user-story creator is the default reporter, and the stable internal
+non-human agent is the default assignee. Compatibility backfill verifies creator membership before
+linking historical stories. Generated applications may opt into the same integration without
+depending on the platform.
 
 ## API
 

@@ -17,28 +17,30 @@ the framework shape is [[getting-started]].
 ## Path 1 — `@owlmeans/create-app` (one command)
 
 ```sh
-npm create @owlmeans/app@latest my-app
-bun create @owlmeans/app my-app
-yarn create @owlmeans/app my-app
 npx @owlmeans/create-app@^0.2.6-alpha.0 my-app
+npm create @owlmeans/app@^0.2.6-alpha.0 my-app
+bun create @owlmeans/app@^0.2.6-alpha.0 my-app
 ```
+
+With `npm create`, flags go after `--`: `npm create @owlmeans/app@^0.2.6-alpha.0 my-app -- --bare`.
 
 By default it copies the template, runs `git init`, installs dependencies, and **deploys agent
 guidance** into the project (`.agents/skills/`). `@owlmeans/agent-skills` is a dependency of the
-scaffolder and runs in-process, so the deploy happens whatever `--pm` is. With `--no-install` it
-still runs — the installer's own bundled extras give the project its general/harness guidance;
-only the package-specific skills wait for `npx @owlmeans/agent-skills@^0.2.6-alpha.0` after the
-install.
+scaffolder and runs in-process after the install step — not as a postinstall hook — so the deploy
+happens whatever `--pm` is. With `--no-install` it still runs — the installer's own bundled extras
+give the project its general/harness guidance; only the package-specific skills wait for
+`npx @owlmeans/agent-skills@^0.2.6-alpha.0` after the install. `--no-skills` skips the deploy.
 
 Flags: `--name <name>`, `--slug <slug>`, `--lang <code>` (default `en`), `--description <text>`,
 `--bare`, `--pm <bun|npm|yarn>` (default `bun`), `--no-install`, `--no-skills`, `--no-git`,
-`--yes`/`-y`, `--help`.
+`--yes`/`-y`, `--help`/`-h`. The scaffolder asks no questions of its own; `--yes` only lets it
+scaffold into a non-empty directory, where template files overwrite same-named existing ones.
 
 `--slug` overrides the slug derived from the directory name and must match
 `^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$`; `--lang` sets the generated `<html lang>`;
-`--description` becomes the one-line blurb in `README.md`, `AGENTS.md`, the Home screen and the
-`index.html` meta tags. The four values reach the template as `__APP_SLUG__`, `__APP_NAME__`,
-`__APP_LANG__` and `__APP_DESCRIPTION__`.
+`--description` becomes the one-line blurb in `README.md`, `AGENTS.md`, the `index.html`
+description meta tag and, with `--bare`, the Home screen. The four values reach the template as
+`__APP_SLUG__`, `__APP_NAME__`, `__APP_LANG__` and `__APP_DESCRIPTION__`.
 
 Then run:
 
@@ -56,7 +58,7 @@ screen and the getting-started guide — or, with `--bare`, straight at
 `--bare` generates the same three workspaces, config/context/entrypoint wiring, layout, nav and a
 single Home screen, and leaves out every piece of example code: the `SessionItem` types and
 schemas, the api's `app/session/**` handlers and its static resource, and the About/Session
-screens with their nav entries. `sources/common/src/entrypoints.ts` then exports an immutable
+screens with their nav entries. `sources/common/src/entrypoints.ts` then exports the
 `appProtocols` protocol tree with an empty `api` branch; the first feature adds a declaration
 there, a server implementation bound in the api and a screen bound to a frontend route in the web.
 Use it whenever the app is being generated for someone (or something) that will write the real
@@ -82,16 +84,18 @@ import { scaffold } from '@owlmeans/create-app'
 scaffold({ dir, slug: 'my-app', name: 'My App', lang: 'en', description: '…', bare: true })
 ```
 
-`templateDir()`, `copyTemplate(src, dest, replacements, { bare })` and `isEmptyDir(dir)` are
-exported alongside it for callers that need the pieces; `run(args)` is the whole CLI flow.
+`templateHelper.templateDir()`, `templateHelper.copyTemplate(src, dest, replacements, { bare })`
+and `templateHelper.isEmptyDir(dir)` are exported alongside it (with `namingHelper` and
+`argsHelper`) for callers that need the pieces; `run(args)` is the whole CLI flow.
 
 ## Path 2 — manual
 
 Follow **Option B** in the
 [OwlMeans getting-started guide](https://github.com/owlmeans/common/blob/main/docs/getting-started.md): create the bun
 workspace, then `common` (shared `entrypoints.ts`/schemas/config), `api` (`@owlmeans/server-app` +
-`appendStaticResource` handlers + `main`), and `web` (`@owlmeans/web-panel` + shadcn `@`-provided
-primitives + layout/nav/screens). Finish with `npx @owlmeans/agent-skills@^0.2.6-alpha.0` to add agent guidance.
+`appendStaticResource` handlers + `main`), and `web` (`@owlmeans/web-panel`, whose shadcn
+primitives stay private to the package, + the app's theme tokens and `@source` line +
+layout/nav/screens). Finish with `npx @owlmeans/agent-skills@^0.2.6-alpha.0` to add agent guidance.
 
 ## What gets generated
 
@@ -99,7 +103,7 @@ primitives + layout/nav/screens). Finish with `npx @owlmeans/agent-skills@^0.2.6
 my-app/
 ├── package.json            # bun workspaces: sources/*, plus a `prepare` script
 ├── bunfig.toml             # [install] linker = "hoisted"
-├── AGENTS.md               # git/reporting/memory/self-education rules + project-purpose placeholder + Claude Code skill-link notes
+├── AGENTS.md               # git/code-structure/reporting/memory/self-education/reuse/logging rules + project-purpose placeholder + Claude Code skill-link notes
 ├── .agents/skills/         # seeded harness skills (+ deployed ones)
 ├── .agents/scripts/link-skills.sh  # links local + installed-package skills for every agent
 ├── .agents/linked-skills/  # generated on install, git-ignored — see below
@@ -161,9 +165,9 @@ its compiler from the active plugin, so `render.tsx` passes no `provide` prop. L
 never re-add it to the template.
 
 The session demo stores items server-side in `@owlmeans/static-resource`, namespaced by a
-client-generated `sid` kept in `localStorage` — no database, no authentication. The `list` handler
-asks the resource the whole question (`list({ sessionId }, { sort })`) rather than filtering
-afterwards. On the client the screen reads a `@owlmeans/state` resource registered by `makeContext`,
+client-generated `sid` kept in `localStorage` — no database, no authentication. The session model
+(`makeSessionModel` in `src/models/session.ts`, which the handlers call) asks the resource the whole
+question (`list({ sessionId }, { sort })`) rather than filtering afterwards. On the client the screen reads a `@owlmeans/state` resource registered by `makeContext`,
 subscribed as a live query through `useStoreList`; the fetch calls the entrypoint
 (`ctx.entrypoint(session.list).call({ params })` → the items) and installs them with
 `store.replace(items)` rather than keeping them in component state. See [[static-resource]],
@@ -173,8 +177,9 @@ subscribed as a live query through `useStoreList`; the fetch calls the entrypoin
 
 `AGENTS.md` carries the same four mandatory sections as a real OwlMeans monorepo — **Git
 Workflow**, **Reporting**, **Memory** (the `.agents/memory/` graph store), **Self-Education** —
-plus the mandatory [[reuse-code]] and **Logging** sections and a **project-purpose placeholder**
-(`<!-- OWLMEANS:PROJECT-PURPOSE -->`). On the first agent session that block instructs the agent to
+plus the mandatory **Code structure** ([[owlmeans-code-structure]]), [[reuse-code]] and **Logging**
+sections and a **project-purpose placeholder** (`<!-- OWLMEANS:PROJECT-PURPOSE -->`). On the
+first agent session that block instructs the agent to
 ask the user what the project is for and replace it. Claude Code reads `AGENTS.md` itself
 (no `CLAUDE.md`) and keeps the gitignored `.claude/skills/` symlinks fresh through a `SessionStart`
 hook. Copilot and Codex need no bridge file: they read `AGENTS.md`, `.agents/skills/` and
@@ -182,10 +187,10 @@ hook. Copilot and Codex need no bridge file: they read `AGENTS.md`, `.agents/ski
 `<!-- OWLMEANS:LINKED-SKILLS -->` section describing where the linked skills come from.
 
 The harness guidance is **seeded into the template** as generated, banner-carrying copies, so a
-project has it even before the installer runs: [[agent-memory]], [[memory-promotion]],
-[[memory-recompact]], [[self-education]], [[skill-authoring]], `git`, [[reuse-code]],
-[[getting-started]]. Regenerate the seed with `sync-agent-meta --seed-only` in the library-manager;
-never hand-edit a seeded copy. The installer adds the remaining general skills
+project has it even before the installer runs — ten skills: [[agent-memory]], [[getting-started]],
+`git`, [[logging]], [[memory-promotion]], [[memory-recompact]], [[owlmeans-code-structure]],
+[[reuse-code]], [[self-education]], [[skill-authoring]]. Regenerate the seed with
+`sync-agent-meta --seed-only` in the library-manager; never hand-edit a seeded copy. The installer adds the remaining general skills
 ([[scaffolding]], [[router-plugins]], [[shadcn-web]], [[shadcn-versions]], [[consent]],
 [[login-methods]], [[login-plugins]], [[agent-skills]]) and every package-specific one. After adding any `@owlmeans/*` dependency, re-run `npx @owlmeans/agent-skills@^0.2.6-alpha.0`
 — discovery scans **every** `node_modules/@owlmeans` in the workspace (root and nested under

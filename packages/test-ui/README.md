@@ -4,6 +4,14 @@ Playwright-as-a-library helpers for **bun-test**-driven component acceptance tes
 
 These are **not** end-to-end UI tests — they exercise individual components in a real browser, the same way unit tests in other categories exercise individual services. The runner is `bun test` (not `bun x playwright test`), keeping the test toolchain consistent across all four categories.
 
+## Installation
+
+```bash
+bun add -d @owlmeans/test-ui@^0.2.6-alpha.0
+```
+
+`react` and `react-dom` are peer dependencies; the Chromium binary is installed once (see One-time setup).
+
 ## Exports
 
 - `browserHelper.launchBrowser(opts?)` — return the shared chromium instance for this `bun test` process. Idempotent.

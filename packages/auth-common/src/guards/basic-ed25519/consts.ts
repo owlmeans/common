@@ -2,6 +2,9 @@ import { AuthroizationType } from '@owlmeans/auth'
 
 export const GUARD_ED25519 = `guard:${AuthroizationType.Ed25519BasicSignature}`
 
+/** The `Authorization` scheme of a request signed with this guard's Ed25519 signature. */
+export const BED255_AUTH_SCHEME = AuthroizationType.Ed25519BasicSignature.toUpperCase()
+
 export const BED255_TIME_HEADER = 'X-Auth-Time'
 export const BED255_NONCE_HEADER = 'X-Auth-Nonce'
 

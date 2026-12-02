@@ -258,6 +258,7 @@ an optional message suffix (default `'error'`).
 | `AuthenFailed` | class | Authentication attempted and rejected (bad challenge, code, signature) |
 | `AuthenExists` | class | The identity being registered already exists |
 | `AuthenPayloadError` | class | A required credential field is missing |
+| `AuthenSignatureError` | class | A signed request's signature is refused — a malformed header, a timestamp that is not an exact instant, a missing or replayed nonce, an expired signature. Extends `AuthenPayloadError` and declares `httpStatus = 401` |
 | `AuthPluginError` | class | An auth plugin misbehaved |
 | `TypeMissmatchError` | class | A plugin was handed the wrong authentication type |
 | `AuthorizationError` | class | Authenticated, but no usable authorization |

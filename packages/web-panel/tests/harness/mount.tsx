@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import type { PanelNavConfig, PanelNavLink } from '../../src/index.js'
 import {
   makeContext, useContext, entrypoints as baseEntrypoints, NavLayout, PanelApp, Toaster,
-  lazyHandler, lazyComponent,
+  lazyHandler, lazyComponent, PanelLoading, RequireAuth, DAUTH_GUARD,
 } from '../../src/index.js'
 import { LoginScreen } from '../../src/components/login/index.js'
 import {
@@ -23,6 +23,10 @@ import {
 } from '../../src/consent/index.js'
 import { LoginOutcome, ensureLoginService } from '@owlmeans/client-auth/login'
 import type { LoginMethod } from '@owlmeans/client-auth/login'
+import { FLOW_STATE, RESUME_FLOW } from '@owlmeans/client-flow'
+import type { ClientResource } from '@owlmeans/client-resource'
+import type { ResourceRecord } from '@owlmeans/resource'
+import { makeEnvelopeModel } from '@owlmeans/basic-envelope'
 import { EditorHarness } from './editor.js'
 import { PickerScreen, TranslatedPickerScreen } from './picker.js'
 import { DialogScreen } from './dialog.js'
@@ -46,6 +50,11 @@ const alias = {
   lazyEntry: `${SERVICE}:web:lazy-entry`,
   picker: `${SERVICE}:web:picker`,
   dialog: `${SERVICE}:web:dialog`,
+  loading: `${SERVICE}:web:loading`,
+  guarded: `${SERVICE}:web:guarded`,
+  guardedHome: `${SERVICE}:web:guarded-home`,
+  guardedOther: `${SERVICE}:web:guarded-other`,
+  bareGuarded: `${SERVICE}:web:bare-guarded`,
 }
 
 /** A harness id for the ONE tracked connection this screen simulates — a real `ws()`/`useWs()`
@@ -301,6 +310,41 @@ const LazyEntry: FC = () => {
   </div>
 }
 
+/**
+ * A signed-in area: a layout of its own, outside the shell, wrapped whole in `RequireAuth` — the
+ * shape an application gives its signed-in layout. Nothing inside it may ever reach the page for
+ * a signed-out visitor, which is what the spec watches for from the first byte of the document.
+ */
+const GuardedLayout: FC<PropsWithChildren> = ({ children }) =>
+  <RequireAuth target={alias.guardedHome}>
+    <div id="guarded-shell">guarded-shell{children}</div>
+  </RequireAuth>
+
+const GuardedHome: FC = () => {
+  const nav = useNavigate()
+
+  return <div id="guarded-secret">
+    guarded-secret
+    <button id="to-guarded-other" onClick={nav.press(alias.guardedOther)}>other</button>
+  </div>
+}
+
+/**
+ * A session the auth service accepts: a decodable token in its store, exactly what an adopted
+ * sign-in leaves there. Nothing verifies its signature on the client, so none is needed here.
+ */
+;(globalThis as unknown as { __signIn: () => Promise<void> }).__signIn = async () => {
+  const envelope = makeEnvelopeModel<object>('harness-auth').send({ userId: 'harness', type: 'harness' })
+  await context.auth().update(`Bearer ${envelope.tokenize()}`)
+}
+/** The landing a `RequireAuth` parked for after sign-in — read, never consumed. */
+;(globalThis as unknown as { __parked: () => Promise<string | null> }).__parked = async () => {
+  const record = await context.resource<ClientResource<ResourceRecord & { entrypoint?: string }>>(FLOW_STATE)
+    .load(RESUME_FLOW)
+
+  return record?.entrypoint ?? null
+}
+
 // The panel context registers the api-config middleware, which resolves the advertise
 // entrypoint during init — that entrypoint needs a declared backend service route, so both
 // sides are declared here exactly as a real app declares them.
@@ -421,6 +465,14 @@ const protocols = {
   lazyEntry: openProtocol(route(alias.lazyEntry, '/lazy-entry', frontend({ parent: BASE }))),
   picker: openProtocol(route(alias.picker, '/picker', frontend({ parent: BASE }))),
   dialog: openProtocol(route(alias.dialog, '/dialog', frontend({ parent: BASE }))),
+  loading: openProtocol(route(alias.loading, '/loading', frontend({ parent: BASE }))),
+  // Declared guarded, as a signed-in area is: the route renderer refuses a signed-out visitor too,
+  // and stands down because `RequireAuth` inside claims the refusal.
+  guarded: openProtocol(route(alias.guarded, '/guarded', frontend()), { guards: DAUTH_GUARD }),
+  // Guarded with no `RequireAuth` inside: the renderer's refusal is the only answer.
+  bareGuarded: openProtocol(route(alias.bareGuarded, '/bare-guarded', frontend()), { guards: DAUTH_GUARD }),
+  guardedHome: openProtocol(route(alias.guardedHome, '/', frontend({ default: true, parent: alias.guarded }))),
+  guardedOther: openProtocol(route(alias.guardedOther, '/other', frontend({ parent: alias.guarded }))),
 }
 
 const entrypoints = [
@@ -444,6 +496,11 @@ const entrypoints = [
   bindScreen(protocols.lazyEntry, handler(LazyEntry)),
   bindScreen(protocols.picker, handler(TranslatedPickerScreen)),
   bindScreen(protocols.dialog, handler(() => <DialogScreen />)),
+  bindScreen(protocols.loading, handler(() => <PanelLoading />)),
+  bindScreen(protocols.guarded, handler(GuardedLayout)),
+  bindScreen(protocols.guardedHome, handler(GuardedHome)),
+  bindScreen(protocols.guardedOther, handler(screen('guarded-other', 'guarded-other-screen'))),
+  bindScreen(protocols.bareGuarded, handler(screen('bare-guarded', 'bare-guarded-screen'))),
 ]
 
 context.registerEntrypoints(entrypoints)

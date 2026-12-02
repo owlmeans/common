@@ -74,6 +74,7 @@ GUARD_ED25519   // guard name for Basic ED25519 signature authentication
 ```typescript
 BED255_NONCE_HEADER  // 'X-Auth-Nonce'
 BED255_TIME_HEADER   // 'X-Auth-Time'
+BED255_AUTH_SCHEME   // 'ED25519-BASIC-SIGNATURE', the Authorization scheme of a signed request
 BED255_CASHE_RESOURCE // resource alias for nonce cache
 ```
 
@@ -83,6 +84,10 @@ BED255_CASHE_RESOURCE // resource alias for nonce cache
 `GUARD_ED25519` guard verifies it (the guard's own client side uses it): `credential` is the
 signer's trusted-record `id`, `key` a `KeyPairModel` with the private key. It answers
 `{ authorization, headers }` — send both, with the body unchanged.
+
+A request the guard refuses — a malformed signature header, a timestamp that is not an exact ISO
+instant, a missing or replayed nonce, a signature outside its window — throws `AuthenSignatureError`
+from `@owlmeans/auth`, which `@owlmeans/server-api` answers with 401.
 
 A body of raw bytes (a `Blob`, an `ArrayBuffer`, a typed array, a Node stream — what a streamed-body
 route carries) is signed as `{}` by both the signer and the guard: the signature proves the caller and
@@ -101,7 +106,7 @@ await fetch(url, {
 })
 ```
 
-## Product-Viable Integration Notes
+## OwlMeans Platform integration notes
 
 - `DEFAULT_GUARD` protects manager routes after bearer authentication is installed by `@owlmeans/server-auth`.
 - Product authorization composes a custom gate in the protocol options rather than using `OIDC_GATE` for Google login flows.

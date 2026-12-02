@@ -157,6 +157,24 @@
           ]
         },
         {
+          "name": "require-auth",
+          "file": "skills/web-panel/parts/require-auth.md",
+          "description": "Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing), where it goes and never goes, and the PanelLoading status region.",
+          "purposes": [
+            "auth",
+            "feedback"
+          ],
+          "mentions": [
+            "RequireAuth",
+            "PanelLoading",
+            "requireAuthOf",
+            "data-require-auth",
+            "data-panel-loading",
+            "DISPATCHER",
+            "suspendLanding"
+          ]
+        },
+        {
           "name": "sign-in",
           "file": "skills/web-panel/parts/sign-in.md",
           "description": "The sign-in screen's terms confirmation, privacy notice and provider disclosure — LoginTerms, LoginPrivacyNotice, LoginProviderNote and their DOM hooks.",

@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/llm",
   "version": "0.2.6-alpha.0",
-  "generatedAt": "2026-11-30T16:48:07.443Z",
+  "generatedAt": "2026-12-02T12:12:48.969Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -146,11 +146,14 @@
         {
           "name": "retries",
           "file": "skills/llm/parts/retries.md",
-          "description": "The connection and progress deadlines (bytes vs content, the per-attempt traffic observer), escalation by failure class (climb vs attempt), passing an outer attempt into the escalator, isFatalError for loops above the model, guided regeneration and the default correction after a schema refusal, the repeat stop, opt-in pruning, ladder notices and the terminal failure observation hook.",
+          "description": "The rate-limit wait (a 429 waits a random 2–10 s and spends no attempt), the connection and progress deadlines (bytes vs content, the per-attempt traffic observer), escalation by failure class (climb vs attempt), passing an outer attempt into the escalator, isFatalError for loops above the model, guided regeneration and the default correction after a schema refusal, the repeat stop, opt-in pruning, ladder notices and the terminal failure observation hook.",
           "purposes": [
             "agent"
           ],
           "mentions": [
+            "rateLimitHelper",
+            "RATE_LIMIT_WAIT_BUDGET_MS",
+            "429",
             "MODEL_STREAM_TIMEOUT_MS",
             "MODEL_PROGRESS_TIMEOUT_MS",
             "streamTimeout",

@@ -7,7 +7,7 @@ The **OwlMeans Auth Manager App** is a complete server application for managing 
 This manager application provides a complete authentication service implementation designed for:
 
 - **Authentication Management**: Secure user authentication with multiple credential types
-- **Token Management**: JWT token generation, validation, and refresh mechanisms  
+- **Token Management**: Signed credential envelopes (`@owlmeans/basic-envelope`, Ed25519) issued once a plugin accepts the credential
 - **Relay Service**: Cross-service authentication relay for distributed architectures
 - **API Security**: Comprehensive API endpoint protection with guards and gates
 - **Socket Communication**: Real-time authentication over WebSocket connections
@@ -49,12 +49,12 @@ npm install @owlmeans/server-auth@^0.2.6-alpha.0
 Configuration interface for the Auth Manager App.
 
 ```typescript
-interface AppConfig extends ServerConfig, KlusterConfig {
+interface AppConfig extends ServerConfig, KlusterConfig, AuthServiceConfig {
   services: Record<string, ServiceRoute>
 }
 ```
 
-Extends base server configuration with Kluster support and service routing definitions.
+Extends base server configuration with Kluster support, the per-deployment `auth` settings and service routing definitions.
 
 #### `AppContext<C extends AppConfig>`
 Main application context interface extending server context with additional capabilities.
@@ -138,22 +138,19 @@ interface RelyCarrier {
 Creates a fully configured application context for the Auth Manager App.
 
 ```typescript
-import { makeContext } from '@owlmeans/server-auth/manager'
+import { makeContext, config } from '@owlmeans/server-auth/manager'
+import type { AppConfig } from '@owlmeans/server-auth/manager'
+import { sservice } from '@owlmeans/server-config'
 
-const config = {
-  service: 'auth-manager',
-  port: 3000,
-  services: {
-    redis: { host: 'localhost', port: 6379 }
-  }
-}
+const cfg = config<AppConfig>('auth-manager')
+sservice({ service: 'auth-manager', internalHost: 'localhost', internalPort: 3000 }, cfg)
 
-const context = makeContext(config)
+const context = makeContext(cfg)
 ```
 
 **Parameters:**
 - `cfg`: Application configuration
-- `customize`: Optional flag to skip default service registration
+- `customize`: Optional flag to skip registering the default rely service (`DEFAULT_RELY`) and the static `AUTH_CACHE` resource
 
 **Returns:** Configured application context with all necessary services
 
@@ -182,40 +179,42 @@ Main application entry point that configures and starts the Auth Manager App.
 ```typescript
 import { main, makeContext } from '@owlmeans/server-auth/manager'
 
-const context = makeContext(config)
+const context = makeContext(cfg)
 await main(context)
 ```
 
 **Functionality:**
-- Registers all authentication modules
+- Registers the manager's `entrypoints`
 - Configures and initializes the context
 - Starts the API server and begins listening for requests
 
 ### Authentication Handlers
 
 #### `authenticationInit`
-Handler for authentication initialization requests.
+Handler factory for authentication initialization requests.
 
 ```typescript
-const authenticationInit: RefedModuleHandler<AllowanceRequest>
+const authenticationInit: (protocol: EntrypointProtocol<{ body: AllowanceRequest }, AllowanceResponse>) => handler
 ```
 
-Processes initialization requests to set up authentication parameters and return allowance information.
+Builds the body handler bound to `authProtocols.init`: it runs `makeAuthModel(context).init(body)`
+and answers with a signed, single-use challenge.
 
 #### `authenticate`
-Handler for credential authentication requests.
+Handler factory for credential authentication requests.
 
 ```typescript
-const authenticate: RefedModuleHandler<AuthCredentials>
+const authenticate: (protocol: EntrypointProtocol<{ body: AuthCredentials }, AuthToken>) => handler
 ```
 
-Validates user credentials and returns authentication tokens.
+Runs `makeAuthModel(context).authenticate(body)`: the plugin of the challenge's type validates the
+credential, and the manager answers with a signed credential envelope.
 
 #### `rely`
-Handler for authentication relay over WebSocket connections.
+Handler factory for authentication relay over WebSocket connections.
 
 ```typescript
-const rely: RefedModuleHandler<void>
+const rely: (protocol: EntrypointProtocol<{ query: Partial<AuthToken> }, undefined>) => handler
 ```
 
 Establishes authentication relay for real-time communication channels.
@@ -241,28 +240,16 @@ const RELY_TUNNEL = 'rely-tunnel'
 ### Basic Server Setup
 
 ```typescript
-import { main, makeContext } from '@owlmeans/server-auth/manager'
+import { main, makeContext, config } from '@owlmeans/server-auth/manager'
+import type { AppConfig } from '@owlmeans/server-auth/manager'
+import { sservice } from '@owlmeans/server-config'
 
 // Create application configuration
-const config = {
-  service: 'auth-manager',
-  port: 3000,
-  layer: Layer.Service,
-  type: AppType.Backend,
-  services: {
-    redis: {
-      host: process.env.REDIS_HOST || 'localhost',
-      port: parseInt(process.env.REDIS_PORT || '6379')
-    },
-    postgres: {
-      host: process.env.DB_HOST || 'localhost', 
-      port: parseInt(process.env.DB_PORT || '5432')
-    }
-  }
-}
+const cfg = config<AppConfig>('auth-manager')
+sservice({ service: 'auth-manager', internalHost: 'localhost', internalPort: 3000 }, cfg)
 
 // Create and start the application
-const context = makeContext(config)
+const context = makeContext(cfg)
 await main(context)
 
 console.log('Auth Manager App is running on port 3000')
@@ -273,14 +260,13 @@ console.log('Auth Manager App is running on port 3000')
 ```typescript
 import { makeContext, createRelyService } from '@owlmeans/server-auth/manager'
 
-// Create custom context without default services
-const context = makeContext(config, true)
+// Create custom context without the default rely service and AUTH_CACHE resource
+const context = makeContext(cfg, true)
 
-// Add custom rely service
-const customRelyService = createRelyService('custom-auth-relay')
-context.registerService(customRelyService)
+// The rely route is guarded by DEFAULT_RELY ('auth-rely') — register a rely service under it
+context.registerService(createRelyService())
 
-// Add custom resources or services
+// Register the anti-replay store under AUTH_CACHE (e.g. a Redis resource for several replicas)
 context.registerResource(customCacheResource)
 
 // Configure and initialize
@@ -290,30 +276,30 @@ await context.configure().init()
 ### Authentication Model Usage
 
 ```typescript
-import { makeAuthModel } from '@owlmeans/server-auth'
+import { makeAuthModel, makeContext } from '@owlmeans/server-auth/manager'
+import { AuthenticationType, AuthRole } from '@owlmeans/auth'
 
-const context = makeContext(config)
+const context = makeContext(cfg)
 const authModel = makeAuthModel(context)
 
-// Initialize authentication
-const allowanceRequest = {
-  type: AuthenticationType.PasswordLogin,
-  challenge: 'unique-challenge-string'
-}
-const allowance = await authModel.init(allowanceRequest)
+// Issue a signed, single-use challenge
+const allowance = await authModel.init({ type: AuthenticationType.BasicEd25519, userId })
 
-// Authenticate user
-const credentials = {
-  username: 'user@example.com',
-  password: 'secure-password',
-  challenge: allowance.challenge
-}
-const authToken = await authModel.authenticate(credentials)
+// Exchange the answered challenge for a signed credential envelope
+const authToken = await authModel.authenticate({
+  type: AuthenticationType.BasicEd25519,
+  role: AuthRole.User,
+  userId,
+  challenge: allowance.challenge,
+  credential: signatureOfTheChallenge,
+})
 
 // Handle WebSocket relay
 const connection = getWebSocketConnection()
-await authModel.rely(connection, authToken.auth)
+await authModel.rely(connection, auth)
 ```
+
+`makeAuthModel(context, { plugins })` takes an exclusive plugin list instead of the global registry.
 
 ### API Integration
 
@@ -324,60 +310,61 @@ addressed through the same `context.entrypoint(protocol)` lookup as application 
 ```typescript
 import { entrypoints, makeContext } from '@owlmeans/server-auth/manager'
 
-const context = makeContext(config)
+const context = makeContext(cfg)
 context.registerEntrypoints(entrypoints)
 await context.configure().init()
 ```
 
 ## API Endpoints
 
-The Auth Manager App automatically exposes these authentication endpoints:
+The Auth Manager App automatically exposes these authentication endpoints (the `authProtocols`
+declarations of `@owlmeans/auth-common`):
 
-### POST `/api/auth/init`
+### POST `/authentication/init`
 Initialize authentication session.
 
-**Request Body:**
+**Request Body** (`AllowanceRequest`):
 ```typescript
 {
-  type: AuthenticationType,
-  challenge?: string
+  type: string,     // the authentication plugin type
+  userId?: string,  // plus the other optional AuthPayload fields
+  source?: string
 }
 ```
 
-**Response:**
+**Response** (`AllowanceResponse`):
 ```typescript
 {
-  challenge: string,
-  allowance: AllowanceParameters
-}
-```
-
-### POST `/api/auth/authenticate`
-Authenticate user credentials.
-
-**Request Body:**
-```typescript
-{
-  username: string,
-  password: string,
   challenge: string
 }
 ```
 
-**Response:**
+### POST `/authentication/authenticate`
+Authenticate user credentials.
+
+**Request Body** (`AuthCredentials`):
 ```typescript
 {
-  token: string,
-  auth: Auth,
-  refresh?: string
+  type: string,
+  role: AuthRole,
+  userId: string,
+  challenge: string,
+  credential: string
 }
 ```
 
-### WebSocket `/api/auth/rely`
+**Response** (`AuthToken`):
+```typescript
+{
+  token: string
+}
+```
+
+### WebSocket `/authentication/rely`
 Establish authentication relay connection.
 
 **Query Parameters:**
-- `auth`: Authentication token for relay validation
+- `token`: Authentication token for relay validation
 
 ## Security Features
 
@@ -388,12 +375,12 @@ The manager implements comprehensive request guards:
 - **Challenge Validation**: Anti-replay protection mechanisms
 
 ### Token Management
-- **JWT Tokens**: Secure JSON Web Token generation and validation
+- **Signed Envelopes**: Ed25519-signed credential envelopes (`@owlmeans/basic-envelope`)
 - **One-Time Tokens**: Single-use authentication tokens for enhanced security
 - **Token Relay**: Secure token passing between microservices
 
 ### Wallet DID Support
-- **Decentralized Identity**: Support for blockchain-based authentication
+- **Decentralized Identity**: Wallet-based authentication over the rely socket
 - **Cryptographic Validation**: Secure signature verification
 - **Challenge-Response**: Anti-replay protection for DID authentication
 
@@ -415,7 +402,7 @@ try {
 ```
 
 ### Common Error Scenarios
-- **Invalid Credentials**: User provides incorrect username/password
+- **Invalid Credentials**: The plugin rejects the presented credential
 - **Expired Challenge**: Authentication challenge has expired  
 - **Invalid Token**: Malformed or expired authentication token
 - **Rely Failure**: Cross-service authentication relay failed
@@ -424,56 +411,29 @@ try {
 
 ### Microservice Architecture
 
-```typescript
-// Auth Manager as central authentication service
-const authManager = makeContext({
-  service: 'auth-manager',
-  port: 3001
-})
+The auth manager is a service of its own; other services declare it as a backend service route and
+verify its tokens with `appendAuthService` from the package root.
 
-// Other services rely on auth manager
-const userService = makeContext({
-  service: 'user-service', 
-  port: 3002,
-  services: {
-    'auth-manager': {
-      host: 'auth-manager',
-      port: 3001
-    }
-  }
-})
+```typescript
+import { config } from '@owlmeans/server-auth/manager'
+import type { AppConfig } from '@owlmeans/server-auth/manager'
+import { sservice } from '@owlmeans/server-config'
+
+// Auth Manager as central authentication service
+const managerCfg = config<AppConfig>('auth-manager')
+sservice({ service: 'auth-manager', internalHost: 'auth-manager', internalPort: 3001 }, managerCfg)
+
+// Another service names the auth manager among its services
+const userCfg = config('user-service')
+sservice({ service: 'user-service', internalHost: 'user-service', internalPort: 3002 }, userCfg)
+sservice({ service: 'auth-manager', internalHost: 'auth-manager', internalPort: 3001 }, userCfg)
 ```
 
 ### Load Balancing and High Availability
 
-```typescript
-const config = {
-  service: 'auth-manager',
-  port: process.env.PORT || 3000,
-  services: {
-    redis: {
-      host: process.env.REDIS_CLUSTER || 'redis-cluster',
-      port: 6379
-    },
-    postgres: {
-      host: process.env.DB_CLUSTER || 'postgres-cluster',
-      port: 5432
-    }
-  }
-}
-```
-
-### Container Deployment
-
-```dockerfile
-FROM node:18-alpine
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci --only=production
-COPY . .
-EXPOSE 3000
-CMD ["node", "dist/manager/main.js"]
-```
+The static `AUTH_CACHE` resource `makeContext` registers holds the spent challenges in process,
+which is correct for a single replica only. With several replicas, pass `customize = true` and
+register a shared resource (e.g. Redis) under `AUTH_CACHE`.
 
 ## Best Practices
 
@@ -497,7 +457,7 @@ This manager app depends on:
 
 ## Related Packages
 
-- [`@owlmeans/server-auth`](../../../README.md) - Parent server authentication package
+- [`@owlmeans/server-auth`](../../README.md) - Parent server authentication package
 - [`@owlmeans/auth`](../../../auth/README.md) - Core authentication library
 - [`@owlmeans/client-auth`](../../../client-auth/README.md) - Client-side authentication
 - [`@owlmeans/context`](../../../context/README.md) - Context management system

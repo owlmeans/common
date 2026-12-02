@@ -113,8 +113,9 @@ export const DashboardScreen: RoutedComponent = () => {
 }
 ```
 
-The app's `useContext` is typically `() => useBasicContext<Config, Context>()` over the one exported
-here (or re-exported by `web-panel`), so app-level accessors are typed.
+The app's `useContext` is typically `() => useBasicContext<Config, Context>()`, where
+`useBasicContext` is the `useContext` exported here imported under another name (or `web-panel`'s
+typed wrapper of it), so app-level accessors are typed.
 
 ### Navigate by protocol
 

@@ -20,10 +20,11 @@ bun add @owlmeans/flow@^0.2.6-alpha.0
 Register the OIDC flow in app config:
 
 ```typescript
-import { flow, configureFlows, stdOidcFlow } from '@owlmeans/flow'
+import { flow, configureFlows, stdOidcFlow, STD_OIDC_FLOW } from '@owlmeans/flow'
+import { config } from '@owlmeans/client-context'
 
 const appConfig = configureFlows(
-  flow(config(AppType.Frontend, 'manager-web'), stdOidcFlow),
+  flow(config('my-web'), stdOidcFlow),
   { defaultFlow: STD_OIDC_FLOW }
 )
 ```
@@ -32,11 +33,15 @@ Start a flow in a component:
 
 ```typescript
 import { STD_OIDC_FLOW } from '@owlmeans/flow'
+import { DEFAULT_ALIAS } from '@owlmeans/client-flow'
+import type { FlowService } from '@owlmeans/client-flow'
 
 // In a UI action handler
-const flowService = context.service(FLOW_SERVICE_ALIAS)
+const flowService = context.service<FlowService>(DEFAULT_ALIAS)
 await flowService.begin(STD_OIDC_FLOW)
 ```
+
+`@owlmeans/web-panel/auth` re-exports the same alias as `FLOW_ALIAS`.
 
 ## API
 

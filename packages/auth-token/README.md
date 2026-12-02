@@ -43,8 +43,16 @@ guards their tokens too.
 import { makeAuthTokenEntrypoints } from '@owlmeans/auth-token'
 
 export const tokenEntrypoints = makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' })
+```
 
-context.registerEntrypoints(tokenEntrypoints)
+The result is a tree of protocol declarations, not bindings. A client registers them with
+`bindAll` from `@owlmeans/client-entrypoint`; a server binds each route to its handler with `bind`
+from `@owlmeans/server-entrypoint` (the handlers are `@owlmeans/server-auth-token`'s).
+
+```typescript
+import { bindAll } from '@owlmeans/client-entrypoint'
+
+context.registerEntrypoints(bindAll(tokenEntrypoints))
 ```
 
 A base without a parent carries `opts.guard` instead:
