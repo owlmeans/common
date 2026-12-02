@@ -28,6 +28,7 @@ entity a token names.
 | `ENTITY_SLUG_PATTERN` | A lowercase DNS label. Slugs compose hostnames, cluster object names and OIDC client ids, so anything needing sanitising is rejected where it is chosen |
 | `RELY_PIN_PERFIX`, `RELY_TOKEN_PREFIX`, `RELY_CALL_TIMEOUT`, `RELY_ACTION_TIMEOUT` | Rely-handshake constants |
 | `BED255_TIME_HEADER`, `BED255_NONCE_HEADER`, `BED255_SIG_TTL`, `BED255_DELIVERY_TTL`, `BED255_CASHE_RESOURCE` | Ed25519 signature-guard headers, replay window, a queued claim's lifetime and nonce-cache alias |
+| `BED255_AUTH_SCHEME` | `'ED25519-BASIC-SIGNATURE'` — the `Authorization` scheme of a signed request; `@owlmeans/api` reads it to keep a refused signature from ending a session |
 | `authApi` | Alias tree for the manager API entrypoints (`profile`, `entity`, `auth`) |
 
 ### Entrypoints, guard and middleware
@@ -150,6 +151,7 @@ token's slug only; both write `'-'` when neither is available. Read the gate you
   the same job's first attempt, or over HTTP stays a replay (`nonce`), and a request past the window
   with no such claim stays `expired`. A custom `SignedRequestReplayStore` without `holder` (or a
   resource without `load`) recognises no redelivery.
+- **Every refusal the guard throws is an `AuthenSignatureError`** (`signature`, `timestamp`, `nonce`, `expired`): an `AuthenPayloadError` that declares `httpStatus = 401`, so a refused signature answers 401 like one that fails to verify (the guard returns `false` for that, and server-api answers 401). Match the family with `AuthenPayloadError` or the class itself; never compare the message.
 - **A queued request is judged fresh at its enqueue.** A delivery carrying `enqueuedAt` (the broker's
   own stamp) AND `maxAge` (the queue's `envelopeTtl`) is fresh when its signature lies within 60 s of
   that enqueue and the enqueue within `maxAge` of now — a job that waited behind a backlog or a deploy

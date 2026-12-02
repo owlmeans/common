@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Readable } from 'node:stream'
-import { AuthenPayloadError, AuthroizationType } from '@owlmeans/auth'
+import { AuthenPayloadError, AuthenSignatureError, AuthroizationType } from '@owlmeans/auth'
 import {
   BED255_DELIVERY_TTL, BED255_NONCE_HEADER, BED255_SIG_TTL, BED255_TIME_HEADER, makeBasicEd25519Guard,
   makeMemorySignedRequestReplayStore, makeResourceSignedRequestReplayStore, signBasicEd25519Request
@@ -53,6 +53,7 @@ describe('@owlmeans/auth-common — signed request freshness and replay protecti
 
     expect((await handle(signed.guard, signed.req))?.userId).toBe(signed.fixture.authRecord.id)
     await expect(handle(signed.guard, signed.req)).rejects.toBeInstanceOf(AuthenPayloadError)
+    await expect(handle(signed.guard, signed.req)).rejects.toBeInstanceOf(AuthenSignatureError)
   })
 
   test('rejects parseable but non-canonical timestamps', async () => {
@@ -67,6 +68,8 @@ describe('@owlmeans/auth-common — signed request freshness and replay protecti
 
     await expect(handle(past.guard, past.req)).rejects.toBeInstanceOf(AuthenPayloadError)
     await expect(handle(future.guard, future.req)).rejects.toBeInstanceOf(AuthenPayloadError)
+    await expect(handle(past.guard, past.req)).rejects.toBeInstanceOf(AuthenSignatureError)
+    expect(AuthenSignatureError.httpStatus).toBe(401)
   })
 
   test('rejects authentication when an injected replay store fails', async () => {

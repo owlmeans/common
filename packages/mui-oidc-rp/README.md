@@ -70,7 +70,7 @@ Creates the browser OIDC auth service. `alias` defaults to `DEFAULT_ALIAS` (`'oi
 
 Login and callback React components exported from `./components` (re-exported at root).
 
-## Product-Viable Integration Notes
+## OwlMeans Platform integration notes
 
 - Import `@owlmeans/mui-oidc-rp/auth/plugins` for side effects to register `OIDC_CLIENT_AUTH` and `GOOGLE_CLIENT_AUTH` with `@owlmeans/client-auth`.
 - The Google plugin uses `useValue`, persists auth control state before redirect, restores it on return, and submits URL query params as `AuthCredentials`.

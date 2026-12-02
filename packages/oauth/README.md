@@ -44,9 +44,11 @@ Mount it under a guarded parent (an account section) so only the person's own se
 import { makeOAuthProtocols } from '@owlmeans/oauth'
 
 export const oauthProtocols = makeOAuthProtocols({ parent: account.base })   // path defaults to '/oauth-consent'
-
-context.registerEntrypoints(oauthProtocols)
 ```
+
+The result is a tree of protocol declarations: a browser registers `bindAll(oauthProtocols)` from
+`@owlmeans/client-entrypoint`, and a server binds the routes with the consent handlers of
+`@owlmeans/server-oauth`.
 
 The app also lists `oauthProtocols.approve` / `.deny` in the access-token guard's deny list, so a
 token can never approve the minting of another token.

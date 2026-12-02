@@ -12,7 +12,9 @@ import { authMiddleware } from '@owlmeans/auth-common'
 export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
   const location = `auth-service:${alias}`
   const service: AuthService = createService<AuthService>(alias, {
-    match: async () => service.authenticated() != null,
+    // The session this service holds — awaited: `authenticated()` reads the stored token, and a
+    // pending promise is never null.
+    match: async () => (await service.authenticated()) != null,
 
     handle: async <T>() => {
       return void 0 as T

@@ -2,6 +2,12 @@
 
 Shared TypeScript configuration for all `@owlmeans/*` packages. Provides base compiler options, React/JSX settings, server/Node/Bun runtime settings, and a consistent strict configuration aligned with TypeScript 6.0+.
 
+## Installation
+
+```bash
+bun add -d @owlmeans/dep-config@^0.2.7-alpha.0
+```
+
 ## Configs
 
 | File | Purpose |

@@ -10,13 +10,18 @@ packages. Packages are ESM and work with Bun workspaces or ordinary npm installs
 Create a complete starter application:
 
 ```sh
-npm create @owlmeans/app@latest my-app
+npx @owlmeans/create-app@^0.2.7-alpha.0 my-app
 # or
-bun create @owlmeans/app my-app
+npm create @owlmeans/app@^0.2.7-alpha.0 my-app
+# or
+bun create @owlmeans/app@^0.2.7-alpha.0 my-app
 ```
 
-The generated app has a shared contract package, Fastify API, and shadcn/Tailwind web app. For the
-scaffolded and manual paths, see [Getting started](docs/getting-started.md).
+With `npm create`, put `--` before the scaffolder's flags:
+`npm create @owlmeans/app@^0.2.7-alpha.0 my-app -- --bare`.
+
+The generated app has a shared contract package, a Fastify API and a shadcn/Tailwind web app. For
+the scaffolded and manual paths, see [Getting started](docs/getting-started.md).
 
 For this monorepo, use Bun:
 
@@ -30,52 +35,54 @@ bun run test
 
 ### Strengths
 
-- **Agent-first.** Every published package ships version-matched skills in `agent-meta/`, and
-  `@owlmeans/agent-skills` installs them into a project's `.agents/skills/`. The scaffolder also
-  writes `AGENTS.md`, a shared memory graph and a self-education loop, so a coding agent works
-  from the framework's own rules rather than from guesses.
-- **Protocol-first contracts.** One immutable declaration carries the route, the typed and
-  AJV-validated request and response, and the access rules. The server, the browser, a socket and a
-  queue all bind that same object, so a changed contract breaks the compile on both sides at once.
-- **Security built in, not bolted on.** Ed25519 key pairs and DIDs are the base credential. Guards
-  and gates are declared on the protocol, and the organization entity model keeps a renameable
-  slug on the wire and a stable id in storage.
-- **One resource contract.** MongoDB, PostgreSQL, Redis, in-memory config records and the browser
-  state store all answer `get`/`load`/`list`/`save`/`delete` with the same criteria language, sort
-  and paging rules.
-- **Swappable carriers.** `context.entrypoint(protocol).call()` goes over HTTP, a WebSocket or a
-  job queue depending on the route declaration. Moving a call to a queue changes one declaration,
-  not every call site.
-- **Explicit composition.** One context per process, built by one factory from idempotent
-  `append*` mixins. No decorators, no hidden container scanning, and no global singletons.
-- **Exercised in production.** The OwlMeans Viable platform runs on these packages. The packages
-  are MIT-licensed, strict TypeScript and ESM-only.
+- The framework is agent-first. Published packages ship version-matched skills in `agent-meta/`
+  (all but `auth-otp`, `consent` and `create-app`), and `@owlmeans/agent-skills` installs them into
+  a project's `.agents/skills/`, together with the general skills it bundles. The scaffolder also
+  writes `AGENTS.md`, a shared memory graph and a self-education loop, so a coding agent works from
+  the framework's own rules rather than from guesses.
+- One immutable protocol declaration carries the route, the typed and AJV-validated request and
+  response, and the access rules. The server, the browser, a socket and a queue all bind that same
+  object, so a changed contract breaks the compile on both sides at once.
+- Security is built in. Ed25519 key pairs and DIDs are the base credential. Guards and gates are
+  declared on the protocol, and the organization entity model keeps a renameable slug on the wire
+  and a stable id in storage.
+- MongoDB, PostgreSQL, Redis, in-memory config records and the browser state store share one
+  resource contract: all of them answer `get`/`load`/`list`/`save`/`delete` with the same criteria
+  language, sort and paging rules.
+- `context.entrypoint(protocol).call()` goes over HTTP, a WebSocket or a job queue, depending on the
+  route declaration. Moving a call to a queue changes one declaration, not every call site.
+- Each process has one context, built by one factory from idempotent `append*` mixins. Composition
+  stays explicit, with no decorators, hidden container scanning or global singletons.
+- The OwlMeans Platform runs on these packages in production. They are MIT-licensed, strict
+  TypeScript and ESM-only.
 
 ### Trade-offs
 
-- **Pre-1.0.** Stable releases publish under npm's `latest` dist-tag, prereleases under `next`. A
-  line move such as `0.2.0` puts every package on one version; between line moves only the packages
-  that changed are released, so versions are deliberately uneven. APIs can still change between minor
-  releases. Provider plugins (chat platforms, reCAPTCHA, Stripe, Mailgun, the Google tag, Google
-  Drive, the npm registry) are not in this repo: they are `@owlmeans/*` packages published from
-  [OwlMeans connect](https://github.com/owlmeans/connect).
-- **Its own vocabulary.** Contexts, alias registries, protocols, guards and gates are in-house
-  abstractions. They take time to learn and do not transfer from other frameworks.
-- **Agent-first documentation.** The most complete and current guidance is in the skills, which
-  are written for coding agents. Human-facing docs are thinner.
-- **A fixed stack.** The server is Fastify, the web layer is React with shadcn UI and Tailwind v4,
-  and tooling is centred on Bun. Other servers or view libraries need their own adapters.
-- **Two web families.** The legacy MUI packages (`mui-panel`, `mui-oidc-rp`) remain for existing
-  apps next to the current shadcn family.
-- **Small ecosystem.** There are few third-party integrations, examples or community answers. React
-  Native packages live in the separate `native` monorepo.
+- Common is pre-1.0, and APIs can still change between minor releases. Stable releases publish
+  under npm's `latest` dist-tag, prereleases under `next`. A line move such as `0.2.0` puts every
+  package on one version; between line moves only the packages that changed are released, so
+  versions are deliberately uneven.
+- Provider plugins (chat platforms, reCAPTCHA, Stripe, Mailgun, the Google tag, Google Drive, the
+  npm registry, OSV.dev, deps.dev) are not in this repo: they are `@owlmeans/*` packages from
+  [OwlMeans Connect](https://github.com/owlmeans/connect). The OSV.dev and deps.dev adapters are not
+  yet published to npm.
+- Contexts, alias registries, protocols, guards and gates are in-house abstractions with their own
+  vocabulary. They take time to learn and do not transfer from other frameworks.
+- The most complete and current guidance is in the skills, which are written for coding agents.
+  Human-facing docs are thinner.
+- The server is Fastify, the web layer is React with shadcn UI and Tailwind v4, and tooling is
+  centred on Bun. Other servers or view libraries need their own adapters, and React Native packages
+  live in the separate `native` monorepo.
+- Two web families coexist. The legacy MUI packages (`mui-panel`, `mui-oidc-rp`) remain for
+  existing apps next to the current shadcn family.
+- The ecosystem is small, with few third-party integrations, examples or community answers.
 
 ## Core concepts
 
 | Term | Meaning | Package |
 |---|---|---|
 | **Context** | The one container a process runs in. It holds three flat registries keyed by alias — services, resources and entrypoints — where a later registration replaces an earlier one. `configure().init()` moves it through the `Configuration → Loading → Ready` stages. | [`context`](packages/context) |
-| **Context factory / `append*` mixin** | Each layer exports a `makeContext(cfg)` that calls the factory of the layer below and applies its own idempotent `appendX(context)` mixins. An app writes exactly one factory the same way and calls it once. | [`server-app`](packages/server-app), [`web-panel`](packages/web-panel) |
+| **Context factory / `append*` mixin** | Each layer exports a context factory that calls the factory of the layer below and applies its own idempotent `appendX(context)` mixins. The chain starts at `makeBasicContext` (`context`). On the server it continues with `makeServerContext` (`server-context`) and `makeContext` (`server-app`); in the browser, with `makeClientContext` (`client-context`), a second `makeClientContext` (`client`) and `makeContext` (`web-client`, then `web-panel`). An app writes exactly one factory the same way and calls it once. | [`server-app`](packages/server-app), [`web-panel`](packages/web-panel) |
 | **Config** | The typed application config built by the layer's `config()`. It declares the services the app talks to, security, brand, plugin records and config records. | [`config`](packages/config) |
 | **Service route** | A `service({ type, service, host, port, base })` entry in the config. It tells every app where another service lives, and entrypoints compute absolute addresses from it. | [`config`](packages/config) |
 | **Service** | A named object bound to one context, created with `createService(alias, impl)` and read with `context.service(alias)`. Services with an `init` take part in the context lifecycle. | [`context`](packages/context) |
@@ -93,7 +100,7 @@ bun run test
 | **State store** | The browser's in-memory resource with live subscriptions, registered with `appendStateResource`. React reads it through `useStoreList` and `useStoreModel`. | [`state`](packages/state), [`client`](packages/client) |
 | **Flow** | A serializable step/transition state machine whose whole state is one string, so a multi-step process survives redirects and reloads. | [`flow`](packages/flow), [`client-flow`](packages/client-flow) |
 | **Resilient error** | A registered error class that marshals across a service boundary and is restored as the same class on the other side, with i18n-aware messages. | [`error`](packages/error) |
-| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Each package ships it in `agent-meta/`, and `npx @owlmeans/agent-skills@^0.2.7-alpha.0` installs it. | [`agent-skills`](packages/agent-skills) |
+| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Packages ship it in `agent-meta/` (all but `auth-otp`, `consent` and `create-app`), and `npx @owlmeans/agent-skills@^0.2.7-alpha.0` installs it. | [`agent-skills`](packages/agent-skills) |
 
 ## How an application is shaped
 
@@ -132,7 +139,7 @@ export const projectProtocols = {
 }
 ```
 
-Bind the exact declaration on the server; callback arguments infer from the contract.
+Bind the exact declaration on the server; callback arguments are inferred from the contract.
 
 ```ts
 import { handlers } from '@owlmeans/server-api'
@@ -166,10 +173,10 @@ Use `openProtocol` only where an intentionally untyped boundary is required. Use
 `typed<Model>(ajvSchema)` at an AJV declaration boundary so the runtime validator and TypeScript
 model stay together. Server handlers use `handlers<Context>().body`, `.params`, or `.request`;
 socket handlers use `connection(protocol, callback)`. Keep shared declarations in a named
-`*Protocols` tree and keep materialized server/browser lists local (`*Bindings` or, where a public
-API already calls it so, `entrypoints`). Do not create alias-addressed compatibility entrypoints or
-replace entries in a mutable declaration list. Alias lookup is only for an intentionally dynamic
-registry or broker boundary, never normal application code.
+`*Protocols` tree and keep materialized server/browser lists local (`*Bindings`, or `entrypoints`
+where a public API already uses that name). Do not create alias-addressed compatibility entrypoints
+or replace entries in a mutable declaration list. Alias lookup is only for an intentionally dynamic
+registry or broker boundary, never for normal application code.
 
 ## Package catalogue
 
@@ -236,7 +243,7 @@ application packages above, or add one when they need that specific feature.
 |  | [`cli-auth`](packages/cli-auth) | OAuth device-authorization sign-in for a command-line tool: the `~/.owlmeans` credentials file, a cross-process sign-in lock and a browser opener |
 |  | [`create-app`](packages/create-app) | Scaffold a fullstack OwlMeans app — its common, api and web packages — or, with `--bare`, the demo-free shell |
 |  | [`dep-config`](packages/dep-config) | Shared TypeScript configuration for `@owlmeans` packages |
-|  | [`viable-sdk`](packages/viable-sdk) | Drive the Viable platform from outside it: the connector session, the local slot executor and the tool catalogue |
+|  | [`viable-sdk`](packages/viable-sdk) | Drive the OwlMeans Platform from outside it: the connector session, the local slot executor and the tool catalogue |
 | Core foundations | [`basic-envelope`](packages/basic-envelope) | Signed, typed, time-limited payload envelopes, serialized as a wrap or a token |
 |  | [`basic-ids`](packages/basic-ids) | Random identifiers, v4 UUIDs and human-readable word slugs |
 |  | [`basic-keys`](packages/basic-keys) | Ed25519 key pairs, signing and verification, the key model and its auth plugins |
@@ -248,7 +255,7 @@ application packages above, or add one when they need that specific feature.
 | Cross-cutting domain | [`agent`](packages/agent) | Context-aware LLM agents over LangGraph's functional API, and resumable checkpointed pipelines |
 |  | [`agent-common`](packages/agent-common) | Runtime-free agent contracts: conversation identity, the run lifecycle and pipeline declarations |
 |  | [`auth-otp`](packages/auth-otp) | Email-OTP sign-in contracts: the auth type, the service and cache names, the code length and lifetime |
-|  | [`bot`](packages/bot) | Runtime-free chat-bot contract: platform descriptors (string ids, per-language texts, neutral glyphs), connections, the Unicode-aware text helper, the managing and hook protocol trees with the platform list, the bot errors |
+|  | [`bot`](packages/bot) | Runtime-free chat-bot contract: platform descriptors (string ids, per-language texts, neutral glyphs), connections, the Unicode-aware text helper, the managing and hook protocol trees with the platform list, and the bot errors |
 |  | [`common-inquiry`](packages/common-inquiry) | Runtime-free contract of the customer inquiry widget: the widget config, the window runtime, the multipart submission, its limits and schemas |
 |  | [`consent`](packages/consent) | The provider-agnostic cookie-consent model, its categories, the storage contract and the signal-provider host |
 |  | [`flow`](packages/flow) | A serializable step/transition state machine whose whole state is one string |
@@ -259,13 +266,13 @@ application packages above, or add one when they need that specific feature.
 |  | [`mailer`](packages/mailer) | The mailer host (`MAILER_SERVICE`), the `MailerTransport` contract and a console transport for development and tests |
 |  | [`marketing-consent`](packages/marketing-consent) | Marketing-consent contracts: the opt-in/opt-out catalogue, revision-aware status, terms acceptance and the consent protocol tree |
 |  | [`oidc`](packages/oidc) | The OIDC names both sides share: the gate, the guard, requested scopes, provider descriptors and the dispatcher entrypoints |
-|  | [`package-inspector`](packages/package-inspector) | Whether a named package is the genuine one or a lookalike, a security placeholder or a risky young package, from registry facts behind a port, with its documentation links; registry adapters live in OwlMeans connect |
+|  | [`package-inspector`](packages/package-inspector) | Checks whether a named package is the genuine one or a lookalike, a security placeholder or a risky young package, judged from registry facts behind a port, and returns its documentation links; registry adapters live in OwlMeans Connect |
 |  | [`payment`](packages/payment) | Provider-agnostic payment contracts: protocols, checkout policies, catalogue records, entitlement gates and consumer rights |
 |  | [`planning-auth`](packages/planning-auth) | Optional authentication identity and external group links for planning |
 |  | [`planning`](packages/planning) | Runtime-free planning contracts: workcards, projects, specifications, status flows, the transition fold, scoped schemas and the protocol tree |
 |  | [`upload`](packages/upload) | Browser-safe upload contract: policies and limits counted on the expanded set, sessions and uploaded files with a closed rejection vocabulary, prechecks and the mountable upload protocol tree |
-|  | [`viable-common`](packages/viable-common) | Runtime-free contracts of the OwlMeans Viable platform |
-|  | [`viable-log`](packages/viable-log) | A generated application's link to the Viable platform: the preview and slot `log` plugins and the wire contract the platform parses |
+|  | [`viable-common`](packages/viable-common) | Runtime-free contracts of the OwlMeans Platform |
+|  | [`viable-log`](packages/viable-log) | A generated application's link to the OwlMeans Platform: the preview and slot `log` plugins and the wire contract the platform parses |
 |  | [`wled`](packages/wled) | The shared white-label contract: company info, styles, brand media and DNS shapes |
 | Auth shared | [`auth-common`](packages/auth-common) | The auth vocabulary both sides share: guard aliases, the auth protocol trees, the Ed25519 guard and the organization-entity helpers |
 |  | [`auth-email`](packages/auth-email) | E-mail sign-in contracts: the protocol factory, request schemas, views, constants and errors for PIN, password, remembered devices and captcha |
@@ -276,8 +283,8 @@ application packages above, or add one when they need that specific feature.
 |  | [`api-config-client`](packages/api-config-client) | Fetches the runtime config a backend advertises and merges it into the client config at boot |
 |  | [`api-config-server`](packages/api-config-server) | Answers the runtime config endpoint from package-owned allowlist plugins |
 | Storage and infrastructure | [`bot-postgres`](packages/bot-postgres) | Postgres tables for the three chat-bot resources of a generated target project: connections, the deduplicating inbox and the activity log |
-|  | [`file-inspector`](packages/file-inspector) | What a file really is from its bytes against what its name and media type claim: verdicts, verify policies, active-PDF detection, executable refusal and safe file names |
-|  | [`file-streams`](packages/file-streams) | Online files as streams: URL downloads through proxy plugins and the Google Drive resolver, S3 (with prefix listing and removal), folders and Viable workloads, scoped temporary workspaces mirrored to a bucket, zip/tar/gzip, and file-type checks through `file-inspector` |
+|  | [`file-inspector`](packages/file-inspector) | Tells what a file really is from its bytes and compares it with what its name and media type claim: verdicts, verify policies, active-PDF detection, executable refusal and safe file names |
+|  | [`file-streams`](packages/file-streams) | Online files as streams: URL downloads through proxy plugins and the Google Drive resolver, S3 (with prefix listing and removal), folders and OwlMeans Platform workloads, scoped temporary workspaces mirrored to a bucket, zip/tar/gzip, and file-type checks through `file-inspector` |
 |  | [`image-resource`](packages/image-resource) | Image-shaped names and schemas over the shared stored-file types |
 |  | [`kluster`](packages/kluster) | The Kubernetes API client service and the `kluster:` config directive that resolves cluster addresses at boot |
 |  | [`mailer-smtp`](packages/mailer-smtp) | The SMTP (nodemailer) transport for the mailer host |
@@ -290,12 +297,12 @@ application packages above, or add one when they need that specific feature.
 |  | [`redis-queue`](packages/redis-queue) | The BullMQ-over-Redis driver for `@owlmeans/queue` |
 |  | [`static-resource`](packages/static-resource) | An in-process Resource over a module-scope map, for records an app holds in memory |
 |  | [`storage-common`](packages/storage-common) | Shared object and file storage types, errors and model, and the organization/project/purpose file scope |
-|  | [`storage-resource`](packages/storage-resource) | An upload-only S3-compatible object storage resource (RustFS, MinIO, AWS) that verifies an upload's bytes through `file-inspector` and streams it, creates a missing bucket at start-up, and the bucket model every S3 consumer addresses objects by |
-| Server | [`bot-agent`](packages/bot-agent) | Lets an `@owlmeans/agent` agent act on a chat-bot message: the message and the instructions its handler passes as context, the bot's supported actions as never-throwing tools |
-|  | [`llm-reader`](packages/llm-reader) | Reads the web for an LLM: fetches pages directly or through HTTP/SOCKS proxies (a list or a key→proxy callback), describes, classifies and extracts from them in text or DOM mode, lists their pictures with context, and writes their design as a DESIGN.md — a local HTML bundle too, under a virtual origin |
+|  | [`storage-resource`](packages/storage-resource) | An upload-only S3-compatible object storage resource (RustFS, MinIO, AWS) that verifies an upload's bytes through `file-inspector`, streams it and creates a missing bucket at start-up; also the bucket model every S3 consumer addresses objects by |
+| Server | [`bot-agent`](packages/bot-agent) | Lets an `@owlmeans/agent` agent act on a chat-bot message: the message and the instructions its handler passes become the agent's context, and the bot's supported actions become never-throwing tools |
+|  | [`llm-reader`](packages/llm-reader) | Reads the web for an LLM: fetches pages directly or through HTTP/SOCKS proxies (a list, or a callback that returns a proxy for a key), describes, classifies and extracts from them in text or DOM mode, lists their pictures with context, and writes their design as a DESIGN.md. It also works on a local HTML bundle under a virtual origin |
 |  | [`llm-reader-playwright`](packages/llm-reader-playwright) | The optional browser renderer for `llm-reader`: script-rendered pages, computed styles and screenshots, through the reader's proxy and address guard |
-|  | [`web-research`](packages/web-research) | Resumable online-research pipelines over `llm-reader`, provider web search and `package-inspector`: implementation research, an existing product's summary, a design reference, usage notes and skills for verified packages; sources screened for hidden instructions and removed afterwards |
-|  | [`captcha`](packages/captcha) | Provider-neutral server captcha: the provider host, the guest sign-in policy (`MOD_CAPTCHA`) and a strict challenge-less check; providers live in OwlMeans connect |
+|  | [`web-research`](packages/web-research) | Resumable online-research pipelines over `llm-reader`, provider web search and `package-inspector`: implementation research, an existing product's summary, a design reference, usage notes and skills for verified packages; its sources are screened for hidden instructions and removed afterwards |
+|  | [`captcha`](packages/captcha) | Provider-neutral server captcha: the provider host, the guest sign-in policy (`MOD_CAPTCHA`) and a strict challenge-less check; providers live in OwlMeans Connect |
 |  | [`server-auth-email`](packages/server-auth-email) | The server half of e-mail sign-in: PIN and password through private auth plugins, remembered devices, captcha, throttles and developer routes |
 |  | [`server-auth-otp`](packages/server-auth-otp) | The email-OTP auth plugin and OtpService for passwordless sign-in |
 |  | [`server-auth-session`](packages/server-auth-session) | The seven-day session registry, with memory and Redis implementations |
@@ -362,28 +369,32 @@ The current web family is shadcn UI and Tailwind CSS v4 (`web-panel`). `mui-pane
 ### Provider plugins
 
 Packages that integrate one external provider are not in this repo. They are published from
-[OwlMeans connect](https://github.com/owlmeans/connect) and plug into a provider-agnostic contract
-package here, explicitly (an `append*` call or the host's options, never a side-effect import): the
-bot platforms into `server-bot`, reCAPTCHA into `captcha` and `web-captcha`, Stripe into
-`server-payment`, Mailgun into `mailer`, the Google tag into `consent`, Google Drive into
-`llm-reader` and the npm registry into `package-inspector`. Common never depends on connect.
+[OwlMeans Connect](https://github.com/owlmeans/connect) and plug into a provider-agnostic contract
+package here explicitly, through an `append*` call or the host's options, never a side-effect
+import. The bot platforms plug into `server-bot`, reCAPTCHA into `captcha` and `web-captcha`, Stripe
+into `server-payment`, Mailgun into `mailer`, the Google tag into `consent`, Google Drive into
+`llm-reader`, and the npm registry, OSV.dev advisories and deps.dev insights into
+`package-inspector`. The OSV.dev and deps.dev adapters (`package-advisories-osv`,
+`package-insights-depsdev`) are not yet published to npm. Common never depends on connect.
 
 ## Agent guidance
 
-Published packages include generated, version-matched guidance in `agent-meta/`. Install it after
-installing OwlMeans packages:
+Published packages include generated, version-matched guidance in `agent-meta/` (all but
+`auth-otp`, `consent` and `create-app`). Install it after installing OwlMeans packages:
 
 ```sh
 npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
-The installer copies applicable skills to `.agents/skills/`; `AGENTS.md` documents the generated
-Claude Code links. In this monorepo, edit only canonical files under `.agents/skills/` and run
-`bun run scripts/sync-agent-meta.ts --project common`; never edit package `agent-meta/` copies.
+The installer copies applicable skills, plus the general skills it bundles, to `.agents/skills/`.
+When the project already has a `.claude/` directory, it also links each skill into
+`.claude/skills/` for Claude Code. In this monorepo, edit only the canonical files under
+`.agents/skills/`. The maintainers' release tooling regenerates the embedded `agent-meta/` copies
+from them, so never edit those copies by hand.
 
 ## Contributing
 
 Read [AGENTS.md](AGENTS.md), the relevant package skill, and [tree.md](tree.md) before changing a
-package. Package versions are independent; never synchronize them by hand — versions change only
-through the release tooling (the `versions` and `publishing` skills).
-Publish only with explicit operator approval.
+package. Package versions are independent and change only through the release tooling (the
+`versions` and `publishing` skills), so never synchronize them by hand. Publish only with explicit
+operator approval.

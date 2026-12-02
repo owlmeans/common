@@ -1,16 +1,16 @@
 # @owlmeans/file-streams
 
 Moves files as Node streams on OwlMeans servers and agents (Node and Bun). Bytes come from URLs, S3
-objects, files, memory, foreign streams or a Viable workload, and go to files, folders, S3, memory
+objects, files, memory, foreign streams or an OwlMeans Platform workload, and go to files, folders, S3, memory
 or a workload. Every outbound connection is pinned to an address the network policy checked a moment
 before, every transfer runs under byte and time limits, and every file can be verified from its head
 before the first byte lands.
 
 - **Sources** — a URL (under a connect-time SSRF policy, through HTTP/SOCKS proxy plugins, Google
   Drive and Docs links resolved), an S3 object, a file, bytes in memory, a foreign stream (Node, web
-  or async iterable), a Viable workload file.
+  or async iterable), an OwlMeans Platform workload file.
 - **Sinks** — an atomic file, a confined directory tree, an S3 object or prefix (addressed exactly
-  like `@owlmeans/storage-resource`), a buffer, a Viable ephemeral workload.
+  like `@owlmeans/storage-resource`), a buffer, an OwlMeans Platform ephemeral workload.
 - **Transfers** — one file from a source to a sink under size, time and idle limits, its head
   verified by `@owlmeans/file-inspector` before the sink sees a byte; progress and SHA-256 on request.
 - **Archives** — zip, tar, tar.gz and gz: detect, list, extract, pack, with traversal, link, bomb,
@@ -241,7 +241,7 @@ await files.restore()   // after a restart: download what the tmp folder lost
 await files.drop()      // the folder and every object under the scope's prefix
 ```
 
-### Viable workloads
+### OwlMeans Platform workloads
 
 ```typescript
 import { archiveHelper, FileKind, httpClient, makeWorkloadSink, makeWorkloadSource, transferHelper } from '@owlmeans/file-streams'
@@ -294,8 +294,8 @@ Main entry `@owlmeans/file-streams`:
 | `createFileSink(path, options?)` | One file written to a private temporary file and committed atomically |
 | `createDirectorySink(root, options?)` | A `TreeSink` confined to `root`: no traversal, no symlinked parents, no duplicates |
 | `createBufferSink(options?)` | Collects one file in memory (64 MiB default ceiling); `bytes()` |
-| `makeWorkloadSink(writer, options?)` | A Viable workload folder as a `TreeSink` through `writeBinaryFile` |
-| `makeWorkloadSource(reader, options?)` | Viable workload files as sources through `readBinaryFile`: `entry(path, claims?)` |
+| `makeWorkloadSink(writer, options?)` | An OwlMeans Platform workload folder as a `TreeSink` through `writeBinaryFile` |
+| `makeWorkloadSource(reader, options?)` | OwlMeans Platform workload files as sources through `readBinaryFile`: `entry(path, claims?)` |
 | `createWorkspace(options?)` | Scoped temporary folders: `scope`, `scopes`, `prune`, `root` |
 | `createBackedWorkspace(options)` | Scopes mirrored to a bucket: `scope(value)` → `put`, `restore`, `list`, `remove`, `evict`, `drop`, `key`, `prefixOf`, `local` |
 | `createFileStreamsService(alias?, options?)` | The context service object |

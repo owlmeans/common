@@ -51,7 +51,7 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 
 | Helper | Purpose |
 |---|---|
-| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. |
+| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. Every spec launches through it — never `chromium.launch` directly. It keeps chromium's own transport: never pass `--disable-quic` — over HTTP/2 the edge closes a connection after many cancelled streams and far more page loads come up blank. A live spec waits with a recovering wait that reloads such a page, never a bare `waitForSelector`. |
 | `browserHelper.closeBrowser()` | Tear it down. Call from `afterAll`. |
 | `browserHelper.withPage(fn)` | Lease a fresh context+page for the duration of `fn`, dispose context on completion. |
 | `mountComponent(opts)` | Open a fresh context, navigate to `opts.url`, return `Mounted` = `{ page, close }`. `component` and `props`, when given, are appended as `?component=` and `?props=`; omit them when the harness mounts a fixed root, which is what every harness here does. |
