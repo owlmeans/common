@@ -1228,6 +1228,12 @@ Rules for the local executor:
 - **`Discard` passes `git clean -fd -e .viable`.** `.viable/connect.json` is untracked until someone
   commits it, and a discard that swept it leaves a tree no later session can recognise as a platform
   project at all.
+- **`Changes { since? }` answers the publisher's `SlotGitChanges`, path for path and oid for oid.**
+  `diff --name-only --no-renames -z <base>` ∪ untracked non-ignored, sorted, each hashed by ONE
+  `hash-object --stdin-paths` (`null` = deleted), capped at `CHANGES_LIMIT` (`@owlmeans/git`'s
+  `GIT_CHANGES_LIMIT`, 2000) with `truncated`; `files: null` when there is no commit yet — this
+  executor makes no baseline commit, so a fresh directory answers that — or `since` is not a
+  resolvable object id (`COMMIT_HASH_RE`).
 - **The always-keep list must not leave empty parent shells.** A wipe keeps `.viable`, `.env`, the
   web package's `.env` and `.git` whatever the caller asked, so a directory holding a kept path is
   walked and pruned rather than removed — and a keep that was not there (the web `.env` every
