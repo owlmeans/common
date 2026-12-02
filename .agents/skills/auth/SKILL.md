@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/auth
 
 **Layer:** Core
-**Install:** `"@owlmeans/auth": "^0.2.4-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/auth": "^0.2.4-rc.1"` in `dependencies`
 
 Types, enums, errors and schemas only — no services, no wiring. Every other auth package builds on
 this vocabulary, so a symbol belongs here exactly when both a server and a browser need to agree on
@@ -64,6 +64,7 @@ it.
 | `AuthRefused` | A sign-in understood and refused for THIS person — a banned account (`account:disabled`), the app's access blocked (`profile:disabled`), a deployment's own refusal (`new AuthRefused('operator:refused')`). Extends `AuthenFailed` with the same message (`auth:manager:authen:<code>`); declares `httpStatus = 403`, and `@owlmeans/server-api` marks it `X-OwlMeans-Denial: access-denied`, production exposure included |
 | `AuthenExists` | The identity being registered already exists |
 | `AuthenPayloadError` | A required credential field is missing |
+| `AuthenSignatureError` | The Ed25519 guard refuses a request signature: a malformed header (`signature`), a timestamp that is not an exact ISO instant (`timestamp`), a missing or replayed nonce (`nonce`), a signature outside its window (`expired`). Extends `AuthenPayloadError` with the same message (`auth:manager:authen:payload:<reason>`); declares `httpStatus = 401`, so `@owlmeans/server-api` answers it like a signature that fails to verify |
 | `AuthPluginError` / `TypeMissmatchError` | A plugin misbehaved / was handed the wrong type |
 | `AuthorizationError` | Authenticated, but the request carries no usable authorization |
 | `AuthForbidden` | Authenticated and understood — and not allowed |

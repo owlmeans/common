@@ -13,7 +13,7 @@ Browser-side OIDC relying party — guard, auth service, and React components fo
 ## Installation
 
 ```bash
-bun add @owlmeans/web-oidc-rp@^0.2.4-rc.1
+bun add @owlmeans/web-oidc-rp@^0.2.4-rc.5
 ```
 
 The package owns its private shadcn progress primitive and imports it through relative specifiers;
@@ -78,7 +78,7 @@ Creates the browser OIDC auth service. `alias` defaults to `DEFAULT_ALIAS` (`'oi
 
 Login and callback React components exported from `./components` (re-exported at root).
 
-## Product-Viable Integration Notes
+## OwlMeans Platform integration notes
 
 - Import `@owlmeans/web-oidc-rp/auth/plugins` for side effects to register `OIDC_CLIENT_AUTH` and `GOOGLE_CLIENT_AUTH` with `@owlmeans/client-auth`.
 - The Google plugin uses `useValue`, persists auth control state before redirect, restores it on return, and submits URL query params as `AuthCredentials`.
@@ -100,7 +100,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -6,13 +6,13 @@ Web whitelabel — service factory, local protocol bindings, and React component
 
 - `makeWlService(alias?)` — web-side whitelabel service factory
 - `entrypoints` — web-side bindings for the shared whitelabel protocol
-- Components for displaying whitelabel content
+- Components for displaying whitelabel content (`WlLogo`)
 - `DEFAULT_ALIAS` — `'wl-web-serivce'`
 
 ## Installation
 
 ```bash
-bun add @owlmeans/web-wl@^0.2.4-rc.1
+bun add @owlmeans/web-wl@^0.2.4-rc.5
 ```
 
 ## Usage
@@ -26,7 +26,7 @@ context.registerService(makeWlService())
 const clientBindings = [...baseEntrypoints, ...wlEntrypoints, ...appBindings]
 ```
 
-Downstream variants (e.g., `@owlmeans/web-wl-manager`) extend this with manager-store helpers like `setupWlManagerStore<C, T>(context)`.
+The OwlMeans Platform builds its whitelabel manager-store helpers on top of this in `@owlmeans/web-wl-manager`, a private package that is not published to npm.
 
 ## API
 
@@ -40,7 +40,9 @@ Local browser bindings for `wledEntrypoints.provide`; they do not redeclare the 
 
 ### Components
 
-React components from `./components` (re-exported at root) for rendering whitelabel content.
+React components for rendering whitelabel content, exported from the root entry: `WlLogo`
+(`entityId?`, `defImg?`) renders the entity's wide logo from the `wl-logo` section, falling back to
+`defImg`.
 
 ### Constants
 
@@ -61,7 +63,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -14,7 +14,7 @@ server; the `iam` skill holds the full model.
 ## Installation
 
 ```bash
-bun add @owlmeans/iam@^0.2.4-rc.0
+bun add @owlmeans/iam@^0.2.4-rc.1
 ```
 
 `ajv` is a peer dependency (the runtime API schemas are `JSONSchemaType`).
@@ -183,8 +183,9 @@ All extend `IamError` (a `ResilientError`) and are registered for marshalling.
 - `@` belongs to the gate param, never to a stored name — `ensurePermission` refuses it.
 - Always pass `redirectUris` to `ensureClient`; the integrated provider refuses the legacy wildcard.
 - Never rebuild an issuer URL from a host and base path — use `getIssuerUrl`.
-- A client id must include the owning organization entity and be reserved with `claimClient`;
-  `ensureClient` refuses another entity's record.
+- A client id must include the owning organization entity and be reserved with `claimClient` — with
+  a claimant when it is minted per consumer, so two consumers never share one; `ensureClient` refuses
+  another entity's record.
 - Use `grantBundle` instead of looping over `grantPermission`.
 - `getCredentialsPair` returns a raw admin token — never hand it to a request handler.
 - `entityId` never comes from a token or request; the wire names organizations by `entitySlug` only.
@@ -206,7 +207,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

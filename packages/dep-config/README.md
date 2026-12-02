@@ -2,6 +2,12 @@
 
 Shared TypeScript configuration for all `@owlmeans/*` packages. Provides base compiler options, React/JSX settings, server/Node/Bun runtime settings, and a consistent strict configuration aligned with TypeScript 6.0+.
 
+## Installation
+
+```bash
+bun add -d @owlmeans/dep-config@^0.2.4-rc.1
+```
+
 ## Configs
 
 | File | Purpose |
@@ -158,7 +164,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

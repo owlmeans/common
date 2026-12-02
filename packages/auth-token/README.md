@@ -12,7 +12,7 @@ are `@owlmeans/client-auth`, not this package.
 ## Installation
 
 ```bash
-bun add @owlmeans/auth-token@^0.2.4-rc.0
+bun add @owlmeans/auth-token@^0.2.4-rc.1
 ```
 
 ## Concepts
@@ -43,8 +43,16 @@ guards their tokens too.
 import { makeAuthTokenEntrypoints } from '@owlmeans/auth-token'
 
 export const tokenEntrypoints = makeAuthTokenEntrypoints({ parent: account.base, path: '/tokens' })
+```
 
-context.registerEntrypoints(tokenEntrypoints)
+The result is a tree of protocol declarations, not bindings. A client registers them with
+`bindAll` from `@owlmeans/client-entrypoint`; a server binds each route to its handler with `bind`
+from `@owlmeans/server-entrypoint` (the handlers are `@owlmeans/server-auth-token`'s).
+
+```typescript
+import { bindAll } from '@owlmeans/client-entrypoint'
+
+context.registerEntrypoints(bindAll(tokenEntrypoints))
 ```
 
 A base without a parent carries `opts.guard` instead:
@@ -169,7 +177,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

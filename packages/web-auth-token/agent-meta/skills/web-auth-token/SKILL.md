@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/web-auth-token
 
 **Layer:** Web (React, shadcn + Tailwind v4)
-**Install:** `"@owlmeans/web-auth-token": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/web-auth-token": "^0.2.4-rc.5"` in `dependencies`
 **Contracts:** `@owlmeans/auth-token` — records, `CreateAccessToken`, `authToken` aliases,
 `makeAuthTokenEntrypoints`
 
@@ -48,9 +48,10 @@ Two rules keep that split honest:
 
 ```tsx
 import { makeAuthTokenEntrypoints } from '@owlmeans/auth-token'
+import { bindAll } from '@owlmeans/client-entrypoint'
 import { ConnectedAccessTokensPanel } from '@owlmeans/web-auth-token'
 
-context.registerEntrypoints(makeAuthTokenEntrypoints({ parent: account.base }))
+context.registerEntrypoints(bindAll(makeAuthTokenEntrypoints({ parent: account.base })))
 
 <ConnectedAccessTokensPanel usageHint={t('tokens.usage')} />
 ```

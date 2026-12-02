@@ -15,7 +15,7 @@ access token with an audience; people signing in to an OwlMeans app itself use `
 ## Installation
 
 ```bash
-bun add @owlmeans/oauth@^0.2.4-rc.1
+bun add @owlmeans/oauth@^0.2.4-rc.2
 ```
 
 ## Concepts
@@ -44,9 +44,11 @@ Mount it under a guarded parent (an account section) so only the person's own se
 import { makeOAuthProtocols } from '@owlmeans/oauth'
 
 export const oauthProtocols = makeOAuthProtocols({ parent: account.base })   // path defaults to '/oauth-consent'
-
-context.registerEntrypoints(oauthProtocols)
 ```
+
+The result is a tree of protocol declarations: a browser registers `bindAll(oauthProtocols)` from
+`@owlmeans/client-entrypoint`, and a server binds the routes with the consent handlers of
+`@owlmeans/server-oauth`.
 
 The app also lists `oauthProtocols.approve` / `.deny` in the access-token guard's deny list, so a
 token can never approve the minting of another token.
@@ -193,7 +195,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

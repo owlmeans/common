@@ -12,7 +12,7 @@ Shared OIDC protocol abstractions — guard/gate aliases, models, and immutable 
 ## Installation
 
 ```bash
-bun add @owlmeans/oidc@^0.2.4-rc.0
+bun add @owlmeans/oidc@^0.2.4-rc.1
 ```
 
 ## Usage
@@ -67,9 +67,9 @@ import { OIDC_GUARD } from '@owlmeans/oidc'
 - `WithSharedConfig` — config mixin adding the OIDC fields
 - `OidcProviderConfig` — provider configuration shape
 
-## Product-Viable Integration Notes
+## OwlMeans Platform integration notes
 
-- Provider configuration belongs in `cfg.oidc.providers`; viable registers an internal admin provider and a Google provider there.
+- Provider configuration belongs in `cfg.oidc.providers`; the OwlMeans Platform registers an internal admin provider and a Google provider there.
 - `GOOGLE_SERVICE` is the stable provider service key (`'google'`) and must match browser plugin, backend provider lookup, and identity-linking derivation.
 - `GOOGLE_CLIENT_AUTH` identifies the browser Google auth plugin registered by `@owlmeans/web-oidc-rp/auth/plugins`.
 - `OIDC_GATE` is for OIDC-backed authorization. Apps that only use Google/OIDC for login and authorize against local identity records should define their own product gate alias.
@@ -95,7 +95,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

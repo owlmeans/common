@@ -1,3 +1,5 @@
+import type { RateLimitHelper } from '../rate-limit/types.js'
+
 export interface RetryOptions {
   retries: number
   outputErrors?: boolean
@@ -13,6 +15,14 @@ export interface RetryOptions {
    * next fallback rung) answers a later index; the loop still ends once the index reaches `retries`.
    */
   next?: (attempt: number, error: unknown) => number
+}
+
+/** What a retry helper is built over — both injectable for tests. */
+export interface RetryHelperDeps {
+  /** Waits `ms` milliseconds — `setTimeout` by default. */
+  sleep?: (ms: number) => Promise<void>
+  /** Tells a rate limit from any other failure and picks its wait — {@link RateLimitHelper}. */
+  rateLimit?: RateLimitHelper
 }
 
 /** Decides whether an error must abort a retry loop instead of being retried. */
@@ -48,7 +58,9 @@ export interface RetryHelper {
   /**
    * Run `fn` up to `retries` times, passing the 0-based attempt number so the callee can
    * escalate (a bigger output budget, a stronger model) — {@link RetryOptions.next} may skip ahead,
-   * which spends the skipped attempts. Every non-fatal error is
+   * which spends the skipped attempts. A RATE LIMIT (`rateLimitHelper.isRateLimited` — HTTP 429, never a
+   * spent quota) spends nothing: the loop waits a random 2–10 s and asks the same attempt again, up to
+   * `RATE_LIMIT_WAIT_BUDGET_MS` of such waits per call, after which a 429 counts like any failure. Every non-fatal error is
    * swallowed and retained as the `cause` of the {@link LlmRetryExceededError} thrown when
    * the attempts run out; a fatal error (see {@link RetryHelper.registerFatalError}) is rethrown at once.
    */

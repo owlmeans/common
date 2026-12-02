@@ -11,7 +11,7 @@ the client service is `@owlmeans/client-payment` and the server half is `@owlmea
 ## Installation
 
 ```bash
-bun add @owlmeans/web-payment@^0.2.4-rc.1
+bun add @owlmeans/web-payment@^0.2.4-rc.5
 ```
 
 Peer dependencies: `react`, `react-dom`, `tailwindcss`, `tailwind-merge`, `clsx`,
@@ -204,7 +204,6 @@ action and, on a spend-consent refusal, asks and retries exactly once; a decline
 | `makeAsker`, `makeConsentGate`, `passThroughGate` | function / const | The React-free asking state machine and gate |
 | `consentRefusalHelper`, `consentRefusalKindOf`, `isPerformanceConsentRefusal`, `ConsentDeclined` | object / function / class | Recognising consent refusals and declines |
 | `fixedTextHelper`, `paymentTextOf`, `legalTextOf`, `usePaymentText`, `useLegalText` | object / function / hook | Interface and legal text in any language |
-| `Field`, `Choice`, `Honeypot`, `isEmail`, `EMAIL_PATTERN` | component / function / const | Form building blocks |
 
 ## Common pitfalls
 
@@ -239,7 +238,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

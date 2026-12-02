@@ -9,19 +9,19 @@ One-call OIDC RP wiring and IAM gate for OwlMeans servers — `appendIam()` and 
 - Re-exports `hasPermission` from `@owlmeans/iam` for inline permission checks
 - `makeOrganizationScope(context, request)` — `.organizationOf(slug)` / `.organizationsOf()`: the organizations of a tenanted session, from its session record
 - `makeIamRuntimeClient(context, request)` — a typed client of the provider's runtime IAM API, acting as the request's subject
-- Designed for IAM consumers such as the viable target template backend
+- Designed for IAM consumers such as the backends of applications the OwlMeans Platform generates
 
 ## Installation
 
 ```bash
-bun add @owlmeans/server-iam@^0.2.4-rc.0
+bun add @owlmeans/server-iam@^0.2.4-rc.1
 ```
 
 ## Usage
 
 ```typescript
 import { appendIam, makeIamGate } from '@owlmeans/server-iam'
-import { IAM_GATE } from '@owlmeans/server-iam'
+import { OIDC_GATE } from '@owlmeans/oidc'
 import { contract, protocol, typed } from '@owlmeans/entrypoint'
 import { route } from '@owlmeans/route'
 import { DEFAULT_GUARD } from '@owlmeans/auth-common'
@@ -29,11 +29,11 @@ import { DEFAULT_GUARD } from '@owlmeans/auth-common'
 // Wire IAM into a server context
 appendIam(context)
 
-// Gate a protocol with a permission check
+// Gate a protocol with a permission check (appendIam registers makeIamGate() under OIDC_GATE)
 protocol(
   route('users', '/users'),
   contract(typed<User[]>()),
-  { guards: DEFAULT_GUARD, gate: { alias: IAM_GATE, params: ['manage-users@{entity}'] } },
+  { guards: DEFAULT_GUARD, gate: { alias: OIDC_GATE, params: ['manage-users'] } },
 )
 ```
 
@@ -47,7 +47,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

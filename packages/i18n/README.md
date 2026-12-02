@@ -11,7 +11,7 @@ Multi-level translation resource registration for OwlMeans applications.
 ## Installation
 
 ```bash
-bun add @owlmeans/i18n@^0.2.4-rc.0
+bun add @owlmeans/i18n@^0.2.4-rc.1
 ```
 
 ## Usage
@@ -22,7 +22,7 @@ Register translations for a package at startup:
 import { i18nHelper } from '@owlmeans/i18n'
 
 // Register app-level translations (highest priority)
-i18nHelper.addI18nApp('en', 'manager-web', {
+i18nHelper.addI18nApp('en', 'my-web', {
   'project.create.title': 'Create Project',
   'project.create.submit': 'Create',
 })
@@ -56,13 +56,15 @@ Register lazy language loaders, await them, and check whether they completed.
 
 Priority tiers: `Library` < `App`. App-tier translations win over library translations for the same key.
 
-### `i18nStorage`
+### `I18nStorage`
 
-The global translation store. Read by platform-specific i18n adapters (e.g. `@owlmeans/client-i18n`).
+The shape of the process-wide translation store. The store itself is internal to the package and is
+reached only through `i18nHelper`; platform-specific adapters (e.g. `@owlmeans/client-i18n`) drain
+it with `i18nHelper.initI18nResource`.
 
 ## Related Packages
 
-- [`@owlmeans/client-i18n`](../client-i18n) — React i18next adapter that reads from `i18nStorage`
+- [`@owlmeans/client-i18n`](../client-i18n) — React i18next adapter that loads the registered bundles through `i18nHelper`
 
 <!-- owlmeans:agent-guidance:start -->
 ## Agent guidance
@@ -72,7 +74,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

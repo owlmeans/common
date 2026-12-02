@@ -7,12 +7,12 @@ Shared WebSocket connection types and message protocol for OwlMeans real-time co
 - Defines the `Connection` interface used by both server and client socket implementations
 - `MessageType` enum covers all message categories: Call, Result, Event, Request, Response, Auth, System
 - `EventMessage<T>` is the typed event payload received by `connection.observe()`
-- Used in viable for real-time thinking journal updates and file watching
+- Used in the OwlMeans Platform for real-time thinking journal updates and file watching
 
 ## Installation
 
 ```bash
-bun add @owlmeans/socket@^0.2.4-rc.0
+bun add @owlmeans/socket@^0.2.4-rc.1
 ```
 
 ## Usage
@@ -91,7 +91,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.4-rc.2
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

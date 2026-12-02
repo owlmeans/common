@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/client
 
 **Layer:** Client
-**Install:** `"@owlmeans/client": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/client": "^0.2.4-rc.5"` in `dependencies`
 
 The React substrate `@owlmeans/web-client` (browser) and the native equivalent are built on. A
 cross-platform package imports from here; an application normally imports from the platform
@@ -17,7 +17,7 @@ package, which re-exports what it needs — **except the hooks below, which are 
 
 | Import from `@owlmeans/client` | Import from `@owlmeans/web-client` |
 |---|---|
-| `useNavigate`, `useEntrypoint`, `useStoreModel`, `useStoreList`, `useValue`, `useToggle`, `useSetupModalNavigator` — none of these are re-exported | `renderApp`, `makeContext`, `useAuthenticated`, and protocol binding helpers from `@owlmeans/client-entrypoint` |
+| `useNavigate`, `useEntrypoint`, `useStoreModel`, `useStoreList`, `useValue`, `useToggle`, `useSetupModalNavigator` — none of these are re-exported | `renderApp`, `makeContext`, the web auth service (`appendWebAuthService`), the dispatcher, and protocol binding helpers from `@owlmeans/client-entrypoint` |
 | `RoutedComponent`, `EntrypointContextParams`, `Navigator`, `NavRequest`, `ClientContext` | `AppConfig`, `AppContext` |
 | `App`, `Router`, `makeClientContext` — the platform-agnostic mounts | `WebApp`, `renderApp` — the browser mounts that wrap them |
 
@@ -32,7 +32,8 @@ package, which re-exports what it needs — **except the hooks below, which are 
 | `Router` / `RouterProps` / `RouterProvider` / `makeRouterModel()` | Route rendering. `provide` is optional — omitted, the active router plugin's `compile` is used |
 | `useNavigate()` | The `Navigator` — programmatic navigation by entrypoint alias |
 | `clientBaseOf(ctx)` / `useHref()` / `ClientBaseHelper` / `ClientHref` | The application's own base (`cfg.services[cfg.service].base`, `''` at the root): `base()`, `href(path)` (joins it onto a router-space path), `strip(pathname)`. `useHref()` is `href` for a component. See *Base path* |
-| `Navigator` / `NavRequest` | `navigate` `go` `press` `back` `pressBack` `location`; a request adds `replace` and `silent` to an `AbstractRequest` |
+| `Navigator` / `NavRequest` | `navigate` `go` `press` `back` `pressBack` `location`; a request adds `replace` and `silent` to an `AbstractRequest`. `replace` holds for an address outside the router too (another service's screen): that page load replaces the history entry (`location.replace`) |
+| `guardRefusalOf(ctx)` / `GuardRefusalHelper` | What happens to a guarded screen no guard admits: `refuse(alias)` replaces the page with the dispatcher unless a component `claim()`s its subtree's refusals (web-panel's `RequireAuth` does); `claimed()`. See *Guards* in [parts/navigation.md](parts/navigation.md) |
 | `useEntrypoint<T>()` | The `EntrypointContextParams` of the screen currently rendering — `{ alias, path, params, context }` |
 | `RoutedComponent<Extra>` | Type of a component bound to a frontend protocol |
 | `handler(Component, preprender?)` | Wrap a React component as an entrypoint handler |
