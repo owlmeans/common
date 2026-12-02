@@ -75,7 +75,14 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.project.structure.get.alias).toBe(connect.project.structure.get)
     expect(tree.project.structure.submit.alias).toBe(connect.project.structure.submit)
     expect(tree.convert.createWithChoice.alias).toBe(connect.convert.createWithChoice)
-    expect(protocols(tree)).toHaveLength(140)
+    expect(tree.project.batches.open.alias).toBe(connect.project.batches.open)
+    expect(tree.project.batches.view.alias).toBe(connect.project.batches.view)
+    expect(tree.project.requestWithMaterials.alias).toBe(connect.project.requestWithMaterials)
+    expect(tree.project.steerWithMaterials.alias).toBe(connect.project.steerWithMaterials)
+    expect(tree.cards.materials.get.alias).toBe(connect.cards.materials.get)
+    expect(tree.cards.materials.read.alias).toBe(connect.cards.materials.read)
+    expect(tree.cards.references.alias).toBe(connect.cards.references)
+    expect(protocols(tree)).toHaveLength(152)
     expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
@@ -85,11 +92,12 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       .map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`).sort()
 
     expect(addresses).toEqual([
-      'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
-      'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
+      'DELETE /:id/file/:file', 'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
+      'GET /:id', 'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /:id/view', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
       'GET /iam/users', 'GET /llm', 'GET /notifications', 'GET /pipeline/:id/:runId',
       'GET /privacy', 'GET /project', 'GET /project/:id/activity', 'GET /project/:id/apps', 'GET /project/:id/batch',
-      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
+      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/materials', 'GET /project/:id/cards/:cardId/materials/content',
+      'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
       'GET /project/:id/files/content',
       'GET /project/:id/files/meta', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
       'GET /project/:id/github/repos', 'GET /project/:id/iam/grants', 'GET /project/:id/iam/organizations',
@@ -98,14 +106,15 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'GET /project/:id/kits', 'GET /project/:id/llm', 'GET /project/:id/production',
       'GET /project/:id/production/auth', 'GET /project/:id/status',
       'GET /project/:id/story/:storyId/status', 'GET /project/:id/structure', 'GET /session/:sessionId/ops', 'GET /slot',
-      'POST /:id/draft', 'POST /:id/seal',
+      'POST /:id/draft', 'POST /:id/seal', 'POST /:id/seal',
       'POST /access-tokens/:id/revoke', 'POST /branding', 'POST /branding/backfill',
       'POST /convert', 'POST /convert/:id/proceed', 'POST /convert/:id/purge', 'POST /convert/:id/start', 'POST /convert/with-choice',
       'POST /intent/pickup', 'POST /llm',
       'POST /pipeline/:id/:runId/resume', 'POST /privacy/withdraw', 'POST /project', 'POST /project/:id/apps/add',
       'POST /project/:id/apps/areas/add', 'POST /project/:id/apps/areas/bind', 'POST /project/:id/batch',
-      'POST /project/:id/batch/cancel', 'POST /project/:id/branding',
+      'POST /project/:id/batch/cancel', 'POST /project/:id/batches', 'POST /project/:id/branding',
       'POST /project/:id/branding/copy-defaults', 'POST /project/:id/branding/credit',
+      'POST /project/:id/cards/:cardId/references',
       'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
       'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/confirm-implementation',
       'POST /project/:id/confirm-with-references',
@@ -129,19 +138,20 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/production/auth/redirects', 'POST /project/:id/production/domain/attach',
       'POST /project/:id/production/domain/detach', 'POST /project/:id/production/domain/verify',
       'POST /project/:id/production/publish', 'POST /project/:id/production/restart', 'POST /project/:id/production/stop',
-      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request',
+      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request', 'POST /project/:id/request-with-materials',
       'POST /project/:id/sandbox/apps/:app/restart', 'POST /project/:id/sandbox/rebuild', 'POST /project/:id/sandbox/restart', 'POST /project/:id/sandbox/run',
-      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/stop', 'POST /project/:id/structure',
+      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/steer-with-materials', 'POST /project/:id/stop',
+      'POST /project/:id/structure',
       'POST /project/attach', 'POST /project/with-choice', 'POST /project/with-materials', 'POST /project/with-references', 'POST /session',
       'POST /session/:sessionId/close', 'POST /session/:sessionId/ops/:opId', 'POST /session/delegated',
-      'PUT /:id/file',
+      'PUT /:id/file', 'PUT /:id/file',
     ])
     expect(declared.every(protocol => protocol.route.route.protocol !== RouteProtocols.SOCKET)).toBe(true)
     // The alias table, the tree and the typed references name the same routes.
     const leaves = (value: object): string[] => Object.values(value).flatMap(entry =>
       typeof entry === 'string' ? [entry] : 'alias' in entry ? [entry.alias as string] : leaves(entry))
     expect(leaves(connect).sort()).toEqual(declared.map(protocol => protocol.alias).sort())
-    const bases = [connect.base, connect.account.base, connect.project.materials.base]
+    const bases = [connect.base, connect.account.base, connect.project.materials.base, connect.project.batches.base]
     expect(leaves(connectRef).sort()).toEqual(declared.map(protocol => protocol.alias).filter(alias => !bases.includes(alias)).sort())
   })
 

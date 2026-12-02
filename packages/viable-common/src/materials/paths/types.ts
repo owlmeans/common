@@ -9,8 +9,9 @@ export interface MaterialPathHelper {
   /** Whether a relative path lies under the reserved `links/` prefix (case-insensitive). */
   isLinkPath: (path: string) => boolean
   /**
-   * Whether an UPLOAD may not use a relative path: under `docs/materials` (the generated documents)
-   * or under `links/` (fetched files) — case-insensitive.
+   * Whether an UPLOAD may not use a relative path: under `docs/materials` (the generated documents),
+   * under `links/` (fetched files) or under a batch prefix (`cards/`, `requests/`, `steers/` — the
+   * rows of the batches attached after the initialization) — case-insensitive.
    */
   isReservedPath: (path: string) => boolean
   /**

@@ -4,13 +4,13 @@ import { appsPresentHelper as apps } from './platform/apps.js'
 import {
   APPS_CHANGE_OUTPUT, APPS_OUTPUT, APP_GRANT_OUTPUT, APP_GRANTS_OUTPUT, APP_GROUP_OUTPUT, APP_GROUPS_OUTPUT, APP_ORGANIZATION_OUTPUT,
   APP_ORGANIZATIONS_OUTPUT, APP_PERMISSION_OUTPUT, APP_PERMISSIONS_OUTPUT, APP_USER_OUTPUT, APP_USERS_OUTPUT,
-  BACKFILL_OUTPUT, CONFIGURATION_OUTPUT, CUSTOM_DOMAIN_OUTPUT, FILE_READ_OUTPUT, FILE_WRITTEN_OUTPUT, FILES_OUTPUT,
+  BACKFILL_OUTPUT, CARD_FILE_REMOVED_OUTPUT, CARD_FILES_OUTPUT, CARD_MATERIALS_OUTPUT, CONFIGURATION_OUTPUT, CUSTOM_DOMAIN_OUTPUT, FILE_READ_OUTPUT, FILE_WRITTEN_OUTPUT, FILES_OUTPUT,
   GIT_COMMIT_OUTPUT, GIT_DISCARD_OUTPUT, GIT_HISTORY_OUTPUT, GIT_REVERT_OUTPUT, GIT_STATUS_OUTPUT,
   GITHUB_AUTHORIZE_OUTPUT, GITHUB_CONNECTION_OUTPUT, GITHUB_DISCONNECTED_OUTPUT, GITHUB_LINKED_OUTPUT,
   GITHUB_REPOSITORIES_OUTPUT, GITHUB_SYNC_OUTPUT, INTENT_OUTPUT, MATERIAL_TEXT_OUTPUT, MATERIALS_OUTPUT,
   ORGANIZATION_BRANDING_OUTPUT, PREVIEW_OUTPUT, PROJECT_WITH_FILES_OUTPUT,
-  PRIVACY_OUTPUT, PRODUCTION_AUTH_OUTPUT, PRODUCTION_OUTPUT, REDIRECTS_OUTPUT, SETTINGS_OUTPUT, STRUCTURE_OUTPUT, TOKEN_REVOKED_OUTPUT,
-  TOKENS_OUTPUT, WITHDRAW_OUTPUT,
+  PRIVACY_OUTPUT, PRODUCTION_AUTH_OUTPUT, PRODUCTION_OUTPUT, REDIRECTS_OUTPUT, REQUEST_WITH_FILES_OUTPUT, SETTINGS_OUTPUT,
+  STEER_WITH_FILES_OUTPUT, STRUCTURE_OUTPUT, TOKEN_REVOKED_OUTPUT, TOKENS_OUTPUT, WITHDRAW_OUTPUT,
 } from './platform/consts.js'
 import { gitPresentHelper as git } from './platform/git.js'
 import { iamPresentHelper as iam } from './platform/iam.js'
@@ -22,7 +22,8 @@ import { workspacePresentHelper as workspace } from './platform/workspace.js'
 
 /**
  * The declared structured output and its presenter for every PLATFORM-domain tool of the listing
- * profiles — settings, configuration, branding, the account, a new project's files, files and the preview, a project's
+ * profiles — settings, configuration, branding, the account, a new project's files, a work card's files and a request's or a
+ * message's, files and the preview, a project's
  * applications and its structure step, git and GitHub,
  * production and the generated application's sign-in.
  *
@@ -49,6 +50,11 @@ export const platformPresentation: Readonly<Record<string, ToolPresentation>> = 
   create_project_with_files: { output: PROJECT_WITH_FILES_OUTPUT, present: materials.created },
   list_materials: { output: MATERIALS_OUTPUT, present: materials.catalogue },
   read_material: { output: MATERIAL_TEXT_OUTPUT, present: materials.text },
+  attach_card_files: { output: CARD_FILES_OUTPUT, present: materials.cardFiles },
+  card_materials: { output: CARD_MATERIALS_OUTPUT, present: materials.cardMaterials },
+  remove_card_file: { output: CARD_FILE_REMOVED_OUTPUT, present: materials.cardFileRemoved },
+  modify_project_with_files: { output: REQUEST_WITH_FILES_OUTPUT, present: materials.requestWithFiles },
+  steer_agent_with_files: { output: STEER_WITH_FILES_OUTPUT, present: materials.steerWithFiles },
 
   list_files: { output: FILES_OUTPUT, present: workspace.files },
   read_file: { output: FILE_READ_OUTPUT, present: workspace.file },

@@ -100,7 +100,7 @@ const fake = (opts: {
         load: async (id: string) => board.get(id) ?? null,
         list: async (query: Record<string, unknown>) => {
           const codes = query.code == null ? null : [query.code].flat()
-          const items = [...board.values()].filter(entry => codes == null || codes.includes(entry.code))
+          const items = [...board.values()].filter(entry => codes == null || codes.includes(entry.code ?? ''))
 
           return { items, total: items.length, page: 0 }
         },

@@ -124,7 +124,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       what: 'The platform\'s own coding agent makes a change described in words — a fix, a styling'
         + ' pass, or restating a new name through the code. A request is read first: a question is answered'
         + ' without changes, and work bigger than a fix is filed as cards instead (started only when asked now).',
-      startedBy: ['modify_project', 'rename_project'],
+      startedBy: ['modify_project', 'modify_project_with_files', 'rename_project'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
     },
@@ -275,13 +275,16 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
     },
     {
       id: 'materials',
-      title: 'A new project\'s files',
+      title: 'Files: a new project\'s and a work card\'s',
       what: 'A project may start from files — a specification or brief, a logo, icons, fonts, stylesheets,'
-        + ' sketches, an HTML prototype, media — sent where the connector reads a disk: each is checked'
+        + ' sketches, an HTML prototype, media — and a planned or failed work card may carry files too'
+        + ' (screenshots, code snippets, a brief), sent where the connector reads a disk: each is checked'
         + ' first (at most 50 files, 12 MiB each, 50 MiB in all; programs refused) and a refusal is'
-        + ' reported per file. Every connector reads what a project was given: the catalogue with each'
-        + ' file\'s purpose, status and description, and one file\'s text.',
-      tools: ['create_project_with_files', 'list_materials', 'read_material'],
+        + ' reported per file. A card\'s files are read only when it starts and disposed of once it completes'
+        + ' (its web assets and Markdown documents stay). Every connector reads what a project was given'
+        + ' — the catalogue with each file\'s purpose, status and description, and one file\'s text — and'
+        + ' what a card carries, and takes a file off a card once the user agreed (confirm: true).',
+      tools: ['create_project_with_files', 'list_materials', 'read_material', 'attach_card_files', 'card_materials', 'remove_card_file'],
       absent: 'a project\'s files are attached and read in the web application from here',
     },
     {
@@ -378,7 +381,8 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
         + ' (configuration, secrets, a data change — no code). List, add (type auto lets the platform decide),'
         + ' reword, retype, decide proposals, run one, build several together, run every loose card, build a spec\'s or'
         + ' a feature\'s failed or unfinished cards again, follow one and delete it. A task\'s secrets are typed by the'
-        + ' user into its secure input — never sent here.',
+        + ' user into its secure input — never sent here. The links, "search online" requests and npm packages of a'
+        + ' card\'s text, and the files attached to it, are read when it starts — never before.',
       tools: [
         'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'run_cards_together',
         'run_all_cards', 'rerun_card', 'card_status', 'delete_card',
@@ -408,8 +412,11 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       id: 'free-flight',
       title: 'An open-ended change',
       what: 'Describe a change in words: a question is answered, a small fix is made by the platform\'s own'
-        + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.',
-      tools: ['modify_project', 'steer_agent'],
+        + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.'
+        + ' Links, "search online" requests and npm packages in a request are read; where the connector reads a disk,'
+        + ' a request (at most 10 files) and a message (at most 5) take screenshots and files too, read with the words'
+        + ' and disposed of once the change finishes.',
+      tools: ['modify_project', 'steer_agent', 'modify_project_with_files', 'steer_agent_with_files'],
       absent: 'open-ended changes are not offered here',
     },
     {

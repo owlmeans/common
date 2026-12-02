@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ProjectStatusOutput } from '../work/schemas.js'
+import { ProjectStatusOutput, RequestStatusOutput, SteerOutput } from '../work/schemas.js'
 
 /** One indented frame of a stack trace — never part of what a person reads. */
 export const STACK_LINE = /^\s+at\s/
@@ -283,6 +283,12 @@ const GENERATED_DOC = z.object({
   kind: z.string().describe('research, reference-summary, reference-design or skill.'),
 })
 
+const REFERENCES = z.object({
+  links: z.array(REFERENCE_LINK),
+  research: z.array(REFERENCE_RESEARCH),
+  packages: z.array(REFERENCE_PACKAGE),
+})
+
 export const MATERIALS_OUTPUT = {
   projectId: PROJECT_ID,
   state: z.string().nullable().describe('Where the files stand; null for a project created without files.'),
@@ -290,11 +296,7 @@ export const MATERIALS_OUTPUT = {
   rejected: z.number(),
   lastError: z.string().optional(),
   entries: z.array(MATERIAL_ENTRY),
-  references: z.object({
-    links: z.array(REFERENCE_LINK),
-    research: z.array(REFERENCE_RESEARCH),
-    packages: z.array(REFERENCE_PACKAGE),
-  }).optional().describe('What the prompt and the confirmed specification pointed at, and what became of each.'),
+  references: REFERENCES.optional().describe('What the prompt and the confirmed specification pointed at, and what became of each.'),
   generated: z.array(GENERATED_DOC).optional().describe('The documents the platform generated from the references.'),
 }
 
@@ -304,6 +306,71 @@ export const MATERIAL_TEXT_OUTPUT = {
   source: z.string().nullable().describe('transcript, text, generated, or null for a file without text.'),
   length: z.number().describe('The whole text\'s length in characters.'),
   truncated: z.boolean().describe('The text carries only the first part.'),
+}
+
+// --- a work card's files, and a request's or a steering message's -------------------------------
+
+const CARD_REF = z.object({ id: z.string(), code: z.string().optional() })
+
+const CARD_FILE = z.object({
+  path: z.string().describe('What remove_card_file takes.'),
+  name: z.string(),
+  size: z.number(),
+  status: z.string().describe('received, catalogued, placed, removed or rejected.'),
+  kind: z.string().optional(),
+  purpose: z.string().optional(),
+  description: z.string().optional(),
+  reason: z.string().optional(),
+  placedAt: z.string().optional().describe('Where a kept file now lives in the project\'s tree.'),
+  from: z.string().optional(),
+})
+
+const CARD_DOC = z.object({
+  path: z.string().describe('Where the document is kept in the project\'s tree.'),
+  title: z.string(),
+  kind: z.string(),
+})
+
+const CARD_BATCH = z.object({
+  state: z.string().describe('open or sealed (read when the card starts), analysing, ready (read), disposed (used) or failed.'),
+  readReferences: z.boolean().describe('The card\'s text is read for links, "search online" requests and npm packages when it starts.'),
+  files: z.number(),
+  rejected: z.number(),
+  analysedAt: z.string().optional(),
+  disposedAt: z.string().optional(),
+  lastError: z.string().optional(),
+  entries: z.array(CARD_FILE),
+  references: REFERENCES.optional().describe('What the card\'s text pointed at, and what became of each once read.'),
+  generated: z.array(CARD_DOC).optional().describe('The documents generated from them.'),
+})
+
+export const CARD_MATERIALS_OUTPUT = {
+  projectId: PROJECT_ID,
+  card: CARD_REF,
+  batch: CARD_BATCH.nullable().describe('null: nothing was ever attached to the card.'),
+}
+
+export const CARD_FILES_OUTPUT = {
+  ...CARD_MATERIALS_OUTPUT,
+  files: z.array(MATERIAL_OUTCOME),
+  pending: z.boolean().describe('Files are still being sent; the card\'s batch is closed after the last one.'),
+  sealed: z.boolean().describe('Every file is in and the card\'s batch is closed.'),
+}
+
+export const CARD_FILE_REMOVED_OUTPUT = {
+  ...CARD_MATERIALS_OUTPUT,
+  removed: z.string().describe('The path of the file taken off the card.'),
+}
+
+export const REQUEST_WITH_FILES_OUTPUT = {
+  ...RequestStatusOutput,
+  files: z.array(MATERIAL_OUTCOME),
+}
+
+export const STEER_WITH_FILES_OUTPUT = {
+  ...SteerOutput,
+  files: z.array(MATERIAL_OUTCOME),
+  pending: z.boolean().describe('Files are still being sent; the message follows the last one.'),
 }
 
 // --- git and GitHub ------------------------------------------------------------------------------

@@ -32,9 +32,15 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         'a new project\'s files',
         ...(toolHostHelper.uploadsMaterials(host) ? ['create_project_with_files'] : []), 'list_materials', 'read_material',
       ),
+      ...family(
+        'a work card\'s files, read when it starts',
+        ...(toolHostHelper.uploadsMaterials(host) ? ['attach_card_files'] : []), 'card_materials', 'remove_card_file',
+      ),
       ...family('stories', 'list_stories', 'create_story', 'develop_story', 'start_story_batch', 'story_batch_status'),
       ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'card_status'),
-      `open-ended changes (${list('modify_project', 'steer_agent')}), stopping the agent (${list('stop_agent')})`
+      `open-ended changes (${list('modify_project', 'steer_agent',
+        ...(toolHostHelper.uploadsMaterials(host) ? ['modify_project_with_files', 'steer_agent_with_files'] : []))}),`
+      + ` stopping the agent (${list('stop_agent')})`
       + ` and planning kits (${list('describe_planning_kits')})`,
       ...(cloud
         ? [
@@ -115,7 +121,8 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' model call.',
       '',
       'A tool that changes what cannot be undone — deleting a project'
-      + (cloud ? ', a file' : '') + ', a converted origin, an application user or group, releasing an agent'
+      + (cloud ? ', a file' : '') + (list('remove_card_file') === '' ? '' : ', a work card\'s file')
+      + ', a converted origin, an application user or group, releasing an agent'
       + ' lock, stopping a story run or cancelling a story batch (the story in progress is rolled back), running every'
       + ' loose card, '
       + (cloud ? 'discarding or reverting git changes, disconnecting GitHub, publishing the'

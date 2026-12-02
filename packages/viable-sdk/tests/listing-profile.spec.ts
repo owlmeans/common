@@ -40,7 +40,7 @@ const DESTRUCTIVE_SET = [
   'update_project_settings', 'set_platform_credit', 'update_project_configuration', 'update_organization_branding',
   'revoke_access_token', 'withdraw_marketing_consent',
   'update_story', 'delete_story', 'develop_story', 'reset_story', 'complete_story', 'start_story_batch',
-  'cancel_story_batch', 'modify_project', 'stop_agent', 'resume_pipeline',
+  'cancel_story_batch', 'modify_project', 'modify_project_with_files', 'stop_agent', 'resume_pipeline', 'remove_card_file',
   'update_card', 'retype_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'delete_card',
   'convert_project', 'proceed_conversion', 'purge_origin',
   'write_file', 'delete_file', 'stop_preview', 'rebuild_preview',
@@ -74,7 +74,7 @@ const OPEN_WORLD_SET = [
  */
 const CREDIT_SET = [
   'create_project', 'create_project_with_files', 'confirm_project', 'reinitialize_project', 'recollect_configuration', 'create_story',
-  'update_story', 'develop_story', 'start_story_batch', 'modify_project', 'rename_project', 'resume_pipeline',
+  'update_story', 'develop_story', 'start_story_batch', 'modify_project', 'modify_project_with_files', 'rename_project', 'resume_pipeline',
   'answer_question', 'convert_project', 'proceed_conversion', 'purge_origin',
   'create_card', 'update_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'add_app', 'add_area', 'bind_area',
   'update_project_structure',
@@ -83,8 +83,8 @@ const CREDIT_SET = [
 /** NOT IDEMPOTENT — a write whose second call repeats its effect (another record, another paid run). */
 const REPEATING_SET = [
   'create_project', 'create_project_with_files', 'reinitialize_project', 'recollect_configuration', 'pickup_intent', 'create_story',
-  'update_story', 'develop_story', 'start_story_batch', 'modify_project', 'steer_agent', 'rename_project',
-  'resume_pipeline', 'next_question', 'answer_question', 'convert_project', 'proceed_conversion',
+  'update_story', 'develop_story', 'start_story_batch', 'modify_project', 'modify_project_with_files', 'steer_agent',
+  'steer_agent_with_files', 'attach_card_files', 'rename_project', 'resume_pipeline', 'next_question', 'answer_question', 'convert_project', 'proceed_conversion',
   'restart_preview', 'rebuild_preview', 'git_commit', 'git_revert', 'connect_github', 'publish_to_github',
   'github_sync', 'publish_production', 'restart_production', 'run_local', 'restart_project_app', 'add_app', 'add_area',
   'create_card', 'update_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'update_project_structure',

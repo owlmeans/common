@@ -276,6 +276,33 @@ export const RETYPE_REFUSALS: Readonly<Record<string, string>> = {
   owned: 'The generated code already holds pieces this card owns, so its type is fixed now. Nothing was changed.',
 }
 
+/** A running card's batch refusal: nothing of a card changes while it runs. */
+const BATCH_LOCKED_RUNNING = 'The card is running, so its files cannot change now — nothing was attached or removed.'
+  + ' Attach or remove them once its run has ended.'
+
+/** A request's or a steering message's batch that was already sent: it takes nothing more. */
+const BATCH_LOCKED_SENT = 'Those files were already sent with their request or message, so that batch takes nothing'
+  + ' more — send the files again with a new call.'
+
+/**
+ * Why a batch refused a change (`materials-batch:locked:<status|state>`), in words: a card's files change
+ * only while it is planned or failed, a request's or a steering message's only while it is open.
+ */
+export const BATCH_LOCKED_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
+  'in-progress': BATCH_LOCKED_RUNNING,
+  'in-design': BATCH_LOCKED_RUNNING,
+  running: BATCH_LOCKED_RUNNING,
+  member: 'The card sits in a spec or a feature that is running, so its files cannot change now — nothing was'
+    + ' attached or removed. Attach or remove them once that run has ended.',
+  completed: 'The card is completed, so its files cannot change — nothing was attached or removed. Reset it first'
+    + ' (reset_story for a user story; the card\'s Reset in the web application for any other card), then attach'
+    + ' them again.',
+  sealed: BATCH_LOCKED_SENT,
+  analysing: BATCH_LOCKED_SENT,
+  ready: BATCH_LOCKED_SENT,
+  disposed: BATCH_LOCKED_SENT,
+})
+
 /** What `stop_agent` can address: the run in progress, the story in progress, or the whole batch. */
 export const STOP_SCOPES = [AgentStopScope.Run, AgentStopScope.Workcard, AgentStopScope.Batch] as const
 
@@ -354,6 +381,9 @@ export const MATERIAL_OUTCOME_LABELS: Readonly<Record<MaterialOutcomeStatus, str
   failed: 'failed to send',
   unreadable: 'not readable here',
 })
+
+/** The reasons that mean "over the upload's limits" — phrased with a batch's own limits where it has them. */
+export const MATERIAL_LIMIT_REASONS: readonly string[] = Object.freeze(['limits', 'limit'])
 
 /** The longest description a `list_materials` line quotes. */
 export const MATERIAL_DESCRIPTION_CUT = 200

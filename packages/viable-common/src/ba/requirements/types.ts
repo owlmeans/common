@@ -18,7 +18,7 @@ export interface RequirementsFileUserStory {
  * output, and a rendering that sits in a cached prompt prefix stays cached.
  */
 export interface RequirementsHelper {
-  /** `R` ids before `S` ids, then numerically: `R2` before `R10`. */
+  /** `R` ids before `S` ids before `M` ids, then numerically: `R2` before `R10`. */
   compareIds: (a: string, b: string) => number
   /** The items that carry a non-empty text for any of `parts`, sorted by id. */
   partsOf: (items: readonly StatedRequirement[], parts: readonly RequirementPart[]) => StatedRequirement[]
@@ -38,7 +38,7 @@ export interface RequirementsHelper {
    * with no line is omitted; `''` when no section has one.
    */
   specificationSections: (items: readonly StatedRequirement[]) => string
-  /** The ids marked `**R<n>**` / `**S<n>**` in a specification text. */
+  /** The ids marked `**R<n>**` / `**S<n>**` / `**M<n>**` in a specification text. */
   idsInSpecification: (spec: string) => Set<string>
   /**
    * The items whose marker is still in a (person-edited, confirmed) specification, sorted by id.
@@ -70,8 +70,9 @@ export interface RequirementsHelper {
    * One card's requirements from two writers — what it already holds (`kept`, never changed) and what
    * arrives (`incoming`: requirements moved in from another card, or the card's own quoted afresh):
    * an incoming item whose quote and source an item already carries is dropped (case and whitespace
-   * collapsed); one whose id is taken is kept under the next free `S` id when it is a story's own,
-   * and dropped when it is a prompt's (`R` ids are the project's, one item each). Sorted by id.
+   * collapsed); one whose id is taken is kept under the next free id of its own prefix when it is the
+   * card's own (`S` a story's, `M` its files'), and dropped when it is a prompt's (`R` ids are the
+   * project's, one item each). Sorted by id.
    */
   mergeItems: (kept: readonly StatedRequirement[], incoming: readonly StatedRequirement[]) => StatedRequirement[]
 }

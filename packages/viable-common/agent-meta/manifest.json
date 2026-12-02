@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.702Z",
+  "version": "0.2.7-alpha.0",
+  "generatedAt": "2026-11-30T19:26:58.946Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -48,7 +48,7 @@
         {
           "name": "materials",
           "file": "skills/viable-common/parts/materials.md",
-          "description": "The materials contract — files a person attaches to a NEW project's prompt and the references they point at instead (links, online research, npm packages): purposes, statuses, removal reasons and uses, the platform's catalogue record and its schema, the target's docs/materials/index.md document (render, parse, relevance, generated documents), the workload directories and keep list, the upload limits and the brief budget.",
+          "description": "The materials contract — files a person attaches to a NEW project's prompt and the references they point at instead (links, online research, npm packages), and the batches a work card, a free-flight request or a steering message carry after initialization: purposes, statuses, removal reasons and uses, the platform's catalogue record and its schema, the target's docs/materials/index.md document (render, parse, relevance, generated documents), the workload directories and keep list, the batch kinds, states, limits, names and the cards.json map, the upload limits and the brief budget.",
           "purposes": [
             "data",
             "agent",
@@ -75,7 +75,18 @@
             "MATERIAL_TEXT_KINDS",
             "MATERIALS_BRIEF_TOKENS",
             "MATERIALS_SCOPE_PURPOSE",
-            "materialPathHelper"
+            "materialPathHelper",
+            "MaterialsBatchKind",
+            "MaterialsBatchState",
+            "MaterialsBatchRecord",
+            "MaterialsBatchView",
+            "MaterialsBatchSummary",
+            "MATERIALS_BATCH_LIMITS",
+            "MATERIALS_BATCH_LINK_LIMITS",
+            "MATERIALS_BATCH_POLICIES",
+            "MATERIALS_BATCH_PREFIXES",
+            "MATERIALS_CARDS_MAP",
+            "materialsBatchHelper"
           ]
         }
       ]

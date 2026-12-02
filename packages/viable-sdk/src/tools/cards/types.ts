@@ -69,6 +69,14 @@ export interface CardsToolHelper {
   renderRequest: (view: ConnectRequestView) => string
   /** Whether a failure is a platform older than the cards routes (a bare 404 naming no incident). */
   routeMissing: (error: unknown) => boolean
+  /**
+   * After a card's text was written: when the text holds a link or a "search online" request
+   * (`referenceScanHelper.scan`), the card is marked to have it read at its start (`cards.references`,
+   * `readReferences: true`). Answers the line to add to the tool's answer — `null` when the text holds
+   * neither, when the connector has no such member or when the platform is older than the route (a bare
+   * 404); any other failure is a note, never a failure of the write.
+   */
+  markReferences: (deps: Pick<ToolDeps, 'api' | 'log'>, projectId: string, cardId: string, text: string) => Promise<string | null>
 }
 
 /**

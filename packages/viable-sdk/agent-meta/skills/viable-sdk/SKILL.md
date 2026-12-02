@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/viable-sdk
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
-**Install:** `"@owlmeans/viable-sdk": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/viable-sdk": "^0.2.7-alpha.0"` in `dependencies`
 **Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
@@ -42,6 +42,7 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `PLATFORM_CATALOGUE` (`pipelines`, `features`, `capabilities`) · `renderPlatform(catalogue, host)` · `GENERATED_SUMMARY` | What `describe_platform` renders, and the one-sentence product summary `describe_capabilities` ends with |
 | `ToolHostKind` (`Stdio`/`Http`) · `ToolHost` (`client?`, `profile?` beside `extensions?`) · `ToolDeps` (`detach?`, `release?`, `inflight?` beside `attach`) · `ToolAnnotations` · `toolHostHelper` (`anyHost`/`localTarget`/`cloudTarget`/`withExecutor`/`delegatedLlm`/`sessionCapable`/`performsModelTasks`/`readsDisk`/`uploadsMaterials`) | The host description and the availability predicates |
 | `materialsToolHelper` (`inputsOf`/`precheck`/`send`/`renderOutcomes`/`renderCatalogue`/`renderText`/`reasonPhrase`) · `MaterialOutcome` · `MaterialsUploadOptions` | A new project's files: the disk read, the precheck against `MATERIALS_UPLOAD_POLICY`, the send-and-seal, the words |
+| `batchesToolHelper` (`prepare`/`send`/`renderOutcomes`/`renderBatch`/`pathOf`/`fileOf`) | The files of a work card, a request or a steering message (a batch): the precheck against the kind's policy, send then seal, the card batch's rendering — part [materials](parts/materials.md) |
 | `./executor`: `makeLocalSlotExecutor(dir, opts?)`, `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper`, `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir)` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` | The publisher's workload, on somebody's laptop |
 | `./run`: `makeLocalRunHelper(dir)` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir)` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
 | `makeMarkerHelper(dir)` (`readMarker`/`writeMarker`/`discoverProject`/`isViableTree`) · `makeProjectEnvHelper(dir)` (`readEnv`/`writeEnv`/`envStatus`) · `dotenvHelper.replaceManagedBlock` | The `.viable/connect.json` marker and the managed `.env` block |
@@ -248,11 +249,13 @@ under `transportAlias('http')`, which every client entrypoint asks for before th
 of the context's API client — the connector routes and the planning client both go through it, with no
 per-method code:
 
-- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode, the always-collected
-  writes (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}` — a
-  short run with its rebuild — and `connect.project.request` — the triage may wait for the preview to
-  wake) — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
-  one keeps it, so a retry of that request is the same call to the platform;
+- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode and whatever its method,
+  an always-collected call (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}`
+  — a short run with its rebuild —, `connect.project.request` — the triage may wait for the preview to
+  wake — and `connect.cards.plan`, Run all's proposal: a GET holding one model call of up to three minutes)
+  — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
+  one keeps it, so a retry of that request is the same call to the platform; a platform that does not
+  defer the route ignores the header and answers held open, as before;
 - an answer `{ pending: <that id> }` (202, after the platform's `CONNECT_CALL_ACCEPT_MS` hold) becomes
   `connect.call.collect` long polls (`wait` = `CONNECT_CALL_COLLECT_WAIT_SEC`, HTTP deadline wait +
   10 s), repeated while `pending` (an unheld one — under 1 s — rests 1 s first) until `settled`: its
@@ -262,8 +265,8 @@ per-method code:
   status tool before repeating);
 - a hop the LINE dropped (a transient transport error, axios's own timeout, an edge 502/503/504) is
   asked again, up to `COLLECT_DROPPED_HOPS` in a row; any other answer — a direct value, a `pending`
-  of another id, a refusal, every GET, a cloud-mode write outside the always-collected set — passes
-  through untouched.
+  of another id, a refusal, every GET outside the always-collected set, a cloud-mode write outside it —
+  passes through untouched.
 
 `collect` is the transport's route, not a `ConnectorApi` member. Every request and collect hop stays
 under `TOOL_DEADLINE_MS` (a change of the apps: its first request `APPS_CHANGE_TIMEOUT_MS`, a bound for a
@@ -394,11 +397,20 @@ the renderers, `routeMissing`) and `cardsPlanMemoOf(api)`.
 
 - **Story tools are untouched**: their names, inputs, bodies and answers stay as they were; `create_story`
   never sends the marker, so a story stays a story.
+- **`create_card` and `update_card` mark the card's references** (`cardsToolHelper.markReferences`): when
+  `referenceScanHelper.scan(title + description)` finds a link or a research cue, `cards.references { readReferences:
+  true }` after the write, so the platform reads them at the card's Start (`CARD_REFERENCES_READ` in the
+  descriptions); never switched off; a bare 404 is ignored (the card is written all the same), another refusal
+  is one appended line. A card no switch was set for is never read.
+- **A card's files** (`attach_card_files`, `card_materials`, `remove_card_file`) and a request's or a steering
+  message's (`modify_project_with_files`, `steer_agent_with_files`): part [materials](parts/materials.md).
 - **A platform older than the cards routes** answers a bare 404: `card_status`, `run_cards_together`,
   `run_all_cards` and `rerun_card` answer `CARDS_UNSUPPORTED`; `run_card` keeps its lead line.
-- **`modify_project` asks `connect.project.request` first** (`requestToolOf(api)`, `tools/request.ts`): a
-  bare 404 falls back to `project.modify` with the same prompt, remembered per API, and answers exactly the
-  released `{ project }`. Its answer is `renderRequest(view)` (question / fix / the cards filed and the
+- **`modify_project` asks `connect.project.requestWithMaterials` (no batch) first** (`requestToolOf(api)`,
+  `tools/request.ts`) — the platform then also reads the request's links, "search online" requests and npm
+  packages when its run starts (`REQUEST_REFERENCES_READ` in the descriptions) —, then `connect.project.request`,
+  then the released `project.modify`: each bare 404 moves to the next route with the same prompt, remembered per
+  API (`withMaterials()`, `supported()`), the last answering exactly the released `{ project }`. Its answer is `renderRequest(view)` (question / fix / the cards filed and the
   start — a refused start's `refusal` is the marshalled error, rebuilt with `ResilientError.ensure` and
   phrased like a thrown one) over the project status, structured `{ project, request }`. The request is an
   ATTENDED call (`attendedCallHelper`, `tools/attended.ts`): joined in `deps.inflight` by tool + arguments
@@ -501,11 +513,12 @@ the references itself); without it the tool is exactly the references confirm ab
 - Spec: `tests/confirm-implementation.spec.ts` (the member's route and body, the new route with the choice
   and the released one without it, the 404 and the member-less host, the decided refusal, the descriptions).
 
-## A new project's files: sent from this machine, read on every host
+## Files: sent from this machine, read on every host
 
-`create_project_with_files` (only where `toolHostHelper.uploadsMaterials`: a stdio host, never target
-`local` AND llm `local`), `list_materials` and `read_material` (every host) — the precheck, the send and
-seal, the 45-second answer and the words: part [materials](parts/materials.md).
+`create_project_with_files`, `attach_card_files`, `modify_project_with_files` and `steer_agent_with_files`
+(only where `toolHostHelper.uploadsMaterials`: a stdio host, never target `local` AND llm `local`);
+`list_materials`, `read_material`, `card_materials` and `remove_card_file` (every host) — the precheck, the
+send and seal, the 45-second answer and the words: part [materials](parts/materials.md).
 
 ## A cloud target's files and preview are the web editor's and sandbox card's own calls
 
@@ -1372,10 +1385,12 @@ upload's availability per host kind and mode (and that instructions and `describ
 there), and drives `create_project_with_files` over the REAL remote `ConnectorApi` through a captured
 transport playing the platform: refusals reported before anything is sent, the announcement, each file's
 bytes streamed, the seal, a refused seal drafting with what arrived, the delegated attach before the first
-file; plus `list_materials` / `read_material` and the members' routes. `call-collect.spec.ts` drives the
+file; plus `list_materials` / `read_material` and the members' routes; the batch tools — a card's files
+attached, read and removed (confirm, absent path, the locked refusals), a request and a steering message with
+files, the older platform's 404 — and their routes. `call-collect.spec.ts` drives the
 transport through the same captured client (`captureTransport` replaces the context's API CLIENT, so
-the SDK's transport stays in front): the header only in the delegated mode and only on writes, a
-reused id, pending → collect → settled for a connector call and a planning execute, a settled error
+the SDK's transport stays in front): the header only in the delegated mode and only on writes (the
+always-collected calls in every mode, Run all's proposal the one GET), a reused id, pending → collect → settled for a connector call and a planning execute, a settled error
 rethrown as its class, `lost` → `ConnectCallLost`, a dropped hop retried, ordinary answers untouched,
 and the handover over a call that went pending. `catalogue.spec.ts` also pins the manual story moves
 over the real planning service (order, the refusal, a late commit), `delete_project`
@@ -1455,4 +1470,4 @@ is authoritative for installed custom registries. Read it before proposing a pro
 
 | Part | Load it when |
 |---|---|
-| [materials](parts/materials.md) | creating a project with files from a connector, or reading a project's materials (`create_project_with_files`, `list_materials`, `read_material`, `ConnectorApi.materials`) |
+| [materials](parts/materials.md) | creating a project with files from a connector, reading a project's materials, or a work card's, a request's or a steering message's files (`create_project_with_files`, `list_materials`, `read_material`, `attach_card_files`, `card_materials`, `remove_card_file`, `modify_project_with_files`, `steer_agent_with_files`, `ConnectorApi.materials` / `.batches`) |

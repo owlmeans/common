@@ -1,4 +1,5 @@
 import type { JSONSchemaType } from 'ajv'
+import { REQUIREMENT_ID_PATTERN } from '../ba/consts.js'
 import {
   TASK_OPERATIONS_MAX, TaskOperationKind, TaskOperationStatus, WORK_NAME_MAX, WORK_PLAN_LIST_MAX, WORK_PROPOSALS_MAX,
   WORK_STEP_KEY_MAX, WORK_TEXT_MAX, WorkBatchKind, WorkOutcome, WorkProposalKind, WorkProposalStatus,
@@ -140,7 +141,7 @@ export const WorkProposalSchema = {
     summary: { ...text(), nullable: true },
     type: { ...name, nullable: true },
     cards: list(name),
-    requirements: list({ type: 'string', pattern: '^[RS][0-9]+$' }),
+    requirements: list({ type: 'string', pattern: REQUIREMENT_ID_PATTERN }),
     status: { type: 'string', enum: Object.values(WorkProposalStatus) },
     reason: { ...text(), nullable: true },
   },

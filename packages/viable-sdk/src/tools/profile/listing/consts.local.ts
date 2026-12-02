@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { DESTRUCTIVE, IDEMPOTENT_WRITE, READ_ONLY, WRITE } from '../../consts.js'
 import { IMPLEMENT_CONFIRMED, REFERENCES_CONFIRMED, REFERENCES_READ } from '../../consts.local.js'
 import { BLUEPRINTS_MAPPING, CHOICE_SAID, CONVERT_CHOICE_SAID } from '../../structure/consts.local.js'
+import { CARD_REFERENCES_READ, REQUEST_REFERENCES_READ } from '../../cards/consts.js'
 import type { ToolAnnotations } from '../../types.js'
 import type { ToolSplit } from '../types.js'
 import type { ListingTextRule, ListingToolPresentation } from './types.js'
@@ -310,6 +311,7 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   read_file: { annotations: READ },
   list_materials: { annotations: READ },
   read_material: { annotations: READ },
+  card_materials: { annotations: READ },
   git_status: { annotations: READ },
   git_history: { annotations: READ },
   github_repositories: { annotations: READ_OPEN },
@@ -341,6 +343,9 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   create_project_with_files: {
     annotations: ADDS,
   },
+  // A card's files: attached from this machine (each call attaches again), taken off one by one.
+  attach_card_files: { annotations: ADDS },
+  remove_card_file: { annotations: REPLACES },
   confirm_project: {
     annotations: ENSURES,
     description: 'Confirm the drafted project, optionally editing what the analysis produced. This is what starts'
@@ -476,10 +481,12 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
     description: 'Describe a change in words and let the platform decide what it is — model work that spends credits:'
       + ' a question is answered by reading the project and changes nothing, a small fix (a wording, a colour, one'
       + ' bug) is made by the platform\'s own coding agent at once, and anything bigger is filed as cards of the right'
-      + ' type and reported — started only when the request asks for it to be done now. To rename the product, use'
-      + ' rename_project. Returns project status. Each call is a new request: calling it again makes it again and'
-      + ' spends again.',
+      + ' type and reported — started only when the request asks for it to be done now. ' + REQUEST_REFERENCES_READ
+      + ' To rename the product, use rename_project. Returns project status. Each call is a new request: calling it'
+      + ' again makes it again and spends again.',
   },
+  // The same request with files from this machine: it rewrites code like modify_project, and spends again on every call.
+  modify_project_with_files: { annotations: REWRITES },
 
   // ── Work cards ─────────────────────────────────────────────────────────────────────────────────
   list_cards: { annotations: READ },
@@ -491,14 +498,15 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
       + ' (configuration, secrets, a data change — no code); type auto lets the platform decide. The platform files'
       + ' the title the way its pipeline needs and checks the text — a short model call that spends credits. cards'
       + ' moves existing cards into a new spec or feature; inputs names what a task needs, never a value: a secret is'
-      + ' typed by the user into the task\'s secure input in the web application. Each call adds another card.',
+      + ' typed by the user into the task\'s secure input in the web application. ' + CARD_REFERENCES_READ
+      + ' Each call adds another card.',
   },
   update_card: {
     annotations: REWRITES,
     description: 'Change what a card says, or accept and dismiss what the platform proposed on it (card_status lists'
       + ' the proposals). A new title is filed the way the pipeline needs and its type checked again — a short model'
-      + ' call that spends credits; calling it again rewrites it and spends again. Its status is not changed — run_card'
-      + ' does that.',
+      + ' call that spends credits; calling it again rewrites it and spends again. ' + CARD_REFERENCES_READ + ' Its status'
+      + ' is not changed — run_card does that.',
   },
   retype_card: {
     annotations: REPLACES,
@@ -550,6 +558,7 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
       + ' running open-ended change takes messages; to ask for a new change, use modify_project. Each call adds'
       + ' another message, so calling it again sends it twice.',
   },
+  steer_agent_with_files: { annotations: ADDS },
   stop_agent: { annotations: REPLACES },
   resume_pipeline: {
     annotations: REWRITES,

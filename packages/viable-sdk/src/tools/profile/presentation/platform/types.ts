@@ -152,6 +152,16 @@ export interface MaterialsPresentHelper {
   catalogue: Presenter
   /** read_material — the path, where the text came from and its size; the text is the answer's. */
   text: Presenter
+  /** card_materials — the card and its batch: where it stands, its files, references and generated documents. */
+  cardMaterials: Presenter
+  /** attach_card_files — the card's batch, and what became of each file sent. */
+  cardFiles: Presenter
+  /** remove_card_file — the card's batch, and the path taken off it. */
+  cardFileRemoved: Presenter
+  /** modify_project_with_files — modify_project's answer, and what became of each file sent. */
+  requestWithFiles: Presenter
+  /** steer_agent_with_files — steer_agent's answer, and what became of each file sent. */
+  steerWithFiles: Presenter
 }
 
 /** The git and GitHub tools. */

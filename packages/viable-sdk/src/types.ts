@@ -27,6 +27,8 @@ import type {
   ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView,
   ConnectRequestView, ViableImplementChoice,
+  ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectRequestWithMaterialsBody,
+  ConnectSteerWithMaterialsBody, MaterialsBatchView,
   ConnectCreateWithChoiceBody, ConnectConvertCreateWithChoiceBody, ConnectProjectStructure, ConnectStructureSubmitBody,
 } from '@owlmeans/viable-common'
 import type { UploadInput, UploadInputResult, UploadRunOptions } from '@owlmeans/client-upload'
@@ -125,6 +127,14 @@ export interface ConnectorApi {
      */
     request: (projectId: string, prompt: string) => Promise<ConnectRequestView>
     /**
+     * `request` with the files of a request batch beside the prompt (`connect.project.requestWithMaterials`,
+     * `batch` = the id {@link ConnectorApi.batches} opened) — and with or without them, the request's links,
+     * "search online" requests and npm packages read when its run starts. The same answer. Optional: an
+     * implementation written before it has none, and a platform older than the route answers 404 — the tools
+     * then fall back to `request` (a request without files) or send no files.
+     */
+    requestWithMaterials?: (projectId: string, body: ConnectRequestWithMaterialsBody) => Promise<ConnectRequestView>
+    /**
      * Rename the project: its record, specification, vision and what its code calls it. The web
      * address stays. A new name starts an agent run, paid like an open-ended change.
      */
@@ -158,6 +168,11 @@ export interface ConnectorApi {
      * Refused `AgentNotRunning` when no such run is open to messages.
      */
     steer: (projectId: string, args: AgentSteerArgs) => Promise<AgentSteerResult>
+    /**
+     * `steer` with the files of a steer batch (`connect.project.steerWithMaterials`) — amended and screened
+     * when the running change reads the message. Optional, like {@link requestWithMaterials}.
+     */
+    steerWithMaterials?: (projectId: string, body: ConnectSteerWithMaterialsBody) => Promise<AgentSteerResult>
     /**
      * A story batch — the web's Run all: several planned stories implemented one after another, in
      * the order the platform chooses for building them.
@@ -303,6 +318,42 @@ export interface ConnectorApi {
      * (`failed`) or its unfinished (`unfinished`) members — the container's gate, spending credits.
      */
     rerun: (projectId: string, body: ConnectCardsRerunBody) => Promise<ConnectCardsRerunView>
+    /**
+     * A card's files and links (`connect.cards.materials.*`): its batch — `null` for a card nothing was ever
+     * attached to — and one of its files' text. Optional: an implementation written before them has none, and
+     * a platform older than the routes answers 404.
+     */
+    materials?: {
+      get: (projectId: string, cardId: string) => Promise<ConnectCardMaterials>
+      /** One file's or generated document's text, cut at `CONNECT_MATERIAL_TEXT_MAX`. */
+      read: (projectId: string, cardId: string, path: string) => Promise<ConnectMaterialText>
+    }
+    /**
+     * Whether the card's text is read for links, "search online" requests and npm packages when it starts
+     * (`connect.cards.references`) — its batch created when it has none. Optional, like {@link materials}.
+     */
+    references?: (projectId: string, cardId: string, body: ConnectCardReferencesBody) => Promise<ConnectCardMaterials>
+  }
+
+  /**
+   * The files of a work card, a free-flight request or a steering message — a BATCH, read only when its
+   * owner starts: `open` creates one (a card's is created or re-opened, refused while the card runs or is
+   * completed), `upload` sends files into it — only where the connector reads a disk — `seal` closes it
+   * for files, `remove` takes one back out (its upload id, from `state`), `view` reads it. Optional: an
+   * implementation written before it has none, and a platform older than the routes answers 404.
+   */
+  batches?: {
+    open: (projectId: string, body: ConnectBatchOpenBody) => Promise<MaterialsBatchView>
+    /** The batch's upload session: its policy and the files it holds, each with its upload id. */
+    state: (batchId: string) => Promise<UploadSession>
+    /**
+     * Send files into the batch: prechecked against the session's policy, `concurrency` at a time, one
+     * result per input in order. Refused `SdkUnsupported` where no disk is read.
+     */
+    upload: (batchId: string, inputs: UploadInput[], opts?: MaterialsUploadOptions) => Promise<UploadInputResult[]>
+    remove: (batchId: string, fileId: string) => Promise<UploadSession>
+    seal: (batchId: string) => Promise<UploadSession>
+    view: (batchId: string) => Promise<MaterialsBatchView>
   }
 
   /**

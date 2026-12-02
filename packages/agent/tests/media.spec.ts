@@ -3,14 +3,14 @@ import { createHash } from 'node:crypto'
 import { tool } from '@langchain/core/tools'
 import { HumanMessage, ToolMessage } from '@langchain/core/messages'
 import * as z from 'zod'
-import { ExecutionLevel, MediaKind, ModelProvider } from '@owlmeans/llm-common'
+import { ExecutionLevel, MEDIA_LIMITS, MediaKind, ModelProvider } from '@owlmeans/llm-common'
 import type { SpectatorArgument, SpectatorEntryLogged } from '@owlmeans/llm-common'
 import {
   LlmMediaLimitError, LlmMediaUnsupportedError, makeLlmService, makePromptService, mediaHelper, spectate,
 } from '@owlmeans/llm'
 import type { Execution, LlmSpectator, ModelConfig, PromptService } from '@owlmeans/llm'
-import { compactionHelper, makeAgentModel } from '../src/index.js'
-import type { AgentPlugin, AgentToolSet } from '../src/index.js'
+import { AGENT_INBOX_PREFIX, compactionHelper, makeAgentModel } from '../src/index.js'
+import type { AgentInbox, AgentInboxEntry, AgentInboxMedia, AgentPlugin, AgentToolSet } from '../src/index.js'
 import { attachWire, detachAll, RED_PNG_BASE64, TINY_PDF_BASE64, wireRecorder } from './_tools/wire.js'
 
 const PNG_URL = `data:image/png;base64,${RED_PNG_BASE64}`
@@ -257,5 +257,101 @@ describe('agent — traces and tool results', () => {
     expect(JSON.parse(sent.content as string)).toEqual([{ type: 'text', text: 'the screen' }, PNG_PLACEHOLDER])
     const kept = result.messages.find(message => message instanceof ToolMessage)!
     expect(kept.content).toBe(sent.content as string)
+  })
+})
+
+describe('agent — media in the inbox', () => {
+  const red = (): AgentInboxMedia => ({ part: mediaHelper.image(RED_PNG_BASE64, 'image/png'), fallback: '[a red square]' })
+  /** Answers `drainOrClose` with the given batches, one per call — where the run would end. */
+  const late = (...batches: Array<Array<string | AgentInboxEntry>>): AgentInbox =>
+    ({ drain: async () => [], drainOrClose: async () => batches.shift() ?? [] })
+  const lastOf = (body: Record<string, unknown>): Record<string, unknown> => messagesOf(body)[messagesOf(body).length - 1]!
+
+  test('a rung that sees gets the image as a part after its words; a PDF it cannot read goes as its fallback', async () => {
+    const wire = attachWire(ModelProvider.OpenAI, wireRecorder('openai', [{ text: 'first' }, { text: 'red' }]))
+    const agent = makeAgentModel({ exec: execution(), agentModel: modelOf('chat'), tools: {} })
+    const pdf: AgentInboxMedia = { part: mediaHelper.document(TINY_PDF_BASE64, { name: 'brief.pdf' }), fallback: '[brief.pdf: one page]' }
+
+    const result = await agent.invoke('Fix the header.', {
+      inbox: late([{ text: 'It looks like this.', media: [red(), pdf] }, 'Keep the logo.']),
+    })
+
+    expect(wire.calls).toHaveLength(2)
+    expect(lastOf(wire.calls[1]!.body)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: `${AGENT_INBOX_PREFIX}\n\nIt looks like this.` },
+        { type: 'image_url', image_url: { url: PNG_URL } },
+        { type: 'text', text: '[brief.pdf: one page]\n\nKeep the logo.' },
+      ],
+    })
+    expect(JSON.stringify(wire.calls[1]!.body)).not.toContain(TINY_PDF_BASE64)
+    // The transcript keeps the neutral part, as the opening's are kept.
+    const turn = result.messages.find(message => compactionHelper.messageText(message).startsWith(AGENT_INBOX_PREFIX))!
+    expect(blocksOf(turn)[1]).toMatchObject({ type: 'image', mimeType: 'image/png', data: RED_PNG_BASE64 })
+    expect(compactionHelper.messageText(result.message)).toBe('red')
+  })
+
+  test('a blind rung gets each part\'s fallback text, after the tool results, and never throws', async () => {
+    const wire = attachWire(ModelProvider.OpenAI, wireRecorder('openai', [{ tool: { name: 'echo', args: { value: 'x' } } }, { text: 'done' }]))
+    const queue: AgentInboxEntry[] = [{ text: 'It looks like this.', media: [red()] }]
+    const inbox: AgentInbox = { drain: async () => queue.splice(0), drainOrClose: async () => [] }
+    const agent = makeAgentModel({ exec: execution(), agentModel: modelOf('blind'), tools: { echo } })
+
+    const result = await agent.invoke('Fix the header.', { inbox })
+
+    expect(compactionHelper.messageText(result.message)).toBe('done')
+    const sent = messagesOf(wire.calls[1]!.body)
+    expect(sent[sent.length - 2]!.role).toBe('tool')
+    expect(sent[sent.length - 1]).toEqual({ role: 'user', content: `${AGENT_INBOX_PREFIX}\n\nIt looks like this.\n\n[a red square]` })
+    expect(JSON.stringify(wire.calls)).not.toContain(RED_PNG_BASE64)
+  })
+
+  test('the rung the opening chose stays: a blind primary keeps the run, a seeing fallback is never picked mid-run', async () => {
+    const primary = attachWire(ModelProvider.OpenAI, wireRecorder('openai', [{ text: 'first' }, { text: 'done' }]))
+    const fallback = attachWire(ModelProvider.Anthropic, wireRecorder('anthropic', [{ text: 'never' }]))
+    const agent = makeAgentModel({ exec: execution(), agentModel: modelOf('ladder'), tools: {} })
+
+    await agent.invoke('Fix the header.', { inbox: late([{ text: '', media: [red()] }]) })
+
+    expect(fallback.calls).toHaveLength(0)
+    expect(primary.calls).toHaveLength(2)
+    expect(lastOf(primary.calls[1]!.body)).toEqual({ role: 'user', content: `${AGENT_INBOX_PREFIX}\n\n[a red square]` })
+  })
+
+  test('a part over MEDIA_LIMITS goes as its fallback; the others still go as parts', async () => {
+    const wire = attachWire(ModelProvider.OpenAI, wireRecorder('openai', [{ text: 'first' }, { text: 'done' }]))
+    const agent = makeAgentModel({ exec: execution(), agentModel: modelOf('chat'), tools: {} })
+    const heavy: AgentInboxMedia = {
+      part: { type: 'image', mimeType: 'image/png', data: 'A'.repeat(Math.ceil(MEDIA_LIMITS.imageBytes * 4 / 3) + 8), metadata: { bytes: 1 } },
+      fallback: '[too heavy]',
+    }
+    const wide: AgentInboxMedia = {
+      part: { ...mediaHelper.image(RED_PNG_BASE64, 'image/png'), metadata: { bytes: 90, width: MEDIA_LIMITS.imageSide + 1, height: 16 } },
+      fallback: '[too wide]',
+    }
+
+    await agent.invoke('Fix the header.', { inbox: late([{ text: 'Three shots.', media: [heavy, wide, red()] }]) })
+
+    expect(lastOf(wire.calls[1]!.body)).toEqual({
+      role: 'user',
+      content: [
+        { type: 'text', text: `${AGENT_INBOX_PREFIX}\n\nThree shots.\n\n[too heavy]\n\n[too wide]` },
+        { type: 'image_url', image_url: { url: PNG_URL } },
+      ],
+    })
+  })
+
+  test('a part that would take the round over the provider\'s request limits goes as its fallback', async () => {
+    const wire = attachWire(ModelProvider.Anthropic, wireRecorder('anthropic', [{ text: 'first' }, { text: 'done' }]))
+    const agent = makeAgentModel({ exec: execution(), agentModel: modelOf('claude'), tools: {} })
+    const full = new HumanMessage({ content: Array.from({ length: 100 }, () => mediaHelper.image(RED_PNG_BASE64, 'image/png')) })
+
+    await agent.invoke(full, { inbox: late([{ text: 'One more.', media: [red()] }]) })
+
+    expect(wire.calls).toHaveLength(2)
+    const images = messagesOf(wire.calls[1]!.body).flatMap(blocksOf).filter(block => block.type === 'image')
+    expect(images).toHaveLength(100)
+    expect(JSON.stringify(lastOf(wire.calls[1]!.body))).toContain('One more.\\n\\n[a red square]')
   })
 })

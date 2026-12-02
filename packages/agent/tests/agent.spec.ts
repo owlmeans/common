@@ -11,7 +11,7 @@ import {
   AGENT_INBOX_PREFIX, AGENT_STOP_INSTRUCTION, AGENT_STOP_SUMMARY_TIMEOUT_MS, AGENT_STOPPED_NOTE,
   AGENT_STOPPED_TOOL_RESULT, makeAgentModel,
 } from '../src/index.js'
-import type { AgentInbox, AgentPlugin, AgentToolSet } from '../src/index.js'
+import type { AgentInbox, AgentInboxEntry, AgentPlugin, AgentToolSet } from '../src/index.js'
 import { scriptedModel } from './_tools/model.js'
 
 let seq = 0
@@ -525,5 +525,27 @@ describe('agent — stop and inbox', () => {
 
     expect(result.message.content).toBe('done')
     expect(scripted.turns()).toBe(2)
+  })
+
+  test('plain strings make exactly the text turn they always did; an entry without media reads as its string', async () => {
+    const waiting: Array<Array<string | AgentInboxEntry>> = [['also check B', '  ', 'and C'], [{ text: 'also check B' }, 'and C']]
+    const inbox: AgentInbox = { drain: async () => waiting.shift() ?? [], drainOrClose: async () => [] }
+    const scripted = scriptedModel([
+      { toolCalls: [{ name: 'echo', args: { value: 'a' } }] },
+      { toolCalls: [{ name: 'echo', args: { value: 'b' } }] },
+      { content: 'done' },
+    ])
+    const agent = makeAgentModel({ exec: execution(), agentModel: scripted.model, tools: { echo } })
+
+    await agent.invoke('work', { inbox })
+
+    const expected = `${AGENT_INBOX_PREFIX}\n\nalso check B\n\nand C`
+    for (const asked of scripted.asked().slice(1)) {
+      const turn = last(asked) as HumanMessage
+      expect(turn).toBeInstanceOf(HumanMessage)
+      expect(typeof turn.content).toBe('string')
+      expect(turn.content).toBe(expected)
+      expect(turn.additional_kwargs).toEqual({})
+    }
   })
 })

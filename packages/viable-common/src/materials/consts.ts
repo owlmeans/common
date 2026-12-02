@@ -1,4 +1,5 @@
 import { DEFAULT_UPLOAD_POLICY, FileKind, type UploadPolicy } from '@owlmeans/upload'
+import { ViableWorkcardStatus } from '../planning/consts.js'
 import { SLOT_BINARY_MAX_BYTES } from '../slot/consts.js'
 import type { MaterialsLimits, MaterialsLinkLimits, ReferenceAskedOrigin } from './types.js'
 
@@ -64,6 +65,10 @@ export enum MaterialRemoval {
   ArchiveInvalid = 'archive-invalid',
   /** A path that escapes the upload, or names a reserved place. */
   PathInvalid = 'path-invalid',
+  /** A batch's disposable file, deleted once the run it was attached to completed or finished. */
+  Used = 'used',
+  /** Refused by the content gate — the person's texts and transcripts screened at the run's start. */
+  Moderation = 'moderation',
 }
 
 /** How a material came to be used for a {@link MaterialUseTarget}. */
@@ -189,11 +194,11 @@ export const MATERIAL_NOTE_MAX = 1000
 export const MATERIAL_USES_MAX = 32
 
 /**
- * The record keys that belong to the PLATFORM — ids, the storage scope and the timestamps. A
- * catalogue entry in the target is the record without them.
+ * The record keys that belong to the PLATFORM — ids, the storage scope, the batch a row belongs to
+ * and the timestamps. A catalogue entry in the target is the record without them.
  */
 export const MATERIAL_PLATFORM_KEYS = Object.freeze([
-  'id', 'projectId', 'entityId', 'slotId', 'scope', 'createdAt', 'updatedAt',
+  'id', 'projectId', 'entityId', 'slotId', 'scope', 'batch', 'createdAt', 'updatedAt',
 ] as const)
 
 /*
@@ -215,6 +220,11 @@ export enum MaterialLinkIntent {
   Asset = 'asset',
   /** A package to build with. */
   Package = 'package',
+  /**
+   * A URL that is product DATA — a link target, an endpoint to call: never fetched, never
+   * researched. Offered by the extract only for the `card` and `request` origins.
+   */
+  Mention = 'mention',
 }
 
 /**
@@ -228,6 +238,10 @@ export enum ReferenceOrigin {
   Link = 'link',
   /** The ideas text of a structure step's advice round (`materials-links:<id>:ideas:<round>`). */
   Ideas = 'ideas',
+  /** A work card's title and description, read at its Start (`materials-links:<id>:card:<cardId>:<generation>`). */
+  Card = 'card',
+  /** A free-flight request's prompt, read when its run starts. */
+  Request = 'request',
 }
 
 /** Where one link of `references.json` stands. */
@@ -377,7 +391,8 @@ export const REFERENCE_PACKAGES_MAX = 50
 
 /** The origins a link or a research request may have — only a package may come from a fetched link. */
 export const REFERENCE_ASKED_ORIGINS: readonly ReferenceAskedOrigin[] = Object.freeze([
-  ReferenceOrigin.Prompt, ReferenceOrigin.Specification, ReferenceOrigin.Ideas,
+  ReferenceOrigin.Prompt, ReferenceOrigin.Specification, ReferenceOrigin.Ideas, ReferenceOrigin.Card,
+  ReferenceOrigin.Request,
 ])
 
 /** The link statuses that take one of the {@link MATERIALS_LINK_LIMITS} `links`. */
@@ -392,3 +407,120 @@ export const REFERENCE_RESEARCH_ADMITTED: readonly ReferenceResearchStatus[] = O
 
 /** The shape version of `docs/materials/references.json`. */
 export const REFERENCES_VERSION = 1
+
+/*
+ * Batches — the files, links, research requests and packages a person attaches AFTER the
+ * initialization: to a work card, to a free-flight request or to a steering message. Each owner has
+ * ONE batch, stored in the projects bucket inside the project folder (`<entitySlug>/<slotId>/<purpose>`)
+ * and analysed only when the card starts or the run starts. Design reference: the platform's
+ * `docs/card-materials.md`.
+ */
+
+/** What a batch belongs to. */
+export enum MaterialsBatchKind {
+  /** A work card's — analysed at its Start, its keepers placed under `docs/materials/cards/<CODE>/`. */
+  Card = 'card',
+  /** A free-flight request's — analysed when its run starts, nothing kept but placed assets. */
+  Request = 'request',
+  /** A steering message's — amended and screened when the running change reads it. */
+  Steer = 'steer',
+}
+
+/**
+ * Where a batch stands. `open` takes files → `sealed` (closed for files) → `analysing` → `ready`
+ * (analysed, keepers placed) → `disposed`; `failed` carries `lastError`. A `ready`, `failed` or
+ * `sealed` batch is `open` again when a person attaches more while its owner is editable.
+ */
+export enum MaterialsBatchState {
+  Open = 'open',
+  Sealed = 'sealed',
+  Analysing = 'analysing',
+  Ready = 'ready',
+  Disposed = 'disposed',
+  Failed = 'failed',
+}
+
+/**
+ * The upload limits of one batch, per kind, on the EXPANDED set: a card's are a new project's
+ * (`MATERIALS_LIMITS`); a request takes 10 files, a steering message 5. `fileBytes` stays the slot
+ * binary ceiling for every kind.
+ */
+export const MATERIALS_BATCH_LIMITS: Readonly<Record<MaterialsBatchKind, Readonly<MaterialsLimits>>> = Object.freeze({
+  [MaterialsBatchKind.Card]: MATERIALS_LIMITS,
+  [MaterialsBatchKind.Request]: Object.freeze({ files: 10, fileBytes: SLOT_BINARY_MAX_BYTES, totalBytes: 50 * 1024 * 1024 }),
+  [MaterialsBatchKind.Steer]: Object.freeze({ files: 5, fileBytes: SLOT_BINARY_MAX_BYTES, totalBytes: 25 * 1024 * 1024 }),
+})
+
+/**
+ * The references budget of one batch, per kind: a card's is a new project's (`MATERIALS_LINK_LIMITS`);
+ * a request reads 5 links (50 files, 50 MiB), 2 research requests of 5 results and writes 3 package
+ * skills; a steering message reads no link at all — every limit zero.
+ */
+export const MATERIALS_BATCH_LINK_LIMITS: Readonly<Record<MaterialsBatchKind, Readonly<MaterialsLinkLimits>>> = Object.freeze({
+  [MaterialsBatchKind.Card]: MATERIALS_LINK_LIMITS,
+  [MaterialsBatchKind.Request]: Object.freeze({
+    links: 5, files: 50, fileBytes: SLOT_BINARY_MAX_BYTES, totalBytes: 50 * 1024 * 1024, research: 2, researchResults: 5,
+    skills: 3,
+  }),
+  [MaterialsBatchKind.Steer]: Object.freeze({
+    links: 0, files: 0, fileBytes: 0, totalBytes: 0, research: 0, researchResults: 0, skills: 0,
+  }),
+})
+
+/**
+ * The upload policy of one batch, per kind — `MATERIALS_UPLOAD_POLICY` narrowed to the kind's
+ * `MATERIALS_BATCH_LIMITS`: archives unpacked, executables refused. A card's IS the new project's.
+ */
+export const MATERIALS_BATCH_POLICIES: Readonly<Record<MaterialsBatchKind, Readonly<UploadPolicy>>> = Object.freeze({
+  [MaterialsBatchKind.Card]: MATERIALS_UPLOAD_POLICY,
+  [MaterialsBatchKind.Request]: Object.freeze({
+    ...MATERIALS_UPLOAD_POLICY,
+    refuse: [...MATERIALS_UPLOAD_POLICY.refuse],
+    maxFiles: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Request].files,
+    maxFileBytes: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Request].fileBytes,
+    maxTotalBytes: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Request].totalBytes,
+  }),
+  [MaterialsBatchKind.Steer]: Object.freeze({
+    ...MATERIALS_UPLOAD_POLICY,
+    refuse: [...MATERIALS_UPLOAD_POLICY.refuse],
+    maxFiles: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Steer].files,
+    maxFileBytes: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Steer].fileBytes,
+    maxTotalBytes: MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Steer].totalBytes,
+  }),
+})
+
+/**
+ * The top-level segment of a batch's rows in the `project-material` catalogue, per kind: a row's
+ * path is `<prefix>/<ownerId>/<path in the batch>` (`materialsBatchHelper.prefixOf`).
+ */
+export const MATERIALS_BATCH_PREFIX: Readonly<Record<MaterialsBatchKind, string>> = Object.freeze({
+  [MaterialsBatchKind.Card]: 'cards',
+  [MaterialsBatchKind.Request]: 'requests',
+  [MaterialsBatchKind.Steer]: 'steers',
+})
+
+/**
+ * The batch prefixes, reserved for a NEW project's upload (`materialPathHelper.isReservedPath`,
+ * case-insensitive): a new project's file can never share a path with a batch's row.
+ */
+export const MATERIALS_BATCH_PREFIXES: readonly string[] = Object.freeze(Object.values(MATERIALS_BATCH_PREFIX))
+
+/** Where a card's kept documents live in the workload: `docs/materials/cards/<CODE>/`. */
+export const MATERIALS_CARDS_DIR = `${MATERIALS_DIR}/cards`
+
+/**
+ * The map from a card's id to its documents folder (`MaterialsCardsMap`), written by the platform at
+ * placement — the prompt plugin finds a card's folder from its id.
+ */
+export const MATERIALS_CARDS_MAP = `${MATERIALS_DIR}/cards.json`
+
+/** The shape version of `docs/materials/cards.json`. */
+export const MATERIALS_CARDS_MAP_VERSION = 1
+
+/** The card statuses whose batch takes files, links and the references switch (`planned`, `failed`). */
+export const MATERIALS_BATCH_EDITABLE_STATUSES: readonly string[] = Object.freeze([
+  ViableWorkcardStatus.Planned, ViableWorkcardStatus.Failed,
+])
+
+/** An owner id's ceiling — `<kind>-<ownerId>-research` stays far inside a storage segment's 128. */
+export const MATERIALS_BATCH_OWNER_MAX = 64

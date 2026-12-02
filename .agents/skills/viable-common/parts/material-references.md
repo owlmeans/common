@@ -13,7 +13,7 @@ record, the index document and the limits they share are in the `materials` part
 
 **Budget.** `MATERIALS_LINK_LIMITS = { links: 10, files: 100, fileBytes: 12 MiB, totalBytes: 100 MiB,
 research: 3, researchResults: 5, skills: 5 }` per project, prompt and confirmation together (a folder
-is one link); `fileBytes` is the same slot binary ceiling. `MATERIALS_LINK_POLICY` is the
+is one link) — a batch has its own budget per kind (`MATERIALS_BATCH_LINK_LIMITS`, the `materials` part); `fileBytes` is the same slot binary ceiling. `MATERIALS_LINK_POLICY` is the
 `@owlmeans/upload` policy every fetched file passes before it becomes a row — the same intake as an
 upload with those file limits, archives unpacked, executables refused (frozen).
 
@@ -29,7 +29,8 @@ upload with those file limits, archives unpacked, executables refused (frozen).
 
 `materialPathHelper` builds every one of them from untrusted text as safe storage segments
 (`[a-z0-9-]`, a letter or digit first): `isLinkPath(path)`, `isReservedPath(path)` (under
-`docs/materials` OR `links/`, case-insensitive — what an upload may never use), `slugOf(text)` (a URL
+`docs/materials`, `links/` OR a batch prefix `cards/` · `requests/` · `steers/`, case-insensitive — what a new
+project's upload may never use), `slugOf(text)` (a URL
 reads as host without `www.` plus path; ≤ `MATERIAL_LINK_SLUG_MAX`, `link` when empty, idempotent),
 `folderNameOf(ordinal, slug)` (`03-twenty-com`) and `folderOf` (`links/03-twenty-com`),
 `skillNameOf(packageName)` (`@tanstack/react-query` → `tanstack-react-query`; `pkg-<name>` fits
@@ -39,9 +40,12 @@ the cut), `researchDocOf`, `summaryDocOf`, `designDocOf`, `skillDocOf`, `skillDi
 **The ledger** `references.json` (`ReferencesLedger`, `REFERENCES_VERSION` = 1, `ReferencesLedgerSchema`):
 
 - `links: ReferenceLink[]` — `id` (16 hex digits digesting the normalized URL), `url`, `normalized`,
-  `intents: MaterialLinkIntent[]` (`design`, `function`, `content`, `asset`, `package`), `own`,
+  `intents: MaterialLinkIntent[]` (`design`, `function`, `content`, `asset`, `package`, `mention` — a URL that is
+  product data, a link target or an endpoint: never fetched, never researched; offered by the extract only for
+  the `card` and `request` origins), `own`,
   `instruction?` (the person's quote), `origin` (`ReferenceAskedOrigin` = `REFERENCE_ASKED_ORIGINS`: `prompt`,
-  `specification`, `ideas` — a structure step's advice round), `status`
+  `specification`, `ideas` — a structure step's advice round, `card` — a work card's title and description at
+  its Start, `request` — a free-flight request's prompt), `status`
   (`ReferenceLinkStatus`: `pending`, `fetched`, `researched`, `skipped`, `refused`, `failed`),
   `reason?`, `folder?` (`links/<nn>-<slug>`), `files?`, `bytes?`, `docs?`.
 - `research: ReferenceResearch[]` — `id` (digest of the folded query), `query`, `instruction?`,
@@ -91,4 +95,7 @@ and `connect.project.confirmWithReferences` (POST `/project/:id/confirm-with-ref
 `ConnectConfirmBody`), both → `ConnectProjectStatus`: the platform scans the prompt, the body never names
 a link. `ConnectMaterialsAnnouncement` stays files-only; `ConnectMaterialCatalogue` carries the optional
 `references?: ReferencesLedger` and `generated?: MaterialGeneratedDoc[]`, and `ConnectMaterialText.source`
-may be `generated` (`ConnectMaterialTextSource.Generated` — a document the index lists, read by its path).
+may be `generated` (`ConnectMaterialTextSource.Generated` — a document the index lists, read by its path). A work
+card's text is read for references at its Start only when its batch's `readReferences` is set — by the web's
+scan, or by `connect.cards.references` (POST `/project/:id/cards/:cardId/references`); a card no switch was set
+for is never read.

@@ -4,11 +4,11 @@ import { ResilientError } from '@owlmeans/error'
 import { IntrinsicStatus, WorkcardKind, type Workcard, type WorkcardQuery } from '@owlmeans/planning'
 import {
   ConnectWaitReason, ProjectWorkcardNotFound, TriageKind, VIABLE_USER_STORY_TYPE, VIABLE_WORK_TYPES, WorkProposalStatus,
-  viableWorkHelper, type AnyViableWorkCard, type ConnectCardStatus, type ConnectCardsPlanView,
+  referenceScanHelper, viableWorkHelper, type AnyViableWorkCard, type ConnectCardStatus, type ConnectCardsPlanView,
 } from '@owlmeans/viable-common'
 import { NOT_FOUND } from '../api/consts.local.js'
 import { refusalHelper } from './refusal.js'
-import { CARD_INPUTS_HEADING, CARD_INPUT_NOTE_MAX, CARD_RERUN_WORDS, CARD_TYPE_KEYS, CARD_TYPE_NAMES, CARDS_PLAN_MEMO_MS } from './cards/consts.js'
+import { CARD_INPUTS_HEADING, CARD_INPUT_NOTE_MAX, CARD_REFERENCES_MARKED, CARD_REFERENCES_UNMARKED, CARD_RERUN_WORDS, CARD_TYPE_KEYS, CARD_TYPE_NAMES, CARDS_PLAN_MEMO_MS } from './cards/consts.js'
 import type { CardsPlanMemo, CardsPlanMemoFactory, CardsToolHelper, CardTypeWord } from './cards/types.js'
 
 export const createCardsToolHelper = (): CardsToolHelper => {
@@ -231,9 +231,26 @@ export const createCardsToolHelper = (): CardsToolHelper => {
     && apiStatusHelper.httpStatusOf(error) === NOT_FOUND
     && apiStatusHelper.incidentIdOf(error) == null
 
+  const markReferences: CardsToolHelper['markReferences'] = async (deps, projectId, cardId, text) => {
+    const references = deps.api.cards.references
+    const found = referenceScanHelper.scan(text)
+    if (references == null || (found.links.length === 0 && !found.research)) return null
+    try {
+      await references(projectId, cardId, { readReferences: true })
+
+      return CARD_REFERENCES_MARKED
+    } catch (error) {
+      // An older platform reads no card's links: the card is written all the same, exactly as before.
+      if (routeMissing(error)) return null
+      deps.log(`card references of ${cardId}: ${refusalHelper.refusalMessage(error)}`)
+
+      return `${CARD_REFERENCES_UNMARKED} ${refusalHelper.refusalPhrase(error)}`
+    }
+  }
+
   return {
     typeOf, wordOf, cardQuery, resolveCard, describe, renderCards, renderStatus, renderPlan, renderTogether,
-    renderRunAll, renderRerun, renderRequest, routeMissing,
+    renderRunAll, renderRerun, renderRequest, routeMissing, markReferences,
   }
 }
 

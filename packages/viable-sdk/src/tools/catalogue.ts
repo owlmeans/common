@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CommitTimeout, TransitionAction, WorkcardKind } from '@owlmeans/planning'
-import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure } from '@owlmeans/viable-common'
+import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure, MATERIALS_BATCH_LIMITS, MATERIAL_USABLE_STATUSES, MaterialsBatchKind, referenceScanHelper, type AgentSteerResult, type ConnectCardMaterials, type ConnectRequestView, type MaterialsBatchView } from '@owlmeans/viable-common'
 import {
   COMMIT_WAIT_MS, HANDOVER_WAIT_MS, NEXT_QUESTION_WAIT_MS, NEXT_TASK_WAIT_MS, STORY_PAGE_SIZE
 } from '../consts.js'
@@ -24,13 +24,15 @@ import { productionToolHelper } from './production.js'
 import { iamToolHelper } from './iam.js'
 import { feedToolHelper } from './feed.js'
 import { materialsToolHelper } from './materials.js'
+import { batchesToolHelper } from './batches.js'
+import { BATCH_PATHS_INPUT, BATCHES_UNSUPPORTED, CARD_FILES_READ, NOTHING_SENT, REQUEST_FILES_READ, STEER_FILES_READ } from './batches/consts.js'
 import { referencesToolOf } from './references.js'
 import { controlToolHelper } from './control.js'
 import { statusTextHelper } from './status.js'
 import { storyHelper } from './workcards.js'
 import { cardsPlanMemoOf, cardsToolHelper } from './cards.js'
 import {
-  CARD_INPUTS_MAX, CARD_INPUT_NOTE_MAX, CARD_PAGE_SIZE, CARD_RERUN_SCOPES, CARD_RETYPE_WORDS, CARD_TYPE_WORDS, CARDS_UNSUPPORTED, REQUEST_ANSWER_MS,
+  CARD_INPUTS_MAX, CARD_INPUT_NOTE_MAX, CARD_PAGE_SIZE, CARD_REFERENCES_READ, REQUEST_REFERENCES_READ, CARD_RERUN_SCOPES, CARD_RETYPE_WORDS, CARD_TYPE_WORDS, CARDS_UNSUPPORTED, REQUEST_ANSWER_MS,
 } from './cards/consts.js'
 import type { CardInput } from './cards/types.js'
 import { requestToolOf } from './request.js'
@@ -888,6 +890,183 @@ export const catalogue: ToolDefinition[] = [
       return ok(materialsToolHelper.renderText(text), {
         projectId: project, path: text.path, source: text.source, length: text.length,
         ...(text.truncated === true ? { truncated: true } : {}),
+      })
+    },
+  },
+
+  {
+    name: 'attach_card_files',
+    title: 'Attach files to a work card',
+    description:
+      'Attach files and folders on this machine to a work card — screenshots, a brief or a specification, code'
+      + ' snippets, a logo, icons, fonts, media. Each file is checked first (at most 50 files per card, 12 MiB each,'
+      + ' 50 MiB in all; programs refused) and a refusal is reported per file before anything is sent. Only a planned'
+      + ' or failed card takes files. ' + CARD_FILES_READ + ' card_materials shows what the card carries. Each call'
+      + ' attaches the files it names.',
+    input: {
+      projectId: z.string().optional(),
+      card: z.string().min(1).describe('The card\'s code or id.'),
+      paths: z.array(z.string().min(1)).min(1).max(MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Card].files).describe(BATCH_PATHS_INPUT),
+    },
+    availability: toolHostHelper.uploadsMaterials,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const started = Date.now()
+      const project = projectOf(args, deps)
+      const batches = deps.api.batches
+      if (batches == null) return fail(`${BATCHES_UNSUPPORTED} ${NOTHING_SENT}`)
+      const prepared = await batchesToolHelper.prepare(args.paths as string[], deps.dir, MaterialsBatchKind.Card)
+      if (prepared.admitted.length === 0) {
+        return fail('Nothing was attached: none of the files can be sent.\n'
+          + batchesToolHelper.renderOutcomes(MaterialsBatchKind.Card, prepared.before))
+      }
+      const card = await cardsToolHelper.resolveCard(deps, project, args.card as string)
+      const owner = card.code ?? card.id!
+      // The card's own text is read at its start too when it points at something — never switched off here.
+      const found = referenceScanHelper.scan(`${card.title}\n${card.description ?? ''}`)
+      let opened: MaterialsBatchView
+      try {
+        opened = await batches.open(project, {
+          kind: MaterialsBatchKind.Card, card: card.id!,
+          ...(found.links.length > 0 || found.research ? { readReferences: true } : {}),
+        })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(`${BATCHES_UNSUPPORTED} ${NOTHING_SENT}`)
+        throw e
+      }
+      const ref = { id: card.id, code: card.code }
+      const delivery = (async (): Promise<ToolResult> => {
+        const sent = await batchesToolHelper.send(deps, opened.id, prepared.admitted)
+        const files = [...prepared.before, ...sent.files]
+        const view = await batches.view(opened.id).catch((e: unknown) => {
+          deps.log(`attach_card_files ${owner}: the batch view failed: ${refusalHelper.refusalMessage(e)}`)
+
+          return null
+        })
+        const lead = sent.sealed
+          ? `The files are attached to card ${owner}.`
+          : `The files were sent to card ${owner}, but the batch could not be closed: ${sent.error ?? 'the seal was refused'}.`
+
+        return {
+          text: [batchesToolHelper.renderOutcomes(MaterialsBatchKind.Card, files), lead,
+            ...(view != null ? ['', batchesToolHelper.renderBatch(owner, view)] : [CARD_FILES_READ])].join('\n'),
+          structured: { projectId: project, card: ref, files, pending: false, sealed: sent.sealed, batch: view },
+        }
+      })()
+      const remaining = MATERIALS_ANSWER_MS - (Date.now() - started)
+      const answer = remaining > 0 ? await within(delivery, remaining) : null
+      if (answer != null) return answer
+      // Still sending: the upload goes on in this process and the batch is closed after its last file.
+      void delivery.then(done => deps.log(`attach_card_files ${owner}: ${done.text.split('\n')[0]}`))
+        .catch((e: unknown) => deps.log(`attach_card_files ${owner}: ${refusalHelper.refusalMessage(e)}`))
+
+      return ok(
+        `${prepared.admitted.length} file(s) are still being sent to card ${owner} from this machine; the batch is`
+        + ` closed after the last one. card_materials ${JSON.stringify({ projectId: project, card: owner })} shows each file.`
+        + (prepared.before.length > 0 ? `\n${batchesToolHelper.renderOutcomes(MaterialsBatchKind.Card, prepared.before)}` : '')
+        + `\n${CARD_FILES_READ}`,
+        { projectId: project, card: ref, files: prepared.before, pending: true, sealed: false, batch: opened },
+      )
+    },
+  },
+
+  {
+    name: 'card_materials',
+    title: 'The files and links of a work card',
+    description:
+      'What a work card carries beside its text: each file attached to it with its purpose (a screenshot, a'
+      + ' specification, code, a logo…), status and why it was refused or removed; whether its text is read for'
+      + ' links, "search online" requests and npm packages; what became of each of them once read; and the'
+      + ' documents generated from them. ' + CARD_FILES_READ,
+    input: {
+      projectId: z.string().optional(),
+      card: z.string().min(1).describe('The card\'s code or id.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const materials = deps.api.cards.materials
+      if (materials == null) return fail(BATCHES_UNSUPPORTED)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.card as string)
+      const owner = card.code ?? card.id!
+      let carried: ConnectCardMaterials
+      try {
+        carried = await materials.get(project, card.id!)
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(BATCHES_UNSUPPORTED)
+        throw e
+      }
+
+      return ok(batchesToolHelper.renderBatch(owner, carried.batch), {
+        projectId: project, card: { id: card.id, code: card.code }, batch: carried.batch,
+      })
+    },
+  },
+
+  {
+    name: 'remove_card_file',
+    title: 'Take a file off a work card',
+    description:
+      'Remove one file attached to a work card, by the path card_materials prints — the platform deletes it and'
+      + ' the card starts without it. Only a planned or failed card gives files back. It cannot be undone from'
+      + ' here, so ask the user first.',
+    input: {
+      projectId: z.string().optional(),
+      card: z.string().min(1).describe('The card\'s code or id.'),
+      path: z.string().min(1).max(MATERIAL_PATH_MAX).describe('The file\'s path as card_materials prints it.'),
+      confirm: z.boolean().describe('Must be true. The user has to have agreed to removing this file.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: { ...DESTRUCTIVE, idempotentHint: true },
+    run: async (args, deps) => {
+      if (args.confirm !== true) {
+        return fail('Not done. Removing a file from a card cannot be undone from here. Ask the user, then call it'
+          + ' again with confirm: true.')
+      }
+      const named = pathOf(args)
+      if (named == null) return fail('Not done. Name the file with path — card_materials shows them.')
+      const path = batchesToolHelper.pathOf(named)
+      const project = projectOf(args, deps)
+      const batches = deps.api.batches
+      if (batches == null) return fail(BATCHES_UNSUPPORTED)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.card as string)
+      const owner = card.code ?? card.id!
+      const absent = `Card ${owner} has no file ${path} — card_materials lists the files it carries. Nothing was removed.`
+      // Read first where the platform can say: a card that carries nothing is never given a batch by a typo.
+      const carried = deps.api.cards.materials != null
+        ? await deps.api.cards.materials.get(project, card.id!).catch((e: unknown) => {
+          if (cardsToolHelper.routeMissing(e)) return null
+          throw e
+        })
+        : null
+      if (carried != null && (carried.batch == null
+        || !carried.batch.entries.some(entry => entry.path === path && MATERIAL_USABLE_STATUSES.includes(entry.status)))) {
+        return fail(absent)
+      }
+      let opened: MaterialsBatchView
+      try {
+        opened = await batches.open(project, { kind: MaterialsBatchKind.Card, card: card.id! })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(BATCHES_UNSUPPORTED)
+        throw e
+      }
+      let removed: string | null = null
+      try {
+        const file = batchesToolHelper.fileOf(await batches.state(opened.id), path)
+        if (file != null) {
+          await batches.remove(opened.id, file.id)
+          removed = file.path
+        }
+      } finally {
+        // Re-opened to take the file out, closed again whatever happened: the card's files are complete.
+        await batches.seal(opened.id).catch((e: unknown) => deps.log(`remove_card_file ${owner}: the seal was refused: ${refusalHelper.refusalMessage(e)}`))
+      }
+      if (removed == null) return fail(absent)
+      const view = await batches.view(opened.id)
+
+      return ok(`Removed ${removed} from card ${owner}.\n\n${batchesToolHelper.renderBatch(owner, view)}`, {
+        projectId: project, card: { id: card.id, code: card.code }, removed, batch: view,
       })
     },
   },
@@ -2056,7 +2235,8 @@ export const catalogue: ToolDefinition[] = [
       + ' secrets, a data change — no code). With type auto the platform decides the type. The platform files the'
       + ' title the way its pipeline needs and checks the text, a short model call that spends credits. cards moves'
       + ' existing cards into a new spec or feature; inputs names what a task needs — never a value: a secret is'
-      + ' typed by the user into the task\'s secure input in the web application. Each call adds another card.',
+      + ' typed by the user into the task\'s secure input in the web application. ' + CARD_REFERENCES_READ
+      + ' Each call adds another card.',
     input: {
       projectId: z.string().optional(),
       type: z.enum(CARD_TYPE_WORDS).describe('auto lets the platform decide; otherwise the type you name is kept.'),
@@ -2121,10 +2301,15 @@ export const catalogue: ToolDefinition[] = [
       }
       const filed = card != null ? `${cardsToolHelper.wordOf(card.type)} ${card.code ?? card.id}` : 'card'
       const secrets = inputs.filter(input => input.secret).map(input => input.name)
+      // Its text's links and "search online" requests are read at its start — asked only when it holds one.
+      const marked = card?.id != null
+        ? await cardsToolHelper.markReferences(deps, project, card.id, `${args.title as string}\n${description ?? ''}`)
+        : null
 
       return ok([
         `Created the ${filed}${choice.auto ? ' — the platform decided its type' : ''}.`,
         ...(moved.length > 0 ? [`Moved in: ${moved.join(', ')}.`] : []),
+        ...(marked != null ? [marked] : []),
         ...(secrets.length > 0 ? [`When it runs, the task asks for ${secrets.join(', ')} through its secure input: the user`
           + ' types each value in the web application (card_status gives the link) — never into this conversation.'] : []),
         `next: card_status { "projectId": "${project}", "cardId": "${card?.id ?? ''}" } — run_card starts it`,
@@ -2138,7 +2323,8 @@ export const catalogue: ToolDefinition[] = [
     description:
       'Change what a card says — its title or description; the platform files the new title the way its pipeline'
       + ' needs and checks the type again, a short model call that spends credits. proposals accepts or dismisses'
-      + ' what the platform proposed on the card (card_status lists them). Its status is not changed — run_card does that.',
+      + ' what the platform proposed on the card (card_status lists them). ' + CARD_REFERENCES_READ + ' Its status is not'
+      + ' changed — run_card does that.',
     input: {
       projectId: z.string().optional(),
       cardId: z.string().min(1),
@@ -2171,6 +2357,9 @@ export const catalogue: ToolDefinition[] = [
         }, { wait: true, timeout: COMMIT_WAIT_MS })
         card = (receipt.card as AnyViableWorkCard | undefined) ?? card
         said.push(`Card ${card.code ?? card.id} updated.`)
+        // A link or a "search online" request in the new text is read at the card's start.
+        const marked = await cardsToolHelper.markReferences(deps, project, card.id!, [title, description].filter(text => text != null).join('\n'))
+        if (marked != null) said.push(marked)
       }
       if (decisions.length > 0) {
         const document = await deps.api.planning.specifications.current(card.id!, ViableSpecCategory.Proposals)
@@ -2416,8 +2605,8 @@ export const catalogue: ToolDefinition[] = [
       'Describe a change in words and let the platform decide what it is: a question is answered by reading the'
       + ' project and changes nothing, a small fix (a wording, a colour, one bug) is made by the platform\'s own'
       + ' coding agent at once, and anything bigger is filed as cards of the right type on the board and reported'
-      + ' here — started only when the request asks for it to be done now. To rename the product, use'
-      + ' rename_project. Returns project status.',
+      + ' here — started only when the request asks for it to be done now. ' + REQUEST_REFERENCES_READ + ' To rename'
+      + ' the product, use rename_project. Returns project status.',
     input: { prompt: z.string().min(1), projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
@@ -2451,6 +2640,83 @@ export const catalogue: ToolDefinition[] = [
   },
 
   {
+    name: 'modify_project_with_files',
+    title: 'Ask for a change, with files from this machine',
+    description:
+      'Describe a change in words and name the files and folders on this machine that go with it — screenshots of'
+      + ' what is wrong or wanted, a brief, code snippets, a logo. Each file is checked first (at most 10 files, 12 MiB'
+      + ' each, 50 MiB in all; programs refused) and a refusal is reported per file before anything is sent. The'
+      + ' platform then reads the request as modify_project does — a question is answered, a small fix is made at'
+      + ' once, anything bigger is filed as cards that keep the files, read when those cards start — model work that'
+      + ' spends credits. ' + REQUEST_FILES_READ + ' Each call is a new request: calling it again sends the files'
+      + ' again and spends again.',
+    input: {
+      prompt: z.string().min(1),
+      projectId: z.string().optional(),
+      paths: z.array(z.string().min(1)).min(1).max(MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Request].files).describe(BATCH_PATHS_INPUT),
+    },
+    availability: toolHostHelper.uploadsMaterials,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const batches = deps.api.batches
+      const ask = deps.api.project.requestWithMaterials
+      const unsupported = `${BATCHES_UNSUPPORTED} ${NOTHING_SENT} modify_project sends the words alone.`
+      if (batches == null || ask == null) return fail(unsupported)
+      const prepared = await batchesToolHelper.prepare(args.paths as string[], deps.dir, MaterialsBatchKind.Request)
+      if (prepared.admitted.length === 0) {
+        return fail('Nothing was asked: none of the files can be sent.\n'
+          + batchesToolHelper.renderOutcomes(MaterialsBatchKind.Request, prepared.before))
+      }
+      await ensureSession(deps, project)
+
+      // Attended like modify_project: the files and the triage may outlast the tool's answer, so an identical
+      // repeat waits on this request — never a second upload — and collects what it became.
+      return await attendedCallHelper.attend(deps, {
+        tool: 'modify_project_with_files', args, waitMs: REQUEST_ANSWER_MS,
+        run: async () => {
+          let opened: MaterialsBatchView
+          try {
+            opened = await batches.open(project, { kind: MaterialsBatchKind.Request })
+          } catch (e) {
+            if (cardsToolHelper.routeMissing(e)) return fail(unsupported)
+            throw e
+          }
+          const sent = await batchesToolHelper.send(deps, opened.id, prepared.admitted)
+          const files = [...prepared.before, ...sent.files]
+          const outcomes = batchesToolHelper.renderOutcomes(MaterialsBatchKind.Request, files)
+          if (!sent.files.some(file => file.status === 'accepted')) {
+            return fail(`Nothing was asked: no file reached the platform.\n${outcomes}`)
+          }
+          if (!sent.sealed) {
+            return fail(`Nothing was asked: the files could not be closed for the request — ${sent.error ?? 'the seal was refused'}.\n${outcomes}`)
+          }
+          let view: ConnectRequestView
+          try {
+            view = await ask(project, { prompt: args.prompt as string, batch: opened.id })
+          } catch (e) {
+            if (cardsToolHelper.routeMissing(e)) return fail(`${BATCHES_UNSUPPORTED} The files were sent, but no request was made — modify_project sends the words alone.\n${outcomes}`)
+            throw e
+          }
+          const status = await deps.api.project.status(project)
+
+          return ok(`${outcomes}\n${cardsToolHelper.renderRequest(view)}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
+            project: status as unknown as Record<string, unknown>, request: view, files,
+          })
+        },
+        pending: async rejoinable => {
+          const status = await deps.api.project.status(project)
+
+          return ok('The files are still being sent, or the platform is still reading the request — what it files or'
+            + ' changes shows in project_activity and list_cards.'
+            + (rejoinable ? ' Calling modify_project_with_files again with the same prompt and paths waits on this request rather than sending another.' : '')
+            + `\n\n${statusTextHelper.renderProjectStatus(status)}`, { project: status as unknown as Record<string, unknown>, files: prepared.before })
+        },
+      })
+    },
+  },
+
+  {
     name: 'steer_agent',
     title: 'Send the running agent a message',
     description:
@@ -2468,6 +2734,86 @@ export const catalogue: ToolDefinition[] = [
       const result = await deps.api.project.steer(project, { prompt: args.prompt as string })
 
       return ok(controlToolHelper.renderSteer(project, result), { projectId: project, ...result })
+    },
+  },
+
+  {
+    name: 'steer_agent_with_files',
+    title: 'Send the running agent a message with files',
+    description:
+      'Add a message to the open-ended change the platform\'s agent is making right now, with files and folders on'
+      + ' this machine beside it — a screenshot of what the change got wrong, a snippet, an icon. Each file is checked'
+      + ' first (at most 5 files, 12 MiB each, 25 MiB in all; programs refused) and a refusal is reported per file'
+      + ' before anything is sent. The message and its files are checked like any prompt and read before the agent\'s'
+      + ' next model call; links in it are not followed. Only a running open-ended change takes messages. '
+      + STEER_FILES_READ + ' Each call adds another message.',
+    input: {
+      prompt: z.string().min(1).max(AGENT_STEER_PROMPT_MAX),
+      projectId: z.string().optional(),
+      paths: z.array(z.string().min(1)).min(1).max(MATERIALS_BATCH_LIMITS[MaterialsBatchKind.Steer].files).describe(BATCH_PATHS_INPUT),
+    },
+    availability: toolHostHelper.uploadsMaterials,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const started = Date.now()
+      const project = projectOf(args, deps)
+      const batches = deps.api.batches
+      const steer = deps.api.project.steerWithMaterials
+      const unsupported = `${BATCHES_UNSUPPORTED} ${NOTHING_SENT} steer_agent sends the message alone.`
+      if (batches == null || steer == null) return fail(unsupported)
+      const prepared = await batchesToolHelper.prepare(args.paths as string[], deps.dir, MaterialsBatchKind.Steer)
+      if (prepared.admitted.length === 0) {
+        return fail('Nothing was sent: none of the files can be sent.\n'
+          + batchesToolHelper.renderOutcomes(MaterialsBatchKind.Steer, prepared.before))
+      }
+      // The content check is a model call, the delegating session's parent's to perform.
+      await ensureSession(deps, project)
+      let opened: MaterialsBatchView
+      try {
+        opened = await batches.open(project, { kind: MaterialsBatchKind.Steer })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(unsupported)
+        throw e
+      }
+      const delivery = (async (): Promise<ToolResult> => {
+        const sent = await batchesToolHelper.send(deps, opened.id, prepared.admitted)
+        const files = [...prepared.before, ...sent.files]
+        const outcomes = batchesToolHelper.renderOutcomes(MaterialsBatchKind.Steer, files)
+        if (!sent.files.some(file => file.status === 'accepted')) {
+          return fail(`Nothing was sent: no file reached the platform.\n${outcomes}`)
+        }
+        if (!sent.sealed) {
+          return fail(`Nothing was sent: the files could not be closed for the message — ${sent.error ?? 'the seal was refused'}.\n${outcomes}`)
+        }
+        let result: AgentSteerResult
+        try {
+          result = await steer(project, { prompt: args.prompt as string, batch: opened.id })
+        } catch (e) {
+          if (cardsToolHelper.routeMissing(e)) return fail(`${BATCHES_UNSUPPORTED} The files were sent, but no message — steer_agent sends the message alone.\n${outcomes}`)
+          throw e
+        }
+
+        return ok(`${outcomes}\n${controlToolHelper.renderSteer(project, result)}`, { projectId: project, ...result, files })
+      })()
+      const remaining = MATERIALS_ANSWER_MS - (Date.now() - started)
+      const answer = remaining > 0 ? await within(delivery, remaining) : null
+      if (answer != null) return answer
+      // Still sending: the message follows its last file from this process; a refusal is notified then.
+      void delivery.then(done => {
+        deps.log(`steer_agent_with_files ${project}: ${done.text.split('\n').at(-2) ?? done.text}`)
+        if (done.isError === true) deps.notify?.('warning', done.text)
+      }).catch((e: unknown) => {
+        deps.log(`steer_agent_with_files ${project}: ${refusalHelper.refusalMessage(e)}`)
+        deps.notify?.('warning', `The message with files to ${project} was not delivered: ${refusalHelper.refusalPhrase(e)}`)
+      })
+
+      return ok(
+        `${prepared.admitted.length} file(s) are still being sent from this machine; the message is sent after the last`
+        + ' one, read before the agent\'s next model call.'
+        + (prepared.before.length > 0 ? `\n${batchesToolHelper.renderOutcomes(MaterialsBatchKind.Steer, prepared.before)}` : '')
+        + `\nnext: project_status { "projectId": "${project}" }`,
+        { projectId: project, queued: false, files: prepared.before, pending: true },
+      )
     },
   },
 

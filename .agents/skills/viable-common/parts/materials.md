@@ -1,9 +1,9 @@
 ---
 name: materials
-description: "The materials contract — files a person attaches to a NEW project's prompt and the references they point at instead (links, online research, npm packages): purposes, statuses, removal reasons and uses, the platform's catalogue record and its schema, the target's docs/materials/index.md document (render, parse, relevance, generated documents), the workload directories and keep list, the upload limits and the brief budget."
+description: "The materials contract — files a person attaches to a NEW project's prompt and the references they point at instead (links, online research, npm packages), and the batches a work card, a free-flight request or a steering message carry after initialization: purposes, statuses, removal reasons and uses, the platform's catalogue record and its schema, the target's docs/materials/index.md document (render, parse, relevance, generated documents), the workload directories and keep list, the batch kinds, states, limits, names and the cards.json map, the upload limits and the brief budget."
 metadata:
   purposes: data, agent, config
-  mentions: MaterialPurpose, MaterialStatus, MaterialRemoval, MaterialUseBy, MaterialUseTarget, ProjectMaterialRecord, ProjectMaterialRecordSchema, MaterialIndexEntry, MaterialIndexEntrySchema, materialIndexHelper, MATERIALS_DIR, MATERIALS_INDEX, MATERIALS_ASSETS_DIR, MATERIALS_ASSET_PURPOSES, MATERIALS_KEEP, MATERIALS_LIMITS, MATERIALS_UPLOAD_POLICY, MATERIAL_TEXT_KINDS, MATERIALS_BRIEF_TOKENS, MATERIALS_SCOPE_PURPOSE, materialPathHelper
+  mentions: MaterialPurpose, MaterialStatus, MaterialRemoval, MaterialUseBy, MaterialUseTarget, ProjectMaterialRecord, ProjectMaterialRecordSchema, MaterialIndexEntry, MaterialIndexEntrySchema, materialIndexHelper, MATERIALS_DIR, MATERIALS_INDEX, MATERIALS_ASSETS_DIR, MATERIALS_ASSET_PURPOSES, MATERIALS_KEEP, MATERIALS_LIMITS, MATERIALS_UPLOAD_POLICY, MATERIAL_TEXT_KINDS, MATERIALS_BRIEF_TOKENS, MATERIALS_SCOPE_PURPOSE, materialPathHelper, MaterialsBatchKind, MaterialsBatchState, MaterialsBatchRecord, MaterialsBatchView, MaterialsBatchSummary, MATERIALS_BATCH_LIMITS, MATERIALS_BATCH_LINK_LIMITS, MATERIALS_BATCH_POLICIES, MATERIALS_BATCH_PREFIXES, MATERIALS_CARDS_MAP, materialsBatchHelper
 ---
 
 # @owlmeans/viable-common — Materials
@@ -22,7 +22,7 @@ specification while confirming it; what is fetched for them becomes rows like up
 |---|---|
 | `MaterialPurpose` | `specification`, `brand-logo`, `icon`, `font`, `css-example`, `layout-sketch`, `html-prototype`, `algorithm-example`, `graphic-asset`, `video-asset`, `audio-asset`, `model-3d`, `notes`, `other` |
 | `MaterialStatus` | `received` (stored, not analysed), `catalogued`, `removed` (dropped by the agent), `rejected` (refused by the API, no bytes kept), `placed` (in the workload) |
-| `MaterialRemoval` | `type-mismatch`, `dangerous`, `executable`, `prompt-injection`, `limit`, `archive-invalid`, `path-invalid` |
+| `MaterialRemoval` | `type-mismatch`, `dangerous`, `executable`, `prompt-injection`, `limit`, `archive-invalid`, `path-invalid`; for a batch's rows also `used` (a disposable file deleted once its run completed or finished) and `moderation` (refused by the content gate at the run's start) |
 | `MaterialUse` | `{ target, by: MaterialUseBy (name / reference / analysis), source?, note? }` — `source` is `'prompt'` or the citing material's path |
 | `MaterialUseTarget` | the KNOWN targets (`logo`, `favicon`, `hero-image`, `hero-video`, `background-audio`, `section-media`, `font`, `theme`, `home-structure`, `architecture`, `specification`, `example`); `MaterialUse.target` stays a string |
 | `MATERIAL_USABLE_STATUSES` | `received`, `catalogued`, `placed` — what a reader may use |
@@ -36,10 +36,11 @@ specification while confirming it; what is fetched for them becomes rows like up
 `name`, `size`, `mime?`, `kind?` (a `@owlmeans/file-inspector` `FileKind` value, typed as a string),
 `digest?`, `from?` (the archive), `status`, `reason?`, `purpose?`, `description?`, `details?`
 (`MaterialDetails`: width, height, pages, language, duration, palette — open), `uses?`,
-`transcript?` (its markdown analogue under `docs/materials/`), `placedAt?`, `createdAt: Date`,
+`transcript?` (its markdown analogue under `docs/materials/`), `placedAt?`, `batch?` (`MaterialsBatchRef { kind, id }` —
+the batch the row belongs to; absent = the project's own new-project file), `createdAt: Date`,
 `updatedAt?: Date` — dates as `Date`, like every platform record.
 
-`MaterialIndexEntry` is the record without `MATERIAL_PLATFORM_KEYS` (ids, `scope`, timestamps):
+`MaterialIndexEntry` is the record without `MATERIAL_PLATFORM_KEYS` (ids, `scope`, `batch`, timestamps):
 what the target document carries.
 
 A fetched file's row carries its provenance at `details.link` (`MaterialLinkDetails`: `url` — the
@@ -96,6 +97,33 @@ nothing serves.
   section, so `MATERIALS_INDEX_VERSION` stays 1. `parseGenerated` is total like `parse`: an item
   without a path or with an unknown kind is dropped, a missing title reads as the path.
 
+## Batches — files attached after initialization
+
+A work card, a free-flight request and a steering message each carry ONE batch (`MaterialsBatchKind`:
+`card` · `request` · `steer`): files, links, research requests and packages, stored in the projects bucket
+inside the project folder and analysed only when the card starts or the run starts — saving or uploading
+spends nothing.
+
+| Name | Meaning |
+|---|---|
+| `MaterialsBatchState` | `open` (takes files) → `sealed` → `analysing` → `ready` (analysed, keepers placed) → `disposed`; `failed` (`lastError`). `ready`, `failed` or `sealed` is `open` again when a person attaches more while the owner is editable |
+| `MaterialsBatchRecord(Schema)` | the platform's `project-material-batch` row: ids, `kind`, `ownerId` (the card id; a request/steer batch's own id), `scope` / `researchScope` (claimed, stored, read back), `state`, `readReferences`, `files`, `bytes`, `rejected`, `links` (`MaterialsBatchLinks { links, files, bytes, rejected }`), `generation` (+1 per admitted change), `analysedGeneration?`, `analysedAt?`, `analysedDigest?`, `placedAt?`, `disposedAt?`, `lastError?`, timestamps — a record schema like the row's |
+| `MaterialsBatchView(Schema)` | the closed wire view the browser and a connector read: `id`, `kind`, `ownerId`, `state`, `readReferences`, counts, `links?`, `analysedAt?` / `disposedAt?` (ISO), `lastError?`, `entries` (`MaterialIndexEntry[]`, paths relative to the batch), `ledger?`, `generated?` |
+| `MaterialsBatchSummary(Schema)` | `{ ownerId, kind, state, files, links }` — the board's paperclip read |
+| `MATERIALS_BATCH_LIMITS` | per kind on the expanded set: card = `MATERIALS_LIMITS`; request 10 files · 50 MiB; steer 5 files · 25 MiB; `fileBytes` the slot binary ceiling for all |
+| `MATERIALS_BATCH_LINK_LIMITS` | card = `MATERIALS_LINK_LIMITS`; request 5 links · 50 files · 50 MiB · 2 research · 5 results · 3 skills; steer all zero (no link is read) |
+| `MATERIALS_BATCH_POLICIES` | `MATERIALS_UPLOAD_POLICY` narrowed to the kind's limits (a card's IS the new project's) |
+| `MATERIALS_BATCH_PREFIX` / `_PREFIXES` | `cards` · `requests` · `steers` — a row's catalogue path is `<prefix>/<ownerId>/<path in batch>`; reserved for the new-project upload (`materialPathHelper.isReservedPath`, case-insensitive) |
+| `MATERIALS_CARDS_DIR` · `MATERIALS_CARDS_MAP` | `docs/materials/cards` (a card's kept documents under `<CODE>/`) · `docs/materials/cards.json` (`MaterialsCardsMap(Schema) { version: MATERIALS_CARDS_MAP_VERSION (1), cards: [{ id, code, dir }] }`, written at placement — the prompt plugin finds a card's folder from its id) |
+| `MATERIALS_BATCH_EDITABLE_STATUSES` | `planned`, `failed` — the card statuses whose batch takes files, links and the references switch |
+
+`materialsBatchHelper` (pure; every name a safe storage segment — an owner id over
+`MATERIALS_BATCH_OWNER_MAX` (64), a bad card code or an unknown kind is a `SyntaxError`): `limitsOf`,
+`linkLimitsOf`, `policyOf`, `purposeOf(kind, ownerId)` (`card-<id>` / `request-<id>` / `steer-<id>`, the
+scope's purpose segment), `researchPurposeOf` (`<purpose>-research`), `prefixOf` (`cards/<id>` …),
+`relativeOf(path)` (the prefix stripped; any other path as is), `cardDirOf(code)`
+(`docs/materials/cards/<CODE>`), `editableStatus(status)`.
+
 ## Limits and budgets
 
 `MATERIALS_LIMITS = { files: 50, fileBytes: 12 MiB, totalBytes: 50 MiB }` on the EXPANDED set
@@ -122,3 +150,5 @@ by purpose and by mention, `ReadBinaryFile` in the payload schema with its deadl
 `tests/connect-materials.spec.ts`: `MATERIALS_UPLOAD_POLICY` and its precheck, `textual`, and the
 connector's materials routes (the create with files, the upload tree without `open`/`abort`, the
 reads, `ConnectMaterialUnknown`).
+`tests/materials-batch.spec.ts`: the batch vocabulary, limits and policies per kind, the helper's names and refusals,
+the reserved prefixes, the batch record/view/summary/map schemas.

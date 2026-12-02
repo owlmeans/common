@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.695Z",
+  "version": "0.2.7-alpha.0",
+  "generatedAt": "2026-11-30T19:26:58.937Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -33,7 +33,7 @@
         {
           "name": "media",
           "file": "skills/agent/parts/media.md",
-          "description": "Images and PDFs in an agent run — the opening that carries mediaHelper parts, the rung that answers it (a blind primary hands the run to a seeing fallback), refusal before any request, per-round rendering ahead of the cache marks, redacted traces, and why a tool result is always text.",
+          "description": "Images and PDFs in an agent run — the opening that carries mediaHelper parts, inbox entries admitted on the run's rung or replaced by their fallback, the rung that answers it (a blind primary hands the run to a seeing fallback), refusal before any request, per-round rendering ahead of the cache marks, redacted traces, and why a tool result is always text.",
           "purposes": [
             "agent"
           ],

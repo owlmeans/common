@@ -42,16 +42,17 @@ import type {
 import { EntitySlugSchema, GroupKeySchema, ProfileIdSchema } from '../iam-console/consts.local.js'
 import type { ConnectPullQuery, ConnectSession, ConnectSessionOpen, ConnectSessionParams } from './session/types.js'
 import type { ConnectLlmBody, ConnectProjectLlmBody } from './settings/types.js'
-import { MATERIAL_PATH_MAX, MATERIALS_LIMITS } from '../materials/consts.js'
+import { MATERIAL_PATH_MAX, MATERIALS_LIMITS, MaterialsBatchKind } from '../materials/consts.js'
 import type {
-  ConnectCreateWithMaterialsBody, ConnectMaterialQuery, ConnectMaterialsAnnouncement, ConnectMaterialsDraftBody,
+  ConnectBatchOpenBody, ConnectCardReferencesBody, ConnectCreateWithMaterialsBody, ConnectMaterialQuery,
+  ConnectMaterialsAnnouncement, ConnectMaterialsDraftBody, ConnectRequestWithMaterialsBody, ConnectSteerWithMaterialsBody,
 } from './materials/types.js'
 import { APP_NAME_PATTERN, TARGET_APP_MOUNT_PATTERN } from '../topology/apps/consts.js'
 import { AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, ProjectArea } from '../areas/consts.js'
 import type {
   ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAreaAddBody, ConnectAreaAddition, ConnectAreaBindBody,
 } from './apps/types.js'
-import { WORKCARD_BATCH_MAX } from '../batch/consts.js'
+import { AGENT_STEER_PROMPT_MAX, WORKCARD_BATCH_MAX } from '../batch/consts.js'
 import { WORK_NAME_MAX, WORK_TEXT_MAX } from '../work/consts.js'
 import { ViableImplementChoice, WorkRerunScope } from '../planning/consts.js'
 import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
@@ -920,6 +921,51 @@ export const ConnectMaterialsDraftBodySchema = {
   required: [],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ConnectMaterialsDraftBody>
+
+/**
+ * A batch opened — its kind, the card of a card batch and the references switch. Closed: a route of
+ * its own, so nothing released ever carried it.
+ */
+export const ConnectBatchOpenBodySchema = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: Object.values(MaterialsBatchKind) },
+    card: { ...idValue, nullable: true },
+    readReferences: { type: 'boolean', nullable: true },
+  },
+  required: ['kind'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectBatchOpenBody>
+
+/** The card's references switch. */
+export const ConnectCardReferencesBodySchema = {
+  type: 'object',
+  properties: { readReferences: { type: 'boolean' } },
+  required: ['readReferences'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectCardReferencesBody>
+
+/** `request`'s prompt — exactly `ConnectModifyBodySchema`'s — and the request batch, when files travel with it. */
+export const ConnectRequestWithMaterialsBodySchema = {
+  type: 'object',
+  properties: {
+    prompt: ConnectModifyBodySchema.properties.prompt,
+    batch: { ...idValue, nullable: true },
+  },
+  required: ['prompt'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectRequestWithMaterialsBody>
+
+/** A steering message (at most `AGENT_STEER_PROMPT_MAX`, like `steer`'s) and its steer batch. */
+export const ConnectSteerWithMaterialsBodySchema = {
+  type: 'object',
+  properties: {
+    prompt: { type: 'string', minLength: 1, maxLength: AGENT_STEER_PROMPT_MAX },
+    batch: idValue,
+  },
+  required: ['prompt', 'batch'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectSteerWithMaterialsBody>
 
 /** One app of a project by name — `main`, or an app its map names. */
 export const ConnectAppParamsSchema = {
