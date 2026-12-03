@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/oidc",
-  "version": "0.2.4-rc.1",
+  "version": "0.2.4",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -31,20 +31,20 @@
     }
   },
   "dependencies": {
-    "@owlmeans/auth": "^0.2.4-rc.1",
-    "@owlmeans/auth-common": "^0.2.4-rc.1",
-    "@owlmeans/basic-envelope": "^0.2.4-rc.1",
-    "@owlmeans/config": "^0.2.4-rc.1",
-    "@owlmeans/context": "^0.2.4-rc.1",
-    "@owlmeans/entrypoint": "^0.2.4-rc.1",
-    "@owlmeans/resource": "^0.2.4-rc.1",
-    "@owlmeans/route": "^0.2.4-rc.1"
+    "@owlmeans/auth": "^0.2.4",
+    "@owlmeans/auth-common": "^0.2.4",
+    "@owlmeans/basic-envelope": "^0.2.4",
+    "@owlmeans/config": "^0.2.4",
+    "@owlmeans/context": "^0.2.4",
+    "@owlmeans/entrypoint": "^0.2.4",
+    "@owlmeans/resource": "^0.2.4",
+    "@owlmeans/route": "^0.2.4"
   },
   "peerDependencies": {
     "ajv": "*"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "^0.2.4-rc.1",
+    "@owlmeans/dep-config": "^0.2.4",
     "nodemon": "^3.1.14",
     "typescript": "^7.0.2"
   },

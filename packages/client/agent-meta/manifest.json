@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client",
-  "version": "0.2.4-rc.5",
-  "generatedAt": "2026-11-29T23:13:05.712Z",
+  "version": "0.2.4",
+  "generatedAt": "2026-12-03T17:23:31.459Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

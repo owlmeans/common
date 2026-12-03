@@ -14,7 +14,7 @@ that feed it.
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-log@^0.2.4-rc.1
+bun add @owlmeans/viable-log@^0.2.4
 ```
 
 ## Concepts
@@ -154,7 +154,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

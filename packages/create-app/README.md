@@ -3,15 +3,15 @@
 Scaffold a minimal fullstack OwlMeans Common app in one command.
 
 ```sh
-npx @owlmeans/create-app@^0.2.4-rc.2 my-app
+npx @owlmeans/create-app@^0.2.4 my-app
 # or
-npm create @owlmeans/app@^0.2.4-rc.1 my-app
+npm create @owlmeans/app@^0.2.4 my-app
 # or
-bun create @owlmeans/app@^0.2.4-rc.1 my-app
+bun create @owlmeans/app@^0.2.4 my-app
 ```
 
 With `npm create`, put `--` before the scaffolder's flags:
-`npm create @owlmeans/app@^0.2.4-rc.1 my-app -- --bare`.
+`npm create @owlmeans/app@^0.2.4 my-app -- --bare`.
 
 ## What it generates
 
@@ -44,7 +44,7 @@ manager, and then deploys agent guidance into `.agents/skills/`. For that last s
 [`@owlmeans/agent-skills`](https://www.npmjs.com/package/@owlmeans/agent-skills), one of its own
 dependencies, in-process rather than as a postinstall hook. With `--no-install` the step still runs,
 but the project has no `node_modules` yet, so only the installer's bundled general skills land. Run
-`npx @owlmeans/agent-skills@^0.2.4-rc.2` after installing to add the package-specific ones.
+`npx @owlmeans/agent-skills@^0.2.4` after installing to add the package-specific ones.
 `--no-skills` skips the step. A failed install or skills deploy is reported as a warning, and the
 scaffold still completes.
 

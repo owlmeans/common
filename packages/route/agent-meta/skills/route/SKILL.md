@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/route
 
 **Layer:** Core
-**Install:** `"@owlmeans/route": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/route": "^0.2.4"` in `dependencies`
 
 ## Key Exports
 

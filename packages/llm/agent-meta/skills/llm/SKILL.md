@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/llm
 
 **Layer:** Core
-**Install:** `"@owlmeans/llm": "^0.2.4-rc.2"` in `dependencies` (plus the `@langchain/*` peers)
+**Install:** `"@owlmeans/llm": "^0.2.4"` in `dependencies` (plus the `@langchain/*` peers)
 
 The inference runtime. Everything provider-specific is a **plugin**; the model itself only owns the
 provider-independent parts (streaming discipline, retries, validation, observability). Serializable
@@ -39,7 +39,7 @@ symbol "because a test needs it".
 | `NO_SAMPLING_PREFIXES` / `anthropicSupportHelper.rejectsSampling(model)` · `RESPONSES_API_PREFIXES` / `usesResponsesApi(model)` | Which families reject which sampling parameters — see the table in the `providers` part. Consumers pin presets against them. |
 | `llmPluginRegistry.effortSupportOf(config)` · `OPENAI_EFFORT_SUPPORT`, `OPENAI_HIDDEN_PROPERTY_NAMES`, `ANTHROPIC_MODEL_SUPPORT` / `anthropicSupportHelper.anthropicSupportOf(model)` · `REASONING_MIN_MAX_TOKENS` | Which `ModelConfig.effort` levels a model accepts, and the per-family Anthropic facts beside them — see "Fallback chains and provider effort" in the `presets` part. |
 | `ThinkingOff`, `anthropicSupportHelper.thinkingOffFor(config)` · `anthropicSupportHelper.rejectsForcedTool(model)` | The Anthropic off switch a config sends (`disabled`, `between_tools`, or none), and whether a model refuses a pinned `tool_choice`. |
-| `retryHelper.{withRetry, registerFatalError, isFatalError}` (`RetryOptions.next` may skip attempts ahead), `spectate(spectator, callType)(input, message, action, retries, startedAt?, model?)`, `normalizeInput`, `jsonHelper.{parseJsonContent, coerceToSchema}`, `resolveFallbacks`, `PROVIDER_NEUTRAL_FIELDS` | Helpers usable alongside a model. `spectate`'s `model` is the ANSWERING rung's id, put on the entry only when known; `normalizeInput` copies the caller's messages, so preparing never edits them. Also at `@owlmeans/llm/helpers`. |
+| `retryHelper.{withRetry, registerFatalError, isFatalError}` (`RetryOptions.next` may skip attempts ahead; a 429 waits a random 2–10 s and spends no attempt — `rateLimitHelper`, part retries), `spectate(spectator, callType)(input, message, action, retries, startedAt?, model?)`, `normalizeInput`, `jsonHelper.{parseJsonContent, coerceToSchema}`, `resolveFallbacks`, `PROVIDER_NEUTRAL_FIELDS` | Helpers usable alongside a model. `spectate`'s `model` is the ANSWERING rung's id, put on the entry only when known; `normalizeInput` copies the caller's messages, so preparing never edits them. Also at `@owlmeans/llm/helpers`. |
 | `mediaHelper`, `capabilityHelper`, `capabilities()` on the execution service, model and LLM service, `LlmMedia*Error` | Checked, provider-neutral image/PDF parts; what the answering model accepts (`vision` / `documents`) — `media` part. |
 | `tokenBudgetHelper` (`@owlmeans/llm/tokens`) · `TokenBudgetStatus` | o200k counts and a priority budget fit with omission markers — `tokens` part. |
 | `LlmError`, `LlmModelError`, `LlmOutputRejection`, `LlmSchemaRejection`, `LlmMissconfiguredError`, `LlmPluginError`, `LlmRetryExceededError` | `ResilientError` family. `LlmModelError` is the RETRYABLE one; `LlmOutputRejection(reason, details)` is the one a `filter` throws to refuse an answer with details its `guide` reads; `LlmSchemaRejection` is a schema refusal (`validation-failed:`, every Ajv error on `details`); `LlmRetryExceededError` ends a call (`max-retries`, or `repeated-refusal`). |

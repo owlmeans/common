@@ -14,7 +14,7 @@ imports everything from here. Server code never uses this package; its equivalen
 ## Installation
 
 ```bash
-bun add @owlmeans/client@^0.2.4-rc.5
+bun add @owlmeans/client@^0.2.4
 ```
 
 `react` and `@remix-run/router` are peer dependencies.
@@ -274,7 +274,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/client-i18n
 
 **Layer:** Client (React)
-**Install:** `"@owlmeans/client-i18n": "^0.2.4-rc.5"` in `dependencies`
+**Install:** `"@owlmeans/client-i18n": "^0.2.4"` in `dependencies`
 
 ## Purpose
 

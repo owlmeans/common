@@ -41,21 +41,21 @@ Option B.
 ## Option A — Scaffold it (recommended)
 
 ```sh
-npx @owlmeans/create-app@^0.2.4-rc.2 my-app
+npx @owlmeans/create-app@^0.2.4 my-app
 # or
-npm create @owlmeans/app@^0.2.4-rc.1 my-app
+npm create @owlmeans/app@^0.2.4 my-app
 # or
-bun create @owlmeans/app@^0.2.4-rc.1 my-app
+bun create @owlmeans/app@^0.2.4 my-app
 ```
 
 With `npm create`, put `--` before the scaffolder's flags:
-`npm create @owlmeans/app@^0.2.4-rc.1 my-app -- --bare`.
+`npm create @owlmeans/app@^0.2.4 my-app -- --bare`.
 
 This copies the three-workspace project below, runs `git init` and installs dependencies. By
 default it deploys agent guidance into `.agents/skills/` by running
 [`@owlmeans/agent-skills`](https://www.npmjs.com/package/@owlmeans/agent-skills) in-process. With
 `--no-install`, the installer finds no packages yet and deploys only its bundled general skills;
-run `npx @owlmeans/agent-skills@^0.2.4-rc.2` after installing to add the package-specific ones.
+run `npx @owlmeans/agent-skills@^0.2.4` after installing to add the package-specific ones.
 
 It also writes **`AGENTS.md`**, the always-on project context that every coding agent reads. It
 holds the rules a real OwlMeans monorepo uses (Git Workflow, Code structure, Reporting, Memory,
@@ -72,7 +72,7 @@ and the project can grow its own guidance from day one.
 
 Useful flags: `--name <name>`, `--slug <slug>`, `--lang <code>`, `--description <text>`, `--bare`,
 `--pm <bun|npm|yarn>`, `--no-install`, `--no-skills`, `--no-git`, `--yes`. See
-`npx @owlmeans/create-app@^0.2.4-rc.2 --help`.
+`npx @owlmeans/create-app@^0.2.4 --help`.
 
 Then run it:
 
@@ -653,7 +653,7 @@ bun run dev      # API :3000, web :3001
 Install the OwlMeans agent skills into the project:
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 This walks the whole project tree for `node_modules/@owlmeans/*/agent-meta/`, at the root **and**

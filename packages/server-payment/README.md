@@ -12,7 +12,7 @@ the context: the host names none and depends on none.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-payment@^0.2.4-rc.1
+bun add @owlmeans/server-payment@^0.2.4
 ```
 
 ## Declare the catalogue
@@ -182,7 +182,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

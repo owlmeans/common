@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-router",
-  "version": "0.2.4-rc.3",
-  "generatedAt": "2026-11-29T23:13:05.722Z",
+  "version": "0.2.4",
+  "generatedAt": "2026-12-03T17:23:31.515Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

@@ -14,7 +14,7 @@ and its translations. The contracts it is written against live in `@owlmeans/aut
 ## Installation
 
 ```bash
-bun add @owlmeans/web-auth-token@^0.2.4-rc.5
+bun add @owlmeans/web-auth-token@^0.2.4
 ```
 
 The package ships its own private shadcn primitives and imports them with relative specifiers.
@@ -74,7 +74,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

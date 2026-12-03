@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/test-ui",
-  "version": "0.2.4-rc.3",
+  "version": "0.2.4",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -33,14 +33,14 @@
     "./harness": "./harness/index.html"
   },
   "dependencies": {
-    "@owlmeans/auth": "^0.2.4-rc.1",
-    "@owlmeans/auth-common": "^0.2.4-rc.1",
-    "@owlmeans/auth-email": "^0.2.4-rc.1",
-    "@owlmeans/basic-envelope": "^0.2.4-rc.1",
-    "@owlmeans/basic-ids": "^0.2.4-rc.1",
-    "@owlmeans/basic-keys": "^0.2.4-rc.1",
-    "@owlmeans/test": "^0.2.4-rc.1",
-    "@owlmeans/test-auth": "^0.2.4-rc.1",
+    "@owlmeans/auth": "^0.2.4",
+    "@owlmeans/auth-common": "^0.2.4",
+    "@owlmeans/auth-email": "^0.2.4",
+    "@owlmeans/basic-envelope": "^0.2.4",
+    "@owlmeans/basic-ids": "^0.2.4",
+    "@owlmeans/basic-keys": "^0.2.4",
+    "@owlmeans/test": "^0.2.4",
+    "@owlmeans/test-auth": "^0.2.4",
     "playwright": "^1.64.1"
   },
   "peerDependencies": {
@@ -56,9 +56,9 @@
     }
   },
   "devDependencies": {
-    "@owlmeans/context": "^0.2.4-rc.1",
-    "@owlmeans/dep-config": "^0.2.4-rc.1",
-    "@owlmeans/entrypoint": "^0.2.4-rc.1",
+    "@owlmeans/context": "^0.2.4",
+    "@owlmeans/dep-config": "^0.2.4",
+    "@owlmeans/entrypoint": "^0.2.4",
     "@types/bun": "^1.4.4",
     "@types/react": "^19.3.0",
     "nodemon": "^3.1.14",

@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/client-resource
 
 **Layer:** Client
-**Install:** `"@owlmeans/client-resource": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/client-resource": "^0.2.4"` in `dependencies`
 
 ## Key Exports
 

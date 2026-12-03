@@ -17,7 +17,7 @@ needs and the platform cannot supply:
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-sdk@^0.2.4-rc.2
+bun add @owlmeans/viable-sdk@^0.2.4
 ```
 
 ## The two axes
@@ -117,7 +117,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.4
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

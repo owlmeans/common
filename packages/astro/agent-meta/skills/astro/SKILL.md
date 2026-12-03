@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/astro
 
 **Layer:** Web (Astro)
-**Install:** `"@owlmeans/astro": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/astro": "^0.2.4"` in `dependencies`
 
 ## Why it exists
 

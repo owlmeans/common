@@ -7,7 +7,7 @@ metadata:
 
 # Using `@owlmeans/mailer`
 
-**Install:** `"@owlmeans/mailer": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/mailer": "^0.2.4"` in `dependencies`
 
 Provider-agnostic email dispatch. Callers resolve one `MailerService` by alias and call `send`;
 behind that alias sits the **mailer host**, which dispatches every message to one registered

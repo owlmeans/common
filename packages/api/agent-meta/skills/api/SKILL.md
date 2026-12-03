@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/api
 
 **Layer:** Core
-**Install:** `"@owlmeans/api": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/api": "^0.2.4"` in `dependencies`
 
 ## Key Exports
 

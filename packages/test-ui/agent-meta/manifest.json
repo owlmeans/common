@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/test-ui",
-  "version": "0.2.4-rc.3",
-  "generatedAt": "2026-11-29T23:13:05.708Z",
+  "version": "0.2.4",
+  "generatedAt": "2026-12-03T17:23:31.422Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

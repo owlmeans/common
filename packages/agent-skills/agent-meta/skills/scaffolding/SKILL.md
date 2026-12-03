@@ -17,19 +17,19 @@ the framework shape is [[getting-started]].
 ## Path 1 — `@owlmeans/create-app` (one command)
 
 ```sh
-npx @owlmeans/create-app@^0.2.4-rc.2 my-app
-npm create @owlmeans/app@^0.2.4-rc.1 my-app
-bun create @owlmeans/app@^0.2.4-rc.1 my-app
+npx @owlmeans/create-app@^0.2.4 my-app
+npm create @owlmeans/app@^0.2.4 my-app
+bun create @owlmeans/app@^0.2.4 my-app
 ```
 
-With `npm create`, flags go after `--`: `npm create @owlmeans/app@^0.2.4-rc.1 my-app -- --bare`.
+With `npm create`, flags go after `--`: `npm create @owlmeans/app@^0.2.4 my-app -- --bare`.
 
 By default it copies the template, runs `git init`, installs dependencies, and **deploys agent
 guidance** into the project (`.agents/skills/`). `@owlmeans/agent-skills` is a dependency of the
 scaffolder and runs in-process after the install step — not as a postinstall hook — so the deploy
 happens whatever `--pm` is. With `--no-install` it still runs — the installer's own bundled extras
 give the project its general/harness guidance; only the package-specific skills wait for
-`npx @owlmeans/agent-skills@^0.2.4-rc.2` after the install. `--no-skills` skips the deploy.
+`npx @owlmeans/agent-skills@^0.2.4` after the install. `--no-skills` skips the deploy.
 
 Flags: `--name <name>`, `--slug <slug>`, `--lang <code>` (default `en`), `--description <text>`,
 `--bare`, `--pm <bun|npm|yarn>` (default `bun`), `--no-install`, `--no-skills`, `--no-git`,
@@ -95,7 +95,7 @@ Follow **Option B** in the
 workspace, then `common` (shared `entrypoints.ts`/schemas/config), `api` (`@owlmeans/server-app` +
 `appendStaticResource` handlers + `main`), and `web` (`@owlmeans/web-panel`, whose shadcn
 primitives stay private to the package, + the app's theme tokens and `@source` line +
-layout/nav/screens). Finish with `npx @owlmeans/agent-skills@^0.2.4-rc.2` to add agent guidance.
+layout/nav/screens). Finish with `npx @owlmeans/agent-skills@^0.2.4` to add agent guidance.
 
 ## What gets generated
 
@@ -192,6 +192,6 @@ project has it even before the installer runs — ten skills: [[agent-memory]], 
 [[reuse-code]], [[self-education]], [[skill-authoring]]. Regenerate the seed with
 `sync-agent-meta --seed-only` in the library-manager; never hand-edit a seeded copy. The installer adds the remaining general skills
 ([[scaffolding]], [[router-plugins]], [[shadcn-web]], [[shadcn-versions]], [[consent]],
-[[login-methods]], [[login-plugins]], [[agent-skills]]) and every package-specific one. After adding any `@owlmeans/*` dependency, re-run `npx @owlmeans/agent-skills@^0.2.4-rc.2`
+[[login-methods]], [[login-plugins]], [[agent-skills]]) and every package-specific one. After adding any `@owlmeans/*` dependency, re-run `npx @owlmeans/agent-skills@^0.2.4`
 — discovery scans **every** `node_modules/@owlmeans` in the workspace (root and nested under
 `sources/*`), so package-specific skills are picked up even though bun nests them.
