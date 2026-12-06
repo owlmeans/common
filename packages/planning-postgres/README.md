@@ -12,7 +12,7 @@ tools the in-memory store of `@owlmeans/server-planning`.
 ## Installation
 
 ```sh
-bun add @owlmeans/planning-postgres@^0.2.4
+bun add @owlmeans/planning-postgres@^0.2.5
 ```
 
 Peers: `pg`, `ajv`, `ajv-formats`.

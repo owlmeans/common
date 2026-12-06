@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/planning-postgres",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "license": "MIT",
   "description": "A durable Postgres PlanningStore with eight native resources, card folds and versioned auxiliary writes in organization transactions, scoped schemas, recovery and a LISTEN/NOTIFY commit bus.",
   "homepage": "https://owlmeans.com/docs/",
@@ -37,7 +37,7 @@
     "@owlmeans/context": "^0.2.4",
     "@owlmeans/error": "^0.2.4",
     "@owlmeans/planning": "^0.2.4",
-    "@owlmeans/postgres-resource": "^0.2.4",
+    "@owlmeans/postgres-resource": "^0.2.5",
     "@owlmeans/resource": "^0.2.4",
     "@owlmeans/server-planning": "^0.2.4",
     "@owlmeans/log": "^0.2.4"
@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.4",
-    "@owlmeans/postgres": "^0.2.4",
+    "@owlmeans/postgres": "^0.2.5",
     "@owlmeans/server-context": "^0.2.4",
     "@owlmeans/test": "^0.2.4",
     "@owlmeans/test-integration": "^0.2.4",

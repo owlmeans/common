@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/postgres",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -34,7 +34,7 @@
   "dependencies": {
     "@owlmeans/basic-keys": "^0.2.4",
     "@owlmeans/context": "^0.2.4",
-    "@owlmeans/postgres-resource": "^0.2.4",
+    "@owlmeans/postgres-resource": "^0.2.5",
     "@owlmeans/resource": "^0.2.4",
     "@owlmeans/server-context": "^0.2.4",
     "@owlmeans/log": "^0.2.4",

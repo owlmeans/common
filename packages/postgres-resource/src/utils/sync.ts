@@ -1,12 +1,13 @@
 import { logger } from '@owlmeans/log'
 import type { PoolClient } from 'pg'
 
-import { PostgresCastRequired, PostgresSyncError } from '../errors.js'
+import { PostgresCastRequired, PostgresNotNullRequired, PostgresSyncError } from '../errors.js'
+import { PgErrorCode } from '../consts.js'
 import { pgErrorHelper } from '../pg-error.js'
 import type { DdlPlan, TableSpec } from '../types.js'
 import { makePgIntrospectHelper } from './introspect.js'
 import { pgNameHelper } from './name.js'
-import { CAST_DATA_CODES } from './consts.local.js'
+import { CAST_ADVICE, CAST_DATA_CODES, NOT_NULL_ADVICE, NOT_NULL_KINDS } from './consts.local.js'
 import type { PgSyncHelper } from './sync/types.js'
 
 const log = logger('postgres-resource')
@@ -52,9 +53,11 @@ export const makePgSyncHelper = (client: PoolClient): PgSyncHelper => {
 
     await client.query('BEGIN')
     let current = ''
+    let kind = ''
     try {
       for (const statement of plan.statements) {
         current = statement.sql
+        kind = statement.kind
         if (statement.destructive === true && (statement.affected ?? 0) > 0) {
           log.warn('Dropping a column that holds values; declare it under pg.unmanaged or set pg.managed false to keep it', {
             table: spec.qualified, column: statement.target, rows: statement.affected,
@@ -67,12 +70,17 @@ export const makePgSyncHelper = (client: PoolClient): PgSyncHelper => {
       await client.query('ROLLBACK').catch(() => undefined)
       const translated = pgErrorToResourceError(error)
       const code = (error as { code?: string } | null)?.code
-      if (translated instanceof PostgresCastRequired || (code != null && CAST_DATA_CODES.includes(code))) {
-        const failure = new PostgresCastRequired(
-          `${spec.qualified}: ${describePgError(error)} — statement: ${current}.`
-          + ' Declare `pg: { using: \'<expr>\' }` on the property, or perform the change in a'
-          + ' `pre` migration so reconciliation observes no drift.'
+      // A column becoming NOT NULL over rows without a value is not a cast problem, whatever the code:
+      // `pg.using` never reaches a backfill or a `SET NOT NULL`, so that advice would send a fix nowhere.
+      if (NOT_NULL_KINDS.includes(kind) || code === PgErrorCode.NotNullViolation) {
+        const failure = new PostgresNotNullRequired(
+          `${spec.qualified}: ${describePgError(error)} — statement: ${current}.${NOT_NULL_ADVICE}`
         )
+        failure.cause = error
+        throw failure
+      }
+      if (translated instanceof PostgresCastRequired || (code != null && CAST_DATA_CODES.includes(code))) {
+        const failure = new PostgresCastRequired(`${spec.qualified}: ${describePgError(error)} — statement: ${current}.${CAST_ADVICE}`)
         failure.cause = error
         throw failure
       }

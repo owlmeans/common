@@ -380,10 +380,10 @@
     },
     "packages/bot-postgres": {
       "name": "@owlmeans/bot-postgres",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@owlmeans/context": "^0.2.4",
-        "@owlmeans/postgres-resource": "^0.2.4",
+        "@owlmeans/postgres-resource": "^0.2.5",
         "@owlmeans/resource": "^0.2.4",
         "@owlmeans/server-bot": "^0.2.4",
       },
@@ -391,7 +391,7 @@
         "@owlmeans/bot": "^0.2.4",
         "@owlmeans/dep-config": "^0.2.4",
         "@owlmeans/log": "^0.2.4",
-        "@owlmeans/postgres": "^0.2.4",
+        "@owlmeans/postgres": "^0.2.5",
         "@owlmeans/server-context": "^0.2.4",
         "@owlmeans/test": "^0.2.4",
         "@owlmeans/test-integration": "^0.2.4",
@@ -1350,11 +1350,11 @@
     },
     "packages/marketing-consent-postgres": {
       "name": "@owlmeans/marketing-consent-postgres",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@owlmeans/context": "^0.2.4",
         "@owlmeans/marketing-consent": "^0.2.4",
-        "@owlmeans/postgres-resource": "^0.2.4",
+        "@owlmeans/postgres-resource": "^0.2.5",
         "@owlmeans/resource": "^0.2.4",
         "@owlmeans/server-marketing-consent": "^0.2.4",
       },
@@ -1633,20 +1633,20 @@
     },
     "packages/planning-postgres": {
       "name": "@owlmeans/planning-postgres",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@owlmeans/basic-ids": "^0.2.4",
         "@owlmeans/context": "^0.2.4",
         "@owlmeans/error": "^0.2.4",
         "@owlmeans/log": "^0.2.4",
         "@owlmeans/planning": "^0.2.4",
-        "@owlmeans/postgres-resource": "^0.2.4",
+        "@owlmeans/postgres-resource": "^0.2.5",
         "@owlmeans/resource": "^0.2.4",
         "@owlmeans/server-planning": "^0.2.4",
       },
       "devDependencies": {
         "@owlmeans/dep-config": "^0.2.4",
-        "@owlmeans/postgres": "^0.2.4",
+        "@owlmeans/postgres": "^0.2.5",
         "@owlmeans/server-context": "^0.2.4",
         "@owlmeans/test": "^0.2.4",
         "@owlmeans/test-integration": "^0.2.4",
@@ -1666,12 +1666,12 @@
     },
     "packages/postgres": {
       "name": "@owlmeans/postgres",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@owlmeans/basic-keys": "^0.2.4",
         "@owlmeans/context": "^0.2.4",
         "@owlmeans/log": "^0.2.4",
-        "@owlmeans/postgres-resource": "^0.2.4",
+        "@owlmeans/postgres-resource": "^0.2.5",
         "@owlmeans/resource": "^0.2.4",
         "@owlmeans/server-context": "^0.2.4",
         "drizzle-orm": "^0.45.4",
@@ -1689,7 +1689,7 @@
     },
     "packages/postgres-resource": {
       "name": "@owlmeans/postgres-resource",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@owlmeans/basic-ids": "^0.2.4",

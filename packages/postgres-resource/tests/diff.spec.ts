@@ -136,3 +136,57 @@ describe('@owlmeans/postgres-resource — NOT NULL constraints of Postgres 18', 
   })
 })
 
+
+describe('@owlmeans/postgres-resource — a column becoming NOT NULL', () => {
+  const commentSpec = (property: Record<string, unknown>): TableSpec =>
+    schemaToTableSpec('job-comment', {
+      type: 'object',
+      properties: { id: { type: 'string', format: 'uuid' }, ref: property, body: { type: 'string' } },
+      required: ['ref', 'body'],
+    } as never, 'app', 'job_comment', true)
+
+  const nullableRef = (type: string): LiveTable => liveOf([
+    columnOf({ name: 'id', type: 'uuid', defaultExpr: 'gen_random_uuid()' }),
+    columnOf({ name: 'ref', type, notNull: false, ordinal: 2 }),
+    columnOf({ name: 'body', type: 'text', ordinal: 3 }),
+  ])
+
+  const statementsFor = (spec: TableSpec, live: LiveTable) =>
+    planSync(spec, live).statements.filter(statement => statement.target === 'ref')
+
+  test('a uuid reference made required plans no backfill — only SET NOT NULL', () => {
+    // `''::uuid` is folded while Postgres plans the UPDATE, so it failed every boot even on an empty
+    // table (a generated app's `jobPostingId` made required); there is no neutral uuid to fill with.
+    const statements = statementsFor(commentSpec({ type: 'string', format: 'uuid' }), nullableRef('uuid'))
+
+    expect(statements.map(statement => statement.kind)).toEqual(['set-not-null'])
+    expect(statements.some(statement => statement.sql.includes("''::uuid"))).toBe(false)
+  })
+
+  test('a text column made required is still backfilled with the empty string', () => {
+    const statements = statementsFor(commentSpec({ type: 'string' }), nullableRef('text'))
+
+    expect(statements.map(statement => statement.kind)).toEqual(['backfill', 'set-not-null'])
+    expect(statements[0]!.sql).toContain("''::text")
+  })
+
+  test('a new required uuid column without a default is added nullable and set NOT NULL, unfilled', () => {
+    const live = liveOf([
+      columnOf({ name: 'id', type: 'uuid', defaultExpr: 'gen_random_uuid()' }),
+      columnOf({ name: 'body', type: 'text', ordinal: 2 }),
+    ])
+    const statements = statementsFor(commentSpec({ type: 'string', format: 'uuid' }), live)
+
+    expect(statements.map(statement => statement.kind)).toEqual(['add-column', 'set-not-null'])
+  })
+
+  test('a declared default still fills the rows before SET NOT NULL', () => {
+    const statements = statementsFor(
+      commentSpec({ type: 'string', format: 'uuid', default: '00000000-0000-0000-0000-000000000000' }),
+      nullableRef('uuid')
+    )
+
+    expect(statements.map(statement => statement.kind)).toContain('backfill')
+    expect(statements.find(statement => statement.kind === 'backfill')!.sql).toContain('00000000-0000-0000-0000-000000000000')
+  })
+})

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/postgres",
-  "version": "0.2.4",
-  "generatedAt": "2026-12-03T17:23:31.525Z",
+  "version": "0.2.5",
+  "generatedAt": "2026-12-04T09:27:05.540Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

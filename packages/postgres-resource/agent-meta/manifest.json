@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/postgres-resource",
-  "version": "0.2.4",
-  "generatedAt": "2026-12-03T17:23:31.473Z",
+  "version": "0.2.5",
+  "generatedAt": "2026-12-04T09:27:05.535Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -68,6 +68,7 @@
             "introspectTable",
             "canonicalDefinition",
             "PostgresCastRequired",
+            "PostgresNotNullRequired",
             "MigrationStage",
             "MigrationConflict",
             "MigrationError",

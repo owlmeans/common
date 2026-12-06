@@ -14,7 +14,7 @@ provisioning, and an opt-in least-privilege bootstrap path.
 ## Installation
 
 ```bash
-bun add @owlmeans/postgres@^0.2.4 @owlmeans/postgres-resource@^0.2.4
+bun add @owlmeans/postgres@^0.2.5 @owlmeans/postgres-resource@^0.2.5
 ```
 
 ## Usage
