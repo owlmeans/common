@@ -1,6 +1,7 @@
 import type { AreaKey } from '../areas/types.js'
 import type {
-  TaskOperationKind, TaskOperationStatus, TriageKind, WorkBatchKind, WorkOutcome, WorkProposalKind, WorkProposalStatus,
+  TaskOperationKind, TaskOperationStatus, TriageKind, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkProposalKind,
+  WorkProposalStatus,
 } from './consts.js'
 
 /** One member of a run, in the order the plan builds it. */
@@ -71,6 +72,27 @@ export interface WorkPlanBatch {
   own?: boolean
   /** Why the batch stands where it does — one sentence. */
   reason?: string
+  /**
+   * The units the batch's design left standing, by code, in build order — what its development builds. Written
+   * by the design run (`vib:work:design`); absent on a plan its design never reached.
+   */
+  units?: string[]
+}
+
+/** How the design of one member of a planned run ended (`WorkPlan.designs`). */
+export interface WorkPlanDesignOutcome {
+  /** The member card's id (the run card's own for a container's own unit). */
+  card: string
+  /** Its code. */
+  code?: string
+  outcome: WorkDesignOutcome
+  /** Why it was dropped. */
+  reason?: string
+  /**
+   * The member was BUILT when it was designed (completed, or its pieces registered): its design change lives in
+   * the run card's design, never in its own slot until development built it.
+   */
+  built?: boolean
 }
 
 /** A container's own unit: what of its own requirements it builds, and what its members deliver instead. */
@@ -123,6 +145,23 @@ export interface WorkPlan {
    * the next start (a Retry, Run unfinished) continues with those batches.
    */
   halted?: number
+  /**
+   * The design decisions a planned run's development reads (written by `vib:work:design`): the run builds in
+   * batches (`batches`) — a standalone feature.
+   */
+  batching?: boolean
+  /** The feature's scope drew nothing: it is built from its own text, as its own unit. */
+  ownScope?: boolean
+  /** The feature's requirement ids its scope's members cover — the rest is its own unit's. */
+  covered?: string[]
+  /** Nothing of the feature's own is built by this run (a re-run whose own unit completed, or left it out). */
+  noOwn?: boolean
+  /** The members of a run without batches are built in ONE combined pass (two or more of them). */
+  combined?: boolean
+  /** That pass's units, by code, in run order — the ones its design left standing. */
+  passUnits?: string[]
+  /** How each member's design ended — designed, or dropped with the reason. */
+  designs?: WorkPlanDesignOutcome[]
 }
 
 /** One operation of a task — names, statuses, counts and backup ids; NEVER a value. */
@@ -145,6 +184,11 @@ export interface TaskOperation {
 export interface TaskOperations {
   version: number
   operations: TaskOperation[]
+  /**
+   * The person's answers to the questions the task's design asked, by confirmation id
+   * (`task:<card>:<kind>:<name>`) — `true` a yes. What the task's development carries into its own answers.
+   */
+  answers?: Record<string, boolean>
 }
 
 /** What a task run reports back when it ends. */
@@ -177,6 +221,52 @@ export interface WorkProposal {
 export interface WorkProposals {
   version: number
   items: WorkProposal[]
+}
+
+/** One member of a container, as the container's overview tells it. */
+export interface ContainerSummaryChild {
+  /** The member card's code. */
+  code: string
+  /** The member's planning type key (`viable:user-story`, `viable:feature`, …). */
+  type: string
+  /** The member's title. */
+  title: string
+  /** What the member is and does — one or two sentences, in the product's language. */
+  summary: string
+}
+
+/**
+ * One integration requirement of a container: what several members must do TOGETHER for the container to
+ * work. Development hands it to the units it binds, and the container's alignment marks it met or unmet. A
+ * person may reword `text`; `id` and `codes` are fixed.
+ */
+export interface ContainerIntegration {
+  /** Stable within the summary: `i-1`, `i-2`, … */
+  id: string
+  /** The requirement, in the product's language. */
+  text: string
+  /** The codes of the members it binds. */
+  codes: string[]
+  /** Set by development's alignment: whether what was built meets it. Absent before development. */
+  met?: boolean
+  /** Why it is met or unmet — alignment's own note. */
+  note?: string
+}
+
+/**
+ * A container's overview — the `summary` document of a spec or a feature (`CONTAINER_SUMMARY_VERSION`).
+ *
+ * Written bottom-up at design (features first, then the spec over them), refreshed by development's
+ * alignment, which marks each integration requirement met or unmet.
+ */
+export interface ContainerSummary {
+  version: number
+  /** The container's members, in build order. */
+  children: ContainerSummaryChild[]
+  /** What the members must do together. */
+  integration: ContainerIntegration[]
+  /** When the summary was last revised (ISO 8601). */
+  revisedAt?: string
 }
 
 /** One feature of a grouped spec: one capability for one role. */

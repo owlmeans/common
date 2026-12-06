@@ -24,6 +24,33 @@ export enum DesignStaleness {
   Tree = 'tree',
 }
 
+/**
+ * What a development learned about a card that its design did not say — the kind of one
+ * `WorkcardDesign.learned` fact, appended by the development's alignment. A wire value: never renamed.
+ */
+export enum WorkcardLearnedKind {
+  /** A piece the run deferred to a later card or run. */
+  Deferred = 'deferred',
+  /** A piece that needed retries before it held. */
+  Retried = 'retried',
+  /** Something the card asks for that was not delivered (an undelivered label). */
+  Undelivered = 'undelivered',
+  /** A smoke check that failed. */
+  Smoke = 'smoke',
+  /** A conformance or type repair the run had to make. */
+  Conformance = 'conformance',
+  /** A package the run refused or could not install. */
+  Package = 'package',
+  /** Where what was built deviates from the design. */
+  Deviation = 'deviation',
+}
+
+/** The most facts one design's `learned` list keeps. */
+export const WORKCARD_LEARNED_MAX = 64
+
+/** The longest text one learned fact carries. */
+export const WORKCARD_LEARNED_TEXT_MAX = 2000
+
 /** Who acts in a story. */
 export enum WorkcardActor {
   /** A person, in one of the four areas. Every story until something says otherwise. */

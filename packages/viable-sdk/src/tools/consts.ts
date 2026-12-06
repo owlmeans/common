@@ -359,10 +359,11 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       id: 'stories',
       title: 'User stories',
       what: 'User stories are planning CARDS: each has a code, a status in the story flow'
-        + ' (planned → in-progress → completed | failed), an area and a place in the flow order.'
-        + ' List, search, add, reword and delete them, ask for one to be implemented — or several, one after'
-        + ' another, as a batch the platform orders for building — follow and cancel a batch, put one back to'
-        + ' planned, and mark one in progress as completed.',
+        + ' (planned → in-design → designed → in-progress → completed | failed; design-failed when its design fails),'
+        + ' an area and a place in the flow order. List, search, add, reword and delete them, ask for one to be'
+        + ' implemented — designed, then developed — or several, one after another, as a batch the platform orders'
+        + ' for building — follow and cancel a batch, put a failed or completed one back to planned (one stuck in'
+        + ' progress back to designed), and mark one in progress as completed.',
       tools: [
         'list_stories', 'search_stories', 'create_story', 'update_story', 'delete_story',
         'develop_story', 'start_story_batch', 'story_batch_status', 'cancel_story_batch',
@@ -375,13 +376,14 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       title: 'Work cards: specs, features, improvements and tasks',
       what: 'Every kind of work is a card: a spec (several cards built together in one run), a feature (one'
         + ' capability for one role), a user story, an improvement (a change to what exists) and a task'
-        + ' (configuration, secrets, a data change — no code). List, add (type auto lets the platform decide),'
-        + ' reword, retype, decide proposals, run one, build several together, run every loose card, build a spec\'s or'
-        + ' a feature\'s failed or unfinished cards again, follow one and delete it. A task\'s secrets are typed by the'
-        + ' user into its secure input — never sent here.',
+        + ' (configuration, secrets, a data change — no code). A card is designed before it is developed: run one'
+        + ' (a planned card is designed, then developed), design one only and read its design before any code is'
+        + ' written, build several together, run every loose card, build a spec\'s or a feature\'s failed or unfinished'
+        + ' cards again; list, add (type auto lets the platform decide), reword, retype, decide proposals, follow one'
+        + ' and delete it. A task\'s secrets are typed by the user into its secure input — never sent here.',
       tools: [
-        'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'run_cards_together',
-        'run_all_cards', 'rerun_card', 'card_status', 'delete_card',
+        'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together',
+        'run_all_cards', 'rerun_card', 'card_status', 'card_design', 'delete_card',
       ],
       absent: 'no cards tools are offered here',
     },

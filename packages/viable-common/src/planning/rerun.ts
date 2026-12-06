@@ -1,4 +1,5 @@
 import { VIABLE_FEATURE_TYPE, VIABLE_USER_STORY_TYPE, ViableWorkcardStatus, WorkRerunScope } from './consts.js'
+import { viableWorkHelper } from './work.js'
 import { WORKCARD_BOUND_TWICE_LABEL, WORKCARD_UNDELIVERED_LABELS, WorkcardUndeliveredLabel } from './rerun/consts.js'
 import type { WorkRerunHelper } from './rerun/types.js'
 
@@ -49,17 +50,20 @@ export const createWorkRerunHelper = (): WorkRerunHelper => {
   const membersOf: WorkRerunHelper['membersOf'] = (container, members, scope) => members.filter(member => {
     // A feature's planned run builds its user stories; its improvements and tasks are not its to build.
     if (container.type === VIABLE_FEATURE_TYPE && member.type !== VIABLE_USER_STORY_TYPE) return false
-    if (member.status === ViableWorkcardStatus.InProgress) return false
+    // A member in design or in development is never taken.
+    if (viableWorkHelper.isRunning(member.status)) return false
     // A completed member that left a feature undelivered is built again, like a failed one.
     if (member.status === ViableWorkcardStatus.Completed) return isUndelivered(member)
-    if (scope === WorkRerunScope.Failed) return member.status === ViableWorkcardStatus.Failed
+    // A failed design counts as failed.
+    if (scope === WorkRerunScope.Failed) return viableWorkHelper.isFailed(member.status)
 
+    // Unfinished: planned, design-failed, designed and failed alike.
     return true
   })
 
   const blockOf: WorkRerunHelper['blockOf'] = (container, members) => {
-    if (container.status === ViableWorkcardStatus.InProgress) return 'running'
-    if (members.some(member => member.status === ViableWorkcardStatus.InProgress)) return 'member'
+    if (viableWorkHelper.isRunning(container.status)) return 'running'
+    if (members.some(member => viableWorkHelper.isRunning(member.status))) return 'member'
 
     return null
   }

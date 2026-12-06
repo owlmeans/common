@@ -14,7 +14,7 @@ import {
 } from '../src/planning/index.js'
 import {
   TASK_OPERATIONS_VERSION, TaskOperationKind, TaskOperationStatus, TaskOperationsSchema, WORK_PLAN_VERSION,
-  WORK_PROPOSALS_VERSION, WorkBatchKind, WorkOutcome, WorkPlanSchema, WorkProposalKind, WorkProposalStatus, WorkProposalsSchema,
+  WORK_PROPOSALS_VERSION, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkPlanSchema, WorkProposalKind, WorkProposalStatus, WorkProposalsSchema,
 } from '../src/work/index.js'
 
 const ajv = new Ajv({ allErrors: true, strict: false })
@@ -37,6 +37,8 @@ describe('viable-common — work card types', () => {
       [ViableSpecCategory.Plan, SpecificationFormat.Json, true],
       [ViableSpecCategory.Operations, SpecificationFormat.Json, true],
       [ViableSpecCategory.Proposals, SpecificationFormat.Json, true],
+      [ViableSpecCategory.Summary, SpecificationFormat.Json, true],
+      [ViableSpecCategory.RunDesign, SpecificationFormat.Json, true],
     ])
   })
 
@@ -155,6 +157,31 @@ describe('viable-common — work documents', () => {
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], batches: [{ kind: WorkBatchKind.Tasks }] })).toBe(false)
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], own: { code: 'SPEC-SSSSS' } })).toBe(false)
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], halted: -1 })).toBe(false)
+  })
+
+  test('a planned run\'s plan records the design decisions its development reads — all optional', () => {
+    const plan = ajv.compile(WorkPlanSchema)
+
+    expect(plan({
+      version: WORK_PLAN_VERSION, steps: [], batching: true, ownScope: false, covered: ['S1'], noOwn: null, combined: false,
+      passUnits: ['US-AAAAA', 'US-BBBBB'],
+      batches: [{ kind: WorkBatchKind.Pass, members: [{ card: 'c1', code: 'US-AAAAA' }, { card: 'c2', code: 'US-BBBBB' }], units: ['US-AAAAA'] }],
+      designs: [
+        { card: 'c1', code: 'US-AAAAA', outcome: WorkDesignOutcome.Designed, built: true },
+        { card: 'c2', code: 'US-BBBBB', outcome: WorkDesignOutcome.Dropped, reason: 'its screen could not be placed' },
+      ],
+    })).toBe(true)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], designs: [{ card: 'c1', outcome: 'built' }] })).toBe(false)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], designs: [{ code: 'US-AAAAA', outcome: WorkDesignOutcome.Designed }] })).toBe(false)
+  })
+
+  test('a task\'s operations keep its design\'s answers — yes or no by confirmation id, never a value', () => {
+    const operations = ajv.compile(TaskOperationsSchema)
+    const operation = { id: 'op-1', kind: TaskOperationKind.Variable, name: 'MAIL_HOST', status: TaskOperationStatus.Planned, note: 'set' }
+
+    expect(operations({ version: TASK_OPERATIONS_VERSION, operations: [operation], answers: { 'task:t1:question:question@ab12': true } })).toBe(true)
+    expect(operations({ version: TASK_OPERATIONS_VERSION, operations: [operation], answers: null })).toBe(true)
+    expect(operations({ version: TASK_OPERATIONS_VERSION, operations: [operation], answers: { 'task:t1:question:q': 'yes' } })).toBe(false)
   })
 
   test('a task\'s operations carry names, statuses, counts and backup ids — never a value', () => {

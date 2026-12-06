@@ -5,8 +5,10 @@ import { IntrinsicStatus, TransitionAction, WorkcardKind, type TransitionExecuti
 import {
   CONNECT_TOKEN_PREFIX, connect, ConnectHarness, ConnectLlm, ConnectOutOfCredits, ConnectTarget, TaskOperationKind,
   TaskOperationStatus, TriageKind, VIABLE_FEATURE_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_TYPE,
-  ViableTypeBy, ViableWorkcardTransition, WorkProposalKind, WorkProposalStatus, WorkRerunScope, WorkcardBatchEmpty,
-  ProjectAgentOccupied, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectProjectStatus, type ConnectRequestView,
+  ViableSpecCategory, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, WorkProposalKind, WorkProposalStatus,
+  WorkRerunScope, WorkcardBatchEmpty, WorkcardLearnedKind, ProjectAgentOccupied, ProjectArea, workcardDesignHelper,
+  type ConnectCardStatus, type ConnectCardsPlanView, type ConnectProjectStatus, type ConnectRequestView, type ContainerSummary,
+  type WorkcardDesign,
 } from '@owlmeans/viable-common'
 
 import { makeRemoteConnectorApi } from '../src/api/remote.js'
@@ -27,8 +29,8 @@ import { captureTransport } from './context.js'
  * its fallback to the released open-ended change.
  */
 const CARD_TOOLS = [
-  'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'run_cards_together', 'run_all_cards',
-  'rerun_card', 'card_status', 'delete_card',
+  'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards',
+  'rerun_card', 'card_status', 'card_design', 'delete_card',
 ]
 
 const STATUS = { project: { id: 'p1', name: 'Pots', alias: 'pots', status: 'confirmed' }, agent: { locked: false } } as unknown as ConnectProjectStatus
@@ -60,6 +62,8 @@ const fake = (opts: {
   plan?: ConnectCardsPlanView
   request?: ConnectRequestView | 'missing'
   proposals?: string
+  /** Documents under a card, by card id then category: each one's revisions, oldest first (bodies). */
+  documents?: Record<string, Record<string, string[]>>
 } = {}) => {
   const board = new Map((opts.cards ?? []).map(entry => [entry.id!, entry]))
   const executed: TransitionExecution[] = []
@@ -99,8 +103,18 @@ const fake = (opts: {
       cards: {
         load: async (id: string) => board.get(id) ?? null,
         list: async (query: Record<string, unknown>) => {
+          if (query.kind === WorkcardKind.Specification) {
+            calls.push(['list', query])
+            const revisions = opts.documents?.[query.parent as string]?.[query.category as string] ?? []
+            const items = revisions.map((body, at) => ({
+              id: `doc-${String(query.category)}-${at + 1}`, kind: WorkcardKind.Specification, category: query.category,
+              parent: query.parent, revision: at + 1, body, updatedAt: `2026-11-29T10:0${at}:00.000Z`,
+            }))
+
+            return { items, total: items.length, page: 0 }
+          }
           const codes = query.code == null ? null : [query.code].flat()
-          const items = [...board.values()].filter(entry => codes == null || codes.includes(entry.code))
+          const items = [...board.values()].filter(entry => codes == null || codes.includes(entry.code ?? ''))
 
           return { items, total: items.length, page: 0 }
         },
@@ -139,17 +153,17 @@ const depsOf = (api: ConnectorApi, h: ToolHost = host()): ToolDeps => {
 }
 
 describe('viable-sdk — the cards tool group', () => {
-  test('ten tools in ONE capability group, offered on every host, annotated by kind', () => {
+  test('twelve tools in ONE capability group, offered on every host, annotated by kind', () => {
     const group = PLATFORM_CATALOGUE.capabilities.find(entry => entry.id === 'cards')!
     expect(group.tools).toEqual(CARD_TOOLS)
     for (const hostKind of [host(), host({ kind: ToolHostKind.Http, hasExecutor: false }), host({ target: ConnectTarget.Local, hasExecutor: true })]) {
       const names = catalogueHelper.visibleTools(hostKind).map(entry => entry.name)
       expect(CARD_TOOLS.every(name => names.includes(name))).toBe(true)
     }
-    expect(['list_cards', 'card_status'].map(name => tool(name).annotations.readOnlyHint)).toEqual([true, true])
+    expect(['list_cards', 'card_status', 'card_design'].map(name => tool(name).annotations.readOnlyHint)).toEqual([true, true, true])
     expect(tool('delete_card').annotations.destructiveHint).toBe(true)
-    expect(['create_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card'].map(name => tool(name).annotations.readOnlyHint))
-      .toEqual([false, false, false, false, false])
+    expect(['create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card'].map(name => tool(name).annotations.readOnlyHint))
+      .toEqual([false, false, false, false, false, false])
     // A task's inputs carry names only: no value field anywhere in the input.
     expect(JSON.stringify(Object.keys(tool('create_card').input))).not.toContain('value')
     // Story tools keep their own names and inputs.
@@ -200,6 +214,43 @@ describe('viable-sdk — the cards tool group', () => {
     expect(executed).toEqual([{ card: 'c1', action: TransitionAction.Transit, transition: ViableWorkcardTransition.Start, cause: 'connector:run-card' }])
     expect(calls.at(-1)).toEqual(['status', { projectId: 'p1', cardId: 'c1' }])
     expect(answer.text).toContain('Started the spec SPEC-1')
+  })
+
+  test('design_card: the person\'s design move, then the card\'s composed status — never a start', async () => {
+    const { api, executed, calls } = fake({ cards: [card({ id: 'c1', type: VIABLE_FEATURE_TYPE, code: 'FEAT-1' })] })
+
+    const answer = await tool('design_card').run({ cardId: 'FEAT-1' }, depsOf(api))
+
+    expect(executed).toEqual([{ card: 'c1', action: TransitionAction.Transit, transition: ViableWorkcardTransition.Design, cause: 'connector:design-card' }])
+    expect(calls.at(-1)).toEqual(['status', { projectId: 'p1', cardId: 'c1' }])
+    expect(answer.text).toContain('Designing the feature FEAT-1')
+    expect(tool('design_card').description).toContain('spends credits')
+    expect(tool('design_card').description).toContain('run_card afterwards develops it')
+    expect(Object.keys(tool('design_card').input).sort()).toEqual(['cardId', 'projectId'])
+  })
+
+  test('design_card refused by the flow or the balance answers the refusal and reads no status', async () => {
+    const { api, calls } = fake({
+      cards: [card({ id: 'c1' })],
+      refuse: new ConnectOutOfCredits(ConnectOutOfCredits.encode('story', 1, 0, 'https://web/billing')),
+    })
+
+    await expect(tool('design_card').run({ cardId: 'c1' }, depsOf(api))).rejects.toBeInstanceOf(ConnectOutOfCredits)
+    expect(calls.filter(([name]) => name === 'status')).toEqual([])
+  })
+
+  test('the next action of a designed card is its development, or a realigned design', async () => {
+    const designed = cardStatus({ card: { ...cardStatus().card, status: ViableWorkcardStatus.Designed, intrinsic: IntrinsicStatus.Planned } })
+    const undesigned = cardStatus({ card: { ...cardStatus().card, status: ViableWorkcardStatus.DesignFailed, intrinsic: IntrinsicStatus.Planned } })
+    const { api } = fake({ cards: [card({ id: 'c1' })] })
+
+    api.cards.status = async () => designed
+    const one = await tool('card_status').run({ cardId: 'c1' }, depsOf(api))
+    expect(one.text).toContain('next: run_card { "projectId": "p1", "cardId": "c1" } develops its design — or design_card')
+
+    api.cards.status = async () => undesigned
+    const two = await tool('card_status').run({ cardId: 'c1' }, depsOf(api))
+    expect(two.text).toContain('next: run_card { "projectId": "p1", "cardId": "c1" } runs it again')
   })
 
   test('the gate refusals are phrased per gate: the spec floor and the Pro allowance, the change floor, debt', () => {
@@ -267,7 +318,7 @@ describe('viable-sdk — the cards tool group', () => {
     expect(phrase(new ProjectAgentOccupied('rerun:running'))).toContain('That card is running now')
     expect(phrase(new ProjectAgentOccupied('rerun:member'))).toContain('running on its own')
     // The batch's own refusal and a plain occupied project read as before.
-    expect(phrase(new WorkcardBatchEmpty())).toContain('a batch implements planned stories only')
+    expect(phrase(new WorkcardBatchEmpty())).toContain('a batch implements planned and designed stories only')
     expect(phrase(new ProjectAgentOccupied('story'))).toContain('already working on this project')
   })
 
@@ -332,14 +383,14 @@ describe('viable-sdk — the cards tool group', () => {
     const card = { id: 'c3', code: 'TASK-1', type: 'viable:task', title: 'Three' }
     const alone = fake({ plan: { assignment: { placements: [], loose: ['c3'] }, loose: [card], containers: [] } })
     const proposal = await tool('run_all_cards').run({}, depsOf(alone.api))
-    expect(proposal.text).not.toContain('No loose planned cards')
+    expect(proposal.text).not.toContain('No loose cards')
     expect(proposal.text).toContain('    TASK-1 (task) Three')
     await tool('run_all_cards').run({ confirm: true }, depsOf(alone.api))
     expect(alone.calls.map(call => call[0])).toEqual(['plan', 'runAll'])
 
     const none = fake({ plan: { assignment: { placements: [], loose: [] }, loose: [], containers: [] } })
     const empty = await tool('run_all_cards').run({ confirm: true }, depsOf(none.api))
-    expect(empty.text).toContain('No loose planned cards to run')
+    expect(empty.text).toContain('No loose cards to run')
     expect(none.calls.map(call => call[0])).toEqual(['plan'])
   })
 
@@ -360,6 +411,75 @@ describe('viable-sdk — the cards tool group', () => {
     expect(answer.text).toContain('STRIPE_SECRET (secret) · missing; SHOP_NAME (variable) · set')
     expect(answer.text).toContain('p-1 · focus · as user story — Move refunds out')
     expect(answer.text).toContain(`next: the user types STRIPE_SECRET at ${status.inputsUrl}`)
+  })
+
+  test('card_design: the digest of the current design, what was learned, and a container\'s overview — read only', async () => {
+    const older = workcardDesignHelper.emptyWorkcardDesign({ code: 'FEAT-1', narrative: 'Invoices', area: ProjectArea.User })
+    const design: WorkcardDesign = {
+      ...older,
+      entities: [{ name: 'Invoice', description: 'A bill', dir: 'invoice' }],
+      screens: [{
+        name: 'invoices/list', definition: 'invoices-list', path: 'p', alias: 'invoices-list', url: '/u', parent: 'area-user',
+        adopted: false, specs: { ux: '', ui: '' }, components: ['InvoiceList'],
+      }],
+      components: [{ name: 'InvoiceList', definition: 'd', path: 'p', viewModelPath: 'vm', screen: 'invoices/list', adopted: false, specs: { ux: '', ui: '' }, entities: ['Invoice'] }],
+      api: [{ path: 'a', entity: 'Invoice', type: 't', model: '', endpoints: [{ alias: 'invoice.list', method: 'GET', path: '/', purpose: 'list' }] }],
+      learned: [{ kind: WorkcardLearnedKind.Deferred, text: 'The PDF export waits for the reports card.', piece: 'screen:invoices-list' }],
+    } as WorkcardDesign
+    const summary: ContainerSummary = {
+      version: 1,
+      children: [{ code: 'US-1', type: VIABLE_USER_STORY_TYPE, title: 'Issue', summary: 'A clerk issues an invoice.' }],
+      integration: [
+        { id: 'i-1', text: 'A paid booking issues its invoice.', codes: ['US-1', 'US-2'], met: false, note: 'Cancelled bookings too.' },
+        { id: 'i-2', text: 'Invoices list in the booking.', codes: ['US-2'] },
+      ],
+    }
+    const { api, executed, calls } = fake({
+      cards: [card({ id: 'f1', type: VIABLE_FEATURE_TYPE, code: 'FEAT-1', status: ViableWorkcardStatus.Designed })],
+      documents: { f1: {
+        [ViableSpecCategory.Design]: [JSON.stringify(older), JSON.stringify(design)],
+        [ViableSpecCategory.Summary]: [JSON.stringify(summary)],
+      } },
+    })
+
+    const answer = await tool('card_design').run({ cardId: 'FEAT-1' }, depsOf(api))
+
+    // Read over the card LIST — kind specification under the card — the route every platform serves a connector.
+    expect(calls.filter(([name]) => name === 'list').map(([, query]) => query)).toContainEqual(expect.objectContaining({
+      kind: WorkcardKind.Specification, parent: 'f1', category: ViableSpecCategory.Design,
+    }))
+    expect(executed).toEqual([])
+    expect(answer.text).toContain('FEAT-1 · feature · designed')
+    expect(answer.text).toContain('design (revision 2):')
+    expect(answer.text).toContain('  screens (1): invoices/list')
+    expect(answer.text).toContain('  endpoints (1): invoice.list')
+    expect(answer.text).toContain('  deferred — The PDF export waits for the reports card. · screen:invoices-list')
+    expect(answer.text).toContain('  US-1 · user story — A clerk issues an invoice.')
+    expect(answer.text).toContain('  i-1 · unmet — A paid booking issues its invoice. (US-1, US-2) — Cancelled bookings too.')
+    expect(answer.text).toContain('  i-2 · not checked yet — Invoices list in the booking. (US-2)')
+    expect(answer.text).toContain('next: run_card { "projectId": "p1", "cardId": "f1" } develops it — or design_card')
+    expect(answer.structured).toMatchObject({
+      projectId: 'p1', design: { revision: 2, entities: ['Invoice'], learned: [{ kind: WorkcardLearnedKind.Deferred }] }, summary,
+    })
+  })
+
+  test('card_design without a design, or with one of another shape, says so and names the move that writes it', async () => {
+    const empty = fake({ cards: [card({ id: 's1', type: VIABLE_SPEC_CARD_TYPE, code: 'SPEC-1' })] })
+    const none = await tool('card_design').run({ cardId: 'SPEC-1' }, depsOf(empty.api))
+    expect(none.text).toContain('design: none yet')
+    expect(none.text).toContain('overview: none yet')
+    expect(none.text).toContain('next: design_card { "projectId": "p1", "cardId": "s1" } designs it')
+    expect(none.structured).not.toHaveProperty('design')
+
+    const old = fake({
+      cards: [card({ id: 'c1' })],
+      documents: { c1: { [ViableSpecCategory.Design]: [JSON.stringify({ version: 99, code: 'C1' })] } },
+    })
+    const outdated = await tool('card_design').run({ cardId: 'c1' }, depsOf(old.api))
+    expect(outdated.text).toContain('written under another shape (version 99)')
+    // A leaf has no overview and reads none.
+    expect(outdated.text).not.toContain('overview')
+    expect(old.calls.filter(([name, query]) => name === 'list' && (query as { category?: string }).category === ViableSpecCategory.Summary)).toEqual([])
   })
 
   test('update_card decides proposals by changing their status alone', async () => {
