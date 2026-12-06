@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/basic-keys
 
 **Layer:** Core
-**Install:** `"@owlmeans/basic-keys": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/basic-keys": "^0.2.8-rc.0"` in `dependencies`
 
 ## Key Exports
 

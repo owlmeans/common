@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-auth-session",
-  "version": "0.2.7-alpha.0",
-  "generatedAt": "2026-12-06T17:40:11.693Z",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-06T18:18:54.540Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

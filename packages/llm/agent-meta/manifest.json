@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/llm",
-  "version": "0.2.7-alpha.0",
-  "generatedAt": "2026-12-02T12:12:59.063Z",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-06T18:18:54.557Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

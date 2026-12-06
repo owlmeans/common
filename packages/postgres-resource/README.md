@@ -13,7 +13,7 @@ SQL. Other stores fit other shapes:
 ## Installation
 
 ```bash
-bun add @owlmeans/postgres-resource@^0.2.5 @owlmeans/postgres@^0.2.5 pg
+bun add @owlmeans/postgres-resource@^0.2.8-rc.0 @owlmeans/postgres@^0.2.8-rc.0 pg
 ```
 
 `pg` and `ajv` are peer dependencies of this package. `@owlmeans/postgres` provides the connection
@@ -294,7 +294,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.7-alpha.0
+npx @owlmeans/agent-skills@^0.2.8-rc.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

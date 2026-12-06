@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/storage-resource
 
 **Layer:** Infra
-**Install:** `"@owlmeans/storage-resource": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/storage-resource": "^0.2.8-rc.0"` in `dependencies`
 
 Server-side (Node and Bun).
 

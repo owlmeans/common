@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/redis-resource
 
 **Layer:** Infra
-**Install:** `"@owlmeans/redis-resource": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/redis-resource": "^0.2.8-rc.0"` in `dependencies`
 
 ## Key Exports
 

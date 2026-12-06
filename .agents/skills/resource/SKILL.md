@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/resource
 
 **Layer:** Core
-**Install:** `"@owlmeans/resource": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/resource": "^0.2.8-rc.0"` in `dependencies`
 
 ## Key Exports
 

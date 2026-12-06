@@ -20,7 +20,7 @@ contracts they are written against live in `@owlmeans/bot`.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-bot@^0.2.6-alpha.0
+bun add @owlmeans/web-bot@^0.2.8-rc.0
 ```
 
 The package ships its own private shadcn primitives (`alert`, `badge`, `button`, `card`, `input`,
@@ -115,7 +115,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.7-alpha.0
+npx @owlmeans/agent-skills@^0.2.8-rc.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

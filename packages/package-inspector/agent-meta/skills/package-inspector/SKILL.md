@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/package-inspector
 
 **Layer:** Domain (cross-cutting, environment-agnostic)
-**Install:** `"@owlmeans/package-inspector": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/package-inspector": "^0.2.8-rc.0"` in `dependencies`
 **Adapters:** OwlMeans connect — `@owlmeans/package-registry-npm` (`createNpmRegistry`, `appendNpmRegistry`),
 `@owlmeans/package-advisories-osv` (`createOsvAdvisories`), `@owlmeans/package-insights-depsdev` (`createDepsDevInsights`)
 

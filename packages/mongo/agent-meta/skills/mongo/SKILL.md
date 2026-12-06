@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/mongo
 
 **Layer:** Infra
-**Install:** `"@owlmeans/mongo": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/mongo": "^0.2.8-rc.0"` in `dependencies`
 
 ## Key Exports
 

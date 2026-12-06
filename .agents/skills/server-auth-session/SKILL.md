@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/server-auth-session
 
 **Layer:** Server
-**Install:** `"@owlmeans/server-auth-session": "^0.2.6-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/server-auth-session": "^0.2.8-rc.0"` in `dependencies`
 
 The session manager is an authorization-freshness registry, not a browser-token store. A session
 record is addressed by an opaque id; its subject is the stable `{ entityId, profileId, clientId? }`

@@ -11,7 +11,7 @@ stores, throttles and the auth plugin.
 ## Installation
 
 ```bash
-bun add @owlmeans/auth-otp@^0.2.7-alpha.0
+bun add @owlmeans/auth-otp@^0.2.8-rc.0
 ```
 
 ## Concepts
