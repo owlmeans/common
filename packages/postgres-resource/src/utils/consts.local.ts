@@ -67,5 +67,24 @@ export const CAST_DATA_CODES: string[] = [
   PgErrorCode.NumericValueOutOfRange
 ]
 
+/**
+ * Column types an empty value is a valid literal of — the only ones a backfill fills with `''`
+ * before `SET NOT NULL`. Any other type (`uuid`, `time`, `inet`, …) has no neutral value, and
+ * Postgres folds the constant cast while planning, so `''::uuid` fails even on an empty table.
+ */
+export const EMPTY_LITERAL_TYPE = /^(?:text|citext|bytea|character varying(?:\(\d+\))?|character(?:\(\d+\))?)$/
+
+/** Statements whose failure means rows lack a value for a column becoming `NOT NULL`. */
+export const NOT_NULL_KINDS: string[] = ['backfill', 'set-not-null']
+
+/** What the boot error tells a developer (or a coding agent) to do about a `NOT NULL` change. */
+export const NOT_NULL_ADVICE = ' The column becomes NOT NULL while rows hold no value for it: keep it nullable,'
+  + ' declare a `default`, or fill it and set NOT NULL in a `pre` migration so reconciliation observes no'
+  + ' drift. `pg.using` converts a type and does not apply here.'
+
+/** What the boot error tells a developer (or a coding agent) to do about a refused type change. */
+export const CAST_ADVICE = ' Declare `pg: { using: \'<expr>\' }` on the property, or perform the change in a'
+  + ' `pre` migration so reconciliation observes no drift.'
+
 /** The largest `integer` column value; a schema `maximum` past it needs `bigint`. */
 export const INT32_MAX = 2147483647
