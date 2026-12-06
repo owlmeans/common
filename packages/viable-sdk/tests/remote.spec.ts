@@ -382,7 +382,7 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     const api = makeRemoteConnectorApi(context)
 
     expect(Object.keys(api).sort()).toEqual([
-      'account', 'apps', 'cards', 'client', 'closeSession', 'config', 'convert', 'copyOrganizationBranding', 'files', 'git', 'github', 'iam', 'inquiry',
+      'account', 'apps', 'batches', 'cards', 'client', 'closeSession', 'config', 'convert', 'copyOrganizationBranding', 'files', 'git', 'github', 'iam', 'inquiry',
       'materials', 'openSession',
       'pipeline', 'planning', 'production', 'project', 'projectBranding', 'pullOps', 'sandbox', 'saveProjectBranding',
       'setPlatformCredit', 'slot', 'story', 'submitOp',
@@ -401,7 +401,13 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     // The cards wire: a request triaged first, one card's status, Run together, Run all (proposal, then run) and a
     // container's re-run.
     expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['modify', 'request']))
-    expect(Object.keys(api.cards).sort()).toEqual(['plan', 'rerun', 'runAll', 'status', 'together'])
+    expect(Object.keys(api.cards).sort()).toEqual(['materials', 'plan', 'references', 'rerun', 'runAll', 'status', 'together'])
+    // A card's files and links: its batch read, one file's text, its references switch.
+    expect(Object.keys(api.cards.materials!).sort()).toEqual(['get', 'read'])
+    // The files of a card, a request or a steering message: the batch opened, its upload (its state read and
+    // each file), a file taken back, the seal and its view — no abort.
+    expect(Object.keys(api.batches!).sort()).toEqual(['open', 'remove', 'seal', 'state', 'upload', 'view'])
+    expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['requestWithMaterials', 'steerWithMaterials']))
     expect(Object.keys(api.files).sort()).toEqual(['changes', 'get', 'list', 'meta', 'remove', 'save'])
     // A new project's files: the create, the upload (its state read and each file), a file taken back,
     // the seal, the drafting asked again and the two reads — no open, no abort.

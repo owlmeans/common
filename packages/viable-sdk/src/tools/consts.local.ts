@@ -269,12 +269,40 @@ export const SPEC_FLOOR_CREDITS = 100_000
 /** Why a retype was refused (`retype:<why>`), in words. */
 export const RETYPE_REFUSALS: Readonly<Record<string, string>> = {
   client: 'This connector does not change card types through this platform (it predates the cards tools). Nothing was changed.',
-  status: 'Only a planned card can change its type. Nothing was changed; card_status says where it stands.',
+  status: 'Only a planned, design-failed or failed card can change its type — a designed one holds the design of its'
+    + ' type. Nothing was changed; card_status says where it stands.',
   primary: 'The project\'s primary user story stays a user story. Nothing was changed.',
   landing: 'The landing gate story stays a user story. Nothing was changed.',
   members: 'A spec or a feature that holds cards cannot become another type; take its members out first. Nothing was changed.',
   owned: 'The generated code already holds pieces this card owns, so its type is fixed now. Nothing was changed.',
 }
+
+/** A running card's batch refusal: nothing of a card changes while it runs. */
+const BATCH_LOCKED_RUNNING = 'The card is running, so its files cannot change now — nothing was attached or removed.'
+  + ' Attach or remove them once its run has ended.'
+
+/** A request's or a steering message's batch that was already sent: it takes nothing more. */
+const BATCH_LOCKED_SENT = 'Those files were already sent with their request or message, so that batch takes nothing'
+  + ' more — send the files again with a new call.'
+
+/**
+ * Why a batch refused a change (`materials-batch:locked:<status|state>`), in words: a card's files change
+ * only while it is planned or failed, a request's or a steering message's only while it is open.
+ */
+export const BATCH_LOCKED_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
+  'in-progress': BATCH_LOCKED_RUNNING,
+  'in-design': BATCH_LOCKED_RUNNING,
+  running: BATCH_LOCKED_RUNNING,
+  member: 'The card sits in a spec or a feature that is running, so its files cannot change now — nothing was'
+    + ' attached or removed. Attach or remove them once that run has ended.',
+  completed: 'The card is completed, so its files cannot change — nothing was attached or removed. Reset it first'
+    + ' (reset_story for a user story; the card\'s Reset in the web application for any other card), then attach'
+    + ' them again.',
+  sealed: BATCH_LOCKED_SENT,
+  analysing: BATCH_LOCKED_SENT,
+  ready: BATCH_LOCKED_SENT,
+  disposed: BATCH_LOCKED_SENT,
+})
 
 /** What `stop_agent` can address: the run in progress, the story in progress, or the whole batch. */
 export const STOP_SCOPES = [AgentStopScope.Run, AgentStopScope.Workcard, AgentStopScope.Batch] as const
@@ -283,7 +311,8 @@ export const STOP_SCOPES = [AgentStopScope.Run, AgentStopScope.Workcard, AgentSt
 export const BATCH_OUTCOME_WORDS: Readonly<Record<string, string>> = {
   [WorkcardBatchOutcome.Completed]: 'completed',
   [WorkcardBatchOutcome.Failed]: 'failed — story_status says why; the batch went on with the next one',
-  [WorkcardBatchOutcome.Stopped]: 'stopped by a person — its changes were rolled back and it is planned again',
+  [WorkcardBatchOutcome.Stopped]: 'stopped by a person — rolled back to where its run started: designed again when it'
+    + ' was being developed, design-failed when it was being designed',
   [WorkcardBatchOutcome.Skipped]: 'skipped — it left the project before its turn',
   [WorkcardBatchOutcome.Refused]: 'refused — its start was refused; the batch went on with the next one',
 }
@@ -293,9 +322,10 @@ export const BATCH_STALLED_WORDS = 'the story it started stopped moving and noth
   + ' (the run behind it ended without finishing it)'
 
 /** What every rolled-back story stop says it does: what is lost, and what is kept. */
-export const WORKCARD_STOP_ROLLBACK = 'the story in progress stops at its next step, and every change made since'
-  + ' that run started — edits saved in the web editor meanwhile included — is rolled back; the story returns'
-  + ' to planned'
+export const WORKCARD_STOP_ROLLBACK = 'the running story stops at its next step and goes back to where that run started'
+  + ' — one being developed returns to designed, every change made since its development started (edits saved in'
+  + ' the web editor meanwhile included) rolled back; one being designed ends design-failed ("Stopped by the'
+  + ' person"), its earlier design left as it was'
 
 /**
  * How long `create_project_with_files` waits for its files before it answers — inside the tool
@@ -354,6 +384,9 @@ export const MATERIAL_OUTCOME_LABELS: Readonly<Record<MaterialOutcomeStatus, str
   failed: 'failed to send',
   unreadable: 'not readable here',
 })
+
+/** The reasons that mean "over the upload's limits" — phrased with a batch's own limits where it has them. */
+export const MATERIAL_LIMIT_REASONS: readonly string[] = Object.freeze(['limits', 'limit'])
 
 /** The longest description a `list_materials` line quotes. */
 export const MATERIAL_DESCRIPTION_CUT = 200

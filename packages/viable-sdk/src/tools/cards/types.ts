@@ -1,6 +1,7 @@
-import type { Workcard, WorkcardQuery } from '@owlmeans/planning'
+import type { Specification, Workcard, WorkcardQuery } from '@owlmeans/planning'
 import type {
-  AnyViableWorkCard, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunView, ConnectCardsTogetherView, ConnectRequestView, WorkcardBatchView,
+  AnyViableWorkCard, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunView, ConnectCardsTogetherView, ConnectRequestView,
+  ContainerSummary, WorkcardBatchView, WorkcardLearnedFact,
 } from '@owlmeans/viable-common'
 import type { ConnectorApi } from '../../types.js'
 import type { ToolDeps } from '../types.js'
@@ -22,6 +23,36 @@ export interface CardInput {
   name: string
   secret: boolean
   note?: string
+}
+
+/** A card's current design, small enough to read: the names it decides and what its development learned. */
+export interface CardDesignDigest {
+  /** The design document's revision. */
+  revision?: number
+  /** Screen names. */
+  screens: string[]
+  /** Component names. */
+  components: string[]
+  /** Entity names. */
+  entities: string[]
+  /** Endpoint aliases. */
+  endpoints: string[]
+  /** The codes of the user stories a container's run design builds together; empty for one card's design. */
+  units: string[]
+  /** What the development learned that the design did not say, oldest first. */
+  learned: WorkcardLearnedFact[]
+}
+
+/** What `card_design` reads: the card, its design and — for a spec or a feature — its overview. */
+export interface CardDesignView {
+  projectId: string
+  card: AnyViableWorkCard
+  /** The card's current design; absent while none is written (or it is unreadable). */
+  design?: CardDesignDigest
+  /** The shape version of a stored design the platform no longer reads — set instead of `design`. */
+  outdated?: number
+  /** A container's overview (its `summary` document); absent for a leaf and while none is written. */
+  summary?: ContainerSummary
 }
 
 /** What a create files: the planning type key, and whether the type check decides it (`auto`). */
@@ -69,6 +100,27 @@ export interface CardsToolHelper {
   renderRequest: (view: ConnectRequestView) => string
   /** Whether a failure is a platform older than the cards routes (a bare 404 naming no incident). */
   routeMissing: (error: unknown) => boolean
+  /**
+   * After a card's text was written: when the text holds a link or a "search online" request
+   * (`referenceScanHelper.scan`), the card is marked to have it read at its start (`cards.references`,
+   * `readReferences: true`). Answers the line to add to the tool's answer — `null` when the text holds
+   * neither, when the connector has no such member or when the platform is older than the route (a bare
+   * 404); any other failure is a note, never a failure of the write.
+   */
+  markReferences: (deps: Pick<ToolDeps, 'api' | 'log'>, projectId: string, cardId: string, text: string) => Promise<string | null>
+  /**
+   * The current document of one category under a card — read over the planning card LIST (kind
+   * `specification`, parent the card), the route every platform serves a connector; the highest revision
+   * wins. `null` when the card has none.
+   */
+  currentDocument: (deps: Pick<ToolDeps, 'api'>, cardId: string, category: string) => Promise<Specification | null>
+  /**
+   * The card's design view: its `design` document digested, and a container's `summary` document. A
+   * document that does not parse reads as absent; a design of another shape version is reported as such.
+   */
+  designOf: (deps: Pick<ToolDeps, 'api'>, projectId: string, card: AnyViableWorkCard) => Promise<CardDesignView>
+  /** The design view as lines — the card, the design digest, what was learned, a container's overview, the next action. */
+  renderDesign: (view: CardDesignView) => string
 }
 
 /**

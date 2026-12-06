@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/client-route
 
 **Layer:** Client
-**Install:** `"@owlmeans/client-route": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/client-route": "^0.2.7-alpha.0"` in `dependencies`
 
 ## Key Exports
 

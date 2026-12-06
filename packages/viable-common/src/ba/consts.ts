@@ -82,6 +82,8 @@ export enum RequirementSource {
   Prompt = 'prompt',
   /** A story a person typed — ids `S1`, `S2`, … */
   UserStory = 'story',
+  /** What a work card's attached files state, quoted from their transcripts — ids `M1`, `M2`, … */
+  Material = 'material',
 }
 
 /** The shape version of a stored requirements document. */
@@ -97,6 +99,11 @@ export const USER_STORY_SPLIT_CAP = 3
 export const REQUIREMENT_PROMPT_PREFIX = 'R'
 /** The id prefix of a requirement quoted from a person's story. */
 export const REQUIREMENT_USER_STORY_PREFIX = 'S'
+/** The id prefix of a requirement quoted from a work card's attached files. */
+export const REQUIREMENT_MATERIAL_PREFIX = 'M'
+
+/** A stated requirement's id — one of the three prefixes and a number: `R1`, `S2`, `M3`. */
+export const REQUIREMENT_ID_PATTERN = '^[RSM][0-9]+$'
 
 /**
  * The titles of the specification sections stated requirements add, rendered as `## <title>`.

@@ -1,7 +1,7 @@
 import { ResilientError } from '@owlmeans/error'
 import { AGENT_NOT_RUNNING_MARKER, ConnectConfirmationRequired, ConnectConsentRequired, ConnectOutOfCredits, WORKCARD_BATCH_ACTIVE_MARKER, WORKCARD_BATCH_EMPTY_MARKER, type ConnectConfirmation } from '@owlmeans/viable-common'
 import { settingsHelper } from './settings.js'
-import { CAPABILITY_LABELS, CHANGE_GATE, LIMIT_EXHAUSTED_FIELDS, MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, RETYPE_REFUSALS, SPEC_FLOOR_CREDITS, SPEC_GATE, STACK_FRAME } from './consts.local.js'
+import { BATCH_LOCKED_REFUSALS, CAPABILITY_LABELS, CHANGE_GATE, LIMIT_EXHAUSTED_FIELDS, MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, RETYPE_REFUSALS, SPEC_FLOOR_CREDITS, SPEC_GATE, STACK_FRAME } from './consts.local.js'
 import { CHOICE_ISSUE_WORDS, STRUCTURE_ADVICE_COST, STRUCTURE_UNSUPPORTED_SUBMISSION } from './structure/consts.local.js'
 import { UNKNOWN_REFUSAL, UNPHRASED_REFUSAL } from './consts.js'
 import type { RefusalPhrase } from './types.js'
@@ -425,6 +425,13 @@ export const createRefusalHelper = (): RefusalHelper => {
         + ' (accept or dismiss) and nothing else of it changes; a plan and a task\'s operations are never written by hand.',
     },
     {
+      // A batch of files that takes no change now: a card running or completed, a request's batch already sent.
+      marker: 'materials-batch:locked:',
+      phrase: why => BATCH_LOCKED_REFUSALS[why.split(/[\s:|]/)[0] ?? '']
+        ?? `The card's files cannot change now${aside(why)}: only a planned or failed card takes files or gives them`
+        + ' back. Nothing was attached or removed; card_status says where it stands.',
+    },
+    {
       marker: 'planning:card-type-not-allowed:',
       phrase: detail => `That card cannot sit there${aside(detail)}: a spec holds features, user stories, improvements`
         + ' and tasks; a feature holds user stories, improvements and tasks; nothing else holds cards.',
@@ -663,9 +670,9 @@ export const createRefusalHelper = (): RefusalHelper => {
     },
     {
       marker: WORKCARD_BATCH_EMPTY_MARKER,
-      phrase: () => 'Nothing was started: the selection holds no planned story of this project, and a batch'
-        + ' implements planned stories only. list_stories shows where each stands; reset_story puts one back to'
-        + ' planned.',
+      phrase: () => 'Nothing was started: the selection holds no planned or designed story of this project, and a'
+        + ' batch implements planned and designed stories only. list_stories shows where each stands; reset_story'
+        + ' puts a failed or completed one back to planned.',
     },
     {
       marker: 'git-busy:',

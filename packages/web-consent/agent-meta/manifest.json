@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-consent",
-  "version": "0.2.4-rc.3",
-  "generatedAt": "2026-11-29T23:13:05.715Z",
+  "version": "0.2.7-alpha.0",
+  "generatedAt": "2026-11-30T19:26:58.934Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

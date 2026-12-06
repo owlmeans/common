@@ -8,7 +8,7 @@ and places them into your project's skill store.
 After installing `@owlmeans/*` packages, run once:
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
 The installer walks the project tree for every `node_modules/@owlmeans/*/agent-meta/` — the
@@ -125,7 +125,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

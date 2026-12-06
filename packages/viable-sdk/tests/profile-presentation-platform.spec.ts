@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 import {
-  ConnectHarness, ConnectLlm, ConnectTarget, WorkloadKind, type ConnectGitState, type ConnectProductionDomain,
+  ConnectHarness, ConnectLlm, ConnectTarget, VIABLE_USER_STORY_TYPE, WorkloadKind, type ConnectGitState, type ConnectProductionDomain,
   type ConnectProjectBranding, type ConnectProjectConfig, type ConnectSlotView,
 } from '@owlmeans/viable-common'
 import { catalogue } from '../src/tools/catalogue.js'
@@ -27,6 +27,7 @@ const SCOPE_TOOLS = [
   'update_project_configuration', 'recollect_configuration', 'organization_branding', 'update_organization_branding',
   'backfill_project_branding', 'list_access_tokens', 'revoke_access_token', 'privacy_choices',
   'withdraw_marketing_consent', 'pickup_intent', 'create_project_with_files', 'list_materials', 'read_material',
+  'attach_card_files', 'card_materials', 'remove_card_file', 'modify_project_with_files', 'steer_agent_with_files',
   'list_files', 'read_file', 'write_file', 'delete_file',
   'preview_control', 'project_apps', 'restart_project_app', 'add_app', 'add_area', 'bind_area',
   'project_structure', 'update_project_structure', 'git_status', 'git_history', 'git_commit', 'git_discard', 'git_revert', 'connect_github',
@@ -232,6 +233,35 @@ const CATALOGUE = {
   ],
 }
 
+/** A planned user story whose text points at a page — the card the card-file tools name. */
+const CARD = {
+  id: 'c1', kind: 'card', type: VIABLE_USER_STORY_TYPE, code: 'US-1', parent: 'p1', parents: ['p1'], title: 'Checkout',
+  description: 'As https://example.com/checkout shows.', status: 'planned', intrinsic: 'planned', fields: {}, seq: 1, head: 1,
+}
+
+/** A card's batch as the platform views it — with what must never be echoed (ids, owner, the rows' platform keys). */
+const BATCH = {
+  id: 'b1', kind: 'card', ownerId: 'c1', state: 'sealed', readReferences: true, files: 1, bytes: 15, rejected: 1,
+  links: { links: 1, files: 1, bytes: 30, rejected: 0 },
+  entries: [
+    {
+      path: 'shots/cart.png', name: 'cart.png', size: 15, status: 'received', kind: 'image',
+      batch: { kind: 'card', id: 'b1' }, createdAt: '2026-11-29T10:00:00.000Z', entityId: 'org-1',
+    },
+    { path: 'tool.exe', name: 'tool.exe', size: 4, status: 'rejected', reason: 'executable' },
+  ],
+  ledger: {
+    version: 1,
+    links: [{ id: 'l1', url: 'https://example.com/checkout', normalized: 'x', intents: ['content'], own: true, origin: 'card', status: 'fetched', folder: 'links/01-checkout', files: 1 }],
+    research: [], packages: [],
+  },
+  generated: [{ path: 'docs/materials/cards/US-1/references/checkout.md', title: 'Checkout page', kind: 'reference-summary' }],
+}
+
+const CARD_ANSWERS = { 'planning.cards.load': CARD, 'planning.cards.list': { items: [CARD], total: 1, page: 0 } }
+
+const SHOT = [{ index: 0, path: 'brief.md', files: [{ id: 'f1', path: 'brief.md', name: 'brief.md', size: 15, status: 'accepted', kind: 'text' }] }]
+
 /** A new project waiting at its structure step — with what must never be echoed (the record's internals). */
 const STRUCTURE_VIEW = {
   projectId: 'p1', origin: 'creation', status: 'awaiting', revision: 2,
@@ -335,6 +365,67 @@ const CASES: Case[] = [
     tool: 'read_material', args: { path: 'logo.png' },
     answers: { 'materials.read': { path: 'logo.png', source: null, text: '', length: 0 } },
     check: presented => expect(presented.source).toBeNull(),
+  },
+  // a work card's files, and a request's or a steering message's
+  {
+    tool: 'attach_card_files', args: { card: 'US-1', paths: [join(MATERIALS_DIR, 'brief.md')] },
+    answers: {
+      ...CARD_ANSWERS, 'batches.open': { ...BATCH, state: 'open', entries: [] }, 'batches.upload': SHOT,
+      'batches.seal': { id: 'b1', status: 'sealed' }, 'batches.view': BATCH,
+    },
+    check: (presented, json) => {
+      expect([presented.card, presented.files, presented.pending, presented.sealed])
+        .toEqual([{ id: 'c1', code: 'US-1' }, [{ path: 'brief.md', status: 'accepted' }], false, true])
+      expect(json).not.toContain('ownerId')
+      expect(json).not.toContain('org-1')
+    },
+  },
+  {
+    tool: 'card_materials', args: { card: 'US-1' }, answers: { ...CARD_ANSWERS, 'cards.materials.get': { batch: BATCH } },
+    check: presented => {
+      const batch = presented.batch as Record<string, unknown>
+      expect([batch.state, batch.readReferences, batch.files, batch.rejected]).toEqual(['sealed', true, 1, 1])
+      expect((batch.entries as Array<Record<string, unknown>>).map(entry => [entry.path, entry.reason ?? null]))
+        .toEqual([['shots/cart.png', null], ['tool.exe', 'executable']])
+      expect((batch.references as Record<string, unknown[]>).links).toEqual([{ url: 'https://example.com/checkout', status: 'fetched', folder: 'links/01-checkout', files: 1 }])
+      expect(batch.generated).toEqual([{ path: 'docs/materials/cards/US-1/references/checkout.md', title: 'Checkout page', kind: 'reference-summary' }])
+    },
+  },
+  {
+    tool: 'card_materials', args: { card: 'US-1' }, answers: { ...CARD_ANSWERS, 'cards.materials.get': { batch: null } },
+    check: presented => expect(presented).toEqual({ projectId: 'p1', card: { id: 'c1', code: 'US-1' }, batch: null }),
+  },
+  {
+    tool: 'remove_card_file', args: { card: 'US-1', path: 'shots/cart.png', confirm: true },
+    answers: {
+      ...CARD_ANSWERS, 'cards.materials.get': { batch: BATCH }, 'batches.open': { ...BATCH, state: 'open' },
+      'batches.state': { id: 'b1', status: 'open', files: [{ id: 'f9', path: 'shots/cart.png', name: 'cart.png', size: 15, status: 'accepted' }] },
+      'batches.remove': { id: 'b1', status: 'open', files: [] }, 'batches.seal': { id: 'b1', status: 'sealed' },
+      'batches.view': { ...BATCH, files: 0, entries: [{ ...BATCH.entries[0], status: 'removed' }, BATCH.entries[1]] },
+    },
+    check: presented => expect([presented.removed, (presented.batch as Record<string, unknown>).files]).toEqual(['shots/cart.png', 0]),
+  },
+  {
+    tool: 'modify_project_with_files', args: { prompt: 'The cart looks broken', paths: [join(MATERIALS_DIR, 'brief.md')] },
+    answers: {
+      'batches.open': { ...BATCH, id: 'r1', kind: 'request', ownerId: 'r1', state: 'open', entries: [] }, 'batches.upload': SHOT,
+      'batches.seal': { id: 'r1', status: 'sealed' }, 'project.requestWithMaterials': { kind: 'fix' }, 'project.status': CREATED,
+    },
+    check: presented => {
+      expect([presented.files, (presented.request as Record<string, unknown>).kind]).toEqual([[{ path: 'brief.md', status: 'accepted' }], 'fix'])
+      expect((presented.project as Record<string, unknown>).id).toBe('p1')
+    },
+  },
+  {
+    tool: 'steer_agent_with_files', args: { prompt: 'Like this screenshot', paths: [join(MATERIALS_DIR, 'brief.md')] },
+    answers: {
+      'batches.open': { ...BATCH, id: 's1', kind: 'steer', ownerId: 's1', state: 'open', entries: [] }, 'batches.upload': SHOT,
+      'batches.seal': { id: 's1', status: 'sealed' }, 'project.steerWithMaterials': { queued: true, id: 'msg-1' },
+    },
+    check: (presented, json) => {
+      expect(presented).toEqual({ projectId: 'p1', queued: true, files: [{ path: 'brief.md', status: 'accepted' }], pending: false })
+      expect(json).not.toContain('msg-1')
+    },
   },
   // settings, configuration, branding
   {

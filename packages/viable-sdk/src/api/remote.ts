@@ -1,11 +1,11 @@
 import { apiStatusHelper } from '@owlmeans/api'
 import { DEFAULT_GUARD } from '@owlmeans/auth-common'
-import { makeUploadClient } from '@owlmeans/client-upload'
+import { makeUploadClient, type UploadRunOptions } from '@owlmeans/client-upload'
 import type { UploadProtocols } from '@owlmeans/upload'
-import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody } from '@owlmeans/viable-common'
+import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody, type ConnectBatchOpenBody, type ConnectCardMaterials, type ConnectCardReferencesBody, type ConnectRequestWithMaterialsBody, type ConnectSteerWithMaterialsBody, type MaterialsBatchView } from '@owlmeans/viable-common'
 import { TOOL_DEADLINE_MS } from '../consts.js'
 import { APPS_CHANGE_TIMEOUT_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
-import type { ConnectorApi, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
+import type { ConnectorApi, MaterialsUploadOptions, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
 import type { Ctx } from './types.local.js'
 import type { RemoteConnectorOptions } from './types.js'
 import { planningContextOf } from '@owlmeans/client-planning'
@@ -59,8 +59,21 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
   const appsTimeout = Math.max(timeout, APPS_CHANGE_TIMEOUT_MS)
   // The project's upload, over the tree the context bound. The connector's tree has no `open` — the
   // create with materials opens the session — so the client's own `open` is never called.
-  const materialsTree = connectProtocols({ guard: DEFAULT_GUARD }).project.materials
+  const projectTree = connectProtocols({ guard: DEFAULT_GUARD }).project
+  const materialsTree = projectTree.materials
   const uploads = makeUploadClient(context, { ...materialsTree, open: materialsTree.state } as unknown as UploadProtocols)
+  // A batch's upload (a card's, a request's, a steering message's) — the same tree shape, its session the
+  // batch: `open` above opens it, so the client's own `open` is never called either.
+  const batchesTree = projectTree.batches
+  const batchUploads = makeUploadClient(context, { ...batchesTree, open: batchesTree.state } as unknown as UploadProtocols)
+  // An upload crosses only the run options named, and each file carries its own deadline.
+  const uploadOptionsOf = (options: MaterialsUploadOptions): UploadRunOptions => ({
+    ...(options.concurrency != null ? { concurrency: options.concurrency } : {}),
+    ...(options.retries != null ? { retries: options.retries } : {}),
+    ...(options.onProgress != null ? { onProgress: options.onProgress } : {}),
+    ...(options.signal != null ? { signal: options.signal } : {}),
+    call: { timeout: MATERIALS_FILE_TIMEOUT_MS },
+  })
 
   return {
     openSession: async (args: OpenSessionArgs): Promise<ConnectSessionView> => {
@@ -156,6 +169,11 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         await context.entrypoint(connectRef.project.request).call({
           params: { id }, body: { prompt }, timeout,
         }),
+      // Only what was named crosses the wire: without a batch the body is `request`'s own prompt.
+      requestWithMaterials: async (id: string, body: ConnectRequestWithMaterialsBody): Promise<ConnectRequestView> =>
+        await context.entrypoint(connectRef.project.requestWithMaterials).call({
+          params: { id }, body: { prompt: body.prompt, ...(body.batch != null ? { batch: body.batch } : {}) }, timeout,
+        }),
       rename: async (id: string, name: string, description?: string) =>
         await context.entrypoint(connectRef.project.rename).call({
           params: { id }, body: { name, ...(description != null ? { description } : {}) }, timeout,
@@ -181,6 +199,10 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         }),
       steer: async (id: string, args: AgentSteerArgs) => await context
         .entrypoint(connectRef.project.steer).call({ params: { id }, body: { prompt: args.prompt }, timeout }),
+      steerWithMaterials: async (id: string, body: ConnectSteerWithMaterialsBody) => await context
+        .entrypoint(connectRef.project.steerWithMaterials).call({
+          params: { id }, body: { prompt: body.prompt, batch: body.batch }, timeout,
+        }),
       batch: {
         start: async (id: string, args: WorkcardBatchStartArgs): Promise<WorkcardBatchView> => await context
           .entrypoint(connectRef.project.batch.start).call({
@@ -284,6 +306,16 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.cards.runAll).call({ params: { id }, body: { assignment: body.assignment }, timeout }),
       rerun: async (id: string, body: ConnectCardsRerunBody): Promise<ConnectCardsRerunView> => await context
         .entrypoint(connectRef.cards.rerun).call({ params: { id }, body: { card: body.card, scope: body.scope }, timeout }),
+      materials: {
+        get: async (id: string, cardId: string): Promise<ConnectCardMaterials> => await context
+          .entrypoint(connectRef.cards.materials.get).call({ params: { id, cardId }, timeout }),
+        read: async (id: string, cardId: string, path: string) => await context
+          .entrypoint(connectRef.cards.materials.read).call({ params: { id, cardId }, query: { path }, timeout }),
+      },
+      references: async (id: string, cardId: string, body: ConnectCardReferencesBody): Promise<ConnectCardMaterials> => await context
+        .entrypoint(connectRef.cards.references).call({
+          params: { id, cardId }, body: { readReferences: body.readReferences }, timeout,
+        }),
     },
 
     materials: {
@@ -298,13 +330,7 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         timeout,
       }),
       // Prechecked against the session's own policy (one `state` read), then each file streamed.
-      upload: async (id, inputs, options = {}) => await uploads.upload(id, inputs, {
-        ...(options.concurrency != null ? { concurrency: options.concurrency } : {}),
-        ...(options.retries != null ? { retries: options.retries } : {}),
-        ...(options.onProgress != null ? { onProgress: options.onProgress } : {}),
-        ...(options.signal != null ? { signal: options.signal } : {}),
-        call: { timeout: MATERIALS_FILE_TIMEOUT_MS },
-      }),
+      upload: async (id, inputs, options = {}) => await uploads.upload(id, inputs, uploadOptionsOf(options)),
       remove: async (id, file) => await context.entrypoint(connectRef.project.materials.remove).call({
         params: { id, file }, timeout,
       }),
@@ -316,6 +342,29 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
       read: async (id, path) => await context.entrypoint(connectRef.project.materials.read).call({
         params: { id }, query: { path }, timeout,
       }),
+    },
+
+    batches: {
+      // Only what was named crosses the wire: the body is a closed shape.
+      open: async (id: string, body: ConnectBatchOpenBody): Promise<MaterialsBatchView> => await context
+        .entrypoint(connectRef.project.batches.open).call({
+          params: { id },
+          body: {
+            kind: body.kind,
+            ...(body.card != null ? { card: body.card } : {}),
+            ...(body.readReferences != null ? { readReferences: body.readReferences } : {}),
+          },
+          timeout,
+        }),
+      state: async (id: string) => await context.entrypoint(connectRef.project.batches.state).call({ params: { id }, timeout }),
+      // Prechecked against the batch session's own policy (one `state` read), then each file streamed.
+      upload: async (id, inputs, options = {}) => await batchUploads.upload(id, inputs, uploadOptionsOf(options)),
+      remove: async (id: string, file: string) => await context.entrypoint(connectRef.project.batches.remove).call({
+        params: { id, file }, timeout,
+      }),
+      seal: async (id: string) => await context.entrypoint(connectRef.project.batches.seal).call({ params: { id }, timeout }),
+      view: async (id: string): Promise<MaterialsBatchView> => await context
+        .entrypoint(connectRef.project.batches.view).call({ params: { id }, timeout }),
     },
 
     planning: planningContextOf(context).facade({}),

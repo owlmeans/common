@@ -3,7 +3,7 @@ import type { AIMessage, BaseMessage, HumanMessage } from '@langchain/core/messa
 import type { StructuredToolInterface } from '@langchain/core/tools'
 import type { BasicConfig, BasicContext, InitializedService } from '@owlmeans/context'
 import type { FlowModel, FlowProvider, ShallowFlow } from '@owlmeans/flow'
-import type { Execution, LlmPlugin, ModelInputItem, PromptService } from '@owlmeans/llm'
+import type { Execution, LlmPlugin, MediaPart, ModelInputItem, PromptService } from '@owlmeans/llm'
 import type { AgentRunStatus, ConversationEvent, ConversationRef, PipelineSpec, PipelineState } from '@owlmeans/agent-common'
 import type { BaseCheckpointSaver } from '@langchain/langgraph'
 import type { AgentTransport } from './runtime/types.js'
@@ -75,18 +75,37 @@ export interface AgentOptions {
   plugins?: AgentPlugin[]
 }
 
+/** An image or PDF a person's message carries into a running loop, with the words that stand in for it. */
+export interface AgentInboxMedia {
+  /** A neutral part built by `mediaHelper.image` / `mediaHelper.document` of `@owlmeans/llm`. */
+  part: MediaPart
+  /**
+   * What the turn carries instead of the part when the run's model may not be handed it: the rung
+   * the run was opened on does not accept its kind, it is over `MEDIA_LIMITS`, or it would take the
+   * round over the provider's request limits.
+   */
+  fallback: string
+}
+
+/** A person's message with the images or PDFs it carries. */
+export interface AgentInboxEntry {
+  text: string
+  media?: AgentInboxMedia[]
+}
+
 /**
  * Where a person's messages wait while an agent works. The loop reads it; whoever holds it fills it.
+ * A message is a plain string, or an {@link AgentInboxEntry} when it carries media.
  */
 export interface AgentInbox {
   /** Whatever is waiting, emptied out — `[]` when nothing is. Called before every model call after the first. */
-  drain: () => Promise<string[]>
+  drain: () => Promise<Array<string | AgentInboxEntry>>
   /**
    * ONE atomic call where the loop would end on an answer without tool calls: the waiting messages
    * come back and the inbox stays open — the loop goes on with them — or, none waiting, the inbox
    * is CLOSED and `[]` comes back, so nothing sent from then on is taken for this run.
    */
-  drainOrClose: () => Promise<string[]>
+  drainOrClose: () => Promise<Array<string | AgentInboxEntry>>
 }
 
 export interface AgentInvokeArgs {

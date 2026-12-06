@@ -763,6 +763,32 @@ export const connect = Object.freeze({
       catalogue: 'viable:manager-api:connect:project:materials:catalogue',
       read: 'viable:manager-api:connect:project:materials:read',
     }),
+    /**
+     * The files of a work card, a free-flight request or a steering message — a BATCH, analysed only
+     * when its owner starts: `open` creates (or, for a card, re-opens) one; the upload tree whose
+     * session IS the batch (`state`, the streamed `file`, `remove`, `seal` — no `open`, no `abort`:
+     * `open` above opens it, and a connector seals with what arrived); `view` reads it. The aliases of
+     * the four upload members are `makeUploadProtocols`' own (`<base>:<member>`).
+     */
+    batches: Object.freeze({
+      base: 'viable:manager-api:connect:project:batches',
+      open: 'viable:manager-api:connect:project:batches:open',
+      state: 'viable:manager-api:connect:project:batches:state',
+      file: 'viable:manager-api:connect:project:batches:file',
+      remove: 'viable:manager-api:connect:project:batches:remove',
+      seal: 'viable:manager-api:connect:project:batches:seal',
+      view: 'viable:manager-api:connect:project:batches:view',
+    }),
+    /**
+     * A person's request triaged first (`request`'s answer) with the files of a request batch beside
+     * the prompt — analysed when the run starts. A route of its own: `request`'s body is closed.
+     */
+    requestWithMaterials: 'viable:manager-api:connect:project:request-with-materials',
+    /**
+     * A steering message with the files of a steer batch — amended and screened when the running
+     * change reads it. A route of its own: `steer`'s body is closed.
+     */
+    steerWithMaterials: 'viable:manager-api:connect:project:steer-with-materials',
     confirm: 'viable:manager-api:connect:project:confirm',
     list: 'viable:manager-api:connect:project:list',
     status: 'viable:manager-api:connect:project:status',
@@ -879,6 +905,16 @@ export const connect = Object.freeze({
     plan: 'viable:manager-api:connect:cards:plan',
     runAll: 'viable:manager-api:connect:cards:run-all',
     rerun: 'viable:manager-api:connect:cards:rerun',
+    /**
+     * A card's batch: read (`get` — the batch or `null`) and one of its files' text (`read`, the
+     * materials read's answer). Its files are uploaded through `project.batches`.
+     */
+    materials: Object.freeze({
+      get: 'viable:manager-api:connect:cards:materials:get',
+      read: 'viable:manager-api:connect:cards:materials:read',
+    }),
+    /** Whether the card's text is read for links, "search online" requests and packages at its Start. */
+    references: 'viable:manager-api:connect:cards:references',
   }),
   convert: Object.freeze({
     create: 'viable:manager-api:connect:convert:create',

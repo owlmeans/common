@@ -410,7 +410,22 @@ describe('the story tools speak planning', () => {
       `session:${named.id}`, 'execute:transit:start', `story-status:${named.id}:${workcard.id}`,
     ])
     expect(result.text).toContain(`${workcard.code} · ${workcard.title}`)
-    // The move committed before status was read: that commit is what starts the run.
+    // The move committed before status was read: that commit is what starts the run — a planned story's
+    // design first (it goes on into development by itself).
+    expect((await suite.planning.cards.get(workcard.id!)).status).toBe(ViableWorkcardStatus.InDesign)
+  })
+
+  test('develop_story on a designed story starts its development — the same start', async () => {
+    const suite = await makePlanningSuite()
+    const project = await suite.project()
+    const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.', {
+      moves: [ViableWorkcardTransition.Design, ViableWorkcardTransition.FinishDesign],
+    })
+    const { deps, order } = connectorFor(suite, project.id!)
+
+    await toolNamed('develop_story').run({ storyId: workcard.code }, deps)
+
+    expect(order).toEqual([`session:${project.id}`, 'execute:transit:start', `story-status:${project.id}:${workcard.id}`])
     expect((await suite.planning.cards.get(workcard.id!)).status).toBe(ViableWorkcardStatus.InProgress)
   })
 
@@ -427,7 +442,7 @@ describe('the story tools speak planning', () => {
     expect(answered.isError).not.toBe(true)
     expect(late.order.at(-1)).toBe(`story-status:${project.id}:${workcard.id}`)
 
-    // Refused: a story already in progress cannot be started again, and no status read hides it.
+    // Refused: a story already running (here: in design) cannot be started again, and no status read hides it.
     const running = await suite.story(project.id!, 'As a clerk, I void a sale.', {
       moves: [ViableWorkcardTransition.Start],
     })
@@ -504,7 +519,7 @@ describe('the story tools speak planning', () => {
     const suite = await makePlanningSuite()
     const project = await suite.project()
     const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.', {
-      moves: [ViableWorkcardTransition.Start],
+      moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop],
     })
     const connector = connectorFor(suite, project.id!)
 
@@ -525,6 +540,15 @@ describe('the story tools speak planning', () => {
     await expect(toolNamed('complete_story').run({ storyId: workcard.code }, refused.deps))
       .rejects.toBeInstanceOf(IllegalTransition)
     expect(refused.order.some(entry => entry.startsWith('story-status:'))).toBe(false)
+
+    // A story stuck in progress goes back to designed, its design kept; a designed story cannot be reset.
+    const stuck = await suite.story(project.id!, 'As a clerk, I void a sale.', {
+      moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop],
+    })
+    await toolNamed('reset_story').run({ storyId: stuck.code }, connectorFor(suite, project.id!).deps)
+    expect((await suite.planning.cards.get(stuck.id!)).status).toBe(ViableWorkcardStatus.Designed)
+    await expect(toolNamed('reset_story').run({ storyId: stuck.code }, connectorFor(suite, project.id!).deps))
+      .rejects.toBeInstanceOf(IllegalTransition)
   })
 
   test('reset_story and complete_story answer from story status when the commit is late', async () => {
@@ -548,7 +572,7 @@ describe('the story tools speak planning', () => {
     await suite.story(project.id!, 'Third step', { order: 3 })
     await suite.story(project.id!, 'First step', { order: 1, fields: { primary: true } })
     await suite.story(project.id!, 'Admin reviews it', {
-      order: 1.5, fields: { area: ProjectArea.Admin }, moves: [ViableWorkcardTransition.Start],
+      order: 1.5, fields: { area: ProjectArea.Admin }, moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop],
     })
     const { deps } = connectorFor(suite, project.id!)
 
@@ -575,7 +599,8 @@ describe('the story tools speak planning', () => {
     const project = await suite.project()
     const other = await suite.project('Other', 'other')
     const workcard = await suite.story(project.id!, 'As a clerk, I record a sale.', {
-      fields: { warning: 'the boot gate refused it' }, moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Fail],
+      fields: { warning: 'the boot gate refused it' },
+      moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop, ViableWorkcardTransition.Fail],
     })
     const foreign = await suite.story(other.id!, 'As a clerk, I close a till.')
     const { deps } = connectorFor(suite, project.id!)
@@ -1721,7 +1746,7 @@ describe('viable-sdk — tool annotations', () => {
     const destructive = catalogue.filter(tool => tool.annotations.destructiveHint === true).map(tool => tool.name).sort()
     expect(destructive).toEqual([
       'cancel_story_batch', 'delete_card', 'delete_file', 'delete_project', 'delete_story', 'disconnect_github', 'git_discard', 'git_revert',
-      'manage_app_grant', 'manage_app_group', 'manage_app_organization', 'manage_app_user', 'production_control', 'publish_production', 'purge_origin', 'reinitialize_project', 'revoke_access_token',
+      'manage_app_grant', 'manage_app_group', 'manage_app_organization', 'manage_app_user', 'production_control', 'publish_production', 'purge_origin', 'reinitialize_project', 'remove_card_file', 'revoke_access_token',
       'stop_agent', 'write_file',
     ])
     for (const name of [

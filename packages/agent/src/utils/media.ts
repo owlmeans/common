@@ -1,6 +1,9 @@
+import { HumanMessage } from '@langchain/core/messages'
 import type { MessageFieldWithRole } from '@langchain/core/messages'
+import { MEDIA_DOCUMENT_TYPES, MEDIA_IMAGE_TYPES, MEDIA_LIMITS } from '@owlmeans/llm-common'
 import type { MediaNeeds, ModelCapabilities, RungCapabilities } from '@owlmeans/llm-common'
 import { capabilityHelper, LlmMediaUnsupportedError, mediaHelper } from '@owlmeans/llm'
+import type { ImagePartMetadata, MediaPart } from '@owlmeans/llm'
 import type { LoopMediaUtils } from './media/types.js'
 
 export const createLoopMediaUtils = (): LoopMediaUtils => {
@@ -44,6 +47,39 @@ export const createLoopMediaUtils = (): LoopMediaUtils => {
     return mediaHelper.render(messages as unknown as MessageFieldWithRole[], rung.model)
   }
 
+  /** An accepted type within the per-part limits the opening's parts met when `mediaHelper` built them. */
+  const withinPart = (part: MediaPart): boolean => {
+    if (part.type !== 'image') {
+      return MEDIA_DOCUMENT_TYPES.includes(part.mimeType)
+    }
+    const metadata = (part.metadata ?? {}) as Partial<ImagePartMetadata>
+    return MEDIA_IMAGE_TYPES.includes(part.mimeType)
+      && Math.max(metadata.width ?? 0, metadata.height ?? 0) <= MEDIA_LIMITS.imageSide
+  }
+
+  const admit: LoopMediaUtils['admit'] = (parts, rung, carried) => {
+    // Only messages that carry media count toward a request's limits: text is never measured.
+    const measured = carried.filter(message => Array.isArray(message.content)
+      && message.content.some(block => mediaHelper.isMedia(block)))
+    const admitted: MediaPart[] = []
+
+    return parts.map(part => {
+      if (!mediaHelper.isMedia(part) || !withinPart(part)
+        || !accepts(rung.capabilities, { vision: part.type === 'image', documents: part.type !== 'image' })) {
+        return false
+      }
+      try {
+        // The opening's own check: every part's bytes against `MEDIA_LIMITS`, the round against
+        // the provider's request limits — here with this part beside everything admitted so far.
+        render([...measured, new HumanMessage({ content: [...admitted, part] })], rung)
+      } catch {
+        return false
+      }
+      admitted.push(part)
+      return true
+    })
+  }
+
   const toolText: LoopMediaUtils['toolText'] = output => {
     if (typeof output === 'string') {
       return output
@@ -53,7 +89,7 @@ export const createLoopMediaUtils = (): LoopMediaUtils => {
     return JSON.stringify(Array.isArray(output) ? mediaHelper.redact(output) : mediaHelper.redact([output])[0])
   }
 
-  return { needsOf, answering, render, toolText }
+  return { needsOf, answering, render, admit, toolText }
 }
 
 export const loopMediaUtils = createLoopMediaUtils()

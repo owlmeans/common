@@ -77,7 +77,9 @@ describe('viable-sdk — a new project\'s files, offered where they can work', (
     expect(tool(UPLOAD).description).toContain('spends credits')
     expect(tool(UPLOAD).description).toContain('calling it again spends again')
     for (const name of READS) expect([name, tool(name).annotations.readOnlyHint]).toEqual([name, true])
-    expect(PLATFORM_CATALOGUE.capabilities.find(group => group.id === 'materials')!.tools).toEqual([UPLOAD, ...READS])
+    // One group of files: a new project's (sent, read) and a work card's (attached, read, taken off).
+    expect(PLATFORM_CATALOGUE.capabilities.find(group => group.id === 'materials')!.tools)
+      .toEqual([UPLOAD, ...READS, 'attach_card_files', 'card_materials', 'remove_card_file'])
   })
 })
 

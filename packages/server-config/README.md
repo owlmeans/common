@@ -11,7 +11,7 @@ Server-specific configuration utilities: `sservice()` helper and config-file rea
 ## Installation
 
 ```bash
-bun add @owlmeans/server-config@^0.2.4-rc.1
+bun add @owlmeans/server-config@^0.2.7-alpha.0
 ```
 
 ## Usage
@@ -67,7 +67,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

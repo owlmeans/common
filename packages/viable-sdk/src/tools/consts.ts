@@ -124,7 +124,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       what: 'The platform\'s own coding agent makes a change described in words — a fix, a styling'
         + ' pass, or restating a new name through the code. A request is read first: a question is answered'
         + ' without changes, and work bigger than a fix is filed as cards instead (started only when asked now).',
-      startedBy: ['modify_project', 'rename_project'],
+      startedBy: ['modify_project', 'modify_project_with_files', 'rename_project'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
     },
@@ -275,13 +275,16 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
     },
     {
       id: 'materials',
-      title: 'A new project\'s files',
+      title: 'Files: a new project\'s and a work card\'s',
       what: 'A project may start from files — a specification or brief, a logo, icons, fonts, stylesheets,'
-        + ' sketches, an HTML prototype, media — sent where the connector reads a disk: each is checked'
+        + ' sketches, an HTML prototype, media — and a planned or failed work card may carry files too'
+        + ' (screenshots, code snippets, a brief), sent where the connector reads a disk: each is checked'
         + ' first (at most 50 files, 12 MiB each, 50 MiB in all; programs refused) and a refusal is'
-        + ' reported per file. Every connector reads what a project was given: the catalogue with each'
-        + ' file\'s purpose, status and description, and one file\'s text.',
-      tools: ['create_project_with_files', 'list_materials', 'read_material'],
+        + ' reported per file. A card\'s files are read only when it starts and disposed of once it completes'
+        + ' (its web assets and Markdown documents stay). Every connector reads what a project was given'
+        + ' — the catalogue with each file\'s purpose, status and description, and one file\'s text — and'
+        + ' what a card carries, and takes a file off a card once the user agreed (confirm: true).',
+      tools: ['create_project_with_files', 'list_materials', 'read_material', 'attach_card_files', 'card_materials', 'remove_card_file'],
       absent: 'a project\'s files are attached and read in the web application from here',
     },
     {
@@ -359,10 +362,11 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       id: 'stories',
       title: 'User stories',
       what: 'User stories are planning CARDS: each has a code, a status in the story flow'
-        + ' (planned → in-progress → completed | failed), an area and a place in the flow order.'
-        + ' List, search, add, reword and delete them, ask for one to be implemented — or several, one after'
-        + ' another, as a batch the platform orders for building — follow and cancel a batch, put one back to'
-        + ' planned, and mark one in progress as completed.',
+        + ' (planned → in-design → designed → in-progress → completed | failed; design-failed when its design fails),'
+        + ' an area and a place in the flow order. List, search, add, reword and delete them, ask for one to be'
+        + ' implemented — designed, then developed — or several, one after another, as a batch the platform orders'
+        + ' for building — follow and cancel a batch, put a failed or completed one back to planned (one stuck in'
+        + ' progress back to designed), and mark one in progress as completed.',
       tools: [
         'list_stories', 'search_stories', 'create_story', 'update_story', 'delete_story',
         'develop_story', 'start_story_batch', 'story_batch_status', 'cancel_story_batch',
@@ -375,13 +379,16 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       title: 'Work cards: specs, features, improvements and tasks',
       what: 'Every kind of work is a card: a spec (several cards built together in one run), a feature (one'
         + ' capability for one role), a user story, an improvement (a change to what exists) and a task'
-        + ' (configuration, secrets, a data change — no code). List, add (type auto lets the platform decide),'
-        + ' reword, retype, decide proposals, run one, build several together, run every loose card, build a spec\'s or'
-        + ' a feature\'s failed or unfinished cards again, follow one and delete it. A task\'s secrets are typed by the'
-        + ' user into its secure input — never sent here.',
+        + ' (configuration, secrets, a data change — no code). A card is designed before it is developed: run one'
+        + ' (a planned card is designed, then developed), design one only and read its design before any code is'
+        + ' written, build several together, run every loose card, build a spec\'s or a feature\'s failed or unfinished'
+        + ' cards again; list, add (type auto lets the platform decide), reword, retype, decide proposals, follow one'
+        + ' and delete it. A task\'s secrets are typed by the user into its secure input — never sent here.'
+        + ' The links, "search online" requests and npm packages of a'
+        + ' card\'s text, and the files attached to it, are read when it starts — never before.',
       tools: [
-        'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'run_cards_together',
-        'run_all_cards', 'rerun_card', 'card_status', 'delete_card',
+        'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together',
+        'run_all_cards', 'rerun_card', 'card_status', 'card_design', 'delete_card',
       ],
       absent: 'no cards tools are offered here',
     },
@@ -408,8 +415,11 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       id: 'free-flight',
       title: 'An open-ended change',
       what: 'Describe a change in words: a question is answered, a small fix is made by the platform\'s own'
-        + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.',
-      tools: ['modify_project', 'steer_agent'],
+        + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.'
+        + ' Links, "search online" requests and npm packages in a request are read; where the connector reads a disk,'
+        + ' a request (at most 10 files) and a message (at most 5) take screenshots and files too, read with the words'
+        + ' and disposed of once the change finishes.',
+      tools: ['modify_project', 'steer_agent', 'modify_project_with_files', 'steer_agent_with_files'],
       absent: 'open-ended changes are not offered here',
     },
     {

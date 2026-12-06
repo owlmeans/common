@@ -1,5 +1,6 @@
 import {
-  MATERIAL_LINK_SLUG_MAX, MATERIAL_SKILL_NAME_MAX, MATERIALS_DIR, MATERIALS_LINKS_PREFIX, MATERIALS_REFERENCE_DESIGN,
+  MATERIAL_LINK_SLUG_MAX, MATERIAL_SKILL_NAME_MAX, MATERIALS_BATCH_PREFIXES, MATERIALS_DIR, MATERIALS_LINKS_PREFIX,
+  MATERIALS_REFERENCE_DESIGN,
   MATERIALS_REFERENCE_DIR, MATERIALS_REFERENCE_SUMMARY, MATERIALS_RESEARCH_DIR, MATERIALS_SKILL_FILE, MATERIALS_SKILL_PREFIX,
   MATERIALS_SKILLS_DIR, MATERIALS_WORKLOAD_SKILLS_DIR,
 } from './consts.js'
@@ -22,6 +23,7 @@ export const createMaterialPathHelper = (): MaterialPathHelper => {
   const isLinkPath = (path: string): boolean => under(path, MATERIALS_LINKS_PREFIX)
 
   const isReservedPath = (path: string): boolean => under(path, MATERIALS_DIR.toLowerCase()) || isLinkPath(path)
+    || MATERIALS_BATCH_PREFIXES.some(prefix => under(path, prefix))
 
   const slugOf = (text: string): string => {
     let source = text.trim()

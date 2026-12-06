@@ -5,8 +5,8 @@ import { createIdOfLength } from '@owlmeans/basic-ids'
 import { makeFlowModel } from '@owlmeans/flow'
 import type { FlowModel } from '@owlmeans/flow'
 import { PromptRegion } from '@owlmeans/llm-common'
-import { cacheHelper, llmPluginRegistry, toolCallsHelper } from '@owlmeans/llm'
-import type { HelperExecution, LlmLoopCacheHints, ModelInputItem } from '@owlmeans/llm'
+import { cacheHelper, llmPluginRegistry, mediaHelper, toolCallsHelper } from '@owlmeans/llm'
+import type { ContentPart, HelperExecution, LlmLoopCacheHints, MediaPart, ModelInputItem } from '@owlmeans/llm'
 import { logger } from '@owlmeans/log'
 import {
   AgentRunStatus, AgentRunTransition, agentRunFlow, conversationFor,
@@ -17,11 +17,13 @@ import {
 } from './consts.js'
 import { AgentLoopExhaustedError, AgentMissconfiguredError } from './errors.js'
 import type {
-  AgentInbox, AgentModel, AgentOptions, AgentPlugin, AgentResult, AgentRun, AgentRunOutcome, AgentToolSet,
+  AgentInbox, AgentInboxEntry, AgentModel, AgentOptions, AgentPlugin, AgentResult, AgentRun, AgentRunOutcome,
+  AgentToolSet,
 } from './types.js'
 import { toolHelper } from './helpers/tools.js'
 import { compactionHelper } from './helpers/compaction.js'
 import { loopMediaUtils } from './utils/media.js'
+import type { AnsweringRung } from './utils/media/types.js'
 
 const log = logger('agent')
 
@@ -42,9 +44,59 @@ const withTail = (opening: BaseMessage, tail: string): BaseMessage[] => {
   } as ConstructorParameters<typeof HumanMessage>[0])]
 }
 
-/** The person's waiting messages as the ONE turn that carries them. */
-const inboxTurn = (messages: readonly string[]): HumanMessage =>
-  new HumanMessage({ content: `${AGENT_INBOX_PREFIX}\n\n${messages.join('\n\n')}` })
+/**
+ * The person's waiting messages as the ONE turn that carries them. Plain messages make the same text
+ * turn they always did; a part an entry carries goes in after its words where the run's rung may be
+ * handed it (`loopMediaUtils.admit`), and its fallback text where not.
+ */
+const inboxTurn = (
+  waiting: ReadonlyArray<string | AgentInboxEntry>, rung: AnsweringRung, carried: readonly BaseMessage[],
+): HumanMessage => {
+  const media = waiting.flatMap(item => typeof item === 'string' ? [] : item.media ?? [])
+  const admitted = media.length > 0 ? loopMediaUtils.admit(media.map(item => item.part), rung, carried) : []
+
+  const pieces: Array<string | MediaPart> = [AGENT_INBOX_PREFIX]
+  let at = 0
+  for (const item of waiting) {
+    if (typeof item === 'string') {
+      pieces.push(item)
+      continue
+    }
+    if (item.text.trim() !== '') {
+      pieces.push(item.text)
+    }
+    for (const medium of item.media ?? []) {
+      if (admitted[at++] === true) {
+        pieces.push(medium.part)
+      } else if (typeof medium.fallback === 'string' && medium.fallback.trim() !== '') {
+        pieces.push(medium.fallback)
+      }
+    }
+  }
+
+  if (pieces.every(piece => typeof piece === 'string')) {
+    return new HumanMessage({ content: pieces.join('\n\n') })
+  }
+  // Consecutive words are one text part; each part follows the words it came with.
+  const content: ContentPart[] = []
+  let words: string[] = []
+  for (const piece of pieces) {
+    if (typeof piece === 'string') {
+      words.push(piece)
+      continue
+    }
+    if (words.length > 0) {
+      content.push(mediaHelper.text(words.join('\n\n')))
+      words = []
+    }
+    content.push(piece)
+  }
+  if (words.length > 0) {
+    content.push(mediaHelper.text(words.join('\n\n')))
+  }
+
+  return new HumanMessage({ content })
+}
 
 /** The answer to a tool call the loop did not run, because the person stopped it. */
 const unrunResult = (toolCall: ToolCall): ToolMessage => new ToolMessage({
@@ -217,12 +269,14 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const loop = { stopped: false }
 
       /** What waits in the inbox. A failing inbox costs the messages, never the run. */
-      const read = async (how: keyof AgentInbox): Promise<string[]> => {
+      const read = async (how: keyof AgentInbox): Promise<Array<string | AgentInboxEntry>> => {
         if (args.inbox == null) {
           return []
         }
         try {
-          return (await args.inbox[how]()).filter(text => typeof text === 'string' && text.trim() !== '')
+          return (await args.inbox[how]()).filter(item => typeof item === 'string'
+            ? item.trim() !== ''
+            : typeof item?.text === 'string' && (item.text.trim() !== '' || (item.media?.length ?? 0) > 0))
         } catch (e) {
           log.warn('Agent inbox failed', { how, error: e })
           return []
@@ -323,7 +377,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             if (late.length === 0) {
               break
             }
-            messages = addMessages(messages, [inboxTurn(late)])
+            messages = addMessages(messages, [inboxTurn(late, rung, messages as BaseMessage[])])
             response = await ask({ messages, turn })
             continue
           }
@@ -372,7 +426,8 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
 
           const waiting = await read('drain')
           if (waiting.length > 0) {
-            messages = addMessages(messages, [inboxTurn(waiting)])
+            // The rung the opening chose stays the run's: a part it cannot be handed goes as its fallback text.
+            messages = addMessages(messages, [inboxTurn(waiting, rung, messages as BaseMessage[])])
           }
           response = await ask({ messages, turn })
         }

@@ -32,7 +32,8 @@ export const getHarnessUrl = async (): Promise<string> => {
     optimizeDeps: {
       include: [
         'react', 'react-dom/client', 'react-i18next', 'i18next', 'lucide-react',
-        '@radix-ui/react-dialog', '@radix-ui/react-label', '@radix-ui/react-select', '@radix-ui/react-slot',
+        '@radix-ui/react-alert-dialog', '@radix-ui/react-dialog', '@radix-ui/react-label', '@radix-ui/react-select',
+        '@radix-ui/react-slot',
         'class-variance-authority', 'clsx', 'tailwind-merge',
       ],
     },

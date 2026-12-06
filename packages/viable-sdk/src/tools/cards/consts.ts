@@ -42,6 +42,21 @@ export const CARD_INPUT_NOTE_MAX = 256
 /** What a request triage answers when the connector holds no answer yet — the platform is still filing. */
 export const REQUEST_ANSWER_MS = 38_000
 
+/** What `create_card` and `update_card` say about the links in a card's text (and the listings' descriptions). */
+export const CARD_REFERENCES_READ = 'Links, "search online" requests and npm packages in its text are read when the card'
+  + ' STARTS, never before.'
+
+/** What `modify_project` says about the links in a request (and the listing's description). */
+export const REQUEST_REFERENCES_READ = 'Links, "search online" requests and npm packages in the request are read when the'
+  + ' platform reads it.'
+
+/** What a card write adds when its text holds a link or a "search online" request the platform will read. */
+export const CARD_REFERENCES_MARKED = 'Its links, "search online" requests and npm packages are read when the card'
+  + ' starts; card_materials shows what came of them.'
+
+/** What a card write adds when the platform refused to mark its text for reading — the write itself stands. */
+export const CARD_REFERENCES_UNMARKED = 'Note: the card was written, but its links will not be read when it starts:'
+
 /** What the cards tools say on a platform older than their routes. */
 export const CARDS_UNSUPPORTED = 'This platform does not serve the cards tools yet (it is older than them). Use the'
   + ' story tools — list_stories, create_story, develop_story — for user stories; specs, features, improvements and'
@@ -58,3 +73,9 @@ export const CARD_RERUN_WORDS: Readonly<Record<WorkRerunScope, string>> = Object
   [WorkRerunScope.Failed]: 'failed',
   [WorkRerunScope.Unfinished]: 'unfinished',
 })
+
+/** How many names of one kind (screens, components, entities, endpoints) `card_design` prints before `+n more`. */
+export const CARD_DESIGN_NAMES_MAX = 12
+
+/** How many documents of one category `card_design` reads to find the current one (the kept revisions fit). */
+export const CARD_DOCUMENT_PAGE = 16

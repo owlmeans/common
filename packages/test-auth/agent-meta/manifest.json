@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/test-auth",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-29T18:22:44.044Z",
+  "version": "0.2.7-alpha.0",
+  "generatedAt": "2026-11-30T19:26:58.896Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

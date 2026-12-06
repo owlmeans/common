@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/web-bot
 
 **Layer:** Web (React, shadcn + Tailwind v4)
-**Install:** `"@owlmeans/web-bot": "^0.2.4-rc.5"` in `dependencies`
+**Install:** `"@owlmeans/web-bot": "^0.2.6-alpha.0"` in `dependencies`
 **Contracts:** `@owlmeans/bot` — the platform descriptor, connections, activity, the
 `makeBotProtocols` tree the panels call (`platform.list` among its leaves), the `BotError` family
 
@@ -91,14 +91,27 @@ and a mock connection or a simulated message exists only through the API (tests,
 - No colour is hard-coded: pills are `Badge` variants on the app's tokens, rounded-full; a spec
   (`package-boundary.spec.ts`) refuses palette classes and hex values in components.
 
-## The `@source` line — a consumer rule
+## The `@source` lines — a consumer rule
 
-Tailwind's scanner excludes `node_modules`: without the line, every class used only here never
-reaches the stylesheet and the panels render unstyled. Point at the shipped `src`:
+Tailwind's scanner excludes `node_modules`: without the lines, every class used only here — or only
+in web-panel's dialogs — never reaches the stylesheet and the panels render unstyled. Point at the
+shipped `src` of both:
 
 ```css
+@source "../../../node_modules/@owlmeans/web-panel/src";
 @source "../../../node_modules/@owlmeans/web-bot/src";
 ```
+
+## Dialogs — web-panel's, never a copy
+
+The package has no dialog of its own: the connect dialog is `Dialog` + `DialogContent` (default
+`md`, capped to the viewport with inner scroll) and the remove confirmation is `ConfirmDialog`,
+both from `@owlmeans/web-panel/dialog`. The confirmation is destructive and uses the package's
+`connections.remove-*` / `common.remove` / `common.cancel` strings; Confirm shows a spinner while the
+removal runs and is never disabled; a refused removal (`BotOutcome` `ok: false`) keeps it open with
+the refusal as a `BotErrorNote` inside it, and Cancel closes it. `tests/package-boundary.spec.ts`
+refuses a private `dialog.tsx` / `alert-dialog.tsx` or an import of one; the harness's
+`src/@/globals.css` scans web-panel's `src` the way a consumer does.
 
 ## Translations
 
@@ -122,7 +135,8 @@ An e2e suite is written against these; renaming one is a breaking change.
 | Attribute | Element |
 |---|---|
 | `data-bot-connections` / `data-bot-activity` | the panel roots; `data-bot-connection-form` the connect dialog |
-| `data-bot-action="add\|save\|verify\|remove"` | the primary buttons; also `edit`, `toggle` (enable switch), `confirm-remove`, `cancel`, `copy` (+ `data-bot-copy="hook\|step-N"`), `refresh` |
+| `data-bot-action="add\|save\|verify\|remove"` | the primary buttons; also `edit`, `toggle` (enable switch), `cancel` (the connect dialog), `copy` (+ `data-bot-copy="hook\|step-N"`), `refresh` |
+| `[data-confirm-dialog]` (`role="alertdialog"`, `data-testid="confirm-dialog"`) | the remove confirmation — web-panel's `ConfirmDialog`; its buttons `data-testid="confirm-submit"` / `"confirm-cancel"`, a refusal inside it as `data-bot-error` |
 | `data-bot-field="<key>"` | a credential input, keyed by the descriptor's `key` |
 | `data-bot-input="<name>"` | other inputs: `platform`, `label`, `limit` (selects carry `data-bot-value`, their options `data-bot-option`); `data-bot-no-platforms` when the server registers none |
 | `data-bot-connection="<id>"` | a connection row, with `data-bot-platform`, `data-bot-status`, `data-bot-transport`, `data-bot-enabled` |
@@ -140,9 +154,9 @@ runs the bot:
 | none / `operators` | operator area (`/backoffice`) | `appProtocols.api.bot.operator` |
 | `users` | user area (`/frontoffice`) | `appProtocols.api.bot.member` |
 
-- `sources/web/package.json`: `"@owlmeans/web-bot": "^0.2.4-rc.5"` (with `@owlmeans/bot` from common).
-- `sources/web/src/index.css`, beside the other package lines — BOTH paths, because the installer
-  decides where the package lands:
+- `sources/web/package.json`: `"@owlmeans/web-bot": "^0.2.6-alpha.0"` (with `@owlmeans/bot` from common).
+- `sources/web/src/index.css`, beside the other package lines (web-panel's among them — the
+  dialogs) — BOTH paths, because the installer decides where the package lands:
 
   ```css
   @source "../../../node_modules/@owlmeans/web-bot/src";
@@ -165,14 +179,16 @@ runs the bot:
 ## Depends On
 
 - `@owlmeans/bot` (contracts), `@owlmeans/client` + `@owlmeans/client-entrypoint` (the context
-  and the bound calls), `@owlmeans/client-i18n` + `@owlmeans/i18n`, `@owlmeans/error`, `@owlmeans/log`
+  and the bound calls), `@owlmeans/client-i18n` + `@owlmeans/i18n`, `@owlmeans/error`, `@owlmeans/log`,
+  `@owlmeans/web-panel` (its `./dialog` subpath only)
 - Peers (app-provided): `react`, `react-dom`, `tailwindcss`, `tailwind-merge`, `clsx`,
-  `class-variance-authority`, `lucide-react`, `@radix-ui/react-{dialog,label,select,slot}`. The
-  switch is a plain `role="switch"` button — no `@radix-ui/react-switch`.
+  `class-variance-authority`, `lucide-react`, `@radix-ui/react-{dialog,alert-dialog,label,select,slot}`.
+  The switch is a plain `role="switch"` button — no `@radix-ui/react-switch`.
 - Category D tests: a Vite harness binds a real `makeBotProtocols` surface in a real web context and
   answers the API with `page.route`.
 
 ## Related
 
 - [[bot]] — the contract; [[shadcn-web]] — the package boundary and `@source` rule;
-  [[web-auth-token]] — the panel + hook precedent; [[localization]] — the eight-language rule
+  [[web-panel]] — the dialogs (`./dialog`); [[web-auth-token]] — the panel + hook precedent;
+  [[localization]] — the eight-language rule

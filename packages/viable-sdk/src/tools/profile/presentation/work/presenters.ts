@@ -637,6 +637,42 @@ export const createWorkPresenters = (): WorkPresenters => {
     })
   }
 
+  const cardDesign: Presenter = (structured, args) => {
+    const view = record(structured)
+    const design = record(view.design)
+    const summary = record(view.summary)
+
+    return compact({
+      projectId: projectIdOf(view, args),
+      card: cardOf(view.card),
+      design: isRecord(view.design)
+        ? compact({
+          revision: number(design.revision),
+          screens: texts(design.screens),
+          components: texts(design.components),
+          entities: texts(design.entities),
+          endpoints: texts(design.endpoints),
+          units: nonEmpty(texts(design.units)),
+        })
+        : undefined,
+      learned: nonEmpty(records(design.learned).map(fact => compact({
+        kind: required(fact.kind), text: text(fact.text, NARRATIVE_CAP) ?? '', piece: text(fact.piece),
+      }))),
+      overview: isRecord(view.summary)
+        ? {
+          children: records(summary.children).map(child => ({
+            code: required(child.code), type: required(child.type), title: text(child.title, NARRATIVE_CAP) ?? '',
+            summary: text(child.summary, NARRATIVE_CAP) ?? '',
+          })),
+          integration: records(summary.integration).map(requirement => compact({
+            id: required(requirement.id), text: text(requirement.text, NARRATIVE_CAP) ?? '', codes: texts(requirement.codes),
+            met: typeof requirement.met === 'boolean' ? requirement.met : undefined, note: text(requirement.note, WARNING_CAP),
+          })),
+        }
+        : undefined,
+    })
+  }
+
   const cardsRunAll: Presenter = (structured, args) => {
     const outer = record(structured)
     const assignment = record(record(outer.plan).assignment)
@@ -688,7 +724,7 @@ export const createWorkPresenters = (): WorkPresenters => {
   return {
     blueprints, projectStatus, projectList, projectDeleted, kits, kitApply, storyPage: workcardPage, storySearch: workcardSearch, storyCard: workcardRecord,
     storyStatus: workcardStatus, storyBatch: workcardBatch, steer, stop, pipeline, convertCheck, conversion, question, activity, notifications,
-    fileChanges, intent, localStatus, runLocal, setupReport, slots, cardPage, card: cardRecord, cardStatus, cardsRunAll, cardDeleted,
+    fileChanges, intent, localStatus, runLocal, setupReport, slots, cardPage, card: cardRecord, cardStatus, cardDesign, cardsRunAll, cardDeleted,
     requestStatus,
   }
 }

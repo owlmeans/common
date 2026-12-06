@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-sdk",
-  "version": "0.2.4-rc.2",
-  "generatedAt": "2026-12-02T12:13:28.408Z",
+  "version": "0.2.7-alpha.0",
+  "generatedAt": "2026-12-06T17:40:11.692Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -15,7 +15,7 @@
         {
           "name": "materials",
           "file": "skills/viable-sdk/parts/materials.md",
-          "description": "A new project's files through the connector — create_project_with_files (stdio hosts only, never fully local), its disk read and precheck against MATERIALS_UPLOAD_POLICY, the create-attach-send-seal flow and the 45-second answer, list_materials and read_material on every host, ConnectorApi.materials and the listing presentations.",
+          "description": "Files through the connector — a new project's (create_project_with_files, stdio hosts only, never fully local; its disk read and precheck against MATERIALS_UPLOAD_POLICY, the create-attach-send-seal flow and the 45-second answer; list_materials and read_material on every host, ConnectorApi.materials) and a batch's — a work card's (attach_card_files, card_materials, remove_card_file), a request's (modify_project_with_files) and a steering message's (steer_agent_with_files), ConnectorApi.batches — and the listing presentations.",
           "purposes": [
             "agent",
             "client-api",
@@ -30,7 +30,14 @@
             "MaterialsUploadOptions",
             "uploadsMaterials",
             "readsDisk",
-            "MATERIALS_ANSWER_MS"
+            "MATERIALS_ANSWER_MS",
+            "attach_card_files",
+            "card_materials",
+            "remove_card_file",
+            "modify_project_with_files",
+            "steer_agent_with_files",
+            "batchesToolHelper",
+            "BATCH_LOCKED_REFUSALS"
           ]
         }
       ]

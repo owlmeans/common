@@ -54,6 +54,30 @@ describe('viable-common — a container\'s re-run', () => {
     expect(workRerunHelper.scopesOf(spec, [])).toEqual([])
   })
 
+  test('the design stage: design-failed counts as failed, designed as unfinished, in-design as running', () => {
+    const staged = [
+      card('done', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Completed),
+      card('undesigned', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.DesignFailed),
+      card('ready', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Designed),
+      card('broken', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Failed),
+      card('fresh', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Planned),
+    ]
+    expect(workRerunHelper.membersOf(spec, staged, WorkRerunScope.Failed).map(one => one.id)).toEqual(['undesigned', 'broken'])
+    expect(workRerunHelper.membersOf(spec, staged, WorkRerunScope.Unfinished).map(one => one.id))
+      .toEqual(['undesigned', 'ready', 'broken', 'fresh'])
+    expect(workRerunHelper.blockOf(spec, staged)).toBeNull()
+    expect(workRerunHelper.scopesOf(spec, staged)).toEqual([WorkRerunScope.Failed, WorkRerunScope.Unfinished])
+
+    const designing = [...staged, card('designing', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.InDesign)]
+    expect(workRerunHelper.membersOf(spec, designing, WorkRerunScope.Unfinished).map(one => one.id)).not.toContain('designing')
+    expect(workRerunHelper.blockOf(spec, designing)).toBe('member')
+    expect(workRerunHelper.scopesOf(spec, designing)).toEqual([])
+    expect(workRerunHelper.blockOf({ status: ViableWorkcardStatus.InDesign }, staged)).toBe('running')
+    // Only designed members left: nothing failed, all of them unfinished.
+    const designed = staged.filter(one => one.status === ViableWorkcardStatus.Designed)
+    expect(workRerunHelper.scopesOf(spec, designed)).toEqual([WorkRerunScope.Unfinished])
+  })
+
   test('the scope words are the wire values', () => {
     expect(Object.values(WorkRerunScope)).toEqual(['failed', 'unfinished'])
     expect(workRerunHelper.isScope('failed')).toBe(true)

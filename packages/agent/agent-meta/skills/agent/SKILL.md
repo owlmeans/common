@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/agent
 
 **Layer:** Cross-cutting domain
-**Install:** `"@owlmeans/agent": "^0.2.4-rc.2"` in `dependencies`, plus the `@langchain/core` and
+**Install:** `"@owlmeans/agent": "^0.2.7-alpha.0"` in `dependencies`, plus the `@langchain/core` and
 `@langchain/langgraph` **peers**
 
 The agent runtime. Contracts live in `@owlmeans/agent-common`.
@@ -18,7 +18,7 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 | Export | Description |
 |---|---|
 | `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox })`, `use`, `conversation`. |
-| `AgentInbox` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose`) and the prefix of the turn that carries them. |
+| `AgentInbox` · `AgentInboxEntry` · `AgentInboxMedia` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose` → `string \| AgentInboxEntry { text, media? }`, each medium `{ part, fallback }`) and the prefix of the turn that carries them. |
 | `AGENT_STOP_INSTRUCTION` · `AGENT_STOPPED_TOOL_RESULT` · `AGENT_STOP_SUMMARY_TIMEOUT_MS` · `AGENT_STOPPED_NOTE` | A stopped loop's summary turn, the answer to a tool call it did not run, the summary's deadline, the `autoFinish` note. |
 | `makePipeline(spec, options)` | A resumable state machine over a checkpointed LangGraph `StateGraph`: `invoke`, `resume`, `snapshot`, `asStep`. `options.plugins` seats `PipelinePlugin`s; `options.fatal` errors are written `Failed` and rethrown, and `options.expected` names those logged as a warn stop rather than an error; `stop` on `invoke`/`resume` is the cooperative stop (`PipelineResult.stopped`, `PipelineStopReason`). |
 | `cumulativeResultsPlugin(options)` · `CUMULATIVE_RESULTS_PLUGIN` · `DEFAULT_RESULT_SUMMARY_SCHEMA` | CUMULATIVE PIPELINE RESULTS — tells every step what its predecessors produced; see the `cumulative-results` part. |
@@ -114,8 +114,12 @@ instruction is the only guard — which is why a summary's tool calls are droppe
 **`inbox` carries the person's messages into a running loop.** `drain()` runs before every model call
 after the first — not before the summary, since a stop supersedes whatever waits — and what it
 returns becomes ONE `HumanMessage` (`AGENT_INBOX_PREFIX`, then the messages) placed after the tool
-results: Anthropic's `mergeMessages` merges only consecutive tool results and its API combines
-consecutive user turns, so tool results first, then the person's text, is the order both providers
+results. A message is a string, or an `AgentInboxEntry { text, media? }` whose media (`{ part, fallback }`,
+`part` a `mediaHelper` image/PDF) follow its words where `loopMediaUtils.admit` lets the run's OWN rung take
+them — a kind it accepts, within `MEDIA_LIMITS` and the round's request limits beside the media already
+carried; the rung is never switched mid-run — and the `fallback` text otherwise (a turn of words only is
+plain text; an entry with neither words nor media is dropped). Order: Anthropic's `mergeMessages` merges
+only consecutive tool results and its API combines consecutive user turns, so tool results first, then the person's text, is the order both providers
 accept. Where the loop would end on an answer without tool calls it calls `drainOrClose()`, ONE
 atomic call: messages waiting are appended and the loop goes on, none waiting closes the inbox. A
 failing inbox call is logged and treated as empty. The human turns are in the transcript `onTurn`

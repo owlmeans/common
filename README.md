@@ -10,15 +10,15 @@ packages. Packages are ESM and work with Bun workspaces or ordinary npm installs
 Create a complete starter application:
 
 ```sh
-npx @owlmeans/create-app@^0.2.4-rc.2 my-app
+npx @owlmeans/create-app@^0.2.7-alpha.0 my-app
 # or
-npm create @owlmeans/app@^0.2.4-rc.1 my-app
+npm create @owlmeans/app@^0.2.7-alpha.0 my-app
 # or
-bun create @owlmeans/app@^0.2.4-rc.1 my-app
+bun create @owlmeans/app@^0.2.7-alpha.0 my-app
 ```
 
 With `npm create`, put `--` before the scaffolder's flags:
-`npm create @owlmeans/app@^0.2.4-rc.1 my-app -- --bare`.
+`npm create @owlmeans/app@^0.2.7-alpha.0 my-app -- --bare`.
 
 The generated app has a shared contract package, a Fastify API and a shadcn/Tailwind web app. For
 the scaffolded and manual paths, see [Getting started](docs/getting-started.md).
@@ -100,7 +100,7 @@ bun run test
 | **State store** | The browser's in-memory resource with live subscriptions, registered with `appendStateResource`. React reads it through `useStoreList` and `useStoreModel`. | [`state`](packages/state), [`client`](packages/client) |
 | **Flow** | A serializable step/transition state machine whose whole state is one string, so a multi-step process survives redirects and reloads. | [`flow`](packages/flow), [`client-flow`](packages/client-flow) |
 | **Resilient error** | A registered error class that marshals across a service boundary and is restored as the same class on the other side, with i18n-aware messages. | [`error`](packages/error) |
-| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Packages ship it in `agent-meta/` (all but `auth-otp`, `consent` and `create-app`), and `npx @owlmeans/agent-skills@^0.2.4-rc.2` installs it. | [`agent-skills`](packages/agent-skills) |
+| **Agent skill / agent-meta** | Version-matched guidance for coding agents. Packages ship it in `agent-meta/` (all but `auth-otp`, `consent` and `create-app`), and `npx @owlmeans/agent-skills@^0.2.7-alpha.0` installs it. | [`agent-skills`](packages/agent-skills) |
 
 ## How an application is shaped
 
@@ -383,7 +383,7 @@ Published packages include generated, version-matched guidance in `agent-meta/` 
 `auth-otp`, `consent` and `create-app`). Install it after installing OwlMeans packages:
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
 The installer copies applicable skills, plus the general skills it bundles, to `.agents/skills/`.

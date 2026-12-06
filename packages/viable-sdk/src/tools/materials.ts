@@ -1,17 +1,22 @@
 import { resolve } from 'node:path'
-import type { UploadInput, UploadInputResult } from '@owlmeans/client-upload'
+import type { UploadInput } from '@owlmeans/client-upload'
 import { uploadPathHelper } from '@owlmeans/client-upload/node'
 import { uploadPolicyHelper } from '@owlmeans/upload'
 import { MATERIALS_UPLOAD_POLICY, ConnectMaterialTextSource, MATERIAL_USABLE_STATUSES } from '@owlmeans/viable-common'
 import {
-  MATERIAL_DESCRIPTION_CUT, MATERIAL_OUTCOME_LABELS, MATERIAL_OUTCOME_ORDER, MATERIAL_REASON_PHRASES, MATERIALS_STATE_PHRASES,
-  MATERIALS_UPLOAD_CONCURRENCY, REFERENCES_SHOWN,
+  MATERIAL_DESCRIPTION_CUT, MATERIAL_LIMIT_REASONS, MATERIAL_OUTCOME_LABELS, MATERIAL_OUTCOME_ORDER, MATERIAL_REASON_PHRASES,
+  MATERIALS_STATE_PHRASES, MATERIALS_UPLOAD_CONCURRENCY, REFERENCES_SHOWN,
 } from './consts.local.js'
 import { refusalHelper } from './refusal.js'
 import type { MaterialOutcome, MaterialsToolHelper } from './materials/types.js'
 
 export const createMaterialsToolHelper = (): MaterialsToolHelper => {
-  const reasonPhrase: MaterialsToolHelper['reasonPhrase'] = reason => MATERIAL_REASON_PHRASES[reason] ?? reason
+  const mebibytes = (bytes: number): number => Math.round(bytes / (1024 * 1024))
+
+  const reasonPhrase: MaterialsToolHelper['reasonPhrase'] = (reason, limits) => limits != null && MATERIAL_LIMIT_REASONS.includes(reason)
+    // A batch of a request or a steering message has limits of its own: its words name them.
+    ? `over the limits (${limits.files} files, ${mebibytes(limits.fileBytes)} MiB each, ${mebibytes(limits.totalBytes)} MiB in all)`
+    : MATERIAL_REASON_PHRASES[reason] ?? reason
 
   const inputsOf: MaterialsToolHelper['inputsOf'] = async (paths, base) => {
     const inputs: UploadInput[] = []
@@ -32,9 +37,9 @@ export const createMaterialsToolHelper = (): MaterialsToolHelper => {
     return { inputs, unreadable }
   }
 
-  const precheck: MaterialsToolHelper['precheck'] = inputs => {
+  const precheck: MaterialsToolHelper['precheck'] = (inputs, policy = MATERIALS_UPLOAD_POLICY) => {
     const checked = uploadPolicyHelper.precheck(
-      inputs.map(input => ({ path: input.path, size: input.size ?? 0 })), MATERIALS_UPLOAD_POLICY,
+      inputs.map(input => ({ path: input.path, size: input.size ?? 0 })), policy,
     )
 
     return {
@@ -44,8 +49,7 @@ export const createMaterialsToolHelper = (): MaterialsToolHelper => {
     }
   }
 
-  /** What the platform answered for one input — a file, an archive's files, a refusal or a failure. */
-  const outcomesOf = (result: UploadInputResult, input: UploadInput | undefined): MaterialOutcome[] => {
+  const outcomesOf: MaterialsToolHelper['outcomesOf'] = (result, input) => {
     if (result.refused != null) {
       return [{ path: result.path, status: 'refused', reason: result.refused, ...(input?.size != null ? { size: input.size } : {}) }]
     }
@@ -99,7 +103,7 @@ export const createMaterialsToolHelper = (): MaterialsToolHelper => {
     }
   }
 
-  const renderOutcomes: MaterialsToolHelper['renderOutcomes'] = outcomes => {
+  const renderOutcomes: MaterialsToolHelper['renderOutcomes'] = (outcomes, limits) => {
     if (outcomes.length === 0) return 'files: none'
     const counts = MATERIAL_OUTCOME_ORDER
       .map(status => [status, outcomes.filter(outcome => outcome.status === status).length] as const)
@@ -108,7 +112,7 @@ export const createMaterialsToolHelper = (): MaterialsToolHelper => {
     const lines = [...outcomes].sort((a, b) => MATERIAL_OUTCOME_ORDER.indexOf(a.status) - MATERIAL_OUTCOME_ORDER.indexOf(b.status))
       .map(outcome => `  ${outcome.status.padEnd(10)} ${outcome.path}`
         + (outcome.from != null ? ` (from ${outcome.from})` : '')
-        + (outcome.reason != null && outcome.status !== 'accepted' ? ` — ${reasonPhrase(outcome.reason)}` : ''))
+        + (outcome.reason != null && outcome.status !== 'accepted' ? ` — ${reasonPhrase(outcome.reason, limits)}` : ''))
 
     return [`files: ${counts.join(', ')}`, ...lines].join('\n')
   }
@@ -203,7 +207,7 @@ export const createMaterialsToolHelper = (): MaterialsToolHelper => {
     return notes.length > 0 ? `${text.text}\n\n[${text.path}: ${notes.join('; ')}]` : text.text
   }
 
-  return { inputsOf, precheck, send, renderOutcomes, renderReferences, renderCatalogue, renderText, reasonPhrase }
+  return { inputsOf, precheck, outcomesOf, send, renderOutcomes, renderReferences, renderCatalogue, renderText, reasonPhrase }
 }
 
 export const materialsToolHelper = createMaterialsToolHelper()

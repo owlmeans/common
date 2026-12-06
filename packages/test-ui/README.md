@@ -7,7 +7,7 @@ These are **not** end-to-end UI tests — they exercise individual components in
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-ui@^0.2.4-rc.3
+bun add -d @owlmeans/test-ui@^0.2.7-alpha.0
 ```
 
 `react` and `react-dom` are peer dependencies; the Chromium binary is installed once (see One-time setup).
@@ -95,7 +95,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.2
+npx @owlmeans/agent-skills@^0.2.7-alpha.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { DESTRUCTIVE, IDEMPOTENT_WRITE, READ_ONLY, WRITE } from '../../consts.js'
 import { IMPLEMENT_CONFIRMED, REFERENCES_CONFIRMED, REFERENCES_READ } from '../../consts.local.js'
 import { BLUEPRINTS_MAPPING, CHOICE_SAID, CONVERT_CHOICE_SAID } from '../../structure/consts.local.js'
+import { CARD_REFERENCES_READ, REQUEST_REFERENCES_READ } from '../../cards/consts.js'
 import type { ToolAnnotations } from '../../types.js'
 import type { ToolSplit } from '../types.js'
 import type { ListingTextRule, ListingToolPresentation } from './types.js'
@@ -310,6 +311,7 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   read_file: { annotations: READ },
   list_materials: { annotations: READ },
   read_material: { annotations: READ },
+  card_materials: { annotations: READ },
   git_status: { annotations: READ },
   git_history: { annotations: READ },
   github_repositories: { annotations: READ_OPEN },
@@ -341,6 +343,9 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   create_project_with_files: {
     annotations: ADDS,
   },
+  // A card's files: attached from this machine (each call attaches again), taken off one by one.
+  attach_card_files: { annotations: ADDS },
+  remove_card_file: { annotations: REPLACES },
   confirm_project: {
     annotations: ENSURES,
     description: 'Confirm the drafted project, optionally editing what the analysis produced. This is what starts'
@@ -453,7 +458,9 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   develop_story: {
     annotations: REWRITES,
     description: 'Ask the platform to design and build one story: its screens, its data, its endpoints, its'
-      + ' navigation. Stories may extend an existing collection/detail host; editing, deletion and owned children'
+      + ' navigation. A planned story is designed first and then developed in the same go; a designed one is developed'
+      + ' from its design as it stands (one whose text changed since is built as is, with a warning). Stories may'
+      + ' extend an existing collection/detail host; editing, deletion and owned children'
       + ' are contextual controls. This takes many minutes and spends credits (the plan\'s story allowance'
       + ' first). Returns the story status. A story already in progress is refused; calling it again once its'
       + ' run has ended starts another development and spends again.',
@@ -462,11 +469,12 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   complete_story: { annotations: REPLACES },
   start_story_batch: {
     annotations: REWRITES,
-    description: 'Hand several planned stories to the platform at once — the web application\'s Run all. It first'
-      + ' orders them for building (a story comes after the records, screens and navigation it builds on), then'
-      + ' implements them one at a time, each exactly as a single development would and each spending credits'
-      + ' (the plan\'s story allowance first); a story that fails does not stop the rest. Leave storyIds out for'
-      + ' every planned story. Takes many minutes per story and returns the batch — follow it with'
+    description: 'Hand several planned or designed stories to the platform at once — the web application\'s Run all.'
+      + ' It first orders them for building (a story comes after the records, screens and navigation it builds on),'
+      + ' then implements them one at a time, each exactly as a single development would (a planned story is'
+      + ' designed, then developed; a designed one is developed from its design) and each spending credits (the'
+      + ' plan\'s story allowance first); a story that fails does not stop the rest. Leave storyIds out for every'
+      + ' planned or designed story. Takes many minutes per story and returns the batch — follow it with'
       + ' story_batch_status. A second batch is refused while one runs; calling it again after it has ended'
       + ' starts another batch. For one story, use develop_story.',
   },
@@ -476,14 +484,22 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
     description: 'Describe a change in words and let the platform decide what it is — model work that spends credits:'
       + ' a question is answered by reading the project and changes nothing, a small fix (a wording, a colour, one'
       + ' bug) is made by the platform\'s own coding agent at once, and anything bigger is filed as cards of the right'
-      + ' type and reported — started only when the request asks for it to be done now. To rename the product, use'
-      + ' rename_project. Returns project status. Each call is a new request: calling it again makes it again and'
-      + ' spends again.',
+      + ' type and reported — started only when the request asks for it to be done now. ' + REQUEST_REFERENCES_READ
+      + ' To rename the product, use rename_project. Returns project status. Each call is a new request: calling it'
+      + ' again makes it again and spends again.',
   },
+  // The same request with files from this machine: it rewrites code like modify_project, and spends again on every call.
+  modify_project_with_files: { annotations: REWRITES },
 
   // ── Work cards ─────────────────────────────────────────────────────────────────────────────────
   list_cards: { annotations: READ },
   card_status: { annotations: READ },
+  card_design: {
+    annotations: READ,
+    description: 'Read one card\'s design without changing anything: the screens, components, entities and endpoints it'
+      + ' decides, what its development learned that the design did not say, and for a spec or a feature its overview —'
+      + ' what each card inside it is, and the integration requirements that bind them, met or unmet once it is built.',
+  },
   create_card: {
     annotations: ADDS,
     description: 'Add a work card in your own words: a spec (several cards built together in one run), a feature'
@@ -491,14 +507,15 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
       + ' (configuration, secrets, a data change — no code); type auto lets the platform decide. The platform files'
       + ' the title the way its pipeline needs and checks the text — a short model call that spends credits. cards'
       + ' moves existing cards into a new spec or feature; inputs names what a task needs, never a value: a secret is'
-      + ' typed by the user into the task\'s secure input in the web application. Each call adds another card.',
+      + ' typed by the user into the task\'s secure input in the web application. ' + CARD_REFERENCES_READ
+      + ' Each call adds another card.',
   },
   update_card: {
     annotations: REWRITES,
     description: 'Change what a card says, or accept and dismiss what the platform proposed on it (card_status lists'
       + ' the proposals). A new title is filed the way the pipeline needs and its type checked again — a short model'
-      + ' call that spends credits; calling it again rewrites it and spends again. Its status is not changed — run_card'
-      + ' does that.',
+      + ' call that spends credits; calling it again rewrites it and spends again. ' + CARD_REFERENCES_READ + ' Its status'
+      + ' is not changed — run_card does that.',
   },
   retype_card: {
     annotations: REPLACES,
@@ -509,23 +526,35 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   },
   run_card: {
     annotations: REWRITES,
-    description: 'Start one card: a user story is designed and built, a spec builds all its members together in one'
+    description: 'Start one card: a planned card is designed, then developed in the same go; a designed card is developed'
+      + ' from its design as it stands (a card whose text changed since is built as is, with a warning). A user story is'
+      + ' designed and built, a spec builds all its members together in one'
       + ' run, a feature or an improvement runs a planned set of steps, a task carries out its configuration or data'
       + ' change. Takes many minutes and spends credits — a spec or a feature needs the 100,000-credit floor (a spec on'
       + ' the Pro plan may use its free spec of the month instead), an improvement or a task a positive balance;'
       + ' nothing new starts while the organization is in debt. A card already running is refused; calling it again'
       + ' after its run ended starts it again and spends again.',
   },
+  design_card: {
+    annotations: REWRITES,
+    description: 'Design one card without building it: the run decides its screens, data, endpoints and steps (a spec or a'
+      + ' feature: its members too, and an overview of how they fit together) and stops at designed, so the design can be'
+      + ' read (card_design) before any code is written; run_card afterwards develops it. On a card that already holds a'
+      + ' design it realigns that design with what changed and keeps the rest. Takes minutes and spends credits like'
+      + ' run_card, under the same floors; designing a card and then developing it count as one run. A card already'
+      + ' running is refused; calling it again after its design ended designs it again and spends again.',
+  },
   run_cards_together: {
     annotations: REWRITES,
-    description: 'Put several planned cards into ONE new spec and start it: they are designed and built together in'
+    description: 'Put several cards that are not running (planned, design-failed, designed or failed) into ONE new spec'
+      + ' and start it: they are designed and built together in'
       + ' one run — usually cheaper and faster than one at a time — and the run spends credits like any spec (the'
       + ' 100,000-credit floor, or the Pro plan\'s free spec of the month). Calling it again with the same cards finds'
       + ' the same spec and starts it again once its run has ended.',
   },
   run_all_cards: {
     annotations: REWRITES,
-    description: 'Run every loose planned card: without confirm it answers where each would go — into the existing'
+    description: 'Run every loose planned or designed card: without confirm it answers where each would go — into the existing'
       + ' spec or feature it continues, or into one new spec with the other cards it belongs with; a card that fits'
       + ' nothing runs on its own, never alone in a spec — and starts nothing. With confirm: true, given only after'
       + ' the user agreed, it applies that placement and starts them one after another (existing specs first, the new'
@@ -535,7 +564,8 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   rerun_card: {
     annotations: REWRITES,
     description: 'Start a spec or a feature again for exactly some of the cards inside it: scope failed builds only'
-      + ' the ones that failed, scope unfinished every one not completed; the completed ones are left as they are. It'
+      + ' the ones that failed (their design or their development), scope unfinished every one not completed; the'
+      + ' completed ones are left as they are. It'
       + ' takes many minutes and spends credits like run_card for a spec or a feature (the 100,000-credit floor, or the'
       + ' Pro plan\'s free spec of the month for a spec); nothing new starts while the organization is in debt. Refused'
       + ' when nothing matches or while the card or one of its cards runs; calling it again after its run ended starts'
@@ -550,6 +580,7 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
       + ' running open-ended change takes messages; to ask for a new change, use modify_project. Each call adds'
       + ' another message, so calling it again sends it twice.',
   },
+  steer_agent_with_files: { annotations: ADDS },
   stop_agent: { annotations: REPLACES },
   resume_pipeline: {
     annotations: REWRITES,

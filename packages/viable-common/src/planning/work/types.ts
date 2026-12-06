@@ -27,4 +27,26 @@ export interface ViableWorkHelper {
    * not declare.
    */
   unsetFor: (type: string, fields?: Record<string, unknown> | null) => string[]
+
+  // ── The work flow's statuses (`ViableWorkcardStatus`); a status another flow declares answers `false`. ──
+
+  /** A run works on the card: `in-design` (its design run) or `in-progress` (its development). */
+  isRunning: (status?: string | null) => boolean
+  /** The design stage: `in-design`, `design-failed` or `designed`. */
+  isDesignStage: (status?: string | null) => boolean
+  /** A failed run of either stage: `failed` (development) or `design-failed` (design). */
+  isFailed: (status?: string | null) => boolean
+  /**
+   * Whether a start of the card must design it first: `planned` and `design-failed` always; `failed` only
+   * when the card holds no current design (`hasDesign`). A designed card never does.
+   */
+  needsDesign: (status: string | null | undefined, hasDesign: boolean) => boolean
+  /** A person may delete the card: `planned`, `design-failed`, `designed`, `failed`. */
+  isDeletable: (status?: string | null) => boolean
+  /** A person may change the card's type: `planned`, `design-failed`, `failed` — never a designed one. */
+  isRetypable: (status?: string | null) => boolean
+  /** A person may select the card for Run together or Group: `planned`, `design-failed`, `designed`, `failed`. */
+  isSelectable: (status?: string | null) => boolean
+  /** A person may change the card's text: `planned`, `design-failed`, `designed`, `failed`. */
+  isTextEditable: (status?: string | null) => boolean
 }
