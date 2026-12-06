@@ -13,7 +13,7 @@ Before non-trivial work, open every node whose scope matches the task's files or
 - [[payments]] `packages/{payment,server-payment,client-payment,web-payment}/**` — ranked plans + free plan; grants beside the plan; admission-first ledger; gross-up; consumer rights
 - [[oidc]] `packages/*oidc*/**` — exact pins; isolation; pairwise `sub`/sector rules; RP session record; v9/v6 gotchas
 - [[auth]] `packages/*auth*/**, packages/web-client/src/login/**` — one account per e-mail; rows per (account, app, org); gate needs own app; ban/block; sticky revoke
-- [[shadcn]] `**/components.json, packages/web-*/**` — four durable decisions (incl. `@source`); picker subpath; strings/colour rules; Radix popover gotchas
+- [[shadcn]] `**/components.json, packages/web-*/**` — four durable decisions; picker + dialog subpaths; strings/colour rules; Radix gotchas
 - [[agent-meta]] `packages/*/agent-meta/**` — sync sharp edges; general-scope skills; strict lint
 - [[llm]] `packages/llm/**, packages/llm-common/**` — plugins, no ifs; registration order; helpers-vs-utils; langchain peers; streamed tool-call loss
 - [[agent]] `packages/agent/**, packages/agent-common/**` — agent runtime over LangGraph's functional API; AgentPlugin seam; storage PORTS not resources; first ExecutionPlugin impl; server-side FlowProvider

@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { PerformanceConsentView } from '@owlmeans/payment'
-import { cn } from '@/lib/utils'
+import {
+  Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@owlmeans/web-panel/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useLegalText, usePaymentText } from './hooks.js'
 import { ErrorLine, LanguageToggle, LegalLinks, linksFor, useShownLanguage } from './legal.js'
@@ -79,7 +78,7 @@ export const PerformanceConsentDialog = ({
       data-consent-dialog="" data-performance-consent="" data-language={language.shown}
       data-contract-language={language.contract} data-text-version={view.textVersion}
       data-consent-context={view.context}
-      className={cn('max-h-[90vh] overflow-y-auto', className)}
+      className={className}
       {...(deadline == null ? { 'aria-describedby': undefined } : {})}
     >
       <DialogHeader>
@@ -91,7 +90,7 @@ export const PerformanceConsentDialog = ({
         </DialogDescription>}
       </DialogHeader>
       <LanguageToggle language={language} hook="data-consent-language-toggle" />
-      <div className="grid gap-4" lang={language.shown}>
+      <DialogBody className="grid gap-4" lang={language.shown}>
         {view.purchases.length > 0 && <section className="grid gap-2" aria-label={text('consumer.purchases')}>
           <h3 className="text-sm font-medium">{text('consumer.purchases')}</h3>
           <ul className="grid gap-1.5 text-sm">
@@ -122,7 +121,7 @@ export const PerformanceConsentDialog = ({
         </div>
         <LegalLinks links={shownLinks} legal={legal} onWithdraw={onWithdraw} />
         <ErrorLine error={error} text={text} />
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" data-consent-decline="" disabled={pending}
           onClick={() => onDecline != null ? onDecline() : onOpenChange(false)}>

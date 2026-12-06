@@ -11,7 +11,7 @@ export const createControlToolHelper = (): ControlToolHelper => {
       ? `No further story of the batch starts, and ${ROLLBACK}.`
       : scope === AgentStopScope.Workcard
         ? `${ROLLBACK.charAt(0).toUpperCase()}${ROLLBACK.slice(1)}.`
-        : `When a story is being implemented, ${ROLLBACK}; an open-ended change stops and keeps its edits.`
+        : `When a story runs, ${ROLLBACK}; an open-ended change stops and keeps its edits.`
 
     return `Not done. ${what} Ask the user, then call it again with confirm: true — or with scope: run for an`
       + ' open-ended change, which rolls nothing back.'

@@ -78,6 +78,13 @@
       "default": "./build/editor/index.js",
       "module": "./build/editor/index.js",
       "types": "./build/editor/index.d.ts"
+    },
+    "./dialog": {
+      "import": "./build/dialog/index.js",
+      "require": "./build/dialog/index.js",
+      "default": "./build/dialog/index.js",
+      "module": "./build/dialog/index.js",
+      "types": "./build/dialog/index.d.ts"
     }
   },
   "dependencies": {

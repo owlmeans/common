@@ -34,6 +34,21 @@ export class PostgresCastRequired extends PostgresSyncError {
   }
 }
 
+/**
+ * A column the schema makes `NOT NULL` holds rows without a value. Reconciliation cannot fill them:
+ * there is no neutral value for most types (`''` is not a `uuid`) and a made-up one is wrong data. Keep
+ * the column nullable, declare a `default`, or fill it and set `NOT NULL` in a `pre` migration — after
+ * which reconciliation sees no drift. `pg.using` converts a type and has no part in this.
+ */
+export class PostgresNotNullRequired extends PostgresSyncError {
+  public static override typeName = `${PostgresSyncError.typeName}NotNullRequired`
+
+  constructor(message: string) {
+    super(`not-null-required:${message}`)
+    this.type = PostgresNotNullRequired.typeName
+  }
+}
+
 export class PostgresConstraintError extends PostgresError {
   public static override typeName = `${PostgresError.typeName}ConstraintError`
 
@@ -105,6 +120,7 @@ export class PostgresBootstrapError extends PostgresError {
 ResilientError.registerErrorClass(PostgresError)
 ResilientError.registerErrorClass(PostgresSyncError)
 ResilientError.registerErrorClass(PostgresCastRequired)
+ResilientError.registerErrorClass(PostgresNotNullRequired)
 ResilientError.registerErrorClass(PostgresConstraintError)
 ResilientError.registerErrorClass(PostgresForeignKeyError)
 ResilientError.registerErrorClass(PostgresCheckError)

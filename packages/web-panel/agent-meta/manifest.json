@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/web-panel",
   "version": "0.2.7-alpha.0",
-  "generatedAt": "2026-12-02T12:12:59.076Z",
+  "generatedAt": "2026-12-06T17:40:11.709Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -28,6 +28,31 @@
             "appendConsentGeoPlugin",
             "cookieConsent",
             "@owlmeans/web-panel/consent"
+          ]
+        },
+        {
+          "name": "dialog",
+          "file": "skills/web-panel/parts/dialog.md",
+          "description": "The ./dialog subpath — the standard dialogs every OwlMeans web app shares — a record taken from a list (RecordDialog, useRecordDialog), the confirmation in front of an action (ConfirmDialog), the tuned shadcn Dialog/AlertDialog primitives, ModalHost for ctx.modal() requests, sizes, strings and DOM hooks.",
+          "purposes": [
+            "dialog",
+            "detail",
+            "form",
+            "list"
+          ],
+          "mentions": [
+            "RecordDialog",
+            "useRecordDialog",
+            "ConfirmDialog",
+            "ModalHost",
+            "DialogContent",
+            "DialogHeader",
+            "DialogBody",
+            "DialogFooter",
+            "DialogTitle",
+            "DialogDescription",
+            "AlertDialog",
+            "@owlmeans/web-panel/dialog"
           ]
         },
         {

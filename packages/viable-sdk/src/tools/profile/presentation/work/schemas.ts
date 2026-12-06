@@ -289,6 +289,30 @@ export const CardStatusOutput = {
   together: z.object({ spec: z.string(), started: z.boolean() }).optional(),
 }
 
+/** `card_design`: the card, its design digest, what its development learned, and a container's overview. */
+export const CardDesignOutput = {
+  projectId: z.string(),
+  card: Card,
+  /** Absent while the card has no design the platform reads. */
+  design: z.object({
+    revision: z.number().optional(),
+    screens: z.array(z.string()),
+    components: z.array(z.string()),
+    entities: z.array(z.string()),
+    endpoints: z.array(z.string()),
+    /** The cards a container's run design builds together (codes). */
+    units: z.array(z.string()).optional(),
+  }).optional(),
+  learned: z.array(z.object({ kind: z.string(), text: z.string(), piece: z.string().optional() })).optional(),
+  /** A spec's or a feature's overview — its cards and the integration requirements that bind them. */
+  overview: z.object({
+    children: z.array(z.object({ code: z.string(), type: z.string(), title: z.string(), summary: z.string() })),
+    integration: z.array(z.object({
+      id: z.string(), text: z.string(), codes: z.array(z.string()), met: z.boolean().optional(), note: z.string().optional(),
+    })),
+  }).optional(),
+}
+
 export const CardsRunAllOutput = {
   projectId: z.string(),
   placements: z.array(z.object({ card: z.string(), container: z.string().optional(), order: z.number(), reason: z.string().optional() })),
@@ -333,7 +357,7 @@ export const WorkcardBatchOutput = {
 
 export const WorkcardBatchCancelOutput = {
   ...WorkcardBatchOutput,
-  /** The story in progress the cancel also stopped, rolled back to planned. */
+  /** The story the cancel also stopped, rolled back to where its run started: designed, or design-failed in its design. */
   stopped: WorkcardRef.optional(),
 }
 

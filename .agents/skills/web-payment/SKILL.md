@@ -6,7 +6,7 @@ user-invocable: false
 
 # @owlmeans/web-payment
 
-**Install:** `bun add @owlmeans/web-payment@^0.2.7-alpha.0`
+**Install:** `bun add @owlmeans/web-payment@^0.2.6-alpha.0`
 
 Public MIT web package paired with `@owlmeans/server-payment`. It incorporates checkout, balance,
 entitlement and shallow-auth helpers over the underlying `@owlmeans/client-payment` service, plus
@@ -87,9 +87,11 @@ and action text come from the application). Every one accepts `className`.
 The dialog takes `{ open, onOpenChange, policy, pending, disabled?, onConfirm, estimate?, limit?, legalNote?, details? }`.
 It keeps integer minor units, accepts locale decimal separators and at most two decimals, shows
 configured presets plus custom input, and reports below/above-bound errors without clamping.
-Confirmation is disabled when invalid or pending. The dialog body scrolls (`max-h-[90vh]
-overflow-y-auto`, like the consent dialogs): the tier `details`, the estimate and the legal note can
-outgrow a short screen, and the confirm button must stay reachable — never render it outside.
+Confirmation is disabled when invalid or pending. It is web-panel's standard dialog
+(`@owlmeans/web-panel/dialog`): `DialogContent` `size="md"`, `lg` with `details`; the header and the
+footer stay pinned while the `DialogBody` between them scrolls (like the consent dialogs) — the tier
+`details`, the estimate and the legal note can outgrow a short screen, and the confirm button must
+stay reachable. Never render it outside, and never widen it with an `sm:max-w-*` class.
 
 It shows net credit value, processing adjustment and pre-tax subtotal from `checkoutPricingHelper.chargeAmountMinor`.
 With no `estimate`, the plain note that any applicable tax is calculated at checkout (`tax-note`);
@@ -108,9 +110,8 @@ tax-inclusive debit.
   policy `.narrowAmountPolicy` returns for a block is never an offer of the minimum.
 - **`details`** is a reusable application-owned React slot (`[data-amount-details]`), the dialog's
   SIDE column, holding the `CheckoutLimitNote` ("You can add up to …") above the details. With it the
-  dialog is sized by the window — `w-[90vw]`, `lg:w-[50vw]` from a landscape tablet up — and every
-  base cap is replaced by its twin (`max-w-none`, `sm:max-w-none`). The two blocks are a WRAPPING
-  flex row filling the content box: purchase `flex-3 min-w-60`, side `flex-2 min-w-44` (basis 0, so
+  dialog is `size="lg"` (42rem from 640px up, the window less 1rem a side below). The two blocks are
+  a WRAPPING flex row filling the body: purchase `flex-3 min-w-60`, side `flex-2 min-w-44` (basis 0, so
   side : purchase is exactly 2 : 3), `gap-x-6` (the dialog's padding) between them. The whole side
   column drops under the purchase block, above the `legalNote` and the buttons, once the dialog
   cannot hold both minimums — never a viewport breakpoint — so the confirm button's right edge is
@@ -121,8 +122,8 @@ tax-inclusive debit.
   cancel remains usable. Applications own loading, failed-read, retry and refreshed-limit details.
 - **`legalNote`** is a slot right above the buttons for the application's legal line (the EU
   withdrawal note of a top-up, terms links) — `[data-legal-note]`.
-- Selectors: `[data-amount-checkout]` (`data-blocked`), `[data-amount-preset="<minor>"]`,
-  `[data-amount-confirm]`.
+- Selectors: `[data-amount-checkout]` (`data-blocked`; web-panel's `data-slot="dialog-content"` and
+  `data-size`), `[data-amount-preset="<minor>"]`, `[data-amount-confirm]`.
 
 ## Price estimate: a live tax/currency read for any amount
 
@@ -270,23 +271,36 @@ unknown — never a subscription start).
 | Cancellation | `[data-cancellation-form]` with `data-cancellation-step="form\|review\|receipt"` (also `data-step`, `data-mode`, `data-language`); `[data-cancellation-field="kind\|reason\|name\|contract\|effective\|date\|email"]` (kind radios carry `data-kind`, effective radios `data-effective`); `[data-cancellation-continue]`, `[data-cancellation-back]`, `[data-cancellation-confirm]`, `[data-cancellation-summary]`; `[data-cancellation-receipt]` (`data-status`, `data-declaration-id`, `data-received-at`, `data-effective-at`), `[data-cancellation-effective]`, `[data-cancellation-print]`; `[data-cancellation-language-toggle]` |
 | Honeypot | `[data-honeypot]` |
 
+## Dialogs — web-panel's, never a copy
+
+Every dialog here — `AmountCheckoutDialog`, `PerformanceConsentDialog`, `SubscriptionStartDialog`,
+`WithdrawalDialog` — imports `Dialog`, `DialogContent`, `DialogHeader`, `DialogBody`, `DialogFooter`,
+`DialogTitle`, `DialogDescription` from `@owlmeans/web-panel/dialog` (a dependency), never from
+`@/components/ui/dialog`, and the package keeps no dialog copy under `src/@`. Width comes from
+`size` (default `md`), never an `sm:max-w-*` class; the content caps itself to the viewport, and
+what grows sits in a `DialogBody` so the header and the footer stay in view. The `className` prop
+of the consumer dialogs merges onto `DialogContent`. The consumer supplies web-panel's dialog peers
+(`@radix-ui/react-dialog`, `@radix-ui/react-alert-dialog`, `lucide-react` — declared here as peers
+too) and its `@source` line.
+
 ## The `@/components/ui/*` contract
 
-Components import the consuming app's shadcn primitives through the app alias:
-`@/components/ui/{button,dialog,input,label,select}` for the dialog and estimate summary,
-`@/components/ui/{card,progress,button}` for the pieces (`Card`, `CardHeader`, `CardTitle`,
+What goes inside the dialogs and the pieces imports the consuming app's shadcn primitives through
+the app alias: `@/components/ui/{button,input,label,select}` for the amount dialog and estimate
+summary, `@/components/ui/{card,progress,button}` for the pieces (`Card`, `CardHeader`, `CardTitle`,
 `CardDescription`, `CardContent`, `CardFooter`, `Progress`), and — **only from `./consumer`** —
 `@/components/ui/checkbox` (`export { Checkbox }` with the Radix Root props, the stock shadcn file).
 The consumer therefore provides those files and the peers `@radix-ui/react-progress` /
-`@radix-ui/react-select` beside the dialog's Radix ones, plus `@radix-ui/react-checkbox` when it
-imports `./consumer`. The package carries standalone copies under `src/@` only so its own build and
-tests resolve the same alias; they are never exported (its checkbox draws an inline SVG check, no
-icon library). Styling uses semantic theme tokens only (`primary`, `muted-foreground`,
-`destructive`, `border`, `card`).
+`@radix-ui/react-select`, plus `@radix-ui/react-checkbox` when it imports `./consumer`. The package
+carries standalone copies under `src/@` only so its own build and tests resolve the same alias; they
+are never exported (its checkbox draws an inline SVG check, no icon library). Styling uses semantic
+theme tokens only (`primary`, `muted-foreground`, `destructive`, `border`, `card`).
 
-A Tailwind v4 consumer scanning package source adds:
+A Tailwind v4 consumer scanning package source adds both lines (web-panel's brings the dialogs'
+classes):
 
 ```css
+@source "../../node_modules/@owlmeans/web-panel/src";
 @source "../../node_modules/@owlmeans/web-payment/src";
 ```
 
@@ -328,5 +342,7 @@ and drives chromium through the Vite harness, which picks a surface by `?case=` 
 contract language and `?ui=` the interface language, and for the dialog an `?estimate=<name>`
 canned `PriceEstimateControl` fixture (`tests/harness/estimate-fixtures.ts`,
 `tests/harness/consumer-fixtures.ts` — no server, no paygate). The harness pre-bundles every runtime
-dependency in `optimizeDeps.include` (`@radix-ui/react-checkbox` included); one discovered
-mid-navigation loads a second React and the page throws "Invalid hook call".
+dependency in `optimizeDeps.include` (`@radix-ui/react-checkbox`, and web-panel's
+`@radix-ui/react-alert-dialog` and `lucide-react` included); one discovered mid-navigation loads a
+second React and the page throws "Invalid hook call". `dialog.spec.ts` asserts the amount dialog is
+web-panel's (`data-slot="dialog-content"`, `data-size` `md` / `lg` with `details`).

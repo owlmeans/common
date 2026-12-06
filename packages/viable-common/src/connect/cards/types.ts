@@ -10,7 +10,10 @@ import type { WorkRerunScope } from '../../planning/consts.js'
  * cards (ids) become ONE new spec's members, and `start` starts the spec as the person's Start.
  */
 export interface ConnectCardsTogetherBody {
-  /** The cards to build together, by id — each a planned or failed work card of the project in no container. */
+  /**
+   * The cards to build together, by id — each a work card of the project in no container that is not running:
+   * planned, design-failed, designed or failed.
+   */
   cards: string[]
   /** Start the new spec at once (its gate's non-consuming check first). */
   start?: boolean

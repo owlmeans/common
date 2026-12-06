@@ -41,6 +41,14 @@ The full upstream MIT grant and copyright accompany copied primitives in the pac
    The relative depth follows the app's layout. Source ships in the package tarball and remains
    tracked in a linked workspace. This is a **general consumer rule**, not a scaffolding detail.
 
+**Dialogs are never copied.** Only `web-panel` owns the `dialog` / `alert-dialog` primitives. Any
+other package that renders a dialog imports `Dialog*`, `AlertDialog*`, `ConfirmDialog` or
+`RecordDialog` from `@owlmeans/web-panel/dialog` (a dependency; `size` sets the width, never an
+`sm:max-w-*` class) and keeps its remaining primitives private — `web-auth-token`, `web-bot` and
+`web-payment` do. Its consumers then add web-panel's `@source` line beside the package's own, and
+supply the `@radix-ui/react-dialog` and `@radix-ui/react-alert-dialog` peers. A package-boundary spec
+refuses a private `dialog.tsx` / `alert-dialog.tsx` and any import of one.
+
 ## Package skeleton (mirrors `web-panel`)
 
 ```

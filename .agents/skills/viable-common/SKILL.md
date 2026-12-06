@@ -46,7 +46,7 @@ wiring implementations belong to viable-agent. Pipeline and shape-version consta
 
 | Subpath | What it declares |
 |---|---|
-| `.` (barrel) | The planning module (`VIABLE_*_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_WORK_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `VIABLE_WORK_TYPES` / `VIABLE_CONTAINER_TYPES` / `VIABLE_LEAF_TYPES`, `VIABLE_WORK_FLOW`, `VIABLE_WORK_SLOTS`, `ViableWorkcardStatus`/`ViableProjectStatus` and their transitions, `ViableSpecCategory`, `ViableRelationship`, `ViableChannel`, `ViableTypeBy`, `ViableSpecOrigin`, `ViableInitScope`, `ViableProjectCard`/`ViableWorkcard` and the other work cards (`AnyViableWorkCard`), the card helpers and `viableWorkHelper`, a container's re-run (`WorkRerunScope` `failed` \| `unfinished` — a wire value — and `workRerunHelper`: `membersOf` the members a scope builds (a feature: its user stories; never one in progress), `blockOf` `running` \| `member`, `scopesOf` what a card menu offers, `isScope`), the landing sentence helpers, the `Project*` refusals); the work documents and exchange shapes (`src/work/`: `WorkPlan(Schema)`, `TaskOperations(Schema)`, `WorkProposals(Schema)`, `SpecGrouping`, `LooseCardAssignment`, `TriageResult`, `TypeFitAnswer`, below); `SlotMetadata` and the three metadata vocabularies (`metadataConfigs`, `metadataLists`, `metadataSecrets`), `BRANDING_ENV_KEYS` / `brandingEnv`; `ProjectArea` / `AREA_PATHS` / `AREA_ACCESS` / `AREA_TIER`, `ADMIN_PERMISSION` / `OPERATOR_PERMISSION`; the app map (`AreaKey`, `AreaDescriptor`, `STANDARD_AREAS`, `AREA_KEY_PATTERN`, `AREA_DEFAULT_LABELS`, `AppDescriptor`, `AppMap`, `ViableAppsDecision`, `SlotAppClaim`, `AppEndpoints`, `appMapHelper`, `MAIN_APP`, `APP_NAME_PATTERN`, `RESERVED_APP_NAMES`, `RESERVED_MOUNTS`, `TARGET_APP_MAX_INDEX`, `APP_DEFAULT_SPLIT`, the record schemas `AreaDescriptorSchema` / `AppDescriptorSchema` / `ViableAppsDecisionSchema` / `SlotAppClaimSchema` — below); the project structure (`ProjectStructure`, `StructurePart(Keys)`, `StructurePartKind`, `StructureRef`, `ViableStructureDecision`, `StructureIssue(Code)`, `StructureChange`, `projectStructureHelper`, `STRUCTURE_*`, their `*Schema`s — below); the person's choice (`CatalogueChoice` + `CatalogueChoiceSchema`); the tenancy contract (`ProjectTenancy`, `ViableTenancyDecision` (+ `origin?`), `OriginTenancyFacts`, `NO_TENANCY`, `tenancyHelper` (`tenancyOf`, `tenantedArea`), `TENANCY_QUOTE_MAX`, `ORIGIN_TENANCY_WORD_MAX` / `ORIGIN_TENANCY_LIST_MAX`); `ModelRole` and the viable `ExecutionState` (+ `originTenancy?`, `work?`), `WorkMode` / `WorkPolicy`; the `ViableSkill` / `ViablePersona` enums; the `Blueprint` layer types, `StackRef` / `StackPatch` (deep-partial per layer, `StackLayerPatch`), `Blueprint` / `GameKind` / `WorkKind` / `BotKit` / `BotKitAction`, `BOT_PLATFORM_ID_FORMAT` / `BOT_PLATFORMS_MAX` (the card's platform ids), the deprecated `BotPlatform` enum (a verbatim 0.1 copy for code written against it — never new code), `CASE_QUOTE_MAX`, `DEFAULT_STACK_ID` / `STACK_META_KEY`, `landingGatePreferenceOf`; the target topology (`TopologyDescriptor` (+ `areas?`, `apps?`, `structure?`; a package's `part?` / `partKind?` / `purpose?`), `LAYOUT_TOPOLOGIES`, `topologyHelper` (`resolveTopology`, `packageForRole`), `topologyCardHelper` (`parseTopologyMeta`, `parseTopologyFile`, `frontmatterOf`, `renderTopologyCard`) — meaning in `/stacks`); the BA shapes (`connectingUserStoryHelper.mergeConnectingUserStories`; the stated requirements — `StatedRequirement`, `RequirementsDocument`, `RequirementPart` / `RequirementKind` / `RequirementSource`, `requirementsHelper`, `RequirementsDocumentSchema` / `StatedRequirementSchema`), the dev (`AccessBlock`, `AccessLevel`, `PermissionDefault`), UX, design and scaffold shapes and their schemas (with `WorkcardDesignBotHandler` / `WorkcardDesignBotTrigger`, `WORKCARD_BOT_TRIGGERS`, `workcardRuntimeHelper.botHandlersOf`; a job's schedule — `WorkcardDesignJobSchedule`, `jobScheduleHelper`, `ScheduleProblem`, `CRON_SHAPE`, `SCHEDULE_DEFAULT_TZ`; its planning trigger — `WorkcardDesignJobTrigger`, `JobTriggerOn`, `JOB_TRIGGER_TYPE`, `jobTriggerHelper`), `WorkcardDesignPort`; the content gate's vocabulary (`ModerationCategory`, `ModerationSubject`, `ModerationReviewer`, `ModerationInput`, the screen `ModerationScreen` / `ModerationScreenItem` and the rewrite `ModerationRewriteInput` / `ModerationRewrite` with their `*Schema`s, `moderationVerdictHelper.decideModeration`; reviewers resolve `ModelRole.SecurityExpert` / `JuniorSecurityExpert` — viable-agent `/moderation-gate`); the `docs/` metadata paths; `PreviewEventType` (error kinds plus `Analytics` — an analytics event a target's web posted through the preview reporter's channel; the target-side plugins live in `@owlmeans/viable-log`) and the `OwlMeansAnalyticsPayload` shape; the agent-output taxonomy (`agentPresentationHelper` — `classifyAgentMessage`, `isAgentMessageHidden`; `/agent-presentation`) and the spectator entry types; the card batch and the agent controls (`src/batch/`, below); the materials contract (`src/materials/` — `MaterialPurpose`/`Status`/`Removal`/`UseBy`/`UseTarget`, `ProjectMaterialRecord(Schema)`, `MaterialIndexEntry(Schema)`, `materialIndexHelper`, `MATERIALS_*`; the references — `MaterialLinkIntent`, `MATERIALS_LINK_LIMITS` / `_POLICY`, `MATERIALS_LINKS_PREFIX`, the `references.json` ledger (`ReferencesLedger(Schema)`, `referencesLedgerHelper`), `MaterialLinkDetails` + `materialLinkOf`, `materialPathHelper`, `referenceScanHelper`, `ModelRole.Researcher`; the batches of files attached after initialization — `MaterialsBatchKind`/`State`, `MaterialsBatchRef`/`Record`/`View`/`Summary` and their `*Schema`s, `MATERIALS_BATCH_*`, `MATERIALS_CARDS_DIR`/`_MAP` + `MaterialsCardsMap(Schema)`, `materialsBatchHelper`; part [materials](parts/materials.md)) |
+| `.` (barrel) | The planning module (`VIABLE_*_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_WORK_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `VIABLE_WORK_TYPES` / `VIABLE_CONTAINER_TYPES` / `VIABLE_LEAF_TYPES`, `VIABLE_WORK_FLOW`, `VIABLE_WORK_SLOTS`, `ViableWorkcardStatus`/`ViableProjectStatus` and their transitions, `ViableSpecCategory`, `ViableRelationship`, `ViableChannel`, `ViableTypeBy`, `ViableSpecOrigin`, `ViableInitScope`, `ViableProjectCard`/`ViableWorkcard` and the other work cards (`AnyViableWorkCard`), the card helpers and `viableWorkHelper` (its status predicates), the board lanes (`ViableWorkLane`, `VIABLE_WORK_LANE_OF`, `VIABLE_WORK_LANES`, `workLaneHelper`), a container's re-run (`WorkRerunScope` `failed` (`failed` and `design-failed`) \| `unfinished` (every member not completed) — a wire value — and `workRerunHelper`: `membersOf` the members a scope builds (a feature: its user stories; never one running), `blockOf` `running` \| `member` (in design or in progress), `scopesOf` what a card menu offers, `isScope`), the landing sentence helpers, the `Project*` refusals); the work documents and exchange shapes (`src/work/`: `WorkPlan(Schema)`, `TaskOperations(Schema)`, `WorkProposals(Schema)`, `ContainerSummary(Schema)`, `SpecGrouping`, `LooseCardAssignment`, `TriageResult`, `TypeFitAnswer`, below); `SlotMetadata` and the three metadata vocabularies (`metadataConfigs`, `metadataLists`, `metadataSecrets`), `BRANDING_ENV_KEYS` / `brandingEnv`; `ProjectArea` / `AREA_PATHS` / `AREA_ACCESS` / `AREA_TIER`, `ADMIN_PERMISSION` / `OPERATOR_PERMISSION`; the app map (`AreaKey`, `AreaDescriptor`, `STANDARD_AREAS`, `AREA_KEY_PATTERN`, `AREA_DEFAULT_LABELS`, `AppDescriptor`, `AppMap`, `ViableAppsDecision`, `SlotAppClaim`, `AppEndpoints`, `appMapHelper`, `MAIN_APP`, `APP_NAME_PATTERN`, `RESERVED_APP_NAMES`, `RESERVED_MOUNTS`, `TARGET_APP_MAX_INDEX`, `APP_DEFAULT_SPLIT`, the record schemas `AreaDescriptorSchema` / `AppDescriptorSchema` / `ViableAppsDecisionSchema` / `SlotAppClaimSchema` — below); the project structure (`ProjectStructure`, `StructurePart(Keys)`, `StructurePartKind`, `StructureRef`, `ViableStructureDecision`, `StructureIssue(Code)`, `StructureChange`, `projectStructureHelper`, `STRUCTURE_*`, their `*Schema`s — below); the person's choice (`CatalogueChoice` + `CatalogueChoiceSchema`); the tenancy contract (`ProjectTenancy`, `ViableTenancyDecision` (+ `origin?`), `OriginTenancyFacts`, `NO_TENANCY`, `tenancyHelper` (`tenancyOf`, `tenantedArea`), `TENANCY_QUOTE_MAX`, `ORIGIN_TENANCY_WORD_MAX` / `ORIGIN_TENANCY_LIST_MAX`); `ModelRole` and the viable `ExecutionState` (+ `originTenancy?`, `work?`), `WorkMode` / `WorkPolicy`; the `ViableSkill` / `ViablePersona` enums; the `Blueprint` layer types, `StackRef` / `StackPatch` (deep-partial per layer, `StackLayerPatch`), `Blueprint` / `GameKind` / `WorkKind` / `BotKit` / `BotKitAction`, `BOT_PLATFORM_ID_FORMAT` / `BOT_PLATFORMS_MAX` (the card's platform ids), the deprecated `BotPlatform` enum (a verbatim 0.1 copy for code written against it — never new code), `CASE_QUOTE_MAX`, `DEFAULT_STACK_ID` / `STACK_META_KEY`, `landingGatePreferenceOf`; the target topology (`TopologyDescriptor` (+ `areas?`, `apps?`, `structure?`; a package's `part?` / `partKind?` / `purpose?`), `LAYOUT_TOPOLOGIES`, `topologyHelper` (`resolveTopology`, `packageForRole`), `topologyCardHelper` (`parseTopologyMeta`, `parseTopologyFile`, `frontmatterOf`, `renderTopologyCard`) — meaning in `/stacks`); the BA shapes (`connectingUserStoryHelper.mergeConnectingUserStories`; the stated requirements — `StatedRequirement`, `RequirementsDocument`, `RequirementPart` / `RequirementKind` / `RequirementSource`, `requirementsHelper`, `RequirementsDocumentSchema` / `StatedRequirementSchema`), the dev (`AccessBlock`, `AccessLevel`, `PermissionDefault`), UX, design and scaffold shapes and their schemas (with `WorkcardDesignBotHandler` / `WorkcardDesignBotTrigger`, `WORKCARD_BOT_TRIGGERS`, `workcardRuntimeHelper.botHandlersOf`; a job's schedule — `WorkcardDesignJobSchedule`, `jobScheduleHelper`, `ScheduleProblem`, `CRON_SHAPE`, `SCHEDULE_DEFAULT_TZ`; its planning trigger — `WorkcardDesignJobTrigger`, `JobTriggerOn`, `JOB_TRIGGER_TYPE`, `jobTriggerHelper`), `WorkcardDesignPort`; the content gate's vocabulary (`ModerationCategory`, `ModerationSubject`, `ModerationReviewer`, `ModerationInput`, the screen `ModerationScreen` / `ModerationScreenItem` and the rewrite `ModerationRewriteInput` / `ModerationRewrite` with their `*Schema`s, `moderationVerdictHelper.decideModeration`; reviewers resolve `ModelRole.SecurityExpert` / `JuniorSecurityExpert` — viable-agent `/moderation-gate`); the `docs/` metadata paths; `PreviewEventType` (error kinds plus `Analytics` — an analytics event a target's web posted through the preview reporter's channel; the target-side plugins live in `@owlmeans/viable-log`) and the `OwlMeansAnalyticsPayload` shape; the agent-output taxonomy (`agentPresentationHelper` — `classifyAgentMessage`, `isAgentMessageHidden`; `/agent-presentation`) and the spectator entry types; the card batch and the agent controls (`src/batch/`, below); the materials contract (`src/materials/` — `MaterialPurpose`/`Status`/`Removal`/`UseBy`/`UseTarget`, `ProjectMaterialRecord(Schema)`, `MaterialIndexEntry(Schema)`, `materialIndexHelper`, `MATERIALS_*`; the references — `MaterialLinkIntent`, `MATERIALS_LINK_LIMITS` / `_POLICY`, `MATERIALS_LINKS_PREFIX`, the `references.json` ledger (`ReferencesLedger(Schema)`, `referencesLedgerHelper`), `MaterialLinkDetails` + `materialLinkOf`, `materialPathHelper`, `referenceScanHelper`, `ModelRole.Researcher`; the batches of files attached after initialization — `MaterialsBatchKind`/`State`, `MaterialsBatchRef`/`Record`/`View`/`Summary` and their `*Schema`s, `MATERIALS_BATCH_*`, `MATERIALS_CARDS_DIR`/`_MAP` + `MaterialsCardsMap(Schema)`, `materialsBatchHelper`; part [materials](parts/materials.md)) |
 | `./slot` | `SlotCommandType` and the `SlotFileCommand` / `SlotShellCommand` / `SlotGitCommand` / `SlotDatabaseCommand` sets; the binary pair's shapes (`SlotWriteBinaryFileArgs`, `SlotReadBinaryFileArgs`, `SlotReadBinaryFileResult`) and its one ceiling (`SLOT_BINARY_MAX_BYTES`, `SLOT_BINARY_MAX_BASE64_CHARS`); `SlotDatabaseInfo`, `SlotDatabaseQueryArgs` / `SlotDatabaseQueryResult`, `DATABASE_READ_LIMITS` (Info/Query inspect; repairs belong in target migrations), and the one task exception — `Change` (one DML statement, one transaction, idempotency key, row cap: `SlotDatabaseChangeArgs` / `SlotDatabaseChangeResult`, `DATABASE_CHANGE_LIMITS`), `Dump` / `Restore` of the app schema behind a fingerprint (`SlotDatabaseDump`, `SlotDatabaseDumpTable`, `SlotDatabaseDumpResult`, `SlotDatabaseRestoreArgs` / `SlotDatabaseRestoreResult`, `DATABASE_BACKUP_LIMITS`), failures as data (`SlotDatabaseError`), per-command `DATABASE_COMMAND_DEADLINES` / `DATABASE_COMMAND_TIMEOUTS`; the per-command deadlines and timeouts (`slotCommandHelper` — `commandDeadline`, `commandTimeout`, each taking a `SlotCommandScale { apps?, parts? }` that adds `APP_BUILD_DEADLINE_STEP` per extra app and `PART_BUILD_DEADLINE_STEP` per runnable part to a `Build`), the app scope `SlotShellArgs.app` and part scope `SlotShellArgs.part`, `SlotRuntimeCapability` / `SLOT_RUNTIME_CAPABILITIES`, `SlotRuntimeApp`, `SlotRuntimePart`, `TargetPaths.apps?` / `TargetAppPaths`, `SubProject`, `LAYOUTS` / `ROLE_DIRS` / `slotLayoutHelper.subprojectDirOf`, `WorkloadKind`, the target ports and process markers, `slotOriginHelper` (`slotOrigin` / `targetRedirectUrisForOrigin`) |
 | `./connect` | `ConnectTarget`, `ConnectLlm`, `ConnectHarness`, `ConnectExecutor`, `ConnectOpKind`, `ConnectProjectStatus`, `ConnectStoryStatus`, `ConnectPipelineState`, `ConnectWaitReason`, `ConnectProjectBranding` / `ConnectProjectBrandingSave` / `ConnectProjectBrandingFields` / `ConnectBrandingCredit` / `ConnectBrandingCreditBody`, the configuration contract (`ConnectScopeQuery`, `ConnectConfigScope`, `ConnectProjectConfig`, `ConnectConfigVariable`, `ConnectFrontendVariable`, `ConnectConfigValue`, `ConnectConfigSaveBody`, `CONNECT_CONFIG_*`), the organization's defaults (`ConnectOrganizationBranding(Save)`, `ConnectBrandingBackfill`), the planning-kit views (`PlanningKitView`, `ConnectKitDescribe`, `ConnectKitApplyBody`, `ConnectKitApplyResult` and their `*Schema`s), `ModelTier` + `modelTierHelper` (`tierOfRole`/`clampTier`), `ModelTask*`, `InquiryPayload` + `ConnectInquiryKind`, the session and domain-status views, the convert bodies (`ConnectConvertCreateBody`, `ConnectConvertStartBody`, `ConnectConvertProceedBody` + `ConnectConvertProceedUpdate`), `ConnectAgentLock`, the apps views (`ConnectAppsView`, `ConnectAppView`, `ConnectAreaView`, `connectAppsHelper` — `areasOf(map)`, `ConnectAppParams`, `ConnectAppRestartBody`, `CONNECT_APP_CAUSE_MAX`), `ConnectPaidGate` + `ConnectGateRef` + `ConnectEntrypointOptions`, the call collection (`CONNECT_CALL_HEADER`, `CONNECT_CALL_ACCEPT_MS`, `CONNECT_CALL_COLLECT_WAIT_SEC`, `CONNECT_CALL_LOST_MS`, `ConnectCallState`, `ConnectCallPending`, `ConnectCallResult`, `ConnectCallCollectParams` / `ConnectCallCollectQuery` and their `*Schema`s), the client editions (`ConnectClientKind`, `CONNECT_CLIENT_HEADER`, `CONNECT_CLIENT_VERSION_MAX` / `CONNECT_CLIENT_RAW_MAX`, `CONNECT_CLIENT_NO_INFERENCE`, `ConnectClient`, `ConnectClientView`, `connectClientHelper` — `format` / `parse` / `mayInfer`), the `Connect*` error family with `ConnectConfirmation` / `ConnectConfirmationAction`, `connectProtocols(opts)` and every `*Schema` behind them |
 | `./convert` | `ConversionStage`/`Status`/`Decision` and the `conversionStageHelper` transitions (`stageAfter`/`decisionFor`/`canEnter`), `OriginKind`/`OriginShape`/`OriginState`, `StackId` + `STACK_FAMILY`, `ArchitectureCase`, `ConvertibilityVerdict`/`ConvertibilityReason`, the census classifiers (`censusHelper` — `fileClassOf`, `sizeClassOf`, `entropyClassOf`, `binaryByExtension`), the `docs/conversion/` paths, `CONVERTED_ORIGIN_DIR`, `SOURCE_LIST_EXCLUSIONS`, `CENSUS_SKIP_DIRS`, `RELOCATE_ALWAYS_KEEP`, the flow census and its consolidation (`OriginFlowEntry` — a census flow without proofs, `OriginFlowConsolidation(Schema)`, the settled `OriginWorkcardPlan`, `OriginFlowDisposition`, the CLOSED `PlatformFlow` — its two organization flows only through `TENANT_PLATFORM_FLOWS`), the origin's tenancy (`OriginTenancy`, `OriginTenant`, `OriginTenancyPart`, `OriginTenancyRecord`, the model-facing `OriginTenancyAnswer(Schema)`, `CONVERSION_TENANCY_FILE`), the whole-file summaries (`FileSummary` and its parts, the model-facing `FileSummaryAnswer` / `FileSummaryBatch(Schema)`, `CONVERSION_SUMMARY_DIR`, `CONVERSION_SUMMARY_ROOT`, `SummaryDocMeta`), the origin's own types (`OriginTypeSpec` and its `OriginTypeAttribute` / `OriginTypeRelation`, `OriginDefinition`, `OriginTypeRepresentation`, the definitions facts `OriginDefinitionFacts` — type, flow, container, card — with `OriginFieldSchema`, `OriginTypesRecord`, `OriginTypesDocMeta`, `originTypesHelper` (`recordOf`, `definitionsOf`, `entityOf`), `CONVERSION_TYPES_FILE`, `ORIGIN_DEFINITIONS_SECTION`), the estimator's `RolePlanEntry` (`perStory`, `perWindow`), and the model-answer schemas the conversion asks with |
@@ -119,16 +119,39 @@ The work flow (id `viable:user-story`, every work type's) — the keys are wire 
 `docs/stories/<code>.md` frontmatter, the connector's story-status mapping, the board columns, their
 i18n keys, every e2e selector), and a key is never renamed.
 
-| Status | Intrinsic | Tone | | Transition | From | To |
-|---|---|---|---|---|---|---|
-| `planned` (initial) | planned | blue | | `start` | `planned`, `failed` | `in-progress` |
-| `in-progress` | in-progress | yellow | | `complete` | `in-progress` | `completed` |
-| `completed` | closed | green | | `fail` | `in-progress` | `failed` |
-| `failed` | **planned** | red | | `reset` | `*` | `planned` |
+A card is DESIGNED, then DEVELOPED:
 
-`failed` is intrinsically planned: a failed card is work still to do, so "done" is the closed
-count and a retry is `start` again. `reset` is the manual recovery and the only move a completed
-card accepts.
+| Status | Intrinsic | Tone | Lane |
+|---|---|---|---|
+| `planned` (initial) | planned | blue | Planned |
+| `in-design` | in-progress | violet | In design |
+| `design-failed` | **planned** | red | In design (its reason in `fields.warning`) |
+| `designed` | **planned** | cyan | Designed |
+| `in-progress` | in-progress | yellow | In progress |
+| `completed` | closed | green | Completed |
+| `failed` | **planned** | red | Failed (its design kept) |
+
+| Transition | From → to |
+|---|---|
+| `start` | `planned`, `design-failed` → `in-design` (design, then develop); `designed`, `failed` → `in-progress` (develop) |
+| `start-design` | `failed`, `designed` → `in-design`, then on into development |
+| `design` | `planned`, `design-failed`, `designed`, `failed` → `in-design` (design only) |
+| `finish-design` / `develop` / `fail-design` | `in-design` → `designed` / `in-progress` / `design-failed` |
+| `complete` / `fail` | `in-progress` → `completed` / `failed` |
+| `rebuild` | `completed` → `in-progress` (an undelivered member built again by its container) |
+| `reset` | `design-failed`, `failed`, `completed` → `planned`; `in-progress` → `designed`; `planned` → `planned` (the legacy no-op) |
+| `replan` | `*` → `planned` |
+
+One name may carry several rules; the rule naming the current status wins (`statusHelper.ruleOf`), so
+`start` means "go on" wherever the card stands. `designed`, `design-failed` and `failed` are
+intrinsically planned: work still to start, so "done" is the closed count and a reader that picks the next
+action by intrinsic state (a connector's `run_card`) reads a designed card as work to start. `reset` has no
+`'*'` rule: a designed card and one in design never go back to planned through it — only `replan`
+(reinitialization; which channel may make each move is planning-viable's) does. `viableWorkHelper` reads the
+statuses (`isRunning` — `in-design`, `in-progress`; `isDesignStage`; `isFailed` — `failed`, `design-failed`;
+`needsDesign(status, hasDesign)`; `isDeletable`, `isSelectable`, `isTextEditable` — every status but the two
+running ones and `completed`; `isRetypable` — `planned`, `design-failed`, `failed`). Pinned by
+`planning.spec.ts` and `work-flow.spec.ts`.
 
 Project flow: `draft` (initial; planned, blue), `confirmed` (in-progress, yellow), `active`
 (in-progress, green), `archived` (closed, neutral); `confirm` (`draft → confirmed`), `activate`
@@ -138,7 +161,10 @@ reinitialization and a failed initialization are facts of the SLOT, not transiti
 project is a `delete` plus the platform's cascade, never `archive`.
 
 Every status carries a `tone` (`ViableTone`): a board draws its columns and palette from the flow,
-never from a local table.
+never from a local table. The work flow's board lanes are `ViableWorkLane` (`VIABLE_WORK_LANE_OF`, exhaustive
+over `ViableWorkcardStatus`, so a status added to the flow does not compile until it has a lane;
+`VIABLE_WORK_LANES` in board order); `workLaneHelper.laneOf(status)` / `lanesOf(flow)` answer them — a lane
+key is a wire value (`card-column-<lane>`, its i18n key), and another flow's status is its own lane.
 
 ### Where each fact lives on a card
 
@@ -233,7 +259,9 @@ source reads through it.
 | project | `vision`, `design-system` | markdown | |
 | project | `scaffold` | json | revisioned, keeps `VIABLE_DESIGN_REVISIONS_KEPT` (3), body is a `ScaffoldPlan` |
 | project | `requirements` | json | revisioned, keeps 3, body is a `RequirementsDocument` at `REQUIREMENTS_VERSION` |
-| every work card | `design` | json | revisioned, keeps 3, body is a `WorkcardDesign` at `WORKCARD_DESIGN_VERSION` (a container's holds its run design) |
+| every work card | `design` | json | revisioned, keeps 3, body is a `WorkcardDesign` at `WORKCARD_DESIGN_VERSION` (a container's holds its run design) — the PUBLISHED design a person reads and edits; a run publishes to it only on success |
+| every work card | `run-design` | json | revisioned, keeps 3, a `WorkcardDesign` — the platform-only WORKING copy a run writes; never a person's |
+| every work card | `summary` | json | revisioned, keeps 3, body is a container's `ContainerSummary` at `CONTAINER_SUMMARY_VERSION` (`ContainerSummarySchema`); a person rewords only `integration[].text` |
 | every work card | `requirements` | json | as on the project; the card's slice plus its own `S…` items |
 | every work card | `plan` | json | revisioned, keeps 3, body is a `WorkPlan` at `WORK_PLAN_VERSION` (`WorkPlanSchema`) |
 | every work card | `operations` | json | revisioned, keeps 3, body is a task's `TaskOperations` at `TASK_OPERATIONS_VERSION` — names, statuses, counts, backup ids; no field a value could travel in |
@@ -241,13 +269,19 @@ source reads through it.
 
 **The work exchange shapes** (`src/work/`): `WorkPlan` (`members`, `steps` and `helpers` — the engine's
 step catalogue keys —, `targets { unit, part, path?, change }`, `rationale`, `decisions`, `notes`,
-`outcomes` by `WorkOutcome`), `TaskOperation` (`TaskOperationKind`, `TaskOperationStatus`) /
+`outcomes` by `WorkOutcome`; the decisions its design records for the development — `batching`, `ownScope`,
+`covered`, `noOwn`, `combined`, `passUnits`, each batch's `units`, `designs` (`WorkPlanDesignOutcome` per member:
+`WorkDesignOutcome` `designed` | `dropped` + `reason`, `built`) and a task design's `answers` — all additive
+under `WORK_PLAN_VERSION`), `ContainerSummary { version, children: [{ code, type, title, summary }],
+integration: [{ id, text, codes, met?, note? }], revisedAt? }` (a container's overview: written at design,
+refreshed by development's alignment, which marks each requirement met or unmet), `TaskOperation`
+(`TaskOperationKind`, `TaskOperationStatus`) /
 `TaskOperations` / `TaskReport`, `WorkProposal` (`WorkProposalKind`, `WorkProposalStatus`) /
 `WorkProposals`, `SpecGrouping { specs: [{ title, summary, cards, features: [{ title, area, capability,
 cards }] }] }`, `LooseCardAssignment { placements: [{ card, container | null, order, reason? }], newSpec? }`
 (Run all), `TriageResult { kind: TriageKind (question, fix, card), cards?, runNow, reason }` (`runNow` is the
 model's reading; the engine settles it against the request's explicit start words), `TypeFitAnswer { type?,
-typeReason? }`. Types and the three document schemas live here; the model-answer schemas of the steps
+typeReason? }`. Types and the four document schemas live here; the model-answer schemas of the steps
 that produce them are the engine's.
 
 The co-located `*.spec.md` / `*.ux.md` / `*.ui.md` files of a target are FILES, never slots — that
@@ -307,7 +341,11 @@ Caps: `REQUIREMENTS_CAP` (40) per prompt, `REQUESTED_USER_STORY_CAP` (12), `USER
   `R` id dropped; sorted by id.
 - A design carries its card's `requirements` and records `provenance.requirementsHash` (the
   `digest`); `designStaleness` answers `Narrative` when the hash moved (absent reads as `''`), checked
-  right after the narrative itself. `emptyWorkcardDesign` adds neither key.
+  right after the narrative itself. `emptyWorkcardDesign` adds neither key. A development's `prepare` reads
+  `DesignStaleness` (`Version` refuses; `Narrative` — text or requirements changed — and `Project`/`Tree` warn).
+- A design a development aligned carries `learned?: WorkcardLearnedFact[]` (`{ kind: WorkcardLearnedKind —
+  deferred, retried, undelivered, smoke, conformance, package, deviation; text; piece?; at? }`, at most
+  `WORKCARD_LEARNED_MAX`), appended oldest first — additive under `WORKCARD_DESIGN_VERSION`.
 - A RUN design (a container's members built in one combined pass) carries `units?: WorkcardDesignUnit[]` —
   each member's `code`, `cardId`, `narrative`, `area`, `areas?`, `reserved`, `interaction?`, `requirements?`,
   `transitions?`, `landing?` and `dropped?` (why the run dropped it) — and every piece kind (screen,
@@ -563,9 +601,9 @@ and `connectRef` (typed references) name the same set, the two bases aside:
 
 ## The agent's controls and card batches (`src/batch/`, in the barrel)
 
-A person can Run all (a BATCH: cards started one after another — `batch.start` over planned user
-stories in the order the platform chooses for building, or Run all's accepted assignment through
-`cards.runAll`: planned cards of any type in the given order, existing specs first, the new spec
+A person can Run all (a BATCH: cards started one after another — `batch.start` over planned and designed
+user stories in the order the platform chooses for building, or Run all's accepted assignment through
+`cards.runAll`: planned and designed cards of any type in the given order, existing specs first, the new spec
 last), Stop what the agent runs, and Steer a running open-ended change. The wire keeps its stored
 names (`stories`, `storyId`, the stop scope `story`, the `story-batch-*` markers); they name any work
 card. The browser's routes are the platform's; the connector twins are
@@ -576,15 +614,15 @@ boundary is declared here once:
   conversion's implementation stage), `WorkcardBatchStatus` (`ordering`, `running` — `WORKCARD_BATCH_LIVE`,
   at most one per project; `completed`, `cancelled`, `halted` final), `WorkcardBatchOutcome` (`completed`,
   `failed`, `stopped`, `skipped`, `refused` — a card with one is never started by that batch again),
-  `WorkcardBatchOrderSource` (`model`, `graph`, `board`), `AgentStopScope` (`run`, `story` — the card in
-  progress, `batch`).
+  `WorkcardBatchOrderSource` (`model`, `graph`, `board`), `AgentStopScope` (`run`, `story` — the card
+  running, in design or in progress, `batch`).
   Bounds `WORKCARD_BATCH_MAX` (256), `AGENT_STEER_PROMPT_MAX` (16384, a free-flight prompt's),
   `WORKCARD_BATCH_REASON_MAX` (1024); `WORKCARD_BATCH_STALLED` (`'stalled'`) is the halt reason of a card
   nothing runs any more — every other halt reason is a refusal marker.
 - **Shapes** (`types.ts`): `WorkcardBatchView` names cards by CARD id (`stories` in implementation
   order, `codes` id → card code for display, `outcomes` id → outcome, `current` the one last started,
   `ordering?: WorkcardBatchOrdering { source, reasons }` keyed by id), dates as ISO strings;
-  `WorkcardBatchStartArgs { stories? }` (omitted or `null` = every planned user story), `AgentStopArgs { scope?,
+  `WorkcardBatchStartArgs { stories? }` (omitted or `null` = every planned or designed user story), `AgentStopArgs { scope?,
   storyId?, confirm? }`, `AgentSteerArgs { prompt }`, `AgentSteerResult { queued: true, id }`.
 - **Schemas** (`schemas.ts`): the three bodies are closed with nullable optionals (`scope` a nullable
   enum carrying `null`); `stories` is unique and bounded but may be EMPTY — the platform answers that
@@ -1009,7 +1047,7 @@ refuses an exported class whose status was not decided:
 |---|---|
 | 402 | `ConnectOutOfCredits` |
 | 428 | `ConnectConsentRequired`, `ConnectConfirmationRequired` |
-| 400 | `WorkcardBatchEmpty` (the selection holds no planned card) |
+| 400 | `WorkcardBatchEmpty` (the selection holds no card the batch may start — planned or designed) |
 | 404 | `ProjectNotFound`, `ProjectWorkcardNotFound`, `ConnectSessionNotFound`, `ConnectOpUnknown`, `ConnectMaterialUnknown` |
 | 409 | `ProjectAgentOccupied`, `ProjectWorkcardMissconfigured`, `ConnectSessionGone` (no connector attached), `LocalSlotUnsupported`, `AgentNotRunning`, `WorkcardBatchActive` |
 | 410 | `ConnectCallLost` (the outcome is gone, not late) |

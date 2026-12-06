@@ -11,7 +11,7 @@ but never started.
 ## Installation
 
 ```sh
-bun add @owlmeans/web-panel@^0.2.7-alpha.0
+bun add @owlmeans/web-panel@^0.2.6-alpha.0
 ```
 
 Peer requirements (the consuming app provides these): `react`, `react-dom`,
@@ -44,6 +44,12 @@ section of this manifest lists it.
   icon and/or a colour (24 palette keys, ~250 curated lucide icons, an opt-in custom colour) and the
   way a chosen mark is rendered (`IconTile`, `ColorDot`). A popover on wide screens, a bottom sheet
   on phones; its data and colour helper are React-free under `./picker/vocabulary`.
+- **Standard dialogs** — `@owlmeans/web-panel/dialog` is the one shared dialog: the shadcn
+  `Dialog*` / `AlertDialog*` primitives tuned once (viewport cap with inner scroll, a pinned close
+  button, controls 44px tall on touch screens, focus returned on close), `RecordDialog` +
+  `useRecordDialog` for a record opened from a list (view, edit, create; full-screen on phones),
+  `ConfirmDialog` in front of an action and `ModalHost` for `ctx.modal().request(…)`. Apps stop
+  vendoring `dialog.tsx`.
 
 ## Usage
 
@@ -350,6 +356,52 @@ inline, for a dialog the app already owns. Stored marks render with `IconTile` /
 targets and a Done button. Without `translate` every string is English; the packaged bundle covers
 eight languages.
 
+### 7. A record from a list, in a dialog
+
+A list screen owns ONE record dialog. A row opens the record in view mode, "New" opens the empty
+form, Save goes back to view mode on the saved record, Delete asks first:
+
+```tsx
+import { useState, type FC } from 'react'
+import { Button } from '@/components/ui/button'
+import { ConfirmDialog, RecordDialog, useRecordDialog } from '@owlmeans/web-panel/dialog'
+
+export const ShelvesScreen: FC = () => {
+  const { shelves, save, remove } = useShelves()      // the app's own collection
+  const shelf = useRecordDialog<string>()
+  const [deleting, setDeleting] = useState(false)
+  const current = shelves.find(item => item.id === shelf.state.id)
+
+  return <>
+    <ShelfTable rows={shelves} onOpen={id => shelf.open(id)} onNew={shelf.create} />
+    <RecordDialog
+      {...shelf.props}
+      title={shelf.state.mode === 'create' ? 'New shelf' : current?.name}
+      footer={shelf.state.mode === 'view'
+        ? <><Button variant="outline" onClick={() => setDeleting(true)}>Delete</Button><Button onClick={shelf.edit}>Edit</Button></>
+        : <><Button variant="outline" onClick={shelf.state.mode === 'create' ? shelf.close : shelf.view}>Cancel</Button>
+            <Button type="submit" form="shelf-form">Save</Button></>}
+    >
+      {shelf.state.mode === 'view'
+        ? current != null && <ShelfDetail shelf={current} />          // owned lists render here, as sections
+        : <ShelfForm id="shelf-form" shelf={current} onSaved={saved => shelf.open(saved.id)} />}
+    </RecordDialog>
+    <ConfirmDialog
+      open={deleting} onOpenChange={setDeleting} destructive
+      title={`Delete ${current?.name}?`} confirmLabel="Delete"
+      onConfirm={async () => { await remove(shelf.state.id!); shelf.close() }}
+    />
+  </>
+}
+```
+
+Below 640px the record dialog is a full-screen sheet with its header and footer pinned; from 640px
+up it is centred, `lg` wide by default, and its body scrolls inside a height cap. `busy` (a save in
+flight) blocks Escape, outside clicks and the close button. `ConfirmDialog` is an alert dialog that
+stacks over it; Confirm is never disabled, and the dialog stays open when `onConfirm` returns
+`false` or throws. Mount `<ModalHost />` once in the root layout to render
+`ctx.modal().request(Body)` bodies, each rendering its own `DialogContent`.
+
 ## API
 
 ### Context and mounting
@@ -487,6 +539,26 @@ React-free and icon-free — safe on a server or in a seed.
 | `PickerIconEntry`, `PickerIconCategory`, `ResolvedPickerColor` | type | |
 | `pickerColorHelper` (`isHex`, `normalizeHex`, `resolve`, `styleOf`, `hashKey`), `createPickerColorHelper`, `PickerColorHelper` | helper, type | Validate, normalize and resolve a stored colour (a hex gets contrast-safe inks); `styleOf` → the `--pick-*` custom properties the parts read |
 
+### `@owlmeans/web-panel/dialog`
+
+Not re-exported by the root.
+
+| Symbol | Kind | Purpose |
+|---|---|---|
+| `Dialog`, `DialogTrigger`, `DialogPortal`, `DialogOverlay`, `DialogClose` | component | shadcn names, `data-slot` `dialog`, `dialog-trigger`, `dialog-portal`, `dialog-overlay`, `dialog-close` |
+| `DialogContent`, `DialogContentProps` | component, type | `data-slot="dialog-content"`, `data-size`: `size?: DialogSize` (default `md`), `showCloseButton?` (default `true`), `closeLabel?` (default: the lib-tier `dialog.close` string), `className` merged with tailwind-merge (`overflow-hidden p-0` wins). Capped to the viewport with inner scroll; the close button's centre sits 28px in, 32px round with a mouse, 44px on a coarse pointer or below 768px |
+| `DialogHeader`, `DialogBody`, `DialogFooter`, `DialogTitle`, `DialogDescription` | component | `dialog-header` (`pr-12`, clear of the close button), `dialog-body` (the scrolling region), `dialog-footer` (wraps; its buttons 44px tall on a coarse pointer or below 768px), `dialog-title`, `dialog-description` |
+| `AlertDialog`, `AlertDialogTrigger`, `AlertDialogPortal`, `AlertDialogOverlay`, `AlertDialogContent`, `AlertDialogHeader`, `AlertDialogFooter`, `AlertDialogTitle`, `AlertDialogDescription`, `AlertDialogAction`, `AlertDialogCancel` | component | shadcn names, `alert-dialog-*` slots; the same viewport cap and touch-sized footer |
+| `DialogSize` | type | `'sm' \| 'md' \| 'lg' \| 'xl' \| '2xl' \| 'full'` → `sm:max-w-md` / `-lg` / `-2xl` / `-4xl` / `-5xl` / the window less 2rem a side |
+| `RecordDialog`, `RecordDialogProps` | component, type | `{ open, onOpenChange, mode?, title, description?, size? = 'lg', busy?, footer?, children, className?, testId? }`; content carries `data-record-dialog` and `data-mode`. Full-screen below 640px, centred above; header and footer pinned, body scrolls |
+| `useRecordDialog<Id = string>()`, `RecordDialogControl`, `RecordDialogState`, `RecordDialogBinding`, `RecordDialogMode` | hook, type | `{ state: { open, id?, mode }, props: { open, onOpenChange, mode }, open(id, mode?), create(), edit(), view(), close() }` — stable functions; `close()` forgets the id |
+| `ConfirmDialog`, `ConfirmDialogProps` | component, type | `{ open, onOpenChange, title, description?, confirmLabel, cancelLabel?, destructive?, onConfirm, children?, testId? }` — `role="alertdialog"`; test ids `confirm-dialog` (or `testId`), `confirm-cancel`, `confirm-submit` |
+| `ModalHost` | component | Renders `@owlmeans/client`'s `ctx.modal()` stack, every layer its own dialog; a dismissal answers the request in front with `null` |
+
+The lib-tier `dialog` bundle (`close`, `cancel`, `confirm`, `edit`, `back`, `save`) ships in eight
+languages; an app overrides it with `i18nHelper.addI18nApp(lng, 'dialog', {…}, { ns: LIB_NAMESPACE })`.
+Without an i18n instance (no `PanelApp`) the strings are English.
+
 ### Differences from `@owlmeans/mui-panel`
 
 The public names match the MUI implementation; these props and types differ:
@@ -550,6 +622,15 @@ The public names match the MUI implementation; these props and types differ:
   to the dialog and its clicks count as outside.
 - **`usePickerTranslate()` needs `PanelApp` / `render()`.** Without an i18n instance it throws;
   the picker parts themselves render English with no `translate`.
+- **One record dialog per screen.** A record's owned lists render inside its body as sections;
+  never a second `RecordDialog` on top of it, a side `Sheet`, a detail panel under the list or an
+  expanding row. Only `ConfirmDialog` stacks over a record dialog.
+- **Width comes from `size`, not `sm:max-w-*`.** A class still wins through tailwind-merge, but
+  then the dialog no longer follows the shared scale.
+- **The `data-slot` names are a contract** with consumer stylesheets (a target's touch rules key on
+  `[data-slot=dialog-close]`, `[data-slot=dialog-content]` …): never rename or drop them.
+- **Mount `ModalHost` once, in the root layout** (inside the router, so a body gets
+  `modal.navigator`); it is the one dialog host that belongs there rather than beside the router.
 
 ## Related packages
 
@@ -570,6 +651,10 @@ The public names match the MUI implementation; these props and types differ:
 - An icon or a colour a person chooses is edited with `@owlmeans/web-panel/picker`
   (`IconColorPicker`, `ColorPicker`, `IconPicker`) and shown with `IconTile` / `ColorDot`; pass
   `translate={usePickerTranslate()}` in an app rendered by `PanelApp`.
+- A record taken from a list opens in `RecordDialog` driven by `useRecordDialog()` from
+  `@owlmeans/web-panel/dialog`; dialogs, confirmations and modal requests come from that subpath
+  too — never a vendored copy (a `components/ui/dialog.tsx` kept for packages that resolve
+  `@/components/ui/*` only re-exports this subpath).
 
 <!-- owlmeans:agent-guidance:start -->
 ## Agent guidance

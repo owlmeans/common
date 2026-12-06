@@ -157,7 +157,8 @@ export interface ConnectorApi {
     destroy: (projectId: string) => Promise<ConnectProjectSummary>
     /**
      * Stop what the agent runs now — the web's Stop. A story run stops at its next step boundary and
-     * its changes since that run started are rolled back (the story returns to planned); an
+     * goes back to where that run started (a development returns the story to designed, its changes
+     * since then rolled back; a design ends design-failed, "Stopped by the person"); an
      * open-ended change stops once the model's current answer arrives and ends with a short summary,
      * its edits kept; the `batch` scope cancels the batch first. Answers the lock, `stopping` set.
      * Refused `AgentNotRunning` when nothing it reaches runs.
@@ -174,14 +175,14 @@ export interface ConnectorApi {
      */
     steerWithMaterials?: (projectId: string, body: ConnectSteerWithMaterialsBody) => Promise<AgentSteerResult>
     /**
-     * A story batch — the web's Run all: several planned stories implemented one after another, in
+     * A story batch — the web's Run all: several planned or designed stories implemented one after another, in
      * the order the platform chooses for building them.
      */
     batch: {
       /**
-       * Start one over the stories named (card ids), or every planned story when `stories` is left
-       * out. Refused `WorkcardBatchActive` while another runs, `WorkcardBatchEmpty` when nothing planned is
-       * selected; each story's start is admitted like a person's Start.
+       * Start one over the stories named (card ids), or every planned or designed story when `stories` is
+       * left out. Refused `WorkcardBatchActive` while another runs, `WorkcardBatchEmpty` when nothing planned
+       * or designed is selected; each story's start is admitted like a person's Start.
        */
       start: (projectId: string, args: WorkcardBatchStartArgs) => Promise<WorkcardBatchView>
       /** The project's latest batch, or `null` when none ever ran. */
@@ -309,7 +310,7 @@ export interface ConnectorApi {
      * Start when `start` says so (its gate's non-consuming check first).
      */
     together: (projectId: string, body: ConnectCardsTogetherBody) => Promise<ConnectCardsTogetherView>
-    /** Run all's proposal: where each loose planned card would go. Nothing is written. */
+    /** Run all's proposal: where each loose planned or designed card would go. Nothing is written. */
     plan: (projectId: string) => Promise<ConnectCardsPlanView>
     /** Run all: the accepted assignment applied, then ONE batch — the existing specs first, the new spec next, the cards on their own last. */
     runAll: (projectId: string, body: ConnectCardsRunAllBody) => Promise<WorkcardBatchView>

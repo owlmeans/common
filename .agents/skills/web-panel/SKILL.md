@@ -1,13 +1,13 @@
 ---
 name: web-panel
-description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, or letting a person choose (or showing) an icon or a colour."
+description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot), and the standard dialogs (`./dialog`: RecordDialog + useRecordDialog for a record opened from a list, ConfirmDialog, the Dialog/AlertDialog primitives, ModalHost). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, opening a record, a form or a confirmation in a dialog, or letting a person choose (or showing) an icon or a colour."
 user-invocable: false
 ---
 
 # @owlmeans/web-panel
 
 **Layer:** Web (React)
-**Install:** `"@owlmeans/web-panel": "^0.2.7-alpha.0"` in `dependencies`
+**Install:** `"@owlmeans/web-panel": "^0.2.6-alpha.0"` in `dependencies`
 
 ## Choosing a component
 
@@ -37,6 +37,10 @@ root unless the import column names a subpath.
 | The same, inline in a dialog the app already owns | `ColorSwatches`, `IconGrid` | `./picker` | `<IconGrid value={icon} onChange={setIcon} color={color} />` |
 | Show a chosen mark or colour (list, chip, header) | `IconTile`, `ColorDot` | `./picker` | `<IconTile icon={type.icon} color={type.tone} size="sm" />` |
 | Palette, icon names, colour maths — no React | `PICKER_*`, `pickerColorHelper`, `pickerIconHelper` | `./picker/vocabulary` (`pickerIconHelper`, `PICKER_ICONS`: `./picker`) | `pickerColorHelper.styleOf(color)` |
+| A record taken from a list (row → detail, Edit → form, New → empty form) | `RecordDialog` + `useRecordDialog` | `./dialog` | `const shelf = useRecordDialog<string>()`; row `onClick={() => shelf.open(id)}`; `<RecordDialog {...shelf.props} title={name} footer={…}>{detail or form}</RecordDialog>` |
+| "Are you sure?" in front of an action (delete, archive) — also over a record dialog | `ConfirmDialog` | `./dialog` | `<ConfirmDialog open={deleting} onOpenChange={setDeleting} destructive title="Delete?" confirmLabel="Delete" onConfirm={remove} />` |
+| Any other dialog (a picker, a small form, a notice) | `Dialog`, `DialogContent`, `DialogHeader`, `DialogBody`, `DialogFooter`, `DialogTitle`, `DialogDescription` (+ `AlertDialog*`) | `./dialog` | `<Dialog open={open} onOpenChange={setOpen}><DialogContent size="sm">…</DialogContent></Dialog>` |
+| Render `ctx.modal().request(Body)` | `ModalHost` | `./dialog` | `<ModalHost />` once, in the root layout |
 | Editable or read-only JSON | `JsonEditor` | `./editor` | `<JsonEditor key={record.id} value={draft} onChange={setDraft} onValidityChange={setValid} ariaLabel="Record JSON" />` |
 | The current breakpoint | `useBreakPoint` / `useMapBreakpoint` | root | `useMapBreakpoint({ xs: 1, md: 2 }, 3)` |
 
@@ -61,6 +65,10 @@ root unless the import column names a subpath.
   `` `text-${color}-600` `` / `` `text-tone-${…}` `` built from a stored value.** A person-chosen colour
   or icon is always edited with the `./picker` parts and rendered with `IconTile` / `ColorDot` (or
   `pickerColorHelper.styleOf`); code-chosen tones (a status's meaning) stay the app's own classes.
+- **A record shown anywhere but `RecordDialog`.** A side `Sheet`, `{selected && <Detail />}` under
+  the list, an expanding row or a second record dialog on top are all wrong; a vendored
+  shadcn dialog copy is replaced by `./dialog` (a `components/ui/dialog.tsx` kept for packages
+  that resolve `@/components/ui/*` is only a re-export of it). See [parts/dialog.md](parts/dialog.md).
 - **`usePickerTranslate()` outside `PanelApp` / `render()`.** It needs the i18n instance and throws
   without one; the picker parts themselves never read i18n (pass `translate`, or get English).
 
@@ -103,6 +111,9 @@ repeated here, and the rows of `ThemeToggle`, `SocketReloadDialog`, `LoginScreen
 - `./picker` — the standard icon + colour picker and its parts, not re-exported by the root; and
   `./picker/vocabulary`, its React-free half (palette, icon names, `pickerColorHelper`), safe on a
   server, in a seed or a Node build script — see [parts/picker.md](parts/picker.md)
+- `./dialog` — the standard dialogs, not re-exported by the root: the shadcn `Dialog*` and
+  `AlertDialog*` primitives (same names and `data-slot`s, tuned for the viewport and touch),
+  `RecordDialog` / `useRecordDialog`, `ConfirmDialog`, `ModalHost` — see [parts/dialog.md](parts/dialog.md)
 
 ## Usage
 
@@ -201,3 +212,4 @@ Load a part on top of this core when its job is in play.
 | [require-auth](parts/require-auth.md) | Keeping a signed-in layout, screen or app off the page until a session is confirmed (`RequireAuth`, `PanelLoading`) |
 | [consent](parts/consent.md) | Mounting cookie consent through `./consent`, its geo gate, or a host menu's cookie-settings row |
 | [picker](parts/picker.md) | Letting a person choose an icon or a colour, or rendering a stored mark (`./picker`) |
+| [dialog](parts/dialog.md) | Opening a record from a list, a form, a confirmation or any other dialog, or hosting `ctx.modal()` requests (`./dialog`) |

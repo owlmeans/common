@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type FC } from 'react'
 import { useI18nLib } from '@owlmeans/client-i18n'
 import type { BotConnection } from '@owlmeans/bot'
+import { ConfirmDialog } from '@owlmeans/web-panel/dialog'
 import { Loader2, Plus } from 'lucide-react'
 import { Button } from '../@/components/ui/button.js'
 import {
@@ -15,7 +16,6 @@ import { cn } from '../utils.js'
 import { ConnectionForm } from './connections/form.js'
 import { ConnectionItem } from './connections/item.js'
 import { BotErrorNote } from './shared/error-note.js'
-import { ConfirmDialog } from './shared/confirm-dialog.js'
 
 /**
  * Where the person who runs the bot CONNECTS it: every connection of the surface with its status,
@@ -37,7 +37,6 @@ export const BotConnectionsPanel: FC<BotConnectionsPanelProps> = ({ surface, pla
   const [formKey, setFormKey] = useState(0)
   const [editing, setEditing] = useState<BotConnection | null>(null)
   const [removing, setRemoving] = useState<BotConnection | null>(null)
-  const [removeBusy, setRemoveBusy] = useState(false)
   const [removeError, setRemoveError] = useState<Error | null>(null)
 
   const openForm = useCallback((connection: BotConnection | null) => {
@@ -50,21 +49,17 @@ export const BotConnectionsPanel: FC<BotConnectionsPanelProps> = ({ surface, pla
     id: connection.id, platform: connection.platform, label: connection.label, enabled: !connection.enabled,
   }), [save])
 
-  const confirmRemove = useCallback(async () => {
-    if (removing == null || removeBusy) return
-    setRemoveBusy(true)
+  // `ConfirmDialog` holds the busy state; answering `false` keeps it open with the refusal shown in it.
+  const confirmRemove = useCallback(async (): Promise<boolean> => {
+    if (removing == null) return true
     setRemoveError(null)
-    try {
-      const outcome = await remove(removing.id)
-      if (outcome.ok) {
-        setRemoving(null)
-      } else {
-        setRemoveError(outcome.error ?? null)
-      }
-    } finally {
-      setRemoveBusy(false)
+    const outcome = await remove(removing.id)
+    if (!outcome.ok) {
+      setRemoveError(outcome.error ?? null)
     }
-  }, [removing, removeBusy, remove])
+
+    return outcome.ok
+  }, [removing, remove])
 
   return <Card className={cn('w-full', className)} data-bot-connections>
     <CardHeader>
@@ -115,13 +110,15 @@ export const BotConnectionsPanel: FC<BotConnectionsPanelProps> = ({ surface, pla
 
     <ConfirmDialog
       open={removing != null}
+      onOpenChange={next => { if (!next) setRemoving(null) }}
+      destructive
       title={t('connections.remove-title')}
       description={t('connections.remove-description', { label: removing?.label ?? '' })}
-      confirm={t('common.remove')}
-      busy={removeBusy}
-      error={removeError}
-      onConfirm={() => { void confirmRemove() }}
-      onCancel={() => setRemoving(null)}
-    />
+      confirmLabel={t('common.remove')}
+      cancelLabel={t('common.cancel')}
+      onConfirm={confirmRemove}
+    >
+      <BotErrorNote error={removeError} />
+    </ConfirmDialog>
   </Card>
 }

@@ -40,7 +40,8 @@
     "@owlmeans/context": "^0.2.7-alpha.0",
     "@owlmeans/entrypoint": "^0.2.7-alpha.0",
     "@owlmeans/error": "^0.2.7-alpha.0",
-    "@owlmeans/i18n": "^0.2.7-alpha.0"
+    "@owlmeans/i18n": "^0.2.7-alpha.0",
+    "@owlmeans/web-panel": "^0.2.6-alpha.0"
   },
   "peerDependencies": {
     "@radix-ui/react-dialog": "*",
@@ -53,7 +54,8 @@
     "react": "*",
     "react-dom": "*",
     "tailwind-merge": "*",
-    "tailwindcss": "*"
+    "tailwindcss": "*",
+    "@radix-ui/react-alert-dialog": "*"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.7-alpha.0",
@@ -70,7 +72,8 @@
     "nodemon": "^3.1.14",
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@radix-ui/react-alert-dialog": "^1.2.1"
   },
   "publishConfig": {
     "access": "public"

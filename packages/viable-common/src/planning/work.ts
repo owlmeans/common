@@ -1,12 +1,17 @@
 import { WorkcardKind, type Workcard } from '@owlmeans/planning'
 import { ProjectArea } from '../areas/consts.js'
-import { VIABLE_CONTAINER_TYPES, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_TYPE, VIABLE_WORK_TYPES } from './consts.js'
+import {
+  VIABLE_CONTAINER_TYPES, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE,
+  VIABLE_USER_STORY_TYPE, VIABLE_WORK_TYPES, ViableWorkcardStatus,
+} from './consts.js'
 import {
   ViableFeatureFieldsSchema, ViableImprovementFieldsSchema, ViableSpecCardFieldsSchema, ViableTaskFieldsSchema,
   ViableWorkcardFieldsSchema,
 } from './schemas.js'
 import type { AnyViableWorkCard, ViableWorkFields } from './types.js'
+import { VIABLE_WORK_STATUS_TRAITS } from './work/consts.local.js'
 import type { ViableWorkHelper } from './work/types.js'
+import type { ViableWorkStatusTraits } from './work/types.local.js'
 
 export const createViableWorkHelper = (): ViableWorkHelper => {
   const declared: Readonly<Record<string, readonly string[]>> = Object.freeze({
@@ -49,7 +54,27 @@ export const createViableWorkHelper = (): ViableWorkHelper => {
     return Object.keys(fields ?? {}).filter(key => !keys.includes(key)).map(key => `fields.${key}`)
   }
 
-  return { isWorkType, isWorkCard, isContainerType, isContainer, containerIdOf, fieldsFor, unsetFor }
+  const statusTraits: Readonly<Record<string, ViableWorkStatusTraits>> = VIABLE_WORK_STATUS_TRAITS
+
+  const trait = (key: keyof ViableWorkStatusTraits) => (status?: string | null): boolean =>
+    status != null && Object.hasOwn(statusTraits, status) && statusTraits[status]![key]
+
+  const isRunning = trait('running')
+  const isDesignStage = trait('designStage')
+  const isFailed = trait('failed')
+  const isDeletable = trait('deletable')
+  const isRetypable = trait('retypable')
+  const isSelectable = trait('selectable')
+  const isTextEditable = trait('textEditable')
+
+  const needsDesign: ViableWorkHelper['needsDesign'] = (status, hasDesign) =>
+    status === ViableWorkcardStatus.Planned || status === ViableWorkcardStatus.DesignFailed
+    || (status === ViableWorkcardStatus.Failed && !hasDesign)
+
+  return {
+    isWorkType, isWorkCard, isContainerType, isContainer, containerIdOf, fieldsFor, unsetFor, isRunning, isDesignStage,
+    isFailed, needsDesign, isDeletable, isRetypable, isSelectable, isTextEditable,
+  }
 }
 
 export const viableWorkHelper = createViableWorkHelper()

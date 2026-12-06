@@ -7,7 +7,7 @@ import type {
   ColumnSpec, DdlPlan, DdlStatement, LiveTable, PgIndexSpec, PostgresResource, TableSpec
 } from '../types.js'
 import { pgNameHelper } from './name.js'
-import { CAST } from './consts.local.js'
+import { CAST, EMPTY_LITERAL_TYPE } from './consts.local.js'
 import type { PgDiffHelper } from './diff/types.js'
 
 export const createPgDiffHelper = (): PgDiffHelper => {
@@ -167,11 +167,13 @@ export const createPgDiffHelper = (): PgDiffHelper => {
           + (expression != null ? ` DEFAULT ${expression}` : '')
       })
       if (column.notNull) {
-        if (expression == null) {
+        // The DEFAULT fills existing rows; without one, a neutral value does — or nothing (see below).
+        const filler = expression == null ? fallback(column) : undefined
+        if (filler != null) {
           statements.push({
             kind: 'backfill',
             target: column.column,
-            sql: `UPDATE ${spec.qualified} SET ${quoteIdent(column.column)} = ${fallback(column)}`
+            sql: `UPDATE ${spec.qualified} SET ${quoteIdent(column.column)} = ${filler}`
               + ` WHERE ${quoteIdent(column.column)} IS NULL`
           })
         }
@@ -247,12 +249,15 @@ export const createPgDiffHelper = (): PgDiffHelper => {
       }
 
       if (column.notNull !== existing.notNull) {
-        if (column.notNull) {
+        // No neutral value, no backfill: `SET NOT NULL` passes when no row lacks one, and refuses
+        // (`not-null-required`) when one does — a made-up value would be wrong data either way.
+        const filler = column.notNull ? expression ?? fallback(column) : undefined
+        if (filler != null) {
           statements.push({
             kind: 'backfill',
             target: column.column,
             sql: `UPDATE ${spec.qualified} SET ${quoteIdent(column.column)}`
-              + ` = ${expression ?? fallback(column)} WHERE ${quoteIdent(column.column)} IS NULL`
+              + ` = ${filler} WHERE ${quoteIdent(column.column)} IS NULL`
           })
         }
         statements.push({
@@ -373,8 +378,12 @@ export const createPgDiffHelper = (): PgDiffHelper => {
   const isGenerated = (name: string, spec: TableSpec): boolean =>
     name.startsWith(`${spec.table}_`)
 
-  /** Value used to fill an existing row before a column becomes `NOT NULL`. */
-  const fallback = (column: ColumnSpec): string => {
+  /**
+   * Value used to fill an existing row before a column becomes `NOT NULL` — or none, for a type with
+   * no neutral value (`uuid`, `time`, …): Postgres folds `''::uuid` while planning and refuses it even
+   * when no row matches, which failed every boot of a table whose `uuid` reference became required.
+   */
+  const fallback = (column: ColumnSpec): string | undefined => {
     if (column.array) return `'{}'::${column.sqlType}`
     if (column.jsonb) return `'{}'::jsonb`
     switch (column.jsonType) {
@@ -387,7 +396,7 @@ export const createPgDiffHelper = (): PgDiffHelper => {
       case 'date':
         return 'now()'
       default:
-        return `''::${column.sqlType}`
+        return EMPTY_LITERAL_TYPE.test(column.sqlType) ? `''::${column.sqlType}` : undefined
     }
   }
 

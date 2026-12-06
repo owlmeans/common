@@ -46,7 +46,8 @@
     "@owlmeans/entrypoint": "^0.2.7-alpha.0",
     "@owlmeans/error": "^0.2.7-alpha.0",
     "@owlmeans/i18n": "^0.2.7-alpha.0",
-    "@owlmeans/payment": "^0.2.7-alpha.0"
+    "@owlmeans/payment": "^0.2.7-alpha.0",
+    "@owlmeans/web-panel": "^0.2.6-alpha.0"
   },
   "peerDependencies": {
     "@radix-ui/react-checkbox": "*",
@@ -60,7 +61,9 @@
     "react": "*",
     "react-dom": "*",
     "tailwind-merge": "*",
-    "tailwindcss": "*"
+    "tailwindcss": "*",
+    "@radix-ui/react-alert-dialog": "*",
+    "lucide-react": "*"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.7-alpha.0",
@@ -82,7 +85,9 @@
     "tailwind-merge": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "@radix-ui/react-alert-dialog": "^1.2.1",
+    "lucide-react": "^1.71.0"
   },
   "publishConfig": {
     "access": "public"

@@ -14,22 +14,25 @@ and its translations. The contracts it is written against live in `@owlmeans/aut
 ## Installation
 
 ```bash
-bun add @owlmeans/web-auth-token@^0.2.7-alpha.0
+bun add @owlmeans/web-auth-token@^0.2.6-alpha.0
 ```
 
-The package ships its own private shadcn primitives and imports them with relative specifiers.
-Consumers do not vendor its `alert`, `badge`, `button`, `card`, `dialog`, `input`, `label`,
-`select` or `table` files; they provide the documented React, Radix and Tailwind peer dependencies.
+The package ships its own private shadcn primitives (`alert`, `badge`, `button`, `card`, `input`,
+`label`, `select`, `table`) and imports them with relative specifiers. Its dialogs — the create /
+shown-once dialog and the revoke confirmation (`ConfirmDialog`) — are the standard ones from
+`@owlmeans/web-panel/dialog`, a dependency. Consumers vendor none of these files; they provide the
+React, Radix (`dialog`, `alert-dialog`, `label`, `select`, `slot`) and Tailwind peer dependencies.
 
-## The `@source` line — required
+## The `@source` lines — required
 
-Tailwind's scanner excludes `node_modules`, so classes that exist only inside this package never
-reach the application's stylesheet and the panel renders unstyled. Add the package's shipped `src`
-directory to the app's Tailwind entry:
+Tailwind's scanner excludes `node_modules`, so classes that exist only inside this package — or only
+inside web-panel's dialogs — never reach the application's stylesheet and the panel renders
+unstyled. Add both packages' shipped `src` directories to the app's Tailwind entry:
 
 ```css
 @import "tailwindcss";
 
+@source "../../../node_modules/@owlmeans/web-panel/src";
 @source "../../../node_modules/@owlmeans/web-auth-token/src";
 ```
 

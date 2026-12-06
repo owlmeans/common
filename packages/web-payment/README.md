@@ -1,8 +1,9 @@
 # @owlmeans/web-payment
 
 Public React payment hooks and an amount-checkout dialog for OwlMeans web applications. Entrypoint
-hooks accept protocol-bound `RegisteredEntrypoint` values. The dialog consumes shadcn primitives
-through the application's `@/components/ui/*` aliases and uses semantic theme tokens only. A web app
+hooks accept protocol-bound `RegisteredEntrypoint` values. Its dialogs are the standard
+`@owlmeans/web-panel/dialog` ones; their contents consume shadcn primitives through the
+application's `@/components/ui/*` aliases and use semantic theme tokens only. A web app
 uses it for credit top-ups, plan and limit displays over the organization entity's entitlement view,
 live tax estimates and, on the `./consumer` subpath, the EU consumer-rights dialogs and forms. It
 does not decide entitlements or talk to the payment provider: the contracts are `@owlmeans/payment`,
@@ -11,25 +12,30 @@ the client service is `@owlmeans/client-payment` and the server half is `@owlmea
 ## Installation
 
 ```bash
-bun add @owlmeans/web-payment@^0.2.7-alpha.0
+bun add @owlmeans/web-payment@^0.2.6-alpha.0
 ```
 
 Peer dependencies: `react`, `react-dom`, `tailwindcss`, `tailwind-merge`, `clsx`,
-`class-variance-authority`, `@radix-ui/react-dialog`, `@radix-ui/react-label`,
-`@radix-ui/react-select`, `@radix-ui/react-slot`, `@radix-ui/react-progress`, and
-`@radix-ui/react-checkbox` when the app imports `@owlmeans/web-payment/consumer`.
+`class-variance-authority`, `lucide-react`, `@radix-ui/react-dialog`, `@radix-ui/react-alert-dialog`
+(both for `@owlmeans/web-panel/dialog`), `@radix-ui/react-label`, `@radix-ui/react-select`,
+`@radix-ui/react-slot`, `@radix-ui/react-progress`, and `@radix-ui/react-checkbox` when the app
+imports `@owlmeans/web-payment/consumer`.
 
 ### Setup
 
-Components import the consuming app's shadcn primitives through the app alias:
-`@/components/ui/{button,dialog,input,label,select}` for the dialog and the estimate,
+Every dialog — `AmountCheckoutDialog`, `PerformanceConsentDialog`, `SubscriptionStartDialog`,
+`WithdrawalDialog` — is built from `@owlmeans/web-panel/dialog` (a dependency): its frame, close
+button, sizes and scroll behaviour are web-panel's, so the application vendors no dialog for this
+package. What goes inside imports the consuming app's shadcn primitives through the app alias:
+`@/components/ui/{button,input,label,select}` for the amount dialog and the estimate,
 `@/components/ui/{card,progress,button}` for the entitlement pieces, and `@/components/ui/checkbox`
 only from `./consumer`. The application provides those files. Styling uses semantic theme tokens
 only (`primary`, `muted-foreground`, `destructive`, `border`, `card`).
 
-Add this package's source to Tailwind v4 scanning when consuming source directly:
+Add this package's source — and web-panel's, for the dialogs' classes — to Tailwind v4 scanning:
 
 ```css
+@source "../../node_modules/@owlmeans/web-panel/src";
 @source "../../node_modules/@owlmeans/web-payment/src";
 ```
 
@@ -77,8 +83,9 @@ const { checkout, pending } = useCheckout()
 ```
 
 Checkout redirects the current window by default; pass `useCheckout('_blank')` only when a new tab
-is intentional. The dialog uses the consumer's `@/components/ui/*` primitives, semantic theme
-tokens, integer minor units, and the packaged `web-payment` resource. `usePaymentBalance(entry,
+is intentional. The dialog is web-panel's standard one around the consumer's `@/components/ui/*`
+primitives, with semantic theme tokens, integer minor units, and the packaged `web-payment`
+resource. `usePaymentBalance(entry,
 intervalMs?, deps?)` polls a balance protocol and keeps the last good answer.
 
 ### 2. Narrow by limit and estimate tax
@@ -217,7 +224,8 @@ action and, on a spend-consent refusal, asks and retries exactly once; a decline
 - The caller's arguments to `usePortal` and `usePriceEstimate` omit `body.flow` and `body.country`;
   the hooks own them.
 - The policy maximum bounds net credit, not the adjusted or tax-inclusive debit.
-- `AmountCheckoutDialog` scrolls its body; never render the confirm button outside it.
+- `AmountCheckoutDialog` scrolls its body between a pinned header and footer; never render the
+  confirm button outside it.
 - A missing `@/components/ui/*` file or Radix peer fails the consumer's build, not this package's;
   the copies under `src/@` exist only for this package's own build and tests and are never exported.
 - `WithdrawalDialog` does not clear the receipt the application holds — reset it on close.

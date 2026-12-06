@@ -75,28 +75,76 @@ export const VIABLE_WORK_FLOW = VIABLE_WORKCARD_FLOW
 export const VIABLE_SPEC_FLOW = 'viable:spec'
 
 /**
- * The story flow's status keys.
+ * The work flow's status keys.
  *
  * Byte-identical to the strings a story has always carried — the frontmatter of
  * `docs/stories/<code>.md`, connector status rendering, the board's columns, their i18n
  * keys and every end-to-end selector read these exact values. A key is a wire contract and is
  * never renamed.
+ *
+ * A card is DESIGNED before it is developed: `planned → in-design → designed → in-progress →
+ * completed | failed`, with `design-failed` when the design run fails, is stopped or drops the card.
  */
 export enum ViableWorkcardStatus {
+  /** Not designed yet. */
   Planned = 'planned',
+  /** Intrinsically IN PROGRESS: a design run is working on the card. */
+  InDesign = 'in-design',
+  /**
+   * Intrinsically PLANNED, and drawn in the In design lane: the design failed, was stopped or dropped the
+   * card — the reason is the card's `fields.warning`. A retry is `start` (design, then develop).
+   */
+  DesignFailed = 'design-failed',
+  /**
+   * Intrinsically PLANNED on purpose: a designed card waits for the person's Start, and every reader that
+   * picks the next action by intrinsic state (a connector's `run_card`) reads it as work still to start.
+   */
+  Designed = 'designed',
+  /** The development run is building the card. */
   InProgress = 'in-progress',
   Completed = 'completed',
-  /** Intrinsically PLANNED: a failed story is work still to do, and retrying it is `start`. */
+  /** Intrinsically PLANNED: a failed development is work still to do, and retrying it is `start`. Its design is kept. */
   Failed = 'failed',
 }
 
+/**
+ * The work flow's transitions. One name may carry several rules; the rule naming the current status wins
+ * (`statusHelper.ruleOf`), so `start` always means "go on" from wherever the card stands.
+ */
 export enum ViableWorkcardTransition {
-  /** `planned | failed → in-progress` — the only move that asks for development. */
+  /**
+   * The person's Start / Retry: `planned | design-failed → in-design` (design, then develop) and
+   * `designed | failed → in-progress` (develop).
+   */
   Start = 'start',
+  /**
+   * `failed | designed → in-design`, then on into development. The rules substitute it for a `start` on a failed
+   * card with no current design (or a failed container holding open members without one); a person executes it
+   * directly as Realign first on a designed card whose text or requirements changed since its design.
+   */
+  StartDesign = 'start-design',
+  /** `planned | design-failed | designed | failed → in-design` — the person's Design: design only (realign a design it has). */
+  Design = 'design',
+  /** `in-design → designed` — a design-only run (and a designed member) succeeded. */
+  FinishDesign = 'finish-design',
+  /** `in-design → in-progress` — a design run whose Start goes on into development. */
+  Develop = 'develop',
+  /** `in-design → design-failed` — the design failed, was stopped, crashed, stalled or dropped the card. */
+  FailDesign = 'fail-design',
+  /** `in-progress → completed`. */
   Complete = 'complete',
+  /** `in-progress → failed`. */
   Fail = 'fail',
-  /** `* → planned` — the manual recovery, and the one move a completed story still accepts. */
+  /** `completed → in-progress` — an undelivered member built again by its container. */
+  Rebuild = 'rebuild',
+  /**
+   * The manual recovery: `design-failed | failed | completed → planned` (Return to planning),
+   * `in-progress → designed` (Back to Designed, and a development's stop or crash rollback) and the
+   * legacy no-op `planned → planned`. A designed card never goes back to planned through it.
+   */
   Reset = 'reset',
+  /** `* → planned` — reinitialization, and members a failed design had not designed. Refused on a person's channel. */
+  Replan = 'replan',
 }
 
 /**
@@ -104,9 +152,9 @@ export enum ViableWorkcardTransition {
  * Re-run failed and Run unfinished, the connector's `rerun_card`. A wire value: never renamed.
  */
 export enum WorkRerunScope {
-  /** Only the members whose status is `failed`. */
+  /** Only the members whose status is `failed` or `design-failed`. */
   Failed = 'failed',
-  /** Every member not completed — planned (never run, or reset by a stop) and failed. */
+  /** Every member not completed — planned, designed, design-failed and failed. */
   Unfinished = 'unfinished',
 }
 
@@ -139,6 +187,10 @@ export enum ViableTone {
   Green = 'green',
   Red = 'red',
   Neutral = 'neutral',
+  /** A design run working (`in-design`). */
+  Violet = 'violet',
+  /** A designed card waiting for its Start (`designed`). */
+  Cyan = 'cyan',
 }
 
 /**
@@ -147,7 +199,8 @@ export enum ViableTone {
  * Project: `specification`, `vision`, `design-system` (the brief), `scaffold` (the drawn plan) and
  * `requirements` (every stated requirement and the story codes it applies to). Every work card:
  * `design` and `requirements` (its slice, plus the ones quoted from a person's own text), `plan`,
- * `operations` and `proposals` — one set for every work type, so a retype never orphans a document.
+ * `operations`, `proposals`, a container's `summary` and the platform-only `run-design` working copy —
+ * one set for every work type, so a retype never orphans a document.
  * The co-located
  * `*.spec/.ux/.ui.md` files of a target are FILES, not slots — that prose already lives inside the
  * `design` payload — so `SpecCategory` is not a slot vocabulary.
@@ -165,9 +218,19 @@ export enum ViableSpecCategory {
   Operations = 'operations',
   /** What a review proposes (`WorkProposals`): a feature's focus split, a spec's derived members. */
   Proposals = 'proposals',
+  /**
+   * A container's overview (`ContainerSummary`): what each member is, and the integration requirements that
+   * bind members together — written at design, refreshed and marked met or unmet by development.
+   */
+  Summary = 'summary',
+  /**
+   * The run's WORKING COPY of the design (`WorkcardDesign`), platform-only: a run writes here, and only a
+   * success publishes it to the person-visible `design` slots — a failed run leaves the earlier design intact.
+   */
+  RunDesign = 'run-design',
 }
 
-/** How many revisions of a `design`, `scaffold` or `requirements` document the history must be able to answer. */
+/** How many revisions of a `design`, `run-design`, `summary`, `scaffold` or `requirements` document the history must be able to answer. */
 export const VIABLE_DESIGN_REVISIONS_KEPT = 3
 
 /**

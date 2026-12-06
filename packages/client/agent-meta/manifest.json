@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/client",
   "version": "0.2.7-alpha.0",
-  "generatedAt": "2026-12-02T12:12:59.065Z",
+  "generatedAt": "2026-12-06T17:40:11.696Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -36,7 +36,7 @@
         {
           "name": "modals",
           "file": "skills/client/parts/modals.md",
-          "description": "The modal service stack — the surface an app mounts once, ModalBodyProps bodies, request with response, cancel and error, and why the stack stays one deep.",
+          "description": "The modal service stack — the surface an app mounts once, ModalBodyProps bodies, request with response, cancel and error, the toggle signal, and stacked requests.",
           "purposes": [
             "dialog"
           ],
@@ -48,7 +48,9 @@
             "createModalService",
             "ModalService",
             "ModalStackLayer",
-            "useToggle"
+            "Toggleable",
+            "useToggle",
+            "ModalHost"
           ]
         },
         {

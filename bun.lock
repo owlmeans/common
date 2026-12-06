@@ -2896,9 +2896,11 @@
         "@owlmeans/entrypoint": "^0.2.7-alpha.0",
         "@owlmeans/error": "^0.2.7-alpha.0",
         "@owlmeans/i18n": "^0.2.7-alpha.0",
+        "@owlmeans/web-panel": "^0.2.6-alpha.0",
       },
       "devDependencies": {
         "@owlmeans/dep-config": "^0.2.7-alpha.0",
+        "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-dialog": "^1.3.1",
         "@radix-ui/react-label": "^2.1.17",
         "@radix-ui/react-select": "^2.4.1",
@@ -2915,6 +2917,7 @@
         "typescript": "^7.0.2",
       },
       "peerDependencies": {
+        "@radix-ui/react-alert-dialog": "*",
         "@radix-ui/react-dialog": "*",
         "@radix-ui/react-label": "*",
         "@radix-ui/react-select": "*",
@@ -2940,6 +2943,7 @@
         "@owlmeans/error": "^0.2.7-alpha.0",
         "@owlmeans/i18n": "^0.2.7-alpha.0",
         "@owlmeans/log": "^0.2.7-alpha.0",
+        "@owlmeans/web-panel": "^0.2.6-alpha.0",
       },
       "devDependencies": {
         "@owlmeans/client-context": "^0.2.7-alpha.0",
@@ -2949,6 +2953,7 @@
         "@owlmeans/route": "^0.2.7-alpha.0",
         "@owlmeans/test-ui": "^0.2.7-alpha.0",
         "@owlmeans/web-client": "^0.2.7-alpha.0",
+        "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-dialog": "^1.3.1",
         "@radix-ui/react-label": "^2.1.17",
         "@radix-ui/react-select": "^2.4.1",
@@ -2969,6 +2974,7 @@
         "vite": "^8.3.5",
       },
       "peerDependencies": {
+        "@radix-ui/react-alert-dialog": "*",
         "@radix-ui/react-dialog": "*",
         "@radix-ui/react-label": "*",
         "@radix-ui/react-select": "*",
@@ -3411,10 +3417,12 @@
         "@owlmeans/error": "^0.2.7-alpha.0",
         "@owlmeans/i18n": "^0.2.7-alpha.0",
         "@owlmeans/payment": "^0.2.7-alpha.0",
+        "@owlmeans/web-panel": "^0.2.6-alpha.0",
       },
       "devDependencies": {
         "@owlmeans/dep-config": "^0.2.7-alpha.0",
         "@owlmeans/test-ui": "^0.2.7-alpha.0",
+        "@radix-ui/react-alert-dialog": "^1.2.1",
         "@radix-ui/react-checkbox": "^1.4.1",
         "@radix-ui/react-dialog": "^1.3.1",
         "@radix-ui/react-label": "^2.1.17",
@@ -3427,6 +3435,7 @@
         "@vitejs/plugin-react": "^6.1.2",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
+        "lucide-react": "^1.71.0",
         "nodemon": "^3.1.14",
         "react-dom": "^19.3.1",
         "tailwind-merge": "^3.7.0",
@@ -3435,6 +3444,7 @@
         "vite": "^8.3.5",
       },
       "peerDependencies": {
+        "@radix-ui/react-alert-dialog": "*",
         "@radix-ui/react-checkbox": "*",
         "@radix-ui/react-dialog": "*",
         "@radix-ui/react-label": "*",
@@ -3443,6 +3453,7 @@
         "@radix-ui/react-slot": "*",
         "class-variance-authority": "*",
         "clsx": "*",
+        "lucide-react": "*",
         "react": "*",
         "react-dom": "*",
         "tailwind-merge": "*",
@@ -5481,6 +5492,12 @@
 
     "@mui/utils/@babel/runtime": ["@babel/runtime@8.0.8", "", {}, "sha512-dEu8nGlRqjsJsvviUUoSMfcRHpwomCiRlXsc2mPfJ79+ffTpDm+JtfUtTMzUrqCApHQnCsVPD3gT1ZT8RgBRCQ=="],
 
+    "@owlmeans/web-auth-token/@owlmeans/web-panel": ["@owlmeans/web-panel@0.2.6-alpha.0", "", { "dependencies": { "@codemirror/lang-json": "^6.0.2", "@codemirror/language": "^6.13.1", "@codemirror/lint": "^6.9.7", "@codemirror/state": "^6.7.6", "@codemirror/view": "^6.43.15", "@hookform/resolvers": "^6.0.2", "@lezer/highlight": "^1.2.5", "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/api-config-client": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-panel": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0", "@owlmeans/web-captcha": "^0.2.6-alpha.0", "@owlmeans/web-client": "^0.2.6-alpha.0", "@owlmeans/web-consent": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "codemirror": "^6.0.2", "i18next-browser-languagedetector": "^8.2.3", "qrcode.react": "^4.2.0", "react-colorful": "^5.8.1", "sonner": "^2.0.8" }, "peerDependencies": { "@radix-ui/react-alert-dialog": "*", "@radix-ui/react-dialog": "*", "@radix-ui/react-label": "*", "@radix-ui/react-navigation-menu": "*", "@radix-ui/react-popover": "*", "@radix-ui/react-progress": "*", "@radix-ui/react-separator": "*", "@radix-ui/react-slot": "*", "ajv": "*", "class-variance-authority": "*", "clsx": "*", "lucide-react": "*", "react": "*", "react-dom": "*", "react-hook-form": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-rewyJ0dmnsHX1cMZqmixtfAEx8uUsHFs9hfpsV3T0r5KEd6u1vsW/x9eRgoUPhgpuF3Gpa8yxC3hugL6f+exTw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel": ["@owlmeans/web-panel@0.2.6-alpha.0", "", { "dependencies": { "@codemirror/lang-json": "^6.0.2", "@codemirror/language": "^6.13.1", "@codemirror/lint": "^6.9.7", "@codemirror/state": "^6.7.6", "@codemirror/view": "^6.43.15", "@hookform/resolvers": "^6.0.2", "@lezer/highlight": "^1.2.5", "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/api-config-client": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-panel": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0", "@owlmeans/web-captcha": "^0.2.6-alpha.0", "@owlmeans/web-client": "^0.2.6-alpha.0", "@owlmeans/web-consent": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "codemirror": "^6.0.2", "i18next-browser-languagedetector": "^8.2.3", "qrcode.react": "^4.2.0", "react-colorful": "^5.8.1", "sonner": "^2.0.8" }, "peerDependencies": { "@radix-ui/react-alert-dialog": "*", "@radix-ui/react-dialog": "*", "@radix-ui/react-label": "*", "@radix-ui/react-navigation-menu": "*", "@radix-ui/react-popover": "*", "@radix-ui/react-progress": "*", "@radix-ui/react-separator": "*", "@radix-ui/react-slot": "*", "ajv": "*", "class-variance-authority": "*", "clsx": "*", "lucide-react": "*", "react": "*", "react-dom": "*", "react-hook-form": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-rewyJ0dmnsHX1cMZqmixtfAEx8uUsHFs9hfpsV3T0r5KEd6u1vsW/x9eRgoUPhgpuF3Gpa8yxC3hugL6f+exTw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel": ["@owlmeans/web-panel@0.2.6-alpha.0", "", { "dependencies": { "@codemirror/lang-json": "^6.0.2", "@codemirror/language": "^6.13.1", "@codemirror/lint": "^6.9.7", "@codemirror/state": "^6.7.6", "@codemirror/view": "^6.43.15", "@hookform/resolvers": "^6.0.2", "@lezer/highlight": "^1.2.5", "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/api-config-client": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-panel": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0", "@owlmeans/web-captcha": "^0.2.6-alpha.0", "@owlmeans/web-client": "^0.2.6-alpha.0", "@owlmeans/web-consent": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "codemirror": "^6.0.2", "i18next-browser-languagedetector": "^8.2.3", "qrcode.react": "^4.2.0", "react-colorful": "^5.8.1", "sonner": "^2.0.8" }, "peerDependencies": { "@radix-ui/react-alert-dialog": "*", "@radix-ui/react-dialog": "*", "@radix-ui/react-label": "*", "@radix-ui/react-navigation-menu": "*", "@radix-ui/react-popover": "*", "@radix-ui/react-progress": "*", "@radix-ui/react-separator": "*", "@radix-ui/react-slot": "*", "ajv": "*", "class-variance-authority": "*", "clsx": "*", "lucide-react": "*", "react": "*", "react-dom": "*", "react-hook-form": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-rewyJ0dmnsHX1cMZqmixtfAEx8uUsHFs9hfpsV3T0r5KEd6u1vsW/x9eRgoUPhgpuF3Gpa8yxC3hugL6f+exTw=="],
+
     "@tailwindcss/node/lightningcss": ["lightningcss@1.32.0", "", { "dependencies": { "detect-libc": "^2.0.3" }, "optionalDependencies": { "lightningcss-android-arm64": "1.32.0", "lightningcss-darwin-arm64": "1.32.0", "lightningcss-darwin-x64": "1.32.0", "lightningcss-freebsd-x64": "1.32.0", "lightningcss-linux-arm-gnueabihf": "1.32.0", "lightningcss-linux-arm64-gnu": "1.32.0", "lightningcss-linux-arm64-musl": "1.32.0", "lightningcss-linux-x64-gnu": "1.32.0", "lightningcss-linux-x64-musl": "1.32.0", "lightningcss-win32-arm64-msvc": "1.32.0", "lightningcss-win32-x64-msvc": "1.32.0" } }, "sha512-NXYBzinNrblfraPGyrbPoD19C1h9lfI/1mzgWYvXUTe414Gz/X1FD2XBZSZM7rRTrMA8JL3OtAaGifrIKhQ5yQ=="],
 
     "@tailwindcss/oxide-wasm32-wasi/@emnapi/core": ["@emnapi/core@1.11.3", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.3", "tslib": "^2.4.0" }, "bundled": true }, "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg=="],
@@ -5565,6 +5582,186 @@
 
     "@langchain/langgraph-sdk/p-queue/p-timeout": ["p-timeout@7.0.2", "", {}, "sha512-prbX4Z3YszrFNgH+MW5Zoeq3baXrMtP/MQnFeET90UB/GtGcGDQ5Usg9OCy6ETjTTntOw1SL2z9fMPUppN3Guw=="],
 
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/api": ["@owlmeans/api@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "axios": "^1.21.0", "qs": "^6.17.0" } }, "sha512-lCI0VsAwxY/IgpW0IRQsQmzBD8iqeh4+d8ChyS6BfNGYL4udFVkWQjbQe9HN8tC3vOZs6aWTjJuFQ/iibupVcg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/api-config-client": ["@owlmeans/api-config-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-5EN9O1kGoVZClVZ1g5u42w9jjFA8aD2csTpnLX0lA/hLU25TryEKhNbYtMR5FeTQrgKmXLpeJwbxDup0fot9Hw=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/auth": ["@owlmeans/auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/error": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1" }, "peerDependencies": { "ajv": "*" } }, "sha512-ACkhRcCxKGVYXtt+CK+arC3DM+RuYeP7CT71LyakPj25u46b+kEFSldg1FLYDV+Q+HiAl9MrLUebYf2kU2hLCg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/auth-common": ["@owlmeans/auth-common@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-7k2vTVKZYIhEr2QtH0XhxkJ3rwZMh3LPxrOyEtX9/7ShNDN1dk42NAifHoAPDBCHdScg34lAdZyUgDJ+B8tVAw=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/basic-envelope": ["@owlmeans/basic-envelope@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-8BfmAIgbLhI5dvh5XG2hbty7tFgpxatsA8GRuBrCmt3cHRJxSJSKwFja22r6DTpj2e5VDqnrAFIemO/V2KV3pg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client": ["@owlmeans/client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0" }, "peerDependencies": { "@remix-run/router": "*", "react": "*" }, "optionalPeers": ["@remix-run/router"] }, "sha512-mZXgvyW11mmr4KWUHr1cvsJeZEK7Y/o1holGssTkokJ5SsSnKqH5NwimQj6SG01ouUpNJbmQJSXOlVWPNnYZXQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth": ["@owlmeans/client-auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/did": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" }, "peerDependencies": { "ajv": "*", "react": "*" } }, "sha512-djyU3VuPW51IgDyMzNjLCdmLi1o0JsRHujVU6+ETVcBObbts53+mAPkEPnjlkwocI0tfslFRmlSyZqXNVthS0g=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-config": ["@owlmeans/client-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0" } }, "sha512-7ElvFGkTXW7kiLRtEuvO6B5/1zOI+pqfbdYSeE0HWUsrPq7tAyec/IejjP/M8wrLx99xSrLnBun7aSbcdddV5Q=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-context": ["@owlmeans/client-context@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-fpiuDWdt3hGk0bAn2pazBS5SpV3yh+aGJBfOfEVugruapexAzE24sV5h7plu99Le9fYA5Xp+78yQYuW6Hr69tQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-entrypoint": ["@owlmeans/client-entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1", "qs": "^6.17.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-ZSSclg8sewpxA3cj4mc841izVkQWrwikqrHX+ItCZ4//2MDYkqOiUYsSWSFVYbsK/7v2XZJ7CtJfdLkzg7WOUQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-flow": ["@owlmeans/client-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-MlFeC3f2i4x3UtVuk30dIopIjC+KG0kkPO1WdILTKDNKh+lvZZ4ap51bKAfUIHMuHVHvfsKhOIpC8ZHYE2Gfag=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-i18n": ["@owlmeans/client-i18n@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "i18next": "^26.5.11", "react-i18next": "^17.1.9" }, "peerDependencies": { "react": "*" } }, "sha512-DKmuPzxdfUTq52f625la1u+XrdRKTGUmmf6BDDrBYNBWaYVKvNx2MffIYVLz1XW1iBwuQQzjKJunaeR6NdVkbQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-panel": ["@owlmeans/client-panel@0.2.6-alpha.0", "", { "dependencies": { "@hookform/resolvers": "^6.0.2", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "ajv": "*", "react": "*", "react-hook-form": "*" }, "optionalPeers": ["@owlmeans/auth", "@owlmeans/client-auth"] }, "sha512-1kI3zc3+U0D/Y/XOaTi5uFuEm2Zrzu8ELSA3ZI8/j9KvlZaGAIv1zb4ZOODE7v7t7151fvRan2o8tF36oCFqDQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-route": ["@owlmeans/client-route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-nmDkwO1wD4KtNhU5DgE3SlvkLdUiMXzlorKdksiY/aafyQBFTct6EgBxKU1lT3Da4FUruRLILGaab/l3DbLZ4A=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-socket": ["@owlmeans/client-socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-cXOQQU/Zqa+HOEfhbL191effj+aa5pc+rA/DKgKHkygwOlaqu8ER83lAlfol2h3jp/eV+Y9XhTiWkUUTcWRQuw=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/config": ["@owlmeans/config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-ZQ4oBjfrDaxF+cHtVHNU6e3/g3mzVmjanc1zAYQHCsxsGh21hTfkJpGlbtA0nJuxQ6hAld9I2e8/eE20K8NYrQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/context": ["@owlmeans/context@0.2.6-alpha.0", "", {}, "sha512-c3E18BtEl8i0GhwR/w5pk+Q4XW8Wn4DgJ2lQPF5cT9I/mqeK5iiTPd2frf+l/0ll2HKt/y65633KxK52DBlTrg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/entrypoint": ["@owlmeans/entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv": "^8.20.0" } }, "sha512-1TG0SqID9NwjRMGgM+TV0S0LB+p8hsu525jNIBH5C7a+FENc8GdAr7Uuh2oGmzAlhBBqAlvD1MFTql4H1zEPdA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/error": ["@owlmeans/error@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/i18n": "^0.2.6-alpha.0" } }, "sha512-mvQNnckUT8PWISc1dyZQY3wchyN6Oi++5EIA3YGJcBXai+8mPCi0AXnJaETW5lQDSQurPj9rl4b6WcjaOHz7tQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/flow": ["@owlmeans/flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-JbQG42JLnebT8Ywjyso+3tRGv4DrfbaXqxptKIWiTkLAtRllZaomuzNY1kz7CAQh9Al1QvR2P+owTbqac+Ax6Q=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/i18n": ["@owlmeans/i18n@0.2.6-alpha.0", "", {}, "sha512-Vw3wR7g5FasYjfQ0gkUo89vx9RRAeBsT7gKszsOjWd97Xf9HdmegMCaZPRUg6H1LhA0K+24Wg17mRmFope5K9w=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/log": ["@owlmeans/log@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-XA21bp+tSv+BMHrLZ9++fg6IvlP3xFEtxb8SPashit8KULrlBjy+cIExdcmjA5JfcXCO3H+hPmNcMPezoKBcKQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/route": ["@owlmeans/route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-EKzQKFphFs7VrehcU0f2tk5BwaH5sWEXOE56r7UEbhGS4CFZcCt8Dsp+naQnoNh9fBucrCAJy77cxVIrwZdOmg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/state": ["@owlmeans/state@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0" } }, "sha512-etPYShebxUFmPHAMVEJ8W5KWt+VcXzpcHM9Jm2+nYJpnY6jrxzbViPRE5VqIqFY/v4xc6IfkkSZNZdWT1ThQaQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-captcha": ["@owlmeans/web-captcha@0.2.6-alpha.0", "", { "peerDependencies": { "react": "*" }, "optionalPeers": ["react"] }, "sha512-S+57H2iXCusQxhrgEjkInycbSKQG2nUzpBRQ7B+Ke71oKBv/cA8UZxBbCuRronmMFf1GRtmCAwhKKkOiAyiXVA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-client": ["@owlmeans/web-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "react-dropzone": "^20.1.4" }, "peerDependencies": { "react": "*", "react-dom": "*" } }, "sha512-j5R/Szzo/nviSVF3xyP9dgnFJbIoVcq48dj+icBdKL4keqTjQcLGwmU98Pj4Uyf31yG15kRhtW49bL+QqEHX3A=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-consent": ["@owlmeans/web-consent@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/consent": "^0.2.6-alpha.0" }, "peerDependencies": { "clsx": "*", "lucide-react": "*", "react": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-LdWBoAb3s5CCkuOU19oJAWsY1j/xElONrnMNzJuc7h9tpHXOpdl8PuDnULXCeLvT4tm4ZfLCBLRqndqREbHh2A=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-db": ["@owlmeans/web-db@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "idb-keyval": "^6.3.0" } }, "sha512-0tLkDxa6rsomkECNSQgMQC7VlOPWyl5OQ83RtIv6w62BvpBefGzDW7c97df3BHMGEjuZC9O7FpsUXx6+r6zJ3A=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-flow": ["@owlmeans/web-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-DLPOXkl+WYbiHLUl+rAG13JR6fp0WCmSgsZEem0SUtk/rvkqUA2FLwp8tL23euwMZv3WwYQrsqLaNik/pmt5Bw=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-router": ["@owlmeans/web-router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-caj3NbSKtMj+KcvxLPN/PI2YAlg++fPDk1XzQJWCWNVa7fJyPPuznyzuGRxELQgNOCRwBx6/lIbIMLiqi/Xoaw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/api": ["@owlmeans/api@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "axios": "^1.21.0", "qs": "^6.17.0" } }, "sha512-lCI0VsAwxY/IgpW0IRQsQmzBD8iqeh4+d8ChyS6BfNGYL4udFVkWQjbQe9HN8tC3vOZs6aWTjJuFQ/iibupVcg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/api-config-client": ["@owlmeans/api-config-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-5EN9O1kGoVZClVZ1g5u42w9jjFA8aD2csTpnLX0lA/hLU25TryEKhNbYtMR5FeTQrgKmXLpeJwbxDup0fot9Hw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/auth": ["@owlmeans/auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/error": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1" }, "peerDependencies": { "ajv": "*" } }, "sha512-ACkhRcCxKGVYXtt+CK+arC3DM+RuYeP7CT71LyakPj25u46b+kEFSldg1FLYDV+Q+HiAl9MrLUebYf2kU2hLCg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/auth-common": ["@owlmeans/auth-common@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-7k2vTVKZYIhEr2QtH0XhxkJ3rwZMh3LPxrOyEtX9/7ShNDN1dk42NAifHoAPDBCHdScg34lAdZyUgDJ+B8tVAw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/basic-envelope": ["@owlmeans/basic-envelope@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-8BfmAIgbLhI5dvh5XG2hbty7tFgpxatsA8GRuBrCmt3cHRJxSJSKwFja22r6DTpj2e5VDqnrAFIemO/V2KV3pg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client": ["@owlmeans/client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0" }, "peerDependencies": { "@remix-run/router": "*", "react": "*" }, "optionalPeers": ["@remix-run/router"] }, "sha512-mZXgvyW11mmr4KWUHr1cvsJeZEK7Y/o1holGssTkokJ5SsSnKqH5NwimQj6SG01ouUpNJbmQJSXOlVWPNnYZXQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth": ["@owlmeans/client-auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/did": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" }, "peerDependencies": { "ajv": "*", "react": "*" } }, "sha512-djyU3VuPW51IgDyMzNjLCdmLi1o0JsRHujVU6+ETVcBObbts53+mAPkEPnjlkwocI0tfslFRmlSyZqXNVthS0g=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-config": ["@owlmeans/client-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0" } }, "sha512-7ElvFGkTXW7kiLRtEuvO6B5/1zOI+pqfbdYSeE0HWUsrPq7tAyec/IejjP/M8wrLx99xSrLnBun7aSbcdddV5Q=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-context": ["@owlmeans/client-context@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-fpiuDWdt3hGk0bAn2pazBS5SpV3yh+aGJBfOfEVugruapexAzE24sV5h7plu99Le9fYA5Xp+78yQYuW6Hr69tQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-entrypoint": ["@owlmeans/client-entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1", "qs": "^6.17.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-ZSSclg8sewpxA3cj4mc841izVkQWrwikqrHX+ItCZ4//2MDYkqOiUYsSWSFVYbsK/7v2XZJ7CtJfdLkzg7WOUQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-flow": ["@owlmeans/client-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-MlFeC3f2i4x3UtVuk30dIopIjC+KG0kkPO1WdILTKDNKh+lvZZ4ap51bKAfUIHMuHVHvfsKhOIpC8ZHYE2Gfag=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-i18n": ["@owlmeans/client-i18n@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "i18next": "^26.5.11", "react-i18next": "^17.1.9" }, "peerDependencies": { "react": "*" } }, "sha512-DKmuPzxdfUTq52f625la1u+XrdRKTGUmmf6BDDrBYNBWaYVKvNx2MffIYVLz1XW1iBwuQQzjKJunaeR6NdVkbQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-panel": ["@owlmeans/client-panel@0.2.6-alpha.0", "", { "dependencies": { "@hookform/resolvers": "^6.0.2", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "ajv": "*", "react": "*", "react-hook-form": "*" }, "optionalPeers": ["@owlmeans/auth", "@owlmeans/client-auth"] }, "sha512-1kI3zc3+U0D/Y/XOaTi5uFuEm2Zrzu8ELSA3ZI8/j9KvlZaGAIv1zb4ZOODE7v7t7151fvRan2o8tF36oCFqDQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-route": ["@owlmeans/client-route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-nmDkwO1wD4KtNhU5DgE3SlvkLdUiMXzlorKdksiY/aafyQBFTct6EgBxKU1lT3Da4FUruRLILGaab/l3DbLZ4A=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-socket": ["@owlmeans/client-socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-cXOQQU/Zqa+HOEfhbL191effj+aa5pc+rA/DKgKHkygwOlaqu8ER83lAlfol2h3jp/eV+Y9XhTiWkUUTcWRQuw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/config": ["@owlmeans/config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-ZQ4oBjfrDaxF+cHtVHNU6e3/g3mzVmjanc1zAYQHCsxsGh21hTfkJpGlbtA0nJuxQ6hAld9I2e8/eE20K8NYrQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/context": ["@owlmeans/context@0.2.6-alpha.0", "", {}, "sha512-c3E18BtEl8i0GhwR/w5pk+Q4XW8Wn4DgJ2lQPF5cT9I/mqeK5iiTPd2frf+l/0ll2HKt/y65633KxK52DBlTrg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/entrypoint": ["@owlmeans/entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv": "^8.20.0" } }, "sha512-1TG0SqID9NwjRMGgM+TV0S0LB+p8hsu525jNIBH5C7a+FENc8GdAr7Uuh2oGmzAlhBBqAlvD1MFTql4H1zEPdA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/error": ["@owlmeans/error@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/i18n": "^0.2.6-alpha.0" } }, "sha512-mvQNnckUT8PWISc1dyZQY3wchyN6Oi++5EIA3YGJcBXai+8mPCi0AXnJaETW5lQDSQurPj9rl4b6WcjaOHz7tQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/flow": ["@owlmeans/flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-JbQG42JLnebT8Ywjyso+3tRGv4DrfbaXqxptKIWiTkLAtRllZaomuzNY1kz7CAQh9Al1QvR2P+owTbqac+Ax6Q=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/i18n": ["@owlmeans/i18n@0.2.6-alpha.0", "", {}, "sha512-Vw3wR7g5FasYjfQ0gkUo89vx9RRAeBsT7gKszsOjWd97Xf9HdmegMCaZPRUg6H1LhA0K+24Wg17mRmFope5K9w=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/log": ["@owlmeans/log@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-XA21bp+tSv+BMHrLZ9++fg6IvlP3xFEtxb8SPashit8KULrlBjy+cIExdcmjA5JfcXCO3H+hPmNcMPezoKBcKQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/route": ["@owlmeans/route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-EKzQKFphFs7VrehcU0f2tk5BwaH5sWEXOE56r7UEbhGS4CFZcCt8Dsp+naQnoNh9fBucrCAJy77cxVIrwZdOmg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/state": ["@owlmeans/state@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0" } }, "sha512-etPYShebxUFmPHAMVEJ8W5KWt+VcXzpcHM9Jm2+nYJpnY6jrxzbViPRE5VqIqFY/v4xc6IfkkSZNZdWT1ThQaQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-captcha": ["@owlmeans/web-captcha@0.2.6-alpha.0", "", { "peerDependencies": { "react": "*" }, "optionalPeers": ["react"] }, "sha512-S+57H2iXCusQxhrgEjkInycbSKQG2nUzpBRQ7B+Ke71oKBv/cA8UZxBbCuRronmMFf1GRtmCAwhKKkOiAyiXVA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-client": ["@owlmeans/web-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "react-dropzone": "^20.1.4" }, "peerDependencies": { "react": "*", "react-dom": "*" } }, "sha512-j5R/Szzo/nviSVF3xyP9dgnFJbIoVcq48dj+icBdKL4keqTjQcLGwmU98Pj4Uyf31yG15kRhtW49bL+QqEHX3A=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-consent": ["@owlmeans/web-consent@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/consent": "^0.2.6-alpha.0" }, "peerDependencies": { "clsx": "*", "lucide-react": "*", "react": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-LdWBoAb3s5CCkuOU19oJAWsY1j/xElONrnMNzJuc7h9tpHXOpdl8PuDnULXCeLvT4tm4ZfLCBLRqndqREbHh2A=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-db": ["@owlmeans/web-db@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "idb-keyval": "^6.3.0" } }, "sha512-0tLkDxa6rsomkECNSQgMQC7VlOPWyl5OQ83RtIv6w62BvpBefGzDW7c97df3BHMGEjuZC9O7FpsUXx6+r6zJ3A=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-flow": ["@owlmeans/web-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-DLPOXkl+WYbiHLUl+rAG13JR6fp0WCmSgsZEem0SUtk/rvkqUA2FLwp8tL23euwMZv3WwYQrsqLaNik/pmt5Bw=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-router": ["@owlmeans/web-router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-caj3NbSKtMj+KcvxLPN/PI2YAlg++fPDk1XzQJWCWNVa7fJyPPuznyzuGRxELQgNOCRwBx6/lIbIMLiqi/Xoaw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/api": ["@owlmeans/api@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "axios": "^1.21.0", "qs": "^6.17.0" } }, "sha512-lCI0VsAwxY/IgpW0IRQsQmzBD8iqeh4+d8ChyS6BfNGYL4udFVkWQjbQe9HN8tC3vOZs6aWTjJuFQ/iibupVcg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/api-config-client": ["@owlmeans/api-config-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-5EN9O1kGoVZClVZ1g5u42w9jjFA8aD2csTpnLX0lA/hLU25TryEKhNbYtMR5FeTQrgKmXLpeJwbxDup0fot9Hw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/auth": ["@owlmeans/auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/error": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1" }, "peerDependencies": { "ajv": "*" } }, "sha512-ACkhRcCxKGVYXtt+CK+arC3DM+RuYeP7CT71LyakPj25u46b+kEFSldg1FLYDV+Q+HiAl9MrLUebYf2kU2hLCg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/auth-common": ["@owlmeans/auth-common@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-7k2vTVKZYIhEr2QtH0XhxkJ3rwZMh3LPxrOyEtX9/7ShNDN1dk42NAifHoAPDBCHdScg34lAdZyUgDJ+B8tVAw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/basic-envelope": ["@owlmeans/basic-envelope@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-8BfmAIgbLhI5dvh5XG2hbty7tFgpxatsA8GRuBrCmt3cHRJxSJSKwFja22r6DTpj2e5VDqnrAFIemO/V2KV3pg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client": ["@owlmeans/client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "@owlmeans/state": "^0.2.6-alpha.0" }, "peerDependencies": { "@remix-run/router": "*", "react": "*" }, "optionalPeers": ["@remix-run/router"] }, "sha512-mZXgvyW11mmr4KWUHr1cvsJeZEK7Y/o1holGssTkokJ5SsSnKqH5NwimQj6SG01ouUpNJbmQJSXOlVWPNnYZXQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth": ["@owlmeans/client-auth@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-socket": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/did": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0", "@owlmeans/web-flow": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" }, "peerDependencies": { "ajv": "*", "react": "*" } }, "sha512-djyU3VuPW51IgDyMzNjLCdmLi1o0JsRHujVU6+ETVcBObbts53+mAPkEPnjlkwocI0tfslFRmlSyZqXNVthS0g=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-config": ["@owlmeans/client-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0" } }, "sha512-7ElvFGkTXW7kiLRtEuvO6B5/1zOI+pqfbdYSeE0HWUsrPq7tAyec/IejjP/M8wrLx99xSrLnBun7aSbcdddV5Q=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-context": ["@owlmeans/client-context@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-fpiuDWdt3hGk0bAn2pazBS5SpV3yh+aGJBfOfEVugruapexAzE24sV5h7plu99Le9fYA5Xp+78yQYuW6Hr69tQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-entrypoint": ["@owlmeans/client-entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/api": "^0.2.6-alpha.0", "@owlmeans/client-config": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv-formats": "^3.0.1", "qs": "^6.17.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-ZSSclg8sewpxA3cj4mc841izVkQWrwikqrHX+ItCZ4//2MDYkqOiUYsSWSFVYbsK/7v2XZJ7CtJfdLkzg7WOUQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-flow": ["@owlmeans/client-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-MlFeC3f2i4x3UtVuk30dIopIjC+KG0kkPO1WdILTKDNKh+lvZZ4ap51bKAfUIHMuHVHvfsKhOIpC8ZHYE2Gfag=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-i18n": ["@owlmeans/client-i18n@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "i18next": "^26.5.11", "react-i18next": "^17.1.9" }, "peerDependencies": { "react": "*" } }, "sha512-DKmuPzxdfUTq52f625la1u+XrdRKTGUmmf6BDDrBYNBWaYVKvNx2MffIYVLz1XW1iBwuQQzjKJunaeR6NdVkbQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-panel": ["@owlmeans/client-panel@0.2.6-alpha.0", "", { "dependencies": { "@hookform/resolvers": "^6.0.2", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0", "ajv": "*", "react": "*", "react-hook-form": "*" }, "optionalPeers": ["@owlmeans/auth", "@owlmeans/client-auth"] }, "sha512-1kI3zc3+U0D/Y/XOaTi5uFuEm2Zrzu8ELSA3ZI8/j9KvlZaGAIv1zb4ZOODE7v7t7151fvRan2o8tF36oCFqDQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-route": ["@owlmeans/client-route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-nmDkwO1wD4KtNhU5DgE3SlvkLdUiMXzlorKdksiY/aafyQBFTct6EgBxKU1lT3Da4FUruRLILGaab/l3DbLZ4A=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-socket": ["@owlmeans/client-socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-envelope": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/socket": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-cXOQQU/Zqa+HOEfhbL191effj+aa5pc+rA/DKgKHkygwOlaqu8ER83lAlfol2h3jp/eV+Y9XhTiWkUUTcWRQuw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/config": ["@owlmeans/config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-ZQ4oBjfrDaxF+cHtVHNU6e3/g3mzVmjanc1zAYQHCsxsGh21hTfkJpGlbtA0nJuxQ6hAld9I2e8/eE20K8NYrQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/context": ["@owlmeans/context@0.2.6-alpha.0", "", {}, "sha512-c3E18BtEl8i0GhwR/w5pk+Q4XW8Wn4DgJ2lQPF5cT9I/mqeK5iiTPd2frf+l/0ll2HKt/y65633KxK52DBlTrg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/entrypoint": ["@owlmeans/entrypoint@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "ajv": "^8.20.0" } }, "sha512-1TG0SqID9NwjRMGgM+TV0S0LB+p8hsu525jNIBH5C7a+FENc8GdAr7Uuh2oGmzAlhBBqAlvD1MFTql4H1zEPdA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/error": ["@owlmeans/error@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/i18n": "^0.2.6-alpha.0" } }, "sha512-mvQNnckUT8PWISc1dyZQY3wchyN6Oi++5EIA3YGJcBXai+8mPCi0AXnJaETW5lQDSQurPj9rl4b6WcjaOHz7tQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/flow": ["@owlmeans/flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-JbQG42JLnebT8Ywjyso+3tRGv4DrfbaXqxptKIWiTkLAtRllZaomuzNY1kz7CAQh9Al1QvR2P+owTbqac+Ax6Q=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/i18n": ["@owlmeans/i18n@0.2.6-alpha.0", "", {}, "sha512-Vw3wR7g5FasYjfQ0gkUo89vx9RRAeBsT7gKszsOjWd97Xf9HdmegMCaZPRUg6H1LhA0K+24Wg17mRmFope5K9w=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/log": ["@owlmeans/log@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-XA21bp+tSv+BMHrLZ9++fg6IvlP3xFEtxb8SPashit8KULrlBjy+cIExdcmjA5JfcXCO3H+hPmNcMPezoKBcKQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/route": ["@owlmeans/route@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" } }, "sha512-EKzQKFphFs7VrehcU0f2tk5BwaH5sWEXOE56r7UEbhGS4CFZcCt8Dsp+naQnoNh9fBucrCAJy77cxVIrwZdOmg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/state": ["@owlmeans/state@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0" } }, "sha512-etPYShebxUFmPHAMVEJ8W5KWt+VcXzpcHM9Jm2+nYJpnY6jrxzbViPRE5VqIqFY/v4xc6IfkkSZNZdWT1ThQaQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-captcha": ["@owlmeans/web-captcha@0.2.6-alpha.0", "", { "peerDependencies": { "react": "*" }, "optionalPeers": ["react"] }, "sha512-S+57H2iXCusQxhrgEjkInycbSKQG2nUzpBRQ7B+Ke71oKBv/cA8UZxBbCuRronmMFf1GRtmCAwhKKkOiAyiXVA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-client": ["@owlmeans/web-client@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/auth-common": "^0.2.6-alpha.0", "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-auth": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-i18n": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/client-route": "^0.2.6-alpha.0", "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0", "@owlmeans/web-db": "^0.2.6-alpha.0", "@owlmeans/web-router": "^0.2.6-alpha.0", "react-dropzone": "^20.1.4" }, "peerDependencies": { "react": "*", "react-dom": "*" } }, "sha512-j5R/Szzo/nviSVF3xyP9dgnFJbIoVcq48dj+icBdKL4keqTjQcLGwmU98Pj4Uyf31yG15kRhtW49bL+QqEHX3A=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-consent": ["@owlmeans/web-consent@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/consent": "^0.2.6-alpha.0" }, "peerDependencies": { "clsx": "*", "lucide-react": "*", "react": "*", "tailwind-merge": "*", "tailwindcss": "*" } }, "sha512-LdWBoAb3s5CCkuOU19oJAWsY1j/xElONrnMNzJuc7h9tpHXOpdl8PuDnULXCeLvT4tm4ZfLCBLRqndqREbHh2A=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-db": ["@owlmeans/web-db@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "idb-keyval": "^6.3.0" } }, "sha512-0tLkDxa6rsomkECNSQgMQC7VlOPWyl5OQ83RtIv6w62BvpBefGzDW7c97df3BHMGEjuZC9O7FpsUXx6+r6zJ3A=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-flow": ["@owlmeans/web-flow@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/client": "^0.2.6-alpha.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/client-entrypoint": "^0.2.6-alpha.0", "@owlmeans/client-flow": "^0.2.6-alpha.0", "@owlmeans/client-resource": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/flow": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-DLPOXkl+WYbiHLUl+rAG13JR6fp0WCmSgsZEem0SUtk/rvkqUA2FLwp8tL23euwMZv3WwYQrsqLaNik/pmt5Bw=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-router": ["@owlmeans/web-router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/router": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-caj3NbSKtMj+KcvxLPN/PI2YAlg++fPDk1XzQJWCWNVa7fJyPPuznyzuGRxELQgNOCRwBx6/lIbIMLiqi/Xoaw=="],
+
     "@tailwindcss/node/lightningcss/lightningcss-android-arm64": ["lightningcss-android-arm64@1.32.0", "", { "os": "android", "cpu": "arm64" }, "sha512-YK7/ClTt4kAK0vo6w3X+Pnm0D2cf2vPHbhOXdoNti1Ga0al1P4TBZhwjATvjNwLEBCnKvjJc2jQgHXH0NEwlAg=="],
 
     "@tailwindcss/node/lightningcss/lightningcss-darwin-arm64": ["lightningcss-darwin-arm64@1.32.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-RzeG9Ju5bag2Bv1/lwlVJvBE3q6TtXskdZLLCyfg5pt+HLz9BqlICO7LZM7VHNTTn/5PRhHFBSjk5lc4cmscPQ=="],
@@ -5603,6 +5800,180 @@
 
     "type-is/mime-types/mime-db": ["mime-db@1.54.0", "", {}, "sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ=="],
 
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/api-config-client/@owlmeans/api-config": ["@owlmeans/api-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-oz0egrAovuz3eO4ZxVCYdyyaUrtZmflGBtRJHW3O/HJ98cY4w0Crp1o5EBRzzwIvqgye5tNlM+tvjJFm9RTbxQ=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/basic-envelope/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/did": ["@owlmeans/did@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "@scure/bip39": "^2.4.0" } }, "sha512-eKNAvuzWah7l1uFkiSKSjadU2l6mOaxDln/i66LvJKRD/3QfQRnhY7PYWw2hvROmCW4g32LRKUlFD6wKFkQ4ag=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/config/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/state/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-consent/@owlmeans/consent": ["@owlmeans/consent@0.2.6-alpha.0", "", {}, "sha512-PZirr883iYZi6JIdm53X0vSFjjtIvbC5n/5ye29JsSC7KeBtaULxvmVfYzyHCiMju9KU2U5+aCGKZQvRmCO5yA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-router/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/api-config-client/@owlmeans/api-config": ["@owlmeans/api-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-oz0egrAovuz3eO4ZxVCYdyyaUrtZmflGBtRJHW3O/HJ98cY4w0Crp1o5EBRzzwIvqgye5tNlM+tvjJFm9RTbxQ=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/basic-envelope/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/did": ["@owlmeans/did@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "@scure/bip39": "^2.4.0" } }, "sha512-eKNAvuzWah7l1uFkiSKSjadU2l6mOaxDln/i66LvJKRD/3QfQRnhY7PYWw2hvROmCW4g32LRKUlFD6wKFkQ4ag=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/config/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/state/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-consent/@owlmeans/consent": ["@owlmeans/consent@0.2.6-alpha.0", "", {}, "sha512-PZirr883iYZi6JIdm53X0vSFjjtIvbC5n/5ye29JsSC7KeBtaULxvmVfYzyHCiMju9KU2U5+aCGKZQvRmCO5yA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-router/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/api-config-client/@owlmeans/api-config": ["@owlmeans/api-config@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/config": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/entrypoint": "^0.2.6-alpha.0", "@owlmeans/route": "^0.2.6-alpha.0" } }, "sha512-oz0egrAovuz3eO4ZxVCYdyyaUrtZmflGBtRJHW3O/HJ98cY4w0Crp1o5EBRzzwIvqgye5tNlM+tvjJFm9RTbxQ=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/auth-common/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/basic-envelope/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/basic-keys": ["@owlmeans/basic-keys@0.2.6-alpha.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "canonicalize": "^5.1.0" }, "bin": { "owlkeys": "build/bin.js" } }, "sha512-k9dztb3AyVfD0rtviI3brKWkPtl4Lueui2Sjc2hLNyid0B0UR+niC0dRiHvn6wV3uce6o+w6MmU9mA1KGtncSA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/did": ["@owlmeans/did@0.2.6-alpha.0", "", { "dependencies": { "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-keys": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/i18n": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0", "@scure/bip39": "^2.4.0" } }, "sha512-eKNAvuzWah7l1uFkiSKSjadU2l6mOaxDln/i66LvJKRD/3QfQRnhY7PYWw2hvROmCW4g32LRKUlFD6wKFkQ4ag=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-socket/@owlmeans/socket": ["@owlmeans/socket@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/auth": "^0.2.6-alpha.0", "@owlmeans/basic-ids": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0", "@owlmeans/log": "^0.2.6-alpha.0" } }, "sha512-PXd6wfMS49L/9W+hKI5KJWAeKBcJZVfVAS6j8XNTCs8+9uYYPY8aJrq1IrP2dQF8wYKmA+y0qv5vmj42oiQPQg=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/config/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/flow/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/state/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-consent/@owlmeans/consent": ["@owlmeans/consent@0.2.6-alpha.0", "", {}, "sha512-PZirr883iYZi6JIdm53X0vSFjjtIvbC5n/5ye29JsSC7KeBtaULxvmVfYzyHCiMju9KU2U5+aCGKZQvRmCO5yA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource": ["@owlmeans/client-resource@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@owlmeans/client-context": "^0.2.6-alpha.0", "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/resource": "^0.2.6-alpha.0", "@scure/base": "^2.4.0" } }, "sha512-wnw8mhnqsOUmqL4WT2xteTRtEJQbh5MZgZ6bIDBn/a0R0NjTcx0nXN4dBTKEA4YG9eRtA3D/x/h200g+JUcZeA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-router/@owlmeans/router": ["@owlmeans/router@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0" }, "peerDependencies": { "react": "*" } }, "sha512-u/N8Ri58GRjIdAgV91dzDkd12AFgN2I6darpYMfyavgz+PzLFgK3T9gXM5bnhhmozuh+4eqAaAr1C4jKYz7tyA=="],
+
     "htmlparser2/domutils/dom-serializer/entities": ["entities@4.5.0", "", {}, "sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-auth-token/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-bot/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/client-auth/@owlmeans/socket/@owlmeans/basic-ids": ["@owlmeans/basic-ids@0.2.6-alpha.0", "", { "dependencies": { "@noble/hashes": "^2.4.0", "@scure/base": "^2.4.0", "uuid": "^14.0.3" } }, "sha512-ZXb7cwG+LfUOdH+8mof0D+xsRPTmamcQcGZ7L7NFZ3E5+F0hS74dKfR+Xu01OMknURVZkIleNBsAiMnoDRw6IA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-client/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-db/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
+
+    "@owlmeans/web-payment/@owlmeans/web-panel/@owlmeans/web-flow/@owlmeans/client-resource/@owlmeans/resource": ["@owlmeans/resource@0.2.6-alpha.0", "", { "dependencies": { "@owlmeans/context": "^0.2.6-alpha.0", "@owlmeans/error": "^0.2.6-alpha.0" }, "peerDependencies": { "ajv": "*" } }, "sha512-HWewmAAdkHYgcwutpfWt/n2BowWnqzvYF0rIUY8SKhc+4EZegd7Y3IthQTZvpWLc8DlvA7BT90QH08YvvJzpoA=="],
   }
 }

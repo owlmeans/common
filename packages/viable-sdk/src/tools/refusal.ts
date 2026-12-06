@@ -670,9 +670,9 @@ export const createRefusalHelper = (): RefusalHelper => {
     },
     {
       marker: WORKCARD_BATCH_EMPTY_MARKER,
-      phrase: () => 'Nothing was started: the selection holds no planned story of this project, and a batch'
-        + ' implements planned stories only. list_stories shows where each stands; reset_story puts one back to'
-        + ' planned.',
+      phrase: () => 'Nothing was started: the selection holds no planned or designed story of this project, and a'
+        + ' batch implements planned and designed stories only. list_stories shows where each stands; reset_story'
+        + ' puts a failed or completed one back to planned.',
     },
     {
       marker: 'git-busy:',

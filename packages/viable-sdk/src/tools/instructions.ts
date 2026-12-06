@@ -37,7 +37,7 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         ...(toolHostHelper.uploadsMaterials(host) ? ['attach_card_files'] : []), 'card_materials', 'remove_card_file',
       ),
       ...family('stories', 'list_stories', 'create_story', 'develop_story', 'start_story_batch', 'story_batch_status'),
-      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'card_status'),
+      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'card_status', 'card_design'),
       `open-ended changes (${list('modify_project', 'steer_agent',
         ...(toolHostHelper.uploadsMaterials(host) ? ['modify_project_with_files', 'steer_agent_with_files'] : []))}),`
       + ` stopping the agent (${list('stop_agent')})`
@@ -74,7 +74,7 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         'develop_story', 'story_status',
       )
       + '. develop_story implements one'
-      + ' story; start_story_batch implements several (every planned one by default) one after another, in'
+      + ' story; start_story_batch implements several (every planned or designed one by default) one after another, in'
       + ' the order the platform chooses for building them — follow it with story_batch_status. An application that already'
       + ' exists is brought onto the same rails instead: '
       + chain('convert_project', 'conversion_status', 'check_convertible', 'proceed_conversion')
@@ -92,8 +92,12 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + `${chain('project_status', 'confirm_project')}. Without review_structure the platform applies its own proposal.`]),
       ...(list('run_card') === '' ? [] : ['', 'Work cards: '
       + chain('list_cards', 'create_card', 'run_card', 'card_status')
-      + ` — create_card with type auto lets the platform decide the type; ${list('run_cards_together')} builds several`
-      + ` planned cards together in one new spec; ${list('run_all_cards')} answers where every loose card would go and runs`
+      + ' — create_card with type auto lets the platform decide the type; run_card designs a planned card and then develops'
+      + ' it, and develops a designed one'
+      + (list('design_card') === '' ? '' : `; ${list('design_card')} designs a card only (it stops at designed)`
+        + `${list('card_design') === '' ? '' : ` and ${list('card_design')} reads that design`} — run_card then develops it`)
+      + `; ${list('run_cards_together')} builds several`
+      + ` cards together in one new spec; ${list('run_all_cards')} answers where every loose card would go and runs`
       + ' it only with confirm: true'
       + `${list('rerun_card') === '' ? '' : `; ${list('rerun_card')} builds again only the cards of a spec or a feature that failed (scope failed) or are not completed (scope unfinished)`}.`
       + ' A spec or a feature start needs the 100,000-credit floor (a spec on the Pro plan may'
@@ -113,17 +117,19 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' happens, pass each feed\'s cursor back as after (wait up to 20 s) instead of re-reading a status'
       + ' in a loop.',
       '',
-      'A story\'s status moves through the platform\'s story flow; develop_story (or a batch) is what starts'
-      + ' that move, reset_story and complete_story are the two manual moves, and update_story never changes'
-      + ' it. While the agent works, stop_agent stops it — a story run at its next step, rolled back to where'
-      + ' that run started; an open-ended change once the model\'s current answer arrives, its edits kept and'
-      + ' summarised — and steer_agent sends a running open-ended change a message it reads before its next'
-      + ' model call.',
+      'A story\'s status moves through the platform\'s story flow — planned → in-design → designed → in-progress →'
+      + ' completed | failed, design-failed when its design fails; develop_story (or a batch) is what starts that move'
+      + ' (a planned story is designed, then developed; a designed one is developed), reset_story and complete_story'
+      + ' are the two manual moves (reset_story returns a failed or completed story to planned and one in progress to'
+      + ' designed), and update_story never changes it. While the agent works, stop_agent stops it — a story run at'
+      + ' its next step, rolled back to where that run started (a design to design-failed, a development to designed);'
+      + ' an open-ended change once the model\'s current answer arrives, its edits kept and summarised — and'
+      + ' steer_agent sends a running open-ended change a message it reads before its next model call.',
       '',
       'A tool that changes what cannot be undone — deleting a project'
       + (cloud ? ', a file' : '') + (list('remove_card_file') === '' ? '' : ', a work card\'s file')
       + ', a converted origin, an application user or group, releasing an agent'
-      + ' lock, stopping a story run or cancelling a story batch (the story in progress is rolled back), running every'
+      + ' lock, stopping a story run or cancelling a story batch (the running story is rolled back), running every'
       + ' loose card, '
       + (cloud ? 'discarding or reverting git changes, disconnecting GitHub, publishing the'
         + ' production site, ' : '')

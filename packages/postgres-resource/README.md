@@ -13,7 +13,7 @@ SQL. Other stores fit other shapes:
 ## Installation
 
 ```bash
-bun add @owlmeans/postgres-resource@^0.2.7-alpha.0 @owlmeans/postgres@^0.2.7-alpha.0 pg
+bun add @owlmeans/postgres-resource@^0.2.5 @owlmeans/postgres@^0.2.5 pg
 ```
 
 `pg` and `ajv` are peer dependencies of this package. `@owlmeans/postgres` provides the connection
@@ -222,12 +222,13 @@ are `@>`/`<@`/`&&` on array columns.
 ### Errors
 
 `PostgresError` and its subclasses are `PostgresSyncError`, `PostgresCastRequired`,
-`PostgresConstraintError`, `PostgresForeignKeyError`, `PostgresCheckError`, `PostgresDeadlockError`
+`PostgresNotNullRequired` (a column becoming `NOT NULL` over rows without a value), `PostgresConstraintError`, `PostgresForeignKeyError`, `PostgresCheckError`, `PostgresDeadlockError`
 (`retryable`), `PostgresPlaceholderError`, `PostgresConnectionError` and `PostgresBootstrapError`.
 Driver errors are translated by `pgErrorHelper.pgErrorToResourceError`, which unwraps Drizzle's
 `DrizzleQueryError` to reach the `pg` error underneath and preserves the raw
 `code`/`detail`/`hint`/`severity` in the message. Unique violations surface as `RecordExists` and
-not-null violations as `MisshapedRecord`.
+not-null violations as `MisshapedRecord`. A column type with no neutral value (`uuid`, `time`, …) is
+never backfilled before `SET NOT NULL`.
 
 ### Exports
 

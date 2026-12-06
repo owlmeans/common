@@ -6,7 +6,10 @@ import { AREA_KEY_MAX, AREA_KEY_PATTERN } from '../areas/consts.js'
 import { ENGLISH_NAME_NOTE } from '../dev/consts.js'
 import { StatedRequirementSchema } from '../ba/schemas.js'
 import { CapabilityGrantKey } from '../stack/consts.js'
-import { WORKCARD_ACTION_METHODS, WORKCARD_ACTION_MODELS, WORKCARD_BOT_TRIGGERS, WorkcardActor, WorkcardAgentKind } from './consts.js'
+import {
+  WORKCARD_ACTION_METHODS, WORKCARD_ACTION_MODELS, WORKCARD_BOT_TRIGGERS, WORKCARD_LEARNED_MAX, WORKCARD_LEARNED_TEXT_MAX, WorkcardActor,
+  WorkcardAgentKind, WorkcardLearnedKind,
+} from './consts.js'
 import { JOB_TRIGGER_TYPE, JobTriggerOn } from './trigger/consts.js'
 import {
   WORKCARD_CAPABILITY_KINDS, WORKCARD_CAPABILITY_SIDES, WORKCARD_CAPABILITY_SOURCES, WORKCARD_CAPABILITY_STATUSES,
@@ -484,6 +487,23 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
           dropped: { type: 'string', nullable: true },
         },
         required: ['code', 'cardId', 'narrative', 'area', 'reserved'],
+        additionalProperties: false,
+      },
+    },
+    // Optional: a design never developed (or written before alignment) carries none. `at` carries no `format`.
+    learned: {
+      type: 'array',
+      nullable: true,
+      maxItems: WORKCARD_LEARNED_MAX,
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: Object.values(WorkcardLearnedKind) },
+          text: { type: 'string', minLength: 1, maxLength: WORKCARD_LEARNED_TEXT_MAX },
+          piece: { type: 'string', nullable: true, maxLength: 1024 },
+          at: { type: 'string', nullable: true, maxLength: 32 },
+        },
+        required: ['kind', 'text'],
         additionalProperties: false,
       },
     },

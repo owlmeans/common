@@ -95,42 +95,51 @@ const designed = (): WorkcardDesign => workcardDesignHelper.emptyWorkcardDesign(
 })
 
 describe('viable-common - the story flow', () => {
-  test('keeps the status keys every stored story, selector and frontmatter already carries', () => {
-    expect(Object.values(ViableWorkcardStatus)).toEqual(['planned', 'in-progress', 'completed', 'failed'])
+  test('keeps the status keys every stored story, selector and frontmatter already carries, and adds the design stage', () => {
+    expect(Object.values(ViableWorkcardStatus) as string[])
+      .toEqual(['planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed'])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.map(status => status.key))
-      .toEqual(['planned', 'in-progress', 'completed', 'failed'])
+      .toEqual(['planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed'])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.filter(status => status.initial === true)
       .map(status => status.key)).toEqual(['planned'])
+    expect(VIABLE_WORKCARD_FLOW_SCHEMA.version).toBe(1)
   })
 
-  test('maps a failed story onto PLANNED, so done is the closed count and a retry is a start', () => {
+  test('maps a failed, design-failed and designed card onto PLANNED, so done is the closed count and a retry is a start', () => {
     const flow = VIABLE_WORKCARD_FLOW_SCHEMA
 
     expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.Planned)).toBe(IntrinsicStatus.Planned)
+    expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.InDesign)).toBe(IntrinsicStatus.InProgress)
+    expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.DesignFailed)).toBe(IntrinsicStatus.Planned)
+    expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.Designed)).toBe(IntrinsicStatus.Planned)
     expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.InProgress)).toBe(IntrinsicStatus.InProgress)
     expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.Completed)).toBe(IntrinsicStatus.Closed)
     expect(statusHelper.intrinsicOf(flow, ViableWorkcardStatus.Failed)).toBe(IntrinsicStatus.Planned)
   })
 
-  test('starts from planned or failed only, and resets from anywhere', () => {
+  test('starts from planned, design-failed, designed or failed only, and never resets a designed card', () => {
     const flow = VIABLE_WORKCARD_FLOW_SCHEMA
-    const { Planned, InProgress, Completed, Failed } = ViableWorkcardStatus
+    const { Planned, InDesign, DesignFailed, Designed, InProgress, Completed, Failed } = ViableWorkcardStatus
 
-    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, Planned)).toBe(true)
-    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, Failed)).toBe(true)
-    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, InProgress)).toBe(false)
-    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, Completed)).toBe(false)
+    for (const status of [Planned, DesignFailed, Designed, Failed]) {
+      expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, status)).toBe(true)
+    }
+    for (const status of [InDesign, InProgress, Completed]) {
+      expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Start, status)).toBe(false)
+    }
     expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Complete, InProgress)).toBe(true)
     expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Fail, InProgress)).toBe(true)
     expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Fail, Planned)).toBe(false)
+    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Reset, Designed)).toBe(false)
+    expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Reset, InDesign)).toBe(false)
     for (const status of Object.values(ViableWorkcardStatus)) {
-      expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Reset, status)).toBe(true)
+      expect(statusHelper.canTransit(flow, ViableWorkcardTransition.Replan, status)).toBe(true)
     }
   })
 
   test('offers a completed story nothing but a reset', () => {
-    expect(statusHelper.transitionsFrom(VIABLE_WORKCARD_FLOW_SCHEMA, ViableWorkcardStatus.Completed).map(rule => rule.name))
-      .toEqual([ViableWorkcardTransition.Reset])
+    expect(statusHelper.transitionsFrom(VIABLE_WORKCARD_FLOW_SCHEMA, ViableWorkcardStatus.Completed, { explicit: true })
+      .map(rule => rule.name)).toEqual([ViableWorkcardTransition.Reset])
   })
 })
 
@@ -199,7 +208,8 @@ describe('viable-common - the viable types', () => {
     }), requirements])
     expect(workcard.map(slot => slot.category)).toEqual([
       ViableSpecCategory.Design, ViableSpecCategory.Requirements, ViableSpecCategory.Plan,
-      ViableSpecCategory.Operations, ViableSpecCategory.Proposals,
+      ViableSpecCategory.Operations, ViableSpecCategory.Proposals, ViableSpecCategory.Summary,
+      ViableSpecCategory.RunDesign,
     ])
 
     const categories = VIABLE_TYPE_SCHEMAS.flatMap(type => type.specifications.map(slot => slot.category))
