@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/marketing-consent-postgres",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.575Z",
+  "version": "0.2.8-rc.1",
+  "generatedAt": "2026-12-07T10:59:35.401Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

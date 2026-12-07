@@ -8,7 +8,7 @@ generated target project) adds it next to `appendBot`.
 ## Installation
 
 ```bash
-bun add @owlmeans/bot-postgres@^0.2.8-rc.0
+bun add @owlmeans/bot-postgres@^0.2.8-rc.1
 ```
 
 Peer dependencies: `pg`, `ajv`.

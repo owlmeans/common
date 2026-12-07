@@ -13,7 +13,7 @@ SQL. Other stores fit other shapes:
 ## Installation
 
 ```bash
-bun add @owlmeans/postgres-resource@^0.2.8-rc.0 @owlmeans/postgres@^0.2.8-rc.0 pg
+bun add @owlmeans/postgres-resource@^0.2.8-rc.1 @owlmeans/postgres@^0.2.8-rc.1 pg
 ```
 
 `pg` and `ajv` are peer dependencies of this package. `@owlmeans/postgres` provides the connection
