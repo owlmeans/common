@@ -36,7 +36,8 @@ import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans
 import type {
   ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
   ConnectCardsRunAllBody, ConnectCardsTogetherBody,
-  ConnectCardsTogetherView, ConnectRequestView,
+  ConnectCardsTogetherView, ConnectRequestView, ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody,
+  ConnectProposalsView,
 } from '../cards/types.js'
 import type { BinaryBody } from '@owlmeans/entrypoint'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from '../feed/types.js'
@@ -46,6 +47,7 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from '../project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -114,6 +116,7 @@ export interface ConnectReferences {
     structure: {
       get: ConnectReference<{ params: { id: string } }, ConnectProjectStructure>
       submit: ConnectReference<{ params: { id: string }, body: ConnectStructureSubmitBody }, ConnectProjectStructure>
+      accept: ConnectReference<{ params: { id: string }, body: ConnectStructureAcceptBody }, ConnectProjectStructure>
     }
     confirmWithReferences: ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
     confirmImplementation: ConnectReference<{ params: { id: string }, body: ConnectConfirmImplementationBody }, ConnectProjectStatus>
@@ -143,6 +146,11 @@ export interface ConnectReferences {
     reinit: ConnectReference<{ params: { id: string } }, ConnectProjectStatus>
     modify: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>
     request: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>
+    proposals: {
+      list: ConnectReference<{ params: { id: string } }, ConnectProposalsView>
+      accept: ConnectReference<{ params: ConnectProposalParams, body: ConnectProposalsAcceptBody }, ConnectProposalResult>
+      dismiss: ConnectReference<{ params: ConnectProposalParams }, ConnectProposalResult>
+    }
     rename: ConnectReference<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>
     destroy: ConnectReference<{ params: { id: string } }, ConnectProjectSummary>
     stop: ConnectReference<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>

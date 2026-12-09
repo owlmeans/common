@@ -3,8 +3,8 @@ import type { StructurePresentHelper } from './types.js'
 
 export const createStructurePresentHelper = (): StructurePresentHelper => {
   /**
-   * A choice's keys as the output names them — each only where the choice names it, in the tools' words: the
-   * wire's case is the `blueprint`, its category the `case`; the stack (the wire's blueprint) is unsaid while one.
+   * A choice's keys as the output names them — each only where the choice names it, in the wire's own words
+   * (`CatalogueChoice`): the `blueprint` and its `case`; the `stack` is unsaid while the platform runs one.
    */
   const choiceOf = (value: unknown): Record<string, unknown> => {
     const choice = read.record(value)
@@ -12,8 +12,8 @@ export const createStructurePresentHelper = (): StructurePresentHelper => {
     const platforms = read.texts(choice.botPlatforms)
 
     return {
-      blueprint: read.maybeText(choice.case),
-      case: read.maybeText(choice.category),
+      blueprint: read.maybeText(choice.blueprint),
+      case: read.maybeText(choice.case),
       botPlatforms: platforms.length > 0 ? platforms : undefined,
       tenancy: tenancy != null ? { users: read.flag(tenancy.users), operators: read.flag(tenancy.operators) } : undefined,
     }

@@ -76,7 +76,7 @@ describe('viable-sdk — create_project and confirm_project read the references'
     ])
   })
 
-  test('create_project and confirm_project use the references routes on a platform that has them', async () => {
+  test('create_project reads them on the create with the choice (stopping at the structure step); confirm_project on its route', async () => {
     const { api, calls } = await platform()
     const deps = depsOf(api)
 
@@ -84,13 +84,15 @@ describe('viable-sdk — create_project and confirm_project read the references'
     const confirmed = await tool('confirm_project').run({ name: 'Crmore' }, deps)
 
     expect([created.isError, confirmed.isError]).toEqual([undefined, undefined])
-    expect(calls.map(call => call.alias)).toEqual([connect.project.createWithReferences, connect.project.confirmWithReferences])
-    expect(calls[0]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Cloud })
+    expect(calls.map(call => call.alias)).toEqual([connect.project.createWithChoice, connect.project.confirmWithReferences])
+    expect(calls[0]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Cloud, reviewStructure: true })
     expect(deps.attached()).toBe('p1')
   })
 
-  test('an older platform answers 404: the released routes with the same arguments, the 404 asked once', async () => {
-    const { api, calls } = await platform({ missing: [connect.project.createWithReferences, connect.project.confirmWithReferences] })
+  test('an older platform answers 404: the released routes with the same arguments, the references 404 asked once', async () => {
+    const { api, calls } = await platform({
+      missing: [connect.project.createWithChoice, connect.project.createWithReferences, connect.project.confirmWithReferences],
+    })
     const deps = depsOf(api)
 
     await tool('create_project').run({ prompt: PROMPT }, deps)
@@ -98,12 +100,12 @@ describe('viable-sdk — create_project and confirm_project read the references'
     await tool('confirm_project').run({ projectId: 'p1', description: 'Edited' }, deps)
 
     expect(calls.map(call => call.alias)).toEqual([
-      connect.project.createWithReferences, connect.project.create,
+      connect.project.createWithChoice, connect.project.createWithReferences, connect.project.create,
       // Remembered for this API: the released routes straight away.
-      connect.project.create, connect.project.confirm,
+      connect.project.createWithChoice, connect.project.create, connect.project.confirm,
     ])
-    expect(calls[1]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Cloud })
-    expect(calls[3]!.body).toEqual({ description: 'Edited' })
+    expect(calls[2]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Cloud })
+    expect(calls[5]!.body).toEqual({ description: 'Edited' })
   })
 
   test('a refusal the platform decided is thrown as it came — never retried on the released route', async () => {
@@ -135,14 +137,14 @@ describe('viable-sdk — create_project and confirm_project read the references'
     expect([used, references.supported()]).toEqual([['create', 'confirm'], false])
   })
 
-  test('a delegated local create still sends the prompt to the references route, with its unattached session', async () => {
+  test('a delegated local create still sends the prompt to be read, with its unattached session', async () => {
     const { api, calls } = await platform()
     const deps = depsOf(api, host({ target: ConnectTarget.Local, llm: ConnectLlm.Local, hasExecutor: true }))
 
     await tool('create_project').run({ prompt: PROMPT }, deps)
 
-    expect(calls[0]!.alias).toBe(connect.project.createWithReferences)
-    expect(calls[0]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Local, sessionId: 's1' })
+    expect(calls[0]!.alias).toBe(connect.project.createWithChoice)
+    expect(calls[0]!.body).toEqual({ prompt: PROMPT, target: ConnectTarget.Local, sessionId: 's1', reviewStructure: true })
   })
 
   test('the descriptions say what the platform does with links, research requests and packages', () => {

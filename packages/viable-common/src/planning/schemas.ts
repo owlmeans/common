@@ -12,12 +12,12 @@ import { ConnectLlm, ConnectTarget } from '../connect/consts.js'
 import { WorkMode } from '../execution/consts.js'
 import { ProjectOriginSchema } from '../convert/schemas.js'
 import { WorkcardActor, WORKCARD_DESIGN_VERSION } from '../design/consts.js'
-import type { ViableFeatureFields, ViableImprovementFields, ViableProjectFields, ViableSpecCardFields, ViableTaskFields, ViableWorkcardFields } from './types.js'
+import type { ViableBugfixFields, ViableFeatureFields, ViableImprovementFields, ViableProjectFields, ViableSpecCardFields, ViableTaskFields, ViableWorkcardFields } from './types.js'
 import { WorkcardDesignSchema } from '../design/schemas.js'
 import { ScaffoldPlanSchema } from '../scaffold/schemas.js'
 import { CONTAINER_SUMMARY_VERSION, TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
 import { ContainerSummarySchema, TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
-import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES } from './consts.js'
+import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX } from './consts.js'
 
 /**
  * The `fields` schema of a `viable:project` card.
@@ -33,6 +33,7 @@ export const ViableProjectFieldsSchema = {
       type: 'array', items: { type: 'string', minLength: 1, maxLength: CODE_MAX }, nullable: true,
     },
     language: { type: 'string', minLength: 2, maxLength: 16, nullable: true },
+    summary: { type: 'string', minLength: 1, maxLength: VIABLE_PROJECT_SUMMARY_MAX, nullable: true },
     blueprint: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
     blueprintCase: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
     gameKind: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
@@ -249,6 +250,9 @@ export const ViableImprovementFieldsSchema = {
   required: [],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ViableImprovementFields>
+
+/** The `fields` schema of a `viable:bugfix` — an improvement's. */
+export const ViableBugfixFieldsSchema = ViableImprovementFieldsSchema as unknown as JSONSchemaType<ViableBugfixFields>
 
 /** The `fields` schema of a `viable:task` — names and states live in its `operations` document, values nowhere on the card. */
 export const ViableTaskFieldsSchema = {
@@ -545,6 +549,11 @@ export const VIABLE_TASK_TYPE_SCHEMA: WorkcardTypeSchema = workType(
   VIABLE_TASK_TYPE, ViableTaskFieldsSchema, VIABLE_TASK_CODE, { parents: { types: LEAF_PARENTS } },
 )
 
+/** A bugfix: improvement-shaped — the same fields, parents and slots, its own `FIX-` code. */
+export const VIABLE_BUGFIX_TYPE_SCHEMA: WorkcardTypeSchema = workType(
+  VIABLE_BUGFIX_TYPE, ViableBugfixFieldsSchema, VIABLE_BUGFIX_CODE, { parents: { types: LEAF_PARENTS } },
+)
+
 export const VIABLE_SPEC_TYPE_SCHEMA: WorkcardTypeSchema = {
   type: VIABLE_SPEC_TYPE,
   kind: WorkcardKind.Specification,
@@ -571,13 +580,14 @@ export const VIABLE_RESERVED_TYPE_SCHEMAS: WorkcardTypeSchema[] = [
   reserved(VIABLE_REQUIREMENT_TYPE, VIABLE_REQUIREMENT_CODE),
 ]
 
-/** The five work types, in {@link VIABLE_WORK_TYPES} order. */
+/** The six work types, in {@link VIABLE_WORK_TYPES} order. */
 export const VIABLE_WORK_TYPE_SCHEMAS: WorkcardTypeSchema[] = [
   VIABLE_USER_STORY_TYPE_SCHEMA,
   VIABLE_SPEC_CARD_TYPE_SCHEMA,
   VIABLE_FEATURE_TYPE_SCHEMA,
   VIABLE_IMPROVEMENT_TYPE_SCHEMA,
   VIABLE_TASK_TYPE_SCHEMA,
+  VIABLE_BUGFIX_TYPE_SCHEMA,
 ]
 
 /** Every Viable type — what a planning plugin registers. */

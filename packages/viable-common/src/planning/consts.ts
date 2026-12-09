@@ -31,6 +31,13 @@ export const VIABLE_SPEC_TYPE = 'viable:spec'
 export const VIABLE_IMPROVEMENT_TYPE = 'viable:improvement'
 
 /**
+ * A bugfix — something that already exists and MISBEHAVES, put right. Improvement-shaped: the planned
+ * run (`vib:work:run`), the `change` gate and free flight's billing. Not {@link VIABLE_BUG_TYPE}, the
+ * reserved type kept for legacy data.
+ */
+export const VIABLE_BUGFIX_TYPE = 'viable:bugfix'
+
+/**
  * Reserved card types. Declared in full so their code prefix and flow are decided once, and
  * deliberately absent from the project type's `cardTypes`: nothing may create one yet.
  */
@@ -38,12 +45,12 @@ export const VIABLE_BUG_TYPE = 'viable:bug'
 export const VIABLE_REQUIREMENT_TYPE = 'viable:requirement'
 
 /**
- * Every kind of WORK card — what a person creates, starts and retypes on the board. All five run the
+ * Every kind of WORK card — what a person creates, starts and retypes on the board. All six run the
  * one work flow ({@link VIABLE_WORK_FLOW}) and carry the same document slots, so a retype never
  * orphans a status or a document.
  */
 export const VIABLE_WORK_TYPES: readonly string[] = Object.freeze([
-  VIABLE_USER_STORY_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE,
+  VIABLE_USER_STORY_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_BUGFIX_TYPE,
 ])
 
 /**
@@ -54,15 +61,15 @@ export const VIABLE_WORK_TYPES: readonly string[] = Object.freeze([
 export const VIABLE_CONTAINER_TYPES: readonly string[] = Object.freeze([VIABLE_SPEC_CARD_TYPE, VIABLE_FEATURE_TYPE])
 
 /** The work cards that hold nothing. */
-export const VIABLE_LEAF_TYPES: readonly string[] = Object.freeze([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE])
+export const VIABLE_LEAF_TYPES: readonly string[] = Object.freeze([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_BUGFIX_TYPE])
 
 /** What a spec card may hold. */
 export const VIABLE_SPEC_CARD_MEMBERS: readonly string[] = Object.freeze([
-  VIABLE_FEATURE_TYPE, VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_SPEC_CARD_TYPE,
+  VIABLE_FEATURE_TYPE, VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_BUGFIX_TYPE,
 ])
 
 /** What a feature may hold. */
-export const VIABLE_FEATURE_MEMBERS: readonly string[] = Object.freeze([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE])
+export const VIABLE_FEATURE_MEMBERS: readonly string[] = Object.freeze([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_BUGFIX_TYPE])
 
 export const VIABLE_PROJECT_FLOW = 'viable:project'
 export const VIABLE_WORKCARD_FLOW = 'viable:user-story'
@@ -279,6 +286,12 @@ export enum ViableTypeBy {
 export const VIABLE_TYPE_REASON_MAX = 1024
 
 /**
+ * The longest `fields.summary` a project card keeps — the short summary written at its creation (in the
+ * person's language, cut at a word boundary) that lists and the project bar show instead of the prompt.
+ */
+export const VIABLE_PROJECT_SUMMARY_MAX = 256
+
+/**
  * What a project's confirm asks the initialization to do — the choice at the specification approval:
  * draw the application for the preview only, or also implement its first spec right away. Carried
  * on the confirm transit's `changes.fields.initScope` (and so kept on the project card); absent is
@@ -335,6 +348,7 @@ export const VIABLE_FEATURE_CODE_PREFIX = 'FEAT-'
 export const VIABLE_TASK_CODE_PREFIX = 'TASK-'
 export const VIABLE_BUG_CODE_PREFIX = 'BUG-'
 export const VIABLE_IMPROVEMENT_CODE_PREFIX = 'IMP-'
+export const VIABLE_BUGFIX_CODE_PREFIX = 'FIX-'
 export const VIABLE_REQUIREMENT_CODE_PREFIX = 'REQ-'
 export const VIABLE_CARD_CODE_LENGTH = 5
 
@@ -382,6 +396,11 @@ export const VIABLE_BUG_CODE: CodePolicy = Object.freeze({
 
 export const VIABLE_IMPROVEMENT_CODE: CodePolicy = Object.freeze({
   ...VIABLE_USER_STORY_CODE, prefix: VIABLE_IMPROVEMENT_CODE_PREFIX,
+})
+
+/** `FIX-` + five uppercase characters, unique within the project. */
+export const VIABLE_BUGFIX_CODE: CodePolicy = Object.freeze({
+  ...VIABLE_USER_STORY_CODE, prefix: VIABLE_BUGFIX_CODE_PREFIX,
 })
 
 export const VIABLE_REQUIREMENT_CODE: CodePolicy = Object.freeze({

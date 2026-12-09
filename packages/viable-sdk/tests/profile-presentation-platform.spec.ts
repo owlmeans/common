@@ -30,7 +30,7 @@ const SCOPE_TOOLS = [
   'attach_card_files', 'card_materials', 'remove_card_file', 'modify_project_with_files', 'steer_agent_with_files',
   'list_files', 'read_file', 'write_file', 'delete_file',
   'preview_control', 'project_apps', 'restart_project_app', 'add_app', 'add_area', 'bind_area',
-  'project_structure', 'update_project_structure', 'git_status', 'git_history', 'git_commit', 'git_discard', 'git_revert', 'connect_github',
+  'project_structure', 'update_project_structure', 'accept_project_structure', 'git_status', 'git_history', 'git_commit', 'git_discard', 'git_revert', 'connect_github',
   'publish_to_github', 'github_sync', 'disconnect_github', 'github_repositories', 'link_github_origin',
   'production_status', 'publish_production', 'production_control', 'custom_domain', 'production_auth',
   'set_production_redirects', 'app_users', 'manage_app_user', 'app_permissions', 'set_app_permission_default',
@@ -265,8 +265,8 @@ const SHOT = [{ index: 0, path: 'brief.md', files: [{ id: 'f1', path: 'brief.md'
 /** A new project waiting at its structure step — with what must never be echoed (the record's internals). */
 const STRUCTURE_VIEW = {
   projectId: 'p1', origin: 'creation', status: 'awaiting', revision: 2,
-  choice: { blueprint: 'owlmeans-fullstack-ts', case: 'game', category: 'online-turn' },
-  suggestion: { choice: { case: 'web' }, rationale: 'The description reads as a portal.' },
+  choice: { stack: 'owlmeans-fullstack-ts', blueprint: 'game', case: 'online-turn' },
+  suggestion: { choice: { blueprint: 'web' }, rationale: 'The description reads as a portal.' },
   structure: {
     areas: [{ key: 'guest', kind: 'guest', segment: '' }, { key: 'user', kind: 'user', segment: 'app' }],
     parts: [
@@ -287,11 +287,11 @@ const CASES: Case[] = [
   {
     tool: 'project_structure', args: {}, answers: { 'project.structure': STRUCTURE_VIEW },
     check: (presented, json) => {
-      // The choice in the tools' words: the wire's case is the blueprint, its category the case, no stack.
+      // The choice in the wire's words (`CatalogueChoice`): the blueprint and its case, no stack.
       expect([presented.blueprint, presented.case, presented.revision, (presented.parts as unknown[]).length, presented.ideas])
         .toEqual(['game', 'online-turn', 2, 2, 1])
       expect(presented.suggestion).toEqual({ blueprint: 'web', rationale: 'The description reads as a portal.' })
-      expect(Object.keys(presented)).not.toContain('category')
+      expect(Object.keys(presented)).not.toContain('stack')
       expect(json).not.toContain('owlmeans-fullstack-ts')
       expect(presented.advice).toEqual({ rationale: 'A league needs a worker.', changes: ['add league → worker'] })
       expect(json).not.toContain('org-1')
@@ -303,12 +303,18 @@ const CASES: Case[] = [
     answers: { 'project.submitStructure': { ...STRUCTURE_VIEW, status: 'advising', revision: 3 } },
     check: presented => expect([presented.status, presented.revision]).toEqual(['advising', 3]),
   },
+  {
+    tool: 'accept_project_structure', args: { revision: 2, blueprint: 'game', case: 'online-turn', agreed: true },
+    answers: { 'project.acceptStructure': { ...STRUCTURE_VIEW, status: 'specifying', revision: 3 } },
+    check: presented => expect([presented.status, presented.revision, presented.blueprint]).toEqual(['specifying', 3, 'game']),
+  },
 
   // a new project's files
   {
     tool: 'create_project_with_files', args: { prompt: 'A bakery shop', paths: [join(MATERIALS_DIR, 'brief.md')] },
     answers: {
-      'materials.create': CREATED,
+      // Every creation stops at its structure step: the create with the choice, the files announced beside it.
+      'project.createWithChoice': CREATED,
       'materials.upload': [{
         index: 0, path: 'brief.md',
         files: [{ id: 'f1', path: 'brief.md', name: 'brief.md', size: 15, status: 'accepted', kind: 'text', digest: 'ab12' }],

@@ -24,6 +24,12 @@ export type ViableProjectFields = {
   formerAliases?: string[]
   /** The IETF tag generated UI text is written in. */
   language?: string
+  /**
+   * A short summary of the product, at most `VIABLE_PROJECT_SUMMARY_MAX` characters, written at the
+   * creation in the person's language — what a list and the project bar show instead of the whole
+   * prompt (`description`). Absent for a conversion and for a project created before it existed.
+   */
+  summary?: string
   /** The blueprint id the project was drawn with. */
   blueprint?: string
   /** The blueprint case classified from the prompt. Absent applies no patch. */
@@ -219,6 +225,9 @@ export type ViableImprovementFields = {
   formerCodes?: string[]
 }
 
+/** What a `viable:bugfix` keeps under `fields` — an improvement's fields. */
+export interface ViableBugfixFields extends ViableImprovementFields {}
+
 /** What a `viable:task` keeps under `fields` — never a value it set (those live in the config and the secrets). */
 export type ViableTaskFields = {
   warning?: string
@@ -231,6 +240,7 @@ export type ViableTaskFields = {
 
 /** What every work card's `fields` may hold — the union a reader branches on by the card's type. */
 export type ViableWorkFields = ViableWorkcardFields | ViableSpecCardFields | ViableFeatureFields | ViableImprovementFields | ViableTaskFields
+  | ViableBugfixFields
 
 export interface ViableProjectCard extends Project {
   fields: ViableProjectFields
@@ -257,8 +267,14 @@ export interface ViableTaskCard extends Card {
   fields: ViableTaskFields
 }
 
-/** Any work card — a story, a spec, a feature, an improvement or a task. */
+/** A bugfix card (`viable:bugfix`). */
+export interface ViableBugfixCard extends Card {
+  fields: ViableBugfixFields
+}
+
+/** Any work card — a story, a spec, a feature, an improvement, a task or a bugfix. */
 export type AnyViableWorkCard = ViableWorkcard | ViableSpecCard | ViableFeatureCard | ViableImprovementCard | ViableTaskCard
+  | ViableBugfixCard
 
 /** A document under a Viable card — the brief parts, the scaffold plan, a story design. */
 export interface ViableSpecification extends Specification {}

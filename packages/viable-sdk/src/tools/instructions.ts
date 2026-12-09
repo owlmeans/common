@@ -82,14 +82,16 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' after the first stage rather than before it. A conversion step that would use the plan\'s'
       + ' conversion limit or spend credits answers with what it costs instead of starting: tell the'
       + ' user, and repeat the call with confirm: true only after they agree.',
-      ...(list('update_project_structure') === '' ? [] : ['', 'The project structure: to choose the kind of product'
-      + ` and review its composition before the specification, ${chain('describe_blueprints', 'create_project')} with`
-      + ' blueprint (one of the cases describe_blueprints lists under its stack entry), case (one of that case\'s'
-      + ' categories — a kind of work, a game kind or a bot kit; the stack itself is never chosen) and'
-      + ` review_structure: true → ${chain('project_structure', 'update_project_structure')} —`
-      + ' an advice round (advise or ideas) is model work that answers with its cost first where it would spend'
-      + ' credits, and an update without advice continues — then '
-      + `${chain('project_status', 'confirm_project')}. Without review_structure the platform applies its own proposal.`]),
+      ...(list('accept_project_structure') === '' ? [] : ['', 'The project structure: every new project stops at its'
+      + ` structure step before the specification — ${chain('create_project', 'project_structure', 'accept_project_structure')}`
+      + ` → ${chain('project_status', 'confirm_project')}. The platform suggests the blueprint (one of the cases`
+      + ' describe_blueprints lists under its stack entry), its case (one of that case\'s categories — a kind of work, a'
+      + ' game kind or a bot kit; the stack itself is never chosen) and the structure. Show the person that suggestion'
+      + ` and the options ${list('describe_blueprints')} lists, ask them to choose the blueprint and the case and to agree`
+      + ' to the structure — it cannot be changed later —, and only then accept it with their choice and agreed: true.'
+      + ' Never choose or agree on the person\'s behalf, and never accept a structure they have not seen.'
+      + (list('update_project_structure') === '' ? '' : ` ${list('update_project_structure')} asks for advice first`
+        + ' (advise or ideas) — model work that answers with its cost first where it would spend credits.')]),
       ...(list('run_card') === '' ? [] : ['', 'Work cards: '
       + chain('list_cards', 'create_card', 'run_card', 'card_status')
       + ' — create_card with type auto lets the platform decide the type; run_card designs a planned card and then develops'
@@ -103,7 +105,10 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' A spec or a feature start needs the 100,000-credit floor (a spec on the Pro plan may'
       + ' use its free spec of the month), an improvement or a task a positive balance. '
       + `${list('modify_project')} reads a request first: a question is answered without changes, a small fix is made at once,`
-      + ' and bigger work is filed as cards — started only when the request asks for it now.']),
+      + ' and bigger work is filed as cards — started only when the request asks for it now.'
+      + (list('card_proposals') === '' ? '' : ` While a card runs, a request is read beside it and changes nothing — its`
+        + ` work is proposed as cards: ${list('card_proposals')} lists them; show them to the user, and`
+        + ` ${list('accept_card_proposals')} files only the cards the user confirms (none starts), never on your own.`)]),
       '',
       'The stock blueprint is owlmeans-fullstack-ts. Cases: web (business web apps, portals and dashboards); scalable (queued services); ai-pipeline (staged AI workflows); ai-agent (tool-using assistants); game (casual, online-turn and online-live games); work-management and work-management-tenanted (project tracking, CRM, service desk, inventory, recruiting, field service and process workflows). The tenanted case supports multiple organization entities. Call describe_blueprints for the deployed registry, category ids and current capabilities before choosing.',
       '',

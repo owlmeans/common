@@ -26,10 +26,11 @@ import type {
   ConnectAppAddBody, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody, ConnectAreaBindBody,
   ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView,
-  ConnectRequestView, ViableImplementChoice,
+  ConnectRequestView, ViableImplementChoice, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
   ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectRequestWithMaterialsBody,
   ConnectSteerWithMaterialsBody, MaterialsBatchView,
   ConnectCreateWithChoiceBody, ConnectConvertCreateWithChoiceBody, ConnectProjectStructure, ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from '@owlmeans/viable-common'
 import type { UploadInput, UploadInputResult, UploadRunOptions } from '@owlmeans/client-upload'
 import type { UploadSession } from '@owlmeans/upload'
@@ -95,7 +96,7 @@ export interface ConnectorApi {
     confirmImplementation: (projectId: string, edits: ProjectImplementEdits) => Promise<ConnectProjectStatus>
     /**
      * A create with the person's choice made BEFORE the specification (`connect.project.createWithChoice`):
-     * the blueprint, the case and its category, a bot's platforms, the tenancy flags (each absent is Auto),
+     * the blueprint and its case, a bot's platforms, the tenancy flags (each absent is Auto),
      * whether to stop at the structure step, and — for a create with files — the announcement
      * (`materials.upload` then sends them). The prompt's references are read. Optional: an implementation
      * written before it has none, and a platform older than the route answers 404 — the tools then refuse
@@ -114,6 +115,13 @@ export interface ConnectorApi {
      * {@link createWithChoice}.
      */
     submitStructure?: (projectId: string, body: ConnectStructureSubmitBody) => Promise<ConnectProjectStructure>
+    /**
+     * The person's decision at the structure step (`connect.project.structure.accept`): the blueprint and
+     * case they chose and their agreement to the structure (`agreed: true`) — never an advice round; a
+     * creation goes on to the specification. Optional, like {@link createWithChoice}: a platform older than
+     * the route answers 404, and `accept_project_structure` then sends the released submit without advice.
+     */
+    acceptStructure?: (projectId: string, body: ConnectStructureAcceptBody) => Promise<ConnectProjectStructure>
     list: () => Promise<Array<{ id: string, name: string, alias: string }>>
     status: (projectId: string) => Promise<ConnectProjectStatus>
     attach: (args: { projectId?: string, slug?: string }) => Promise<ConnectProjectStatus>
@@ -134,6 +142,19 @@ export interface ConnectorApi {
      * then fall back to `request` (a request without files) or send no files.
      */
     requestWithMaterials?: (projectId: string, body: ConnectRequestWithMaterialsBody) => Promise<ConnectRequestView>
+    /**
+     * The cards a request PROPOSED (`connect.project.proposals.*`): a request made while a card run holds the
+     * project is read beside it, read-only — answered, or its work proposed as cards and nothing filed. `list`
+     * the open proposals (newest first), `accept` all or the picked ones (by index; created as the person's own,
+     * never started — accepting again answers the same cards) or `dismiss` one. Proposals are filed only on the
+     * person's decision. Optional: an implementation written before it has none, and a platform older than the
+     * routes answers 404 — the tools then say proposals are not offered yet.
+     */
+    proposals?: {
+      list: (projectId: string) => Promise<ConnectProposalsView>
+      accept: (projectId: string, messageId: string, body: ConnectProposalsAcceptBody) => Promise<ConnectProposalResult>
+      dismiss: (projectId: string, messageId: string) => Promise<ConnectProposalResult>
+    }
     /**
      * Rename the project: its record, specification, vision and what its code calls it. The web
      * address stays. A new name starts an agent run, paid like an open-ended change.
@@ -623,7 +644,7 @@ export interface ConnectorApi {
   convert: {
     create: (args: ConnectConvertCreateBody) => Promise<ConversionStatusView>
     /**
-     * `create` with the person's blueprint, case and its category, a bot's platforms and the tenancy flags
+     * `create` with the person's blueprint and its case, a bot's platforms and the tenancy flags
      * (`connect.convert.createWithChoice`), settled at import. Optional: without it (or on a platform that
      * answers 404) a conversion asked with a choice is refused, never filed without it.
      */

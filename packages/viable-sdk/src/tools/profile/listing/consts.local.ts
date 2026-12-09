@@ -3,6 +3,7 @@ import { DESTRUCTIVE, IDEMPOTENT_WRITE, READ_ONLY, WRITE } from '../../consts.js
 import { IMPLEMENT_CONFIRMED, REFERENCES_CONFIRMED, REFERENCES_READ } from '../../consts.local.js'
 import { BLUEPRINTS_MAPPING, CHOICE_SAID, CONVERT_CHOICE_SAID } from '../../structure/consts.local.js'
 import { CARD_REFERENCES_READ, REQUEST_REFERENCES_READ } from '../../cards/consts.js'
+import { PROPOSALS_BESIDE_RUN } from '../../proposals/consts.js'
 import type { ToolAnnotations } from '../../types.js'
 import type { ToolSplit } from '../types.js'
 import type { ListingTextRule, ListingToolPresentation } from './types.js'
@@ -337,7 +338,8 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
     description: 'Describe the application in a sentence or two. The platform writes a specification, names it'
       + ' and drafts a vision — model work that spends credits (the plan\'s project allowance first). '
       + REFERENCES_READ + ' ' + CHOICE_SAID + ' Returns'
-      + ' the project status; read the draft and call confirm_project. Each call drafts another project, so'
+      + ' the project status; once the person accepted the structure and the draft is in, call confirm_project.'
+      + ' Each call drafts another project, so'
       + ' calling it again spends again.',
   },
   create_project_with_files: {
@@ -358,6 +360,8 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   attach_project: { annotations: ENSURES },
   // It replaces the structure in force, and an advice round is paid model work again on every call.
   update_project_structure: { annotations: REWRITES },
+  // The person's final decision: it replaces the structure in force for good; once taken, a second call changes nothing.
+  accept_project_structure: { annotations: REPLACES },
   reinitialize_project: {
     annotations: REWRITES,
     description: 'Wipe the generated sources and lay the template down again, then draw the application anew.'
@@ -484,12 +488,17 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
     description: 'Describe a change in words and let the platform decide what it is — model work that spends credits:'
       + ' a question is answered by reading the project and changes nothing, a small fix (a wording, a colour, one'
       + ' bug) is made by the platform\'s own coding agent at once, and anything bigger is filed as cards of the right'
-      + ' type and reported — started only when the request asks for it to be done now. ' + REQUEST_REFERENCES_READ
-      + ' To rename the product, use rename_project. Returns project status. Each call is a new request: calling it'
-      + ' again makes it again and spends again.',
+      + ' type and reported — started only when the request asks for it to be done now. ' + PROPOSALS_BESIDE_RUN + ' '
+      + REQUEST_REFERENCES_READ + ' To rename the product, use rename_project. Returns project status. Each call is a'
+      + ' new request: calling it again makes it again and spends again.',
   },
   // The same request with files from this machine: it rewrites code like modify_project, and spends again on every call.
   modify_project_with_files: { annotations: REWRITES },
+  // Proposals: reading changes nothing; an accept only ADDS cards and answers the same ones again; a dismiss drops
+  // the proposal for good (a second one changes nothing more).
+  card_proposals: { annotations: READ },
+  accept_card_proposals: { annotations: ENSURES },
+  dismiss_card_proposals: { annotations: REPLACES },
 
   // ── Work cards ─────────────────────────────────────────────────────────────────────────────────
   list_cards: { annotations: READ },

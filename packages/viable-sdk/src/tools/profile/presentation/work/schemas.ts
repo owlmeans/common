@@ -134,6 +134,15 @@ const Request = z.object({
   start: z.object({ card: z.string(), started: z.boolean(), refusal: z.string().optional() }).optional(),
 })
 
+/**
+ * The cards a request proposed beside a running card; `accept_card_proposals` takes its `messageId` and the
+ * cards' indexes.
+ */
+const Proposal = z.object({
+  messageId: z.string(),
+  items: z.array(z.object({ index: z.number(), type: z.string().optional(), title: z.string(), description: z.string().optional() })),
+})
+
 /** What an origin is built with, or what a conversion rebuilds it onto. */
 const Stack = z.object({
   label: z.string(),
@@ -235,6 +244,21 @@ export const ProjectStatusOutput = {
 export const RequestStatusOutput = {
   ...ProjectStatusOutput,
   request: Request.optional(),
+  /** The open card proposals — only after a question answered beside a running card, and only when there are some. */
+  proposals: z.array(Proposal).optional(),
+}
+
+export const ProposalsOutput = {
+  projectId: z.string(),
+  proposals: z.array(Proposal),
+}
+
+export const ProposalResultOutput = {
+  projectId: z.string(),
+  messageId: z.string(),
+  /** `open`, `accepted` or `dismissed` — a plain string, as every state here. */
+  state: z.string(),
+  cards: z.array(z.object({ id: z.string(), code: z.string(), title: z.string() })),
 }
 
 export const ProjectListOutput = {

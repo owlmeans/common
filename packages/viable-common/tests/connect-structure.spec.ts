@@ -13,7 +13,7 @@ import { ConnectConfirmationRequired } from '../src/connect/errors.js'
 import { connectRef } from '../src/connect/references.js'
 import {
   ConnectConvertCreateBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectCreateBodySchema,
-  ConnectCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
+  ConnectCreateWithChoiceBodySchema, ConnectStructureAcceptBodySchema, ConnectStructureSubmitBodySchema,
 } from '../src/connect/schemas.js'
 import { projectStructureHelper } from '../src/topology/structure.js'
 
@@ -34,16 +34,18 @@ describe('@owlmeans/viable-common — the structure step through the connector',
   const addressOf = (protocol: { route: { route: { method?: string, path: string, parent?: unknown } }, gate?: unknown }) =>
     [protocol.route.route.method, protocol.route.route.path, aliasOf(protocol.route.route.parent as never), protocol.gate]
 
-  test('four routes of their own under the ownership gate alone, each with its typed reference', () => {
+  test('five routes of their own under the ownership gate alone, each with its typed reference', () => {
     expect(addressOf(tree.project.createWithChoice)).toEqual([RouteMethod.POST, '/project/with-choice', connect.base, undefined])
     expect(addressOf(tree.project.structure.get)).toEqual([RouteMethod.GET, '/project/:id/structure', connect.base, undefined])
     expect(addressOf(tree.project.structure.submit)).toEqual([RouteMethod.POST, '/project/:id/structure', connect.base, undefined])
+    expect(addressOf(tree.project.structure.accept)).toEqual([RouteMethod.POST, '/project/:id/structure/accept', connect.base, undefined])
     expect(addressOf(tree.convert.createWithChoice)).toEqual([RouteMethod.POST, '/convert/with-choice', connect.base, undefined])
     expect([
       connectRef.project.createWithChoice.alias, connectRef.project.structure.get.alias,
-      connectRef.project.structure.submit.alias, connectRef.convert.createWithChoice.alias,
+      connectRef.project.structure.submit.alias, connectRef.project.structure.accept.alias, connectRef.convert.createWithChoice.alias,
     ]).toEqual([
-      connect.project.createWithChoice, connect.project.structure.get, connect.project.structure.submit, connect.convert.createWithChoice,
+      connect.project.createWithChoice, connect.project.structure.get, connect.project.structure.submit,
+      connect.project.structure.accept, connect.convert.createWithChoice,
     ])
   })
 
@@ -90,6 +92,24 @@ describe('@owlmeans/viable-common — the structure step through the connector',
     expect(valid({ revision: 1, ideas: 'x'.repeat(CONNECT_STRUCTURE_IDEAS_MAX + 1) })).toBe(false)
     expect(valid({ revision: 1, structure: { areas: structure.areas } })).toBe(false)
     expect(valid({ revision: 1, materials: { files: 1, bytes: 1 } })).toBe(false)
+  })
+
+  test('an acceptance: the revision, the blueprint and the case stated, agreed only as true, never advice', () => {
+    const valid = ajv.compile(ConnectStructureAcceptBodySchema)
+    const structure = projectStructureHelper.defaultFor([ProjectArea.Guest, ProjectArea.User, ProjectArea.Admin])
+
+    expect(valid({ revision: 3, blueprint: 'web', case: null, agreed: true })).toBe(true)
+    expect(valid({
+      revision: 3, blueprint: 'bot', case: 'support', botPlatforms: ['telegram'], tenancy: { users: true, operators: false },
+      structure, agreed: true,
+    })).toBe(true)
+    expect(valid({ revision: 3, blueprint: 'web', case: null })).toBe(false)
+    expect(valid({ revision: 3, blueprint: 'web', case: null, agreed: false })).toBe(false)
+    expect(valid({ revision: 3, blueprint: 'web', agreed: true })).toBe(false)
+    expect(valid({ revision: 3, case: null, agreed: true })).toBe(false)
+    expect(valid({ revision: 3, blueprint: 'web', case: null, agreed: true, advise: true })).toBe(false)
+    expect(valid({ revision: 3, blueprint: 'web', case: null, agreed: true, ideas: 'More' })).toBe(false)
+    expect(valid({ revision: 3, blueprint: 'web', case: null, agreed: true, choice: { blueprint: 'web' } })).toBe(false)
   })
 
   test('the vocabulary mirrors the platform\'s record, and an advice round\'s confirmation reads back', () => {

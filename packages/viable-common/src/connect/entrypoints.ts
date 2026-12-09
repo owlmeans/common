@@ -26,10 +26,12 @@ import {
   ConnectAppParamsSchema, ConnectAppRestartBodySchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
   ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema, ConnectCardsTogetherBodySchema,
   ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
+  ConnectStructureAcceptBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
 } from './schemas.js'
 import type {
   ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
   ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectCardsTogetherView, ConnectRequestView,
+  ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from './cards/types.js'
 import type {
   ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
@@ -71,6 +73,7 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from './project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -346,6 +349,15 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           body: typed<ConnectStructureSubmitBody>(ConnectStructureSubmitBodySchema),
         }, typed<ConnectProjectStructure>())
       ),
+      // The person's decision: the blueprint and case they chose and their agreement to the structure —
+      // never an advice round; a creation goes on to the specification. The ownership gate alone.
+      accept: protocol(
+        route(connect.project.structure.accept, '/project/:id/structure/accept', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectStructureAcceptBody>(ConnectStructureAcceptBodySchema),
+        }, typed<ConnectProjectStructure>())
+      ),
     },
     // The project's files: the upload (only where a connector reads a disk), the drafting asked again,
     // and the catalogue and one material's text — read on every host. The ownership gate alone.
@@ -465,6 +477,26 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         body: typed<ConnectRequestWithMaterialsBody>(ConnectRequestWithMaterialsBodySchema),
       }, typed<ConnectRequestView>())
     ),
+    // The cards a request read beside a running card run PROPOSED (it filed nothing): listed, accepted — all or the
+    // picked ones, created as the person's own and never started — or dismissed. The ownership gate alone: creating
+    // a card spends nothing, and a card's start is its own gated Start.
+    proposals: {
+      list: protocol(
+        route(connect.project.proposals.list, '/project/:id/proposals', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectProposalsView>())
+      ),
+      accept: protocol(
+        route(connect.project.proposals.accept, '/project/:id/proposals/:messageId/accept', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<ConnectProposalParams>(ConnectProposalParamsSchema),
+          body: typed<ConnectProposalsAcceptBody>(ConnectProposalsAcceptBodySchema),
+        }, typed<ConnectProposalResult>())
+      ),
+      dismiss: protocol(
+        route(connect.project.proposals.dismiss, '/project/:id/proposals/:messageId/dismiss', { parent: base, method: RouteMethod.POST }),
+        contract.request({ params: typed<ConnectProposalParams>(ConnectProposalParamsSchema) }, typed<ConnectProposalResult>())
+      ),
+    },
     rename: protocol(
       route(connect.project.rename, '/project/:id/rename', {
         parent: base, method: RouteMethod.POST

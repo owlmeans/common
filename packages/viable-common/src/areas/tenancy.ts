@@ -20,7 +20,16 @@ export const createTenancyHelper = (): TenancyHelper => {
     }
   }
 
-  return { tenancyOf, tenantedArea }
+  const tenantedAreaOf: TenancyHelper['tenantedAreaOf'] = (area, tenancy) =>
+    tenantedArea(area.kind, tenancy) && area.tenanted !== false
+
+  const forArea: TenancyHelper['forArea'] = (tenancy, area) => {
+    if (area == null || area.tenanted !== false || !tenantedArea(area.kind, tenancy)) return tenancy
+
+    return area.kind === ProjectArea.User ? { ...tenancy, users: false } : { ...tenancy, operators: false }
+  }
+
+  return { tenancyOf, tenantedArea, tenantedAreaOf, forArea }
 }
 
 export const tenancyHelper = createTenancyHelper()

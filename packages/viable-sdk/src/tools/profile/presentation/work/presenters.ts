@@ -696,11 +696,41 @@ export const createWorkPresenters = (): WorkPresenters => {
     return { deleted: record(structured).deleted === true, card: compact({ id: required(card.id), code: text(card.code) }) }
   }
 
+  /** One proposal: its id and its cards by index; when it was made is a timestamp and never crosses. */
+  const proposalOf = (value: Record<string, unknown>): Record<string, unknown> => ({
+    messageId: required(value.messageId),
+    items: records(value.items).map((item, at) => compact({
+      index: number(item.index) ?? at,
+      type: text(item.type),
+      title: text(item.title, NARRATIVE_CAP) ?? '',
+      description: text(item.description, NARRATIVE_CAP),
+    })),
+  })
+
+  const proposals: Presenter = (structured, args) => ({
+    projectId: projectIdOf(record(structured), args),
+    proposals: records(record(structured).proposals).map(proposalOf),
+  })
+
+  const proposalResult: Presenter = (structured, args) => {
+    const result = record(structured)
+
+    return {
+      projectId: projectIdOf(result, args),
+      messageId: text(result.messageId) ?? required(args.messageId),
+      state: required(result.state),
+      cards: records(result.cards).map(card => ({
+        id: required(card.id), code: required(card.code), title: text(card.title, NARRATIVE_CAP) ?? '',
+      })),
+    }
+  }
+
   const requestStatus: Presenter = (structured, args) => {
     const request = record(record(structured).request)
 
     return compact({
       ...projectStatus(structured, args),
+      proposals: nonEmpty(records(record(structured).proposals).map(proposalOf)),
       request: isRecord(record(structured).request)
         ? compact({
           kind: required(request.kind),
@@ -725,7 +755,7 @@ export const createWorkPresenters = (): WorkPresenters => {
     blueprints, projectStatus, projectList, projectDeleted, kits, kitApply, storyPage: workcardPage, storySearch: workcardSearch, storyCard: workcardRecord,
     storyStatus: workcardStatus, storyBatch: workcardBatch, steer, stop, pipeline, convertCheck, conversion, question, activity, notifications,
     fileChanges, intent, localStatus, runLocal, setupReport, slots, cardPage, card: cardRecord, cardStatus, cardDesign, cardsRunAll, cardDeleted,
-    requestStatus,
+    requestStatus, proposals, proposalResult,
   }
 }
 

@@ -4,6 +4,7 @@ import {
 } from '../areas/consts.js'
 import type { AreaDescriptor, AreaKey } from '../areas/types.js'
 import { TargetPackage } from '../integrity/consts.js'
+import { StructurePartKind } from './structure/consts.js'
 import { SubProject } from '../slot/consts.js'
 import type { TargetPackageDescriptor } from './types.js'
 import {
@@ -17,6 +18,7 @@ import type {
   AppApiEnv, AppDescriptor, AppEndpoints, AppMap, AppMapHelper, AppRoute, AppServicePort, AppWebEnv, AppWebKind,
   SlotAppClaim,
 } from './apps/types.js'
+import type { TopologyDescriptor } from './types.js'
 
 export const createAppMapHelper = (): AppMapHelper => {
   const KINDS = new Set<string>(Object.values(ProjectArea))
@@ -31,8 +33,15 @@ export const createAppMapHelper = (): AppMapHelper => {
 
   const byIndex = <T extends SlotAppClaim>(apps: readonly T[]): T[] => [...apps].sort((a, b) => a.index - b.index)
 
-  /** main is the one app at the host's root. */
-  const isMain = (app: SlotAppClaim): boolean => app.mount === ''
+  /** The ROOT app — at mount `''`: bases, ports, routes and env key off it. */
+  const isRoot: AppMapHelper['isRoot'] = target => target.mount === ''
+
+  /** main — the project's identity, by name; the root app on every map without a site. */
+  const isMain: AppMapHelper['isMain'] = target => target.name === MAIN_APP
+
+  /** The topology's structure holds a static home site (main then answers under a mount). */
+  const hasSite = (meta: TopologyDescriptor | null): boolean =>
+    Array.isArray(meta?.structure?.parts) && meta.structure.parts.some(part => part?.kind === StructurePartKind.Site)
 
   const legacyMain = (): AppDescriptor => ({
     name: MAIN_APP,
@@ -56,7 +65,7 @@ export const createAppMapHelper = (): AppMapHelper => {
 
   const narrowArea = (value: unknown): AreaDescriptor | null => {
     if (!isRecord(value)) return null
-    const { key, kind, segment, label, marker } = value
+    const { key, kind, segment, label, marker, tenanted } = value
     if (typeof key !== 'string' || typeof kind !== 'string' || !KINDS.has(kind) || typeof segment !== 'string') {
       return null
     }
@@ -67,6 +76,7 @@ export const createAppMapHelper = (): AppMapHelper => {
       segment,
       ...(typeof label === 'string' ? { label } : {}),
       ...(typeof marker === 'string' ? { marker } : {}),
+      ...(typeof tenanted === 'boolean' ? { tenanted } : {}),
     }
   }
 
@@ -97,7 +107,8 @@ export const createAppMapHelper = (): AppMapHelper => {
       const area = map.areas.find(candidate => candidate.key === standard.key)
 
       return area != null && area.kind === standard.kind && area.segment === standard.segment
-        && area.marker == null && (area.label == null || area.label === AREA_DEFAULT_LABELS[standard.kind])
+        && area.marker == null && area.tenanted == null
+        && (area.label == null || area.label === AREA_DEFAULT_LABELS[standard.kind])
     })
 
   const isLegacy: AppMapHelper['isLegacy'] = map => {
@@ -132,7 +143,8 @@ export const createAppMapHelper = (): AppMapHelper => {
     return { areas: covered.map(copyArea), apps }
   }
 
-  const validate: AppMapHelper['validate'] = map => {
+  const validate: AppMapHelper['validate'] = (map, opts) => {
+    const site = opts?.site === true
     if (!isRecord(map) || !Array.isArray(map.areas) || !Array.isArray(map.apps)) {
       return ['The app map must list its areas and its apps.']
     }
@@ -175,6 +187,10 @@ export const createAppMapHelper = (): AppMapHelper => {
       } else if (area.marker != null && area.kind === ProjectArea.Guest) {
         errors.push(`Area "${key}" is public (a guest area) — it carries no marker.`)
       }
+      if (area.tenanted != null && (typeof area.tenanted !== 'boolean'
+        || area.kind === ProjectArea.Guest || area.kind === ProjectArea.Admin)) {
+        errors.push(`Area "${key}" carries an organizations switch — only a user or an operator area may.`)
+      }
     }
     if (!areas.has(ProjectArea.Guest)) errors.push('The guest area is missing — it is what the bare host serves.')
 
@@ -184,7 +200,12 @@ export const createAppMapHelper = (): AppMapHelper => {
     if (main == null) {
       errors.push(`The app "${MAIN_APP}" is missing.`)
     } else {
-      if (main.mount !== '') errors.push(`"${MAIN_APP}" must be mounted at the host's root (mount '').`)
+      if (!site && main.mount !== '') errors.push(`"${MAIN_APP}" must be mounted at the host's root (mount '').`)
+      if (site && (typeof main.mount !== 'string' || !TARGET_APP_MOUNT_PATTERN.test(main.mount))) {
+        errors.push(`"${MAIN_APP}" must be mounted under one lower-case path segment — the site is at the host's root.`)
+      } else if (site && RESERVED_MOUNTS.includes(main.mount)) {
+        errors.push(`"${MAIN_APP}": the mount "/${main.mount}" is reserved.`)
+      }
       if (main.index !== 0) errors.push(`"${MAIN_APP}" must hold index 0.`)
       if (main.web !== MAIN_APP_WEB || main.api !== MAIN_APP_API) {
         errors.push(`"${MAIN_APP}"'s packages must be "${MAIN_APP_WEB}" and "${MAIN_APP_API}".`)
@@ -212,7 +233,7 @@ export const createAppMapHelper = (): AppMapHelper => {
 
       if (app !== main) {
         if (app.mount === '') {
-          errors.push(`${label}: only "${MAIN_APP}" is mounted at the host's root.`)
+          errors.push(site ? `${label}: the site is at the host's root.` : `${label}: only "${MAIN_APP}" is mounted at the host's root.`)
         } else if (typeof app.mount !== 'string' || !TARGET_APP_MOUNT_PATTERN.test(app.mount)) {
           errors.push(`${label}: the mount "${String(app.mount)}" is not one lower-case path segment.`)
         } else if (RESERVED_MOUNTS.includes(app.mount)) {
@@ -259,8 +280,9 @@ export const createAppMapHelper = (): AppMapHelper => {
     for (const key of areas.keys()) {
       if (!owners.has(key)) errors.push(`Area "${key}" is served by no app.`)
     }
-    // A main area's own path must not sit under another app's mount, or that app shadows it.
-    for (const key of main != null && Array.isArray(main.areas) ? main.areas.slice(1) : []) {
+    // A ROOT main's area path must not sit under another app's mount, or that app shadows it (main
+    // under a site's mount answers below its own segment, which no other app can shadow).
+    for (const key of main != null && main.mount === '' && Array.isArray(main.areas) ? main.areas.slice(1) : []) {
       const segment = areas.get(key)?.segment ?? ''
       const holder = mounts.get(segment)
       if (segment !== '' && holder != null && holder !== MAIN_APP) {
@@ -274,7 +296,7 @@ export const createAppMapHelper = (): AppMapHelper => {
   const app: AppMapHelper['app'] = (map, name) => map.apps.find(candidate => candidate.name === name) ?? null
 
   const mainOf = (map: AppMap): AppDescriptor =>
-    map.apps.find(candidate => candidate.name === MAIN_APP) ?? map.apps.find(isMain) ?? legacyMain()
+    map.apps.find(isMain) ?? map.apps.find(isRoot) ?? legacyMain()
 
   const homeAppOf: AppMapHelper['homeAppOf'] = (map, areaKey) =>
     map.apps.find(candidate => candidate.areas.includes(areaKey)) ?? mainOf(map)
@@ -321,11 +343,11 @@ export const createAppMapHelper = (): AppMapHelper => {
     : TARGET_APP_WEB_PORT_BASE + TARGET_APP_WEB_PORT_STEP * target.index
 
   const apiBase: AppMapHelper['apiBase'] = target =>
-    isMain(target) ? TARGET_APP_API_BASE : `${target.mount}/${TARGET_APP_API_BASE}`
+    isRoot(target) ? TARGET_APP_API_BASE : `${target.mount}/${TARGET_APP_API_BASE}`
 
-  const appBase: AppMapHelper['appBase'] = target => isMain(target) ? '' : target.mount
+  const appBase: AppMapHelper['appBase'] = target => isRoot(target) ? '' : target.mount
 
-  const webBuildBase: AppMapHelper['webBuildBase'] = target => isMain(target) ? '/' : `/${target.mount}`
+  const webBuildBase: AppMapHelper['webBuildBase'] = target => isRoot(target) ? '/' : `/${target.mount}`
 
   const apiEnvOf: AppMapHelper['apiEnvOf'] = (target): AppApiEnv => ({
     BACKEND_PORT: String(apiPort(target)),
@@ -355,7 +377,7 @@ export const createAppMapHelper = (): AppMapHelper => {
   const routes: AppMapHelper['routes'] = apps => apps
     .flatMap((target): AppRoute[] => [
       { path: `/${apiBase(target)}`, side: 'api', app: target.name },
-      { path: isMain(target) ? '/' : `/${target.mount}`, side: 'web', app: target.name },
+      { path: isRoot(target) ? '/' : `/${target.mount}`, side: 'web', app: target.name },
     ])
     .sort((a, b) => b.path.length - a.path.length || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 
@@ -409,7 +431,7 @@ export const createAppMapHelper = (): AppMapHelper => {
   const fromTopology: AppMapHelper['fromTopology'] = meta => {
     if (meta?.apps == null || meta.apps.length === 0) return [legacyMain()]
     const map: AppMap = { areas: meta.areas ?? STANDARD_AREAS.map(copyArea), apps: meta.apps }
-    if (validate(map).length > 0) return [legacyMain()]
+    if (validate(map, { site: hasSite(meta) }).length > 0) return [legacyMain()]
 
     return byIndex(meta.apps)
   }
@@ -418,7 +440,7 @@ export const createAppMapHelper = (): AppMapHelper => {
     byIndex(map.apps).map(({ name, mount, index }) => ({ name, mount, index }))
 
   return {
-    legacy, of, narrow, isLegacy, isStandardAreas, defaultFor, validate, app, homeAppOf, areaOf, kindOf, hasArea, keysOf,
+    legacy, of, narrow, isLegacy, isStandardAreas, defaultFor, validate, isRoot, isMain, app, homeAppOf, areaOf, kindOf, hasArea, keysOf,
     areaRouteOf, areaUrlOf, homeKeyOf, markerOf, markedAreasOf, endpointsOf, apiPort, webPort, apiBase, appBase, webBuildBase, apiEnvOf, webEnvOf,
     healthPath, marker, routes, servicePorts, packagesOf, touchedBy, nextIndex, fromTopology, claimsOf,
   }

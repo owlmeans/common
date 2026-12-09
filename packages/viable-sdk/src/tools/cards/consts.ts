@@ -1,13 +1,13 @@
 import {
-  VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_TYPE, WorkRerunScope,
+  VIABLE_BUGFIX_TYPE, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_TYPE, WorkRerunScope,
 } from '@owlmeans/viable-common'
 import type { CardTypeWord } from './types.js'
 
 /** The type words `create_card` and `retype_card` take, `auto` first. */
-export const CARD_TYPE_WORDS = ['auto', 'user-story', 'spec', 'feature', 'improvement', 'task'] as const satisfies readonly CardTypeWord[]
+export const CARD_TYPE_WORDS = ['auto', 'user-story', 'spec', 'feature', 'improvement', 'task', 'bugfix'] as const satisfies readonly CardTypeWord[]
 
 /** The type words a card can be retyped to — every word but `auto`. */
-export const CARD_RETYPE_WORDS = ['user-story', 'spec', 'feature', 'improvement', 'task'] as const satisfies readonly CardTypeWord[]
+export const CARD_RETYPE_WORDS = ['user-story', 'spec', 'feature', 'improvement', 'task', 'bugfix'] as const satisfies readonly CardTypeWord[]
 
 /** Each explicit type word's planning type key. */
 export const CARD_TYPE_KEYS: Readonly<Record<Exclude<CardTypeWord, 'auto'>, string>> = Object.freeze({
@@ -16,6 +16,7 @@ export const CARD_TYPE_KEYS: Readonly<Record<Exclude<CardTypeWord, 'auto'>, stri
   feature: VIABLE_FEATURE_TYPE,
   improvement: VIABLE_IMPROVEMENT_TYPE,
   task: VIABLE_TASK_TYPE,
+  bugfix: VIABLE_BUGFIX_TYPE,
 })
 
 /** How each planning type key is said. */
@@ -25,6 +26,7 @@ export const CARD_TYPE_NAMES: Readonly<Record<string, string>> = Object.freeze({
   [VIABLE_FEATURE_TYPE]: 'feature',
   [VIABLE_IMPROVEMENT_TYPE]: 'improvement',
   [VIABLE_TASK_TYPE]: 'task',
+  [VIABLE_BUGFIX_TYPE]: 'bugfix',
 })
 
 /** How many cards one `list_cards` page holds by default. */

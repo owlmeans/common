@@ -6,6 +6,7 @@ import {
   ProjectStatusOutput, QuestionOutput, RunLocalOutput, SetupReportOutput, SlotListOutput, SteerOutput, StopOutput,
   WorkcardBatchCancelOutput, WorkcardBatchOutput, WorkcardOutput, WorkcardPageOutput, WorkcardStatusOutput,
   CardDeletedOutput, CardDesignOutput, CardOutput, CardPageOutput, CardStatusOutput, CardsRunAllOutput, RequestStatusOutput,
+  ProposalResultOutput, ProposalsOutput,
 } from './work/schemas.js'
 import type { WorkPresentation } from './work/types.js'
 
@@ -39,6 +40,9 @@ export const createWorkPresentation = (): WorkPresentation => {
     attach_project: projectStatus,
     reinitialize_project: projectStatus,
     modify_project: { output: RequestStatusOutput, present: p.requestStatus },
+    card_proposals: { output: ProposalsOutput, present: p.proposals },
+    accept_card_proposals: { output: ProposalResultOutput, present: p.proposalResult },
+    dismiss_card_proposals: { output: ProposalResultOutput, present: p.proposalResult },
     rename_project: projectStatus,
     list_projects: { output: ProjectListOutput, present: p.projectList },
     delete_project: { output: ProjectDeletedOutput, present: p.projectDeleted },

@@ -117,8 +117,15 @@ export interface WorkPresenters {
   cardsRunAll: Presenter
   /** `delete_card`. */
   cardDeleted: Presenter
-  /** `modify_project`: the project status and, where the platform triaged it, what the request became. */
+  /**
+   * `modify_project`: the project status and, where the platform triaged it, what the request became — with the
+   * project's open card proposals after a question answered beside a running card.
+   */
   requestStatus: Presenter
+  /** `card_proposals`: the open proposals, each card by index. */
+  proposals: Presenter
+  /** `accept_card_proposals` and `dismiss_card_proposals`: the proposal's state and the cards it created. */
+  proposalResult: Presenter
 }
 
 /** The structured output and presenter of every work-domain tool, keyed by tool name. */

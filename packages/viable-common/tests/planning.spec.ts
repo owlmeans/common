@@ -12,6 +12,7 @@ import { WORKCARD_DESIGN_VERSION, WorkcardActor } from '../src/design/consts.js'
 import { workcardDesignHelper } from '../src/design/workcard.js'
 import type { WorkcardDesign } from '../src/design/types.js'
 import { LANDING_USER_STORY_SENTENCE, landingSentenceHelper } from '../src/index.js'
+import { VIABLE_PROJECT_SUMMARY_MAX } from '../src/planning/consts.js'
 import { ProjectAgentOccupied, ProjectNotFound, ProjectWorkcardMissconfigured, VIABLE_FLOW_SCHEMAS, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_FLOW_SCHEMA, VIABLE_PROJECT_TYPE, VIABLE_PROJECT_TYPE_SCHEMA, VIABLE_RESERVED_TYPE_SCHEMAS, VIABLE_SPEC_TYPE, VIABLE_WORKCARD_FLOW, VIABLE_WORKCARD_FLOW_SCHEMA, VIABLE_USER_STORY_TYPE, VIABLE_USER_STORY_TYPE_SCHEMA, VIABLE_TYPE_SCHEMAS, VIABLE_WORK_TYPES, ViableChannel, ViableProjectFieldsSchema, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableSpecCategory, ViableWorkcardFieldsSchema, ViableWorkcardStatus, ViableWorkcardTransition, type ViableProjectCard, type ViableWorkcard, viableCardHelper, viableSpecHelper } from '../src/planning/index.js'
 
 const at = '2026-09-16T10:00:00.000Z'
@@ -269,6 +270,14 @@ describe('viable-common - the viable field schemas', () => {
       landing: { story: 'US-ABC12', at },
     })).toBe(true)
     expect(project({ alias: 'slot-booker' })).toBe(false)
+  })
+
+  test('a project keeps a short summary, bounded and never empty', () => {
+    expect(project({ summary: 'A job board for seekers and businesses.' })).toBe(true)
+    expect(project({ summary: 'x'.repeat(VIABLE_PROJECT_SUMMARY_MAX) })).toBe(true)
+    expect(project({ summary: null })).toBe(true)
+    expect(project({ summary: '' })).toBe(false)
+    expect(project({ summary: 'x'.repeat(VIABLE_PROJECT_SUMMARY_MAX + 1) })).toBe(false)
   })
 
   test('a project carries ONE inference setting: a conversion has no mode of its own', () => {

@@ -1,6 +1,6 @@
 import type { TaskOperationKind, TaskOperationStatus, TriageKind } from '../../work/consts.js'
 import type { LooseCardAssignment, WorkPlan, WorkProposal } from '../../work/types.js'
-import type { ConnectWaitReason } from '../consts.js'
+import type { CONNECT_PROPOSAL_STATES, ConnectWaitReason } from '../consts.js'
 import type { InquiryPayload } from '../ops/types.js'
 import type { ConnectRunStatus } from '../project/types.js'
 import type { WorkRerunScope } from '../../planning/consts.js'
@@ -164,4 +164,60 @@ export interface ConnectRequestView {
   cards?: ConnectRequestCard[]
   /** The start the request asked for (`runNow`) — `card` only. */
   start?: ConnectRequestStart
+}
+
+/** Kept as a type: a union of where a proposal stands (`CONNECT_PROPOSAL_STATES`). */
+export type ConnectProposalState = typeof CONNECT_PROPOSAL_STATES[number]
+
+/** One card a proposal holds — a draft until the person accepts it. */
+export interface ConnectProposalItem {
+  /** Its place in the proposal — what an accept names. */
+  index: number
+  /** The work type key (`viable:bugfix`, …); absent — the type check decides when it is created. */
+  type?: string
+  title: string
+  description?: string
+}
+
+/**
+ * One OPEN proposal: the cards a request read beside a running card run proposed — nothing was filed. The
+ * person accepts all or some of them (`connect.project.proposals.accept`) or dismisses it.
+ */
+export interface ConnectProposal {
+  /** The proposal's id — what an accept or a dismiss names. */
+  messageId: string
+  /** When it was proposed (ISO). */
+  at: string
+  items: ConnectProposalItem[]
+}
+
+/** `connect.project.proposals.list`: the project's open proposals, newest first (at most `CONNECT_PROPOSALS_LIST_MAX`). */
+export interface ConnectProposalsView {
+  projectId: string
+  proposals: ConnectProposal[]
+}
+
+/** The project and one of its proposals. */
+export interface ConnectProposalParams {
+  id: string
+  messageId: string
+}
+
+/** `connect.project.proposals.accept`'s body: the cards picked, by index — absent: every one. */
+export interface ConnectProposalsAcceptBody {
+  items?: number[]
+}
+
+/** A card an accepted proposal created. */
+export interface ConnectProposalCard {
+  id: string
+  code: string
+  title: string
+}
+
+/** What an accept or a dismiss answers: where the proposal stands and the cards it created (none unless accepted). */
+export interface ConnectProposalResult {
+  messageId: string
+  state: ConnectProposalState
+  cards: ConnectProposalCard[]
 }

@@ -248,13 +248,13 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
     {
       id: 'projects',
       title: 'Projects',
-      what: 'Create one — its blueprint and case chosen or left to the platform, and its structure (applications,'
-        + ' workers, libraries) reviewed before the specification when asked — read what was drafted, list what'
+      what: 'Create one — it stops before the specification for the person to choose its blueprint and case from the'
+        + ' platform\'s suggestion and to agree to its structure (applications, workers, libraries) — read what was drafted, list what'
         + ' this account has and every workload it runs (previews, production sites, local targets), point the'
         + ' connector at an existing one, and delete a project — only once the user agreed (confirm: true).',
       tools: [
         'describe_blueprints', 'describe_capabilities', 'create_project', 'confirm_project', 'project_status',
-        'project_structure', 'update_project_structure',
+        'project_structure', 'accept_project_structure', 'update_project_structure',
         'list_projects', 'list_slots', 'attach_project', 'reinitialize_project', 'rename_project',
         'delete_project',
       ],
@@ -416,10 +416,15 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       title: 'An open-ended change',
       what: 'Describe a change in words: a question is answered, a small fix is made by the platform\'s own'
         + ' coding agent, and anything bigger becomes cards on the board — and send the agent messages while it works.'
+        + ' While a card runs, a request is read beside it and changes nothing: a question is answered, and the work it'
+        + ' finds is PROPOSED as cards — shown to the user, filed only as far as the user confirms, or dismissed.'
         + ' Links, "search online" requests and npm packages in a request are read; where the connector reads a disk,'
         + ' a request (at most 10 files) and a message (at most 5) take screenshots and files too, read with the words'
         + ' and disposed of once the change finishes.',
-      tools: ['modify_project', 'steer_agent', 'modify_project_with_files', 'steer_agent_with_files'],
+      tools: [
+        'modify_project', 'steer_agent', 'modify_project_with_files', 'steer_agent_with_files',
+        'card_proposals', 'accept_card_proposals', 'dismiss_card_proposals',
+      ],
       absent: 'open-ended changes are not offered here',
     },
     {

@@ -71,6 +71,7 @@ export const STATUS_TOOL_OF: Readonly<Record<string, string>> = {
   cancel_story_batch: 'story_batch_status',
   stop_agent: 'project_status',
   steer_agent: 'project_status',
+  accept_card_proposals: 'list_cards',
   convert_project: 'conversion_status',
   proceed_conversion: 'conversion_status',
   check_convertible: 'conversion_status',

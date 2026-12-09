@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CommitTimeout, TransitionAction, WorkcardKind } from '@owlmeans/planning'
-import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure, MATERIALS_BATCH_LIMITS, MATERIAL_USABLE_STATUSES, MaterialsBatchKind, referenceScanHelper, type AgentSteerResult, type ConnectCardMaterials, type ConnectRequestView, type MaterialsBatchView } from '@owlmeans/viable-common'
+import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectStructureOrigin, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure, MATERIALS_BATCH_LIMITS, MATERIAL_USABLE_STATUSES, MaterialsBatchKind, referenceScanHelper, type AgentSteerResult, type ConnectCardMaterials, type ConnectRequestView, type MaterialsBatchView, CONNECT_PROPOSAL_ITEMS_MAX, TriageKind, type ConnectProposal } from '@owlmeans/viable-common'
 import {
   COMMIT_WAIT_MS, HANDOVER_WAIT_MS, NEXT_QUESTION_WAIT_MS, NEXT_TASK_WAIT_MS, STORY_PAGE_SIZE
 } from '../consts.js'
@@ -36,12 +36,14 @@ import {
 } from './cards/consts.js'
 import type { CardInput } from './cards/types.js'
 import { requestToolOf } from './request.js'
+import { proposalsToolHelper } from './proposals.js'
+import { ACCEPT_UNCONFIRMED, DISMISS_UNCONFIRMED, PROPOSALS_BESIDE_RUN, PROPOSALS_UNSUPPORTED } from './proposals/consts.js'
 import { appsToolHelper } from './apps.js'
 import { appsChangeToolHelper } from './apps-change.js'
 import { APPS_CHANGE_RUN } from './apps-change/consts.js'
 import { attendedCallHelper } from './attended.js'
 import { structureToolHelper } from './structure.js'
-import { BLUEPRINTS_MAPPING, CHOICE_INPUT, CHOICE_SAID, CHOICE_UNSUPPORTED, CONVERT_CHOICE_SAID, REVIEW_INPUT, STRUCTURE_MEANING, STRUCTURE_UNSUPPORTED, SUBMIT_INPUT } from './structure/consts.local.js'
+import { ACCEPT_INPUT, ADVICE_ONLY, AGREEMENT_MISSING, BLUEPRINTS_MAPPING, CHOICE_INPUT, CHOICE_SAID, CHOICE_UNSUPPORTED, CONVERT_CHOICE_SAID, REVIEW_INPUT, STRUCTURE_DECISION, STRUCTURE_MEANING, STRUCTURE_UNSUPPORTED, SUBMIT_INPUT } from './structure/consts.local.js'
 import { LOCAL_APP_RESTART_HINT, ONE_APP_PLATFORM, RESTART_WHOLE_PREVIEW } from './apps/consts.local.js'
 import type { ToolDeps, ToolDefinition, ToolHost, ToolResult } from './types.js'
 import type { CatalogueHelper } from './catalogue/types.js'
@@ -325,6 +327,21 @@ const cardStatusResult = async (
  * the project's single connector slot from the stdio connector that can actually serve it, so it
  * opens none and the platform performs the run itself.
  */
+/**
+ * What a request's answer adds about the cards proposed: after a question — what a request read beside a running
+ * card answers, its work proposed rather than filed — the project's open proposals, with what to do with them. Nothing
+ * at all (the released answer, byte for byte) for any other kind, with none open, or where proposals are not offered.
+ */
+const openAfter = async (
+  deps: ToolDeps, projectId: string, view: ConnectRequestView,
+): Promise<{ text: string, structured: { proposals?: ConnectProposal[] } }> => {
+  if (view.kind !== TriageKind.Question) return { text: '', structured: {} }
+  const open = await proposalsToolHelper.open(deps.api, projectId)
+  if (open == null || open.proposals.length === 0) return { text: '', structured: {} }
+
+  return { text: `\n\n${proposalsToolHelper.renderOpen(open, '')}`, structured: { proposals: open.proposals } }
+}
+
 const ensureSession = async (deps: ToolDeps, projectId: string): Promise<void> => {
   if (!toolHostHelper.sessionCapable(deps.host)) return
 
@@ -707,15 +724,17 @@ export const catalogue: ToolDefinition[] = [
     description:
       'Describe the application in a sentence or two. The platform writes a specification, names it'
       + ' and drafts a vision. ' + REFERENCES_READ + ' ' + CHOICE_SAID
-      + ' Returns the project status; read the draft and call confirm_project.',
+      + ' Returns the project status; once the person accepted the structure and the draft is in, call confirm_project.',
     input: { prompt: z.string().min(1), ...CHOICE_INPUT, review_structure: REVIEW_INPUT },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
     run: async (args, deps) => {
-      // A choice made before the specification travels on its own route; a connector or a platform
-      // without it creates NOTHING — the choice is never dropped in silence.
+      // Every creation travels on the create with the choice and stops at its structure step for the person's
+      // decision (accept_project_structure). A choice or an explicit review a connector or a platform without
+      // that route cannot carry creates NOTHING — never dropped in silence; a bare prompt is then the released create.
       const chosen = structureToolHelper.choiceOf(args)
-      if (chosen.asked && typeof deps.api.project.createWithChoice !== 'function') {
+      const withChoice = typeof deps.api.project.createWithChoice === 'function'
+      if (chosen.asked && !withChoice) {
         return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
       }
       // In the delegated mode the platform's checks of the prompt run before the project exists, so
@@ -723,21 +742,23 @@ export const catalogue: ToolDefinition[] = [
       // project's own, attached as soon as the platform answers with it.
       const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
       const target = deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud
+      // The platform reads the prompt's references (links, research requests, npm packages); an older
+      // platform without that route drafts from the released create, the prompt as plain text.
+      const released = async () => await referencesToolOf(deps.api).create(args.prompt as string, target, sessionId)
       let status: ConnectProjectStatus
-      if (chosen.asked) {
+      if (withChoice) {
         try {
           status = await deps.api.project.createWithChoice!({
             prompt: args.prompt as string, target, ...(sessionId != null ? { sessionId } : {}), ...chosen.choice,
-            ...(chosen.review ? { reviewStructure: true } : {}),
+            reviewStructure: true,
           })
         } catch (e) {
-          if (structureToolHelper.routeMissing(e)) return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
-          throw e
+          if (!structureToolHelper.routeMissing(e)) throw e
+          if (chosen.asked) return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
+          status = await released()
         }
       } else {
-        // The platform reads the prompt's references (links, research requests, npm packages); an older
-        // platform without that route drafts from the released create, the prompt as plain text.
-        status = await referencesToolOf(deps.api).create(args.prompt as string, target, sessionId)
+        status = await released()
       }
       deps.attach(status.project.id)
       if (sessionId != null) await ensureSession(deps, status.project.id)
@@ -757,7 +778,8 @@ export const catalogue: ToolDefinition[] = [
       + ' writes the specification, name and vision from the description and their text (links and "search'
       + ' online" requests in the description are read too, as create_project reads them) — model work that'
       + ' spends credits (the plan\'s project allowance first). Returns the project status and what became'
-      + ' of each file; read the draft with project_status and call confirm_project. ' + CHOICE_SAID
+      + ' of each file; once the person accepted the structure and the draft is in (project_status), call'
+      + ' confirm_project. ' + CHOICE_SAID
       + ' Each call creates another project, so calling it again spends again.',
     input: {
       prompt: z.string().min(1),
@@ -779,10 +801,11 @@ export const catalogue: ToolDefinition[] = [
         return fail(`Nothing was created: none of the files can be sent.\n${materialsToolHelper.renderOutcomes(before)}`)
       }
 
-      // A choice made before the specification travels on the create with the choice, the files announced
-      // beside it; without that route nothing is created and nothing sent.
+      // As create_project: the create with the choice, the files announced beside it, stopping at the structure
+      // step; a choice or an explicit review it cannot carry creates and sends nothing.
       const chosen = structureToolHelper.choiceOf(args)
-      if (chosen.asked && typeof deps.api.project.createWithChoice !== 'function') {
+      const withChoice = typeof deps.api.project.createWithChoice === 'function'
+      if (chosen.asked && !withChoice) {
         return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
       }
       // As create_project: in the delegated mode the platform's checks of the prompt go to a session
@@ -795,14 +818,13 @@ export const catalogue: ToolDefinition[] = [
         ...(sessionId != null ? { sessionId } : {}),
       }
       let status: ConnectProjectStatus
-      if (chosen.asked) {
+      if (withChoice) {
         try {
-          status = await deps.api.project.createWithChoice!({
-            ...body, ...chosen.choice, ...(chosen.review ? { reviewStructure: true } : {}),
-          })
+          status = await deps.api.project.createWithChoice!({ ...body, ...chosen.choice, reviewStructure: true })
         } catch (e) {
-          if (structureToolHelper.routeMissing(e)) return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
-          throw e
+          if (!structureToolHelper.routeMissing(e)) throw e
+          if (chosen.asked) return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
+          status = await deps.api.materials.create(body)
         }
       } else {
         status = await deps.api.materials.create(body)
@@ -1189,7 +1211,7 @@ export const catalogue: ToolDefinition[] = [
     title: 'The project\'s structure',
     description:
       `A project's structure: ${STRUCTURE_MEANING}, the issues the platform finds in it and the part kinds it`
-      + ' takes. While a new project waits at its structure step (create_project with review_structure) — or a'
+      + ' takes. While a new project waits at its structure step (every creation stops there) — or a'
       + ' conversion after its intake — it also shows the platform\'s suggested case, the latest advice and its'
       + ' changes, and the structure as JSON to edit; once the project is initialized, the structure it was built'
       + ' with. Reading spends nothing.',
@@ -1213,18 +1235,17 @@ export const catalogue: ToolDefinition[] = [
 
   {
     name: 'update_project_structure',
-    title: 'Change or accept the project\'s structure',
+    title: 'Ask for advice on the project\'s structure',
     description:
-      'Submit the structure step of a project waiting at it: the revision project_structure printed, the'
-      + ' blueprint and case (the choice arguments given replace the whole choice; none given keeps it) and the'
-      + ' structure as edited (every part with its purpose; left out, the one in force stays). With advise: true'
-      + ' or ideas (the user\'s own words, links included) it is an ADVICE round: the platform proposes an updated'
-      + ' structure from the change — model work billed as part of the initialization, the plan\'s allowance for'
-      + ' the project first, then credits; when a round would spend credits the tool answers with the cost and'
-      + ' starts nothing — tell the user, and repeat it with confirm: true only after they agree. After an advice'
-      + ' round the platform may apply the advice and go on to the specification by itself; project_structure'
-      + ' says which. Without advice it takes the structure and continues: a new project\'s specification is'
-      + ' written (project_status, then confirm_project), a conversion keeps it for its analysis'
+      'Ask the platform for ADVICE on the structure of a project waiting at its structure step: the revision'
+      + ' project_structure printed, advise: true or ideas (the person\'s own words, links included), and the'
+      + ' blueprint, case and structure as the person changed them (the choice arguments given replace the whole'
+      + ' choice; none given keeps it; a structure left out keeps the one in force). The platform proposes an'
+      + ' updated structure from the change — model work billed as part of the initialization, the plan\'s'
+      + ' allowance for the project first, then credits; when a round would spend credits the tool answers with'
+      + ' the cost and starts nothing — tell the user, and repeat it with confirm: true only after they agree.'
+      + ' It never takes a new project\'s structure: accept_project_structure does, with the person\'s choice and'
+      + ' agreement. A conversion\'s step takes no advice: there it keeps an edited structure for the analysis'
       + ' (proceed_conversion). Calling it again with advice asks for advice again and spends again.',
     input: { projectId: z.string().optional(), ...SUBMIT_INPUT },
     availability: toolHostHelper.anyHost,
@@ -1234,13 +1255,25 @@ export const catalogue: ToolDefinition[] = [
       if (typeof deps.api.project.submitStructure !== 'function') return fail(STRUCTURE_UNSUPPORTED)
       const body = structureToolHelper.submitOf(args)
       const advice = structureToolHelper.isAdvice(body)
+      // Without advice only a conversion's step takes a submission (its edited structure): a new project's
+      // structure is taken by the person's own decision alone (accept_project_structure).
+      if (!advice && typeof deps.api.project.structure === 'function') {
+        let origin: string
+        try {
+          origin = (await deps.api.project.structure(project)).origin
+        } catch (e) {
+          if (structureToolHelper.routeMissing(e)) return fail(STRUCTURE_UNSUPPORTED)
+          throw e
+        }
+        if (origin !== ConnectStructureOrigin.Conversion) return fail(ADVICE_ONLY)
+      }
       // An advice round's content check runs on the project's own session where it delegates.
       await ensureSession(deps, project)
       try {
         const view = await deps.api.project.submitStructure(project, body)
         const lead = advice
           ? 'Advice asked: the platform proposes an updated structure from the change.'
-          : 'The structure is taken.'
+          : 'The structure is kept for the conversion.'
 
         return ok(`${lead}\n${structureToolHelper.renderStructure(view)}`, view as unknown as Record<string, unknown>)
       } catch (e) {
@@ -1260,6 +1293,54 @@ export const catalogue: ToolDefinition[] = [
 
         return fail(text)
       }
+    },
+  },
+
+  {
+    name: 'accept_project_structure',
+    title: 'Accept the project\'s structure with the person\'s choice',
+    description:
+      'The person\'s decision at a new project\'s structure step: the blueprint and case THEY chose and their'
+      + ' agreement to the structure, which cannot be changed later. ' + STRUCTURE_DECISION + ' It takes the'
+      + ' revision project_structure printed, the blueprint and the case (both required; case null for a blueprint'
+      + ' without cases), a bot\'s platforms, the tenancy and the structure as edited (left out, the one in force'
+      + ' stays), and asks for no advice (update_project_structure does). The specification is then written as part'
+      + ' of the project\'s creation: project_status until it is in, then confirm_project. A decision over an older'
+      + ' revision, or once the step is past, changes nothing.',
+    input: { projectId: z.string().optional(), ...ACCEPT_INPUT },
+    availability: toolHostHelper.anyHost,
+    annotations: IDEMPOTENT_WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const body = structureToolHelper.acceptOf(args)
+      if (args.agreed !== true || body.blueprint === '') return fail(AGREEMENT_MISSING)
+      const { acceptStructure, submitStructure } = deps.api.project
+      if (typeof acceptStructure !== 'function' && typeof submitStructure !== 'function') return fail(STRUCTURE_UNSUPPORTED)
+      // The specification's model calls run on the project's own session where it delegates.
+      await ensureSession(deps, project)
+      let view: ConnectProjectStructure | null = null
+      if (typeof acceptStructure === 'function') {
+        try {
+          view = await acceptStructure(project, body)
+        } catch (e) {
+          if (!structureToolHelper.routeMissing(e)) throw e
+        }
+      }
+      if (view == null) {
+        // A platform older than the accept route takes the released submit without advice — the same decision.
+        if (typeof submitStructure !== 'function') return fail(STRUCTURE_UNSUPPORTED)
+        try {
+          view = await submitStructure(project, structureToolHelper.releasedOf(body))
+        } catch (e) {
+          if (structureToolHelper.routeMissing(e)) return fail(STRUCTURE_UNSUPPORTED)
+          throw e
+        }
+      }
+
+      return ok(
+        `The person's decision is taken: the specification is written with this structure.\n${structureToolHelper.renderStructure(view)}`,
+        view as unknown as Record<string, unknown>,
+      )
     },
   },
 
@@ -2240,8 +2321,9 @@ export const catalogue: ToolDefinition[] = [
     title: 'Add a work card',
     description:
       'Add a card in your own words: a spec (several cards built together in one run), a feature (one capability'
-      + ' for one role), a user story, an improvement (a change to what exists) or a task (configuration,'
-      + ' secrets, a data change — no code). With type auto the platform decides the type. The platform files the'
+      + ' for one role), a user story, an improvement (a change to what exists), a bugfix (something that exists'
+      + ' and misbehaves, put right) or a task (configuration, secrets, a data change — no code). With type auto the'
+      + ' platform decides the type. The platform files the'
       + ' title the way its pipeline needs and checks the text, a short model call that spends credits. cards moves'
       + ' existing cards into a new spec or feature; inputs names what a task needs — never a value: a secret is'
       + ' typed by the user into the task\'s secure input in the web application. ' + CARD_REFERENCES_READ
@@ -2434,10 +2516,10 @@ export const catalogue: ToolDefinition[] = [
       'Start one card: a planned card is designed, then developed in the same go; a designed card is developed from'
       + ' its design (a card whose text changed since its design is built as is, with a warning — design_card'
       + ' realigns it first). A user story is designed and built; a spec builds all its members together in one run;'
-      + ' a feature or an improvement runs a planned set of steps; a task carries out its configuration or data'
+      + ' a feature, an improvement or a bugfix runs a planned set of steps; a task carries out its configuration or data'
       + ' change. It takes many minutes and spends credits — a spec or a feature needs the 100,000-credit floor (a'
-      + ' spec on the Pro plan may use its free spec of the month instead), an improvement or a task a positive'
-      + ' balance; nothing new starts while the organization is in debt. A card already running is refused;'
+      + ' spec on the Pro plan may use its free spec of the month instead), an improvement, a bugfix or a task a'
+      + ' positive balance; nothing new starts while the organization is in debt. A card already running is refused;'
       + ' calling it again after its run ended starts it again and spends again. Returns the card status.',
     input: { projectId: z.string().optional(), cardId: z.string().min(1) },
     availability: toolHostHelper.anyHost,
@@ -2673,8 +2755,8 @@ export const catalogue: ToolDefinition[] = [
       'Describe a change in words and let the platform decide what it is: a question is answered by reading the'
       + ' project and changes nothing, a small fix (a wording, a colour, one bug) is made by the platform\'s own'
       + ' coding agent at once, and anything bigger is filed as cards of the right type on the board and reported'
-      + ' here — started only when the request asks for it to be done now. ' + REQUEST_REFERENCES_READ + ' To rename'
-      + ' the product, use rename_project. Returns project status.',
+      + ' here — started only when the request asks for it to be done now. ' + PROPOSALS_BESIDE_RUN + ' '
+      + REQUEST_REFERENCES_READ + ' To rename the product, use rename_project. Returns project status.',
     input: { prompt: z.string().min(1), projectId: z.string().optional() },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
@@ -2690,9 +2772,10 @@ export const catalogue: ToolDefinition[] = [
           const outcome = await requestToolOf(deps.api).ask(project, args.prompt as string)
           if (outcome.view == null) return projectResult(outcome.status!)
           const status = await deps.api.project.status(project)
+          const proposed = await openAfter(deps, project, outcome.view)
 
-          return ok(`${cardsToolHelper.renderRequest(outcome.view)}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
-            project: status as unknown as Record<string, unknown>, request: outcome.view,
+          return ok(`${cardsToolHelper.renderRequest(outcome.view)}${proposed.text}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
+            project: status as unknown as Record<string, unknown>, request: outcome.view, ...proposed.structured,
           })
         },
         pending: async rejoinable => {
@@ -2716,8 +2799,8 @@ export const catalogue: ToolDefinition[] = [
       + ' each, 50 MiB in all; programs refused) and a refusal is reported per file before anything is sent. The'
       + ' platform then reads the request as modify_project does — a question is answered, a small fix is made at'
       + ' once, anything bigger is filed as cards that keep the files, read when those cards start — model work that'
-      + ' spends credits. ' + REQUEST_FILES_READ + ' Each call is a new request: calling it again sends the files'
-      + ' again and spends again.',
+      + ' spends credits. ' + PROPOSALS_BESIDE_RUN + ' ' + REQUEST_FILES_READ + ' Each call is a new request: calling it'
+      + ' again sends the files again and spends again.',
     input: {
       prompt: z.string().min(1),
       projectId: z.string().optional(),
@@ -2767,9 +2850,10 @@ export const catalogue: ToolDefinition[] = [
             throw e
           }
           const status = await deps.api.project.status(project)
+          const proposed = await openAfter(deps, project, view)
 
-          return ok(`${outcomes}\n${cardsToolHelper.renderRequest(view)}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
-            project: status as unknown as Record<string, unknown>, request: view, files,
+          return ok(`${outcomes}\n${cardsToolHelper.renderRequest(view)}${proposed.text}\n\n${statusTextHelper.renderProjectStatus(status)}`, {
+            project: status as unknown as Record<string, unknown>, request: view, files, ...proposed.structured,
           })
         },
         pending: async rejoinable => {
@@ -2781,6 +2865,94 @@ export const catalogue: ToolDefinition[] = [
             + `\n\n${statusTextHelper.renderProjectStatus(status)}`, { project: status as unknown as Record<string, unknown>, files: prepared.before })
         },
       })
+    },
+  },
+
+  {
+    name: 'card_proposals',
+    title: 'Cards a request proposed',
+    description:
+      'The cards a request PROPOSED and nobody has decided yet: a request made while a card runs is read beside the'
+      + ' run without changing anything, and the work it finds is proposed as cards instead of filed. Each proposal'
+      + ' lists its cards by index with their type and gist. Show them to the user: only the cards the user confirms'
+      + ' are filed (accept_card_proposals), and what they decline is dropped (dismiss_card_proposals).',
+    input: { projectId: z.string().optional() },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const view = await proposalsToolHelper.open(deps.api, project)
+      if (view == null) return fail(PROPOSALS_UNSUPPORTED)
+
+      return ok(proposalsToolHelper.renderOpen(view, 'No open card proposals.'), view)
+    },
+  },
+
+  {
+    name: 'accept_card_proposals',
+    title: 'File the proposed cards the user chose',
+    description:
+      'File the cards of one proposal (card_proposals lists them) that the USER chose — every card, or the ones'
+      + ' named by index — as the user\'s own cards on the board: each is checked and filed like a card the user'
+      + ' typed (a short model call that spends credits), keeps the type it was proposed with, and none starts.'
+      + ' Refused without confirm: true — show the proposal to the user and accept only what they confirmed, never on'
+      + ' your own. Accepting a proposal again answers the cards it already created.',
+    input: {
+      projectId: z.string().optional(),
+      messageId: z.string().min(1).describe('The proposal, as card_proposals names it.'),
+      items: z.array(z.number().int().min(0).max(CONNECT_PROPOSAL_ITEMS_MAX - 1)).min(1).max(CONNECT_PROPOSAL_ITEMS_MAX).optional()
+        .describe('The indexes of the cards the user chose; left out — every card of the proposal.'),
+      confirm: z.boolean().describe('Must be true: the user saw these cards and agreed to file them.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: IDEMPOTENT_WRITE,
+    run: async (args, deps) => {
+      if (args.confirm !== true) return fail(ACCEPT_UNCONFIRMED)
+      const project = projectOf(args, deps)
+      const proposals = deps.api.project.proposals
+      if (proposals == null) return fail(PROPOSALS_UNSUPPORTED)
+      // Each card is filed through the planning Create a person's card takes — formatted against the project, by the
+      // delegating parent in the delegated mode: the session is there first.
+      await ensureSession(deps, project)
+      const items = Array.isArray(args.items) ? args.items as number[] : undefined
+      try {
+        const result = await proposals.accept(project, args.messageId as string, items != null ? { items } : {})
+
+        return ok(proposalsToolHelper.renderAccepted(result), { projectId: project, ...result })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(PROPOSALS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'dismiss_card_proposals',
+    title: 'Drop a proposal the user declined',
+    description:
+      'Dismiss one proposal (card_proposals lists them) the USER declined: nothing is filed and its cards are dropped.'
+      + ' Refused without confirm: true — ask the user first, never on your own. A proposal already accepted stays'
+      + ' accepted, its cards on the board.',
+    input: {
+      projectId: z.string().optional(),
+      messageId: z.string().min(1).describe('The proposal, as card_proposals names it.'),
+      confirm: z.boolean().describe('Must be true: the user declined these cards.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: { ...DESTRUCTIVE, idempotentHint: true },
+    run: async (args, deps) => {
+      if (args.confirm !== true) return fail(DISMISS_UNCONFIRMED)
+      const project = projectOf(args, deps)
+      const proposals = deps.api.project.proposals
+      if (proposals == null) return fail(PROPOSALS_UNSUPPORTED)
+      try {
+        const result = await proposals.dismiss(project, args.messageId as string)
+
+        return ok(proposalsToolHelper.renderDismissed(result), { projectId: project, ...result })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(PROPOSALS_UNSUPPORTED)
+        throw e
+      }
     },
   },
 

@@ -6,9 +6,9 @@ import type { ViableAppsDecision } from '../apps/types.js'
  * What one part of a project's STRUCTURE is — the subprojects a target is made of.
  *
  * `common`, `shared`, `library` and `worker` are packages that compile (`common`, `library`,
- * `shared`) or run (`worker`) without an address of their own; `pair`, `api` and `web` are MOUNTED
- * apps under one path of the project's host — a web + api pair (what `appMapHelper` calls an app), an
- * api alone, a web alone that calls one api or pair.
+ * `shared`) or run (`worker`) without an address of their own; `pair`, `api`, `web` and `site` are
+ * MOUNTED apps under one path of the project's host — a web + api pair (what `appMapHelper` calls an
+ * app), an api alone, a web alone that calls one api or pair, and the static home site at the root.
  */
 export enum StructurePartKind {
   /** The one stock `common` package every other part may import — types, constants, schemas. */
@@ -25,6 +25,13 @@ export enum StructurePartKind {
   Web = 'web',
   /** A queue consumer (`worker` is the stock one). */
   Worker = 'worker',
+  /**
+   * The static home SITE at the host's root (`''`): public screens alone — the landing and the legal
+   * pages — with no api, no areas and no callee, built from the package `sources/site`. One at most,
+   * named `site`, for a NEW project only; with it, `main` answers under a mount of its own (`app` by
+   * default) and keeps index 0, the site taking the lowest free index 1..9.
+   */
+  Site = 'site',
 }
 
 /**
@@ -115,6 +122,13 @@ export enum StructureIssueCode {
   ApiCallers = 'api-callers',
   /** A rule of `appMapHelper.validate` the pairs' map breaks that no other code named (a safety net). */
   AppMap = 'app-map',
+  /**
+   * The static home site is misshapen: more than one, not named `site` (or another part named
+   * `site`), not at the root, or `main` left at the root (or under a reserved path) beside it.
+   */
+  SiteShape = 'site-shape',
+  /** An area carries an organizations switch (`tenanted`) on a kind that has none — guest or admin. */
+  AreaTenanted = 'area-tenanted',
 }
 
 /** The stock parts every structure holds. `main` is the app map's main app. */
@@ -122,6 +136,13 @@ export const STRUCTURE_COMMON_PART = 'common'
 export const STRUCTURE_SHARED_PART = 'backend'
 export const STRUCTURE_WORKER_PART = 'worker'
 export const STRUCTURE_MAIN_PART = MAIN_APP
+
+/** The static home site's one name, and its package under `sources/`. */
+export const STRUCTURE_SITE_PART = 'site'
+export const STRUCTURE_SITE_PACKAGE = 'site'
+
+/** Where `main` answers by default once a site holds the host's root. */
+export const STRUCTURE_SITE_MAIN_MOUNT = 'app'
 
 /** The stock part names → their kinds. */
 export const STRUCTURE_STOCK_PARTS: Readonly<Record<string, StructurePartKind>> = Object.freeze({
@@ -136,7 +157,7 @@ export const STRUCTURE_RESERVED_NAMES: readonly string[] = Object.freeze(['commo
 
 /** The kinds that are mounted apps, sharing one index space 1..9 beside `main` (index 0). */
 export const STRUCTURE_MOUNTED_KINDS: readonly StructurePartKind[] = Object.freeze([
-  StructurePartKind.Pair, StructurePartKind.Api, StructurePartKind.Web,
+  StructurePartKind.Pair, StructurePartKind.Api, StructurePartKind.Web, StructurePartKind.Site,
 ])
 
 /** The kinds that serve areas (a web side). */
@@ -162,6 +183,7 @@ export const STRUCTURE_EDGE_RULES: Readonly<Record<StructurePartKind, readonly S
   [StructurePartKind.Worker]: Object.freeze([StructurePartKind.Common, StructurePartKind.Library, StructurePartKind.Shared]),
   [StructurePartKind.Pair]: Object.freeze([StructurePartKind.Common, StructurePartKind.Library, StructurePartKind.Shared]),
   [StructurePartKind.Web]: Object.freeze([StructurePartKind.Common, StructurePartKind.Library]),
+  [StructurePartKind.Site]: Object.freeze([StructurePartKind.Common, StructurePartKind.Library]),
 })
 
 /**
@@ -178,6 +200,7 @@ export const STRUCTURE_REQUIRED_EDGES: Readonly<Record<StructurePartKind, readon
   [StructurePartKind.Worker]: Object.freeze([STRUCTURE_COMMON_PART, STRUCTURE_SHARED_PART]),
   [StructurePartKind.Pair]: Object.freeze([STRUCTURE_COMMON_PART, STRUCTURE_SHARED_PART]),
   [StructurePartKind.Web]: Object.freeze([STRUCTURE_COMMON_PART]),
+  [StructurePartKind.Site]: Object.freeze([STRUCTURE_COMMON_PART]),
 })
 
 /** The most parts one structure holds, stock parts included. */
@@ -265,4 +288,5 @@ export const STRUCTURE_KIND_PURPOSES: Readonly<Record<StructurePartKind, string>
   [StructurePartKind.Api]: 'An API under its own path, without screens of its own.',
   [StructurePartKind.Web]: 'Screens under their own path that call the API of another part.',
   [StructurePartKind.Worker]: 'A background worker consuming its own queues.',
+  [StructurePartKind.Site]: 'The static home site at the root of the host: the public landing and the legal pages.',
 })

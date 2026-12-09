@@ -7,7 +7,7 @@ import type { ConnectorApi } from '../../types.js'
 import type { ToolDeps } from '../types.js'
 
 /** The type words a cards tool takes — the planning type keys a parent never has to spell. */
-export type CardTypeWord = 'auto' | 'user-story' | 'spec' | 'feature' | 'improvement' | 'task'
+export type CardTypeWord = 'auto' | 'user-story' | 'spec' | 'feature' | 'improvement' | 'task' | 'bugfix'
 
 /** What `list_cards` narrows a project's cards by. */
 export interface CardFilter {

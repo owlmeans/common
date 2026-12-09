@@ -278,11 +278,17 @@ export enum SlotRuntimeCapability {
    * A tree whose record names a part beyond its pairs is served only by a runtime listing it.
    */
   Structure = 'structure',
+  /**
+   * It serves a structure's static home SITE at the host's root — `main` under its recorded mount,
+   * `/__reload` and `/robots.txt` answered by the root (the site's) server, a missing `/assets/*`
+   * answered from main's build. A tree whose record holds a site is served only by a runtime listing it.
+   */
+  Site = 'site',
 }
 
 /** Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}. */
 export const SLOT_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([
-  SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure,
+  SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure, SlotRuntimeCapability.Site,
 ])
 
 /**

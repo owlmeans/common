@@ -106,6 +106,8 @@ describe('viable-sdk — create_project_with_files over the remote connector', (
     const calls = captureTransport(context, async (call: CapturedCall) => {
       switch (call.alias) {
         case connect.project.createWithMaterials: return STATUS
+        // Every creation stops at its structure step: the create with the choice, the files announced beside it.
+        case connect.project.createWithChoice: return STATUS
         case connect.project.materials.state: return sessionOf()
         case connect.project.materials.file: {
           const path = call.query.path as string
@@ -148,12 +150,12 @@ describe('viable-sdk — create_project_with_files over the remote connector', (
 
     expect(result.isError).not.toBe(true)
     expect(calls.map(call => call.alias)).toEqual([
-      connect.project.createWithMaterials, connect.project.materials.state,
+      connect.project.createWithChoice, connect.project.materials.state,
       connect.project.materials.file, connect.project.materials.file, connect.project.materials.seal,
     ])
     // The announcement is what the precheck admitted; the create body is closed — nothing else crosses.
     expect(calls[0]!.body).toEqual({
-      prompt: 'A bakery shop', target: ConnectTarget.Cloud,
+      prompt: 'A bakery shop', target: ConnectTarget.Cloud, reviewStructure: true,
       materials: { files: 2, bytes: '# A bakery shop'.length + '<svg xmlns="http://www.w3.org/2000/svg"/>'.length },
     })
     expect(calls[0]!.timeout).toBe(TOOL_DEADLINE_MS)

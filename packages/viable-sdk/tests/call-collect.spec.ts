@@ -313,8 +313,8 @@ describe('viable-sdk — the handover over a call that went pending', () => {
 
     const context = await contextOf(ConnectLlm.Local)
     const calls = captureTransport(context, async call => {
-      // create_project asks the create that reads the prompt's references.
-      if (call.alias === connect.project.createWithReferences) {
+      // create_project travels on the create with the person's choice, stopping at the structure step.
+      if (call.alias === connect.project.createWithChoice) {
         // The platform's synchronous check files its model task and answers early.
         tasks.push(checkTask('t1'), 'op1')
         return accepted({ pending: callIdOf(call) })

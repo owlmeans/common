@@ -15,8 +15,9 @@ import {
   STRUCTURE_CHANGE_LIST_SEPARATOR, STRUCTURE_CHANGE_OPS, STRUCTURE_COMMON_PART, STRUCTURE_EDGE_RULES, STRUCTURE_INDEX_MAX, STRUCTURE_KIND_PURPOSES, STRUCTURE_LIBRARY_KINDS,
   STRUCTURE_MAIN_PART, STRUCTURE_MOUNTED_KINDS, STRUCTURE_PARTS_MAX, STRUCTURE_PURPOSE_MAX, STRUCTURE_PURPOSE_PATTERN,
   STRUCTURE_QUEUE_MAX, STRUCTURE_QUEUE_PATTERN, STRUCTURE_QUEUES_MAX, STRUCTURE_REQUIRED_EDGES, STRUCTURE_RESERVED_NAMES,
-  STRUCTURE_SHARED_PART, STRUCTURE_STOCK_PARTS, STRUCTURE_STOCK_PURPOSES, STRUCTURE_STOCK_WORKER_QUEUES,
-  STRUCTURE_WORKER_PART, STRUCTURE_WORKER_SUFFIX, STRUCTURE_WORKERS_MAX, StructureIssueCode, StructurePartKind,
+  STRUCTURE_SHARED_PART, STRUCTURE_SITE_MAIN_MOUNT, STRUCTURE_SITE_PACKAGE, STRUCTURE_SITE_PART, STRUCTURE_STOCK_PARTS,
+  STRUCTURE_STOCK_PURPOSES, STRUCTURE_STOCK_WORKER_QUEUES, STRUCTURE_WORKER_PART, STRUCTURE_WORKER_SUFFIX,
+  STRUCTURE_WORKERS_MAX, StructureIssueCode, StructurePartKind,
 } from './structure/consts.js'
 import type {
   ProjectStructure, ProjectStructureHelper, StructureApp, StructureAppKind, StructureChange, StructureChangeOp, StructureIssue,
@@ -51,6 +52,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
   const isStockWorker = (part: Pick<StructurePartKeys, 'name' | 'kind'>): boolean =>
     part.name === STRUCTURE_WORKER_PART && part.kind === StructurePartKind.Worker
 
+  const isSite = (part: Pick<StructurePartKeys, 'kind'>): boolean => part.kind === StructurePartKind.Site
+
   const isMounted = (part: StructurePartKeys): boolean => isKind(part, STRUCTURE_MOUNTED_KINDS)
 
   const isExtraWorker = (part: StructurePartKeys): boolean => part.kind === StructurePartKind.Worker && !isStockWorker(part)
@@ -75,6 +78,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
         return [`${part.name}${APP_WEB_SUFFIX}`]
       case StructurePartKind.Worker:
         return isStockWorker(part) ? [STRUCTURE_WORKER_PART] : [`${part.name}${STRUCTURE_WORKER_SUFFIX}`]
+      case StructurePartKind.Site:
+        return [STRUCTURE_SITE_PACKAGE]
       default:
         return []
     }
@@ -143,15 +148,24 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     return null
   }
 
-  const assignIndices = (members: StructurePartRead[], taken: readonly number[]): void => {
+  const assignIndices = (members: StructurePartRead[], taken: readonly number[], next = nextFree): void => {
     const used = new Set<number>([...taken, ...members.map(part => part.index).filter((index): index is number => index != null)])
     for (const part of members) {
       if (part.index != null) continue
-      const next = nextFree(used)
-      if (next == null) return
-      part.index = next
-      used.add(next)
+      const index = next(used)
+      if (index == null) return
+      part.index = index
+      used.add(index)
     }
+  }
+
+  /** The lowest free index 1..9 — the site's; `null` when all are used. */
+  const lowestFree = (used: Set<number>): number | null => {
+    for (let index = 1; index <= STRUCTURE_INDEX_MAX; index++) {
+      if (!used.has(index)) return index
+    }
+
+    return null
   }
 
   const settlePart = (part: StructurePartRead): StructurePartRead => {
@@ -168,6 +182,7 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       settled.mount ??= ''
       settled.index ??= 0
     }
+    if (isSite(settled)) settled.mount ??= ''
     if (isStockWorker(settled)) settled.index ??= 0
 
     return settled
@@ -177,7 +192,11 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     if (!isRecord(structure) || !Array.isArray(structure.parts) || !Array.isArray(structure.areas)) return structure
     const parts = (structure.parts as StructurePartRead[]).map(settlePart)
     const valid = parts.filter(part => isRecord(part))
-    assignIndices(valid.filter(part => isMounted(part) && !isMain(part)), opts?.taken?.apps ?? [])
+    const mounted = valid.filter(part => isMounted(part) && !isMain(part))
+    // The other mounted parts first, so switching a site on or off never moves their indices; the
+    // site then takes the lowest index left free.
+    assignIndices(mounted.filter(part => !isSite(part)), opts?.taken?.apps ?? [])
+    assignIndices(mounted, opts?.taken?.apps ?? [], lowestFree)
     assignIndices(valid.filter(isExtraWorker), opts?.taken?.workers ?? [])
 
     return { ...structure, areas: structure.areas.map(area => isRecord(area) ? copyArea(area) : area), parts } as typeof structure
@@ -195,7 +214,7 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
 
     return {
       name: part.name,
-      mount: main ? '' : part.mount ?? '',
+      mount: part.mount ?? '',
       areas: [...part.areas ?? []],
       web: main ? MAIN_APP_WEB : `${part.name}${APP_WEB_SUFFIX}`,
       api: main ? MAIN_APP_API : `${part.name}${APP_API_SUFFIX}`,
@@ -351,6 +370,13 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       const app = appOf(part)
       const callee = calleeOf(part, parts)
 
+      if (isSite(part)) {
+        return {
+          name: part.name, kind: StructurePartKind.Site, mount: '', index: app.index, areas: [],
+          sides: { web: STRUCTURE_SITE_PACKAGE, api: null },
+        }
+      }
+
       return {
         name: part.name,
         kind: part.kind as StructureAppKind,
@@ -364,6 +390,35 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
         ...(callee != null ? { calls: callee } : {}),
       }
     })
+  }
+
+  const siteOf: ProjectStructureHelper['siteOf'] = structure =>
+    (isRecord(structure) && Array.isArray(structure.parts) ? structure.parts : [])
+      .find(part => isRecord(part) && isSite(part)) ?? null
+
+  const withSite: ProjectStructureHelper['withSite'] = (structure, on, mount) => {
+    if (!isRecord(structure) || !Array.isArray(structure.parts)) return structure
+    const present = siteOf(structure) != null
+    const parts = (structure.parts as StructurePartRead[])
+      .filter(part => on || !isRecord(part) || !isSite(part))
+      .map(part => {
+        if (!isRecord(part) || !isMain(part)) return part
+        if (!on) return { ...part, mount: '' }
+        if (mount != null) return { ...part, mount }
+
+        return present && part.mount != null && part.mount !== '' ? part : { ...part, mount: STRUCTURE_SITE_MAIN_MOUNT }
+      })
+    if (on && !present) {
+      const kind = StructurePartKind.Site
+      parts.push({
+        name: STRUCTURE_SITE_PART, kind, dependsOn: [STRUCTURE_COMMON_PART], mount: '',
+        // A structure that carries purposes gets the site's default one; a ref stays keys only.
+        ...(parts.some(part => isRecord(part) && typeof part.purpose === 'string')
+          ? { purpose: defaultPurposeOf({ name: STRUCTURE_SITE_PART, kind }) } : {}),
+      })
+    }
+
+    return normalize({ ...structure, parts } as typeof structure)
   }
 
   const workersOf: ProjectStructureHelper['workersOf'] = structure =>
@@ -452,6 +507,9 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
           return [{ ...api(`${part.name}${APP_API_SUFFIX}`), ...at, ...tag }]
         case StructurePartKind.Web:
           return [{ ...web(`${part.name}${APP_WEB_SUFFIX}`), ...at, ...tag }]
+        case StructurePartKind.Site:
+          // At the root: no `mount` tag (a record's mount is one segment), the app named for its part.
+          return [{ ...web(STRUCTURE_SITE_PACKAGE), app: part.name, ...tag }]
         case StructurePartKind.Worker:
           return isStockWorker(part)
             ? [{
@@ -644,6 +702,11 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       } else if (area.marker != null && area.kind === ProjectArea.Guest) {
         push(StructureIssueCode.AreaMarker, `Area "${key}" is public (a guest area) — it carries no marker.`, { area: key })
       }
+      if (area.tenanted != null && (typeof area.tenanted !== 'boolean'
+        || area.kind === ProjectArea.Guest || area.kind === ProjectArea.Admin)) {
+        push(StructureIssueCode.AreaTenanted,
+          `Area "${key}" carries an organizations switch — only a user or an operator area may.`, { area: key, kind: String(area.kind) })
+      }
     }
     if (!areas.has(ProjectArea.Guest)) {
       push(StructureIssueCode.GuestMissing, 'The guest area is missing — it is what the bare host serves.', { area: ProjectArea.Guest })
@@ -657,6 +720,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     const mounts = new Map<string, string>()
     const appIndices = new Map<number, string>()
     const workerIndices = new Map<number, string>()
+    // With a site at the root, main answers under a mount of its own.
+    const site = (structure.parts as unknown[]).some(part => isRecord(part) && part.kind === StructurePartKind.Site)
     for (const value of structure.parts as unknown[]) {
       if (!isRecord(value) || typeof value.name !== 'string' || !Array.isArray(value.dependsOn)) {
         push(StructureIssueCode.Shape, 'A part must be an object with a name, a kind and a dependsOn list.')
@@ -683,6 +748,10 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
         push(StructureIssueCode.StockShape, `${label} is a stock part of the kind "${stockKind}".`, { part: name, kind: stockKind })
       } else if (stockKind == null && STRUCTURE_RESERVED_NAMES.includes(name)) {
         push(StructureIssueCode.PartNameReserved, `${label}: the name is reserved.`, { part: name })
+      } else if (kind === StructurePartKind.Site ? name !== STRUCTURE_SITE_PART : name === STRUCTURE_SITE_PART) {
+        push(StructureIssueCode.SiteShape, kind === StructurePartKind.Site
+          ? `${label}: the static home site is named "${STRUCTURE_SITE_PART}".`
+          : `${label}: the name "${STRUCTURE_SITE_PART}" is the static home site's.`, { part: name })
       }
       if (kind === StructurePartKind.Common && name !== STRUCTURE_COMMON_PART) {
         push(StructureIssueCode.KindReserved, `${label}: only the stock part "${STRUCTURE_COMMON_PART}" is of the kind common.`,
@@ -699,12 +768,33 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
 
       // Mount and index.
       if (isMounted(part)) {
-        if (isMain(part)) {
+        if (isMain(part) && site) {
+          if ((part.index ?? 0) !== 0) push(StructureIssueCode.StockShape, `${label} holds index 0.`, { part: name })
+          if (typeof part.mount !== 'string' || part.mount === '' || !TARGET_APP_MOUNT_PATTERN.test(part.mount)
+            || RESERVED_MOUNTS.includes(part.mount)) {
+            push(StructureIssueCode.SiteShape,
+              `${label} answers under one free lower-case path segment of its own — the static home site is at the host's root.`,
+              { part: name, mount: String(part.mount ?? '') })
+          } else {
+            const holder = mounts.get(part.mount)
+            if (holder != null) {
+              push(StructureIssueCode.MountDuplicate, `Parts "${holder}" and "${name}" share the mount "/${part.mount}".`,
+                { part: name, other: holder, mount: part.mount })
+            } else {
+              mounts.set(part.mount, name)
+            }
+          }
+        } else if (isMain(part)) {
           if ((part.mount ?? '') !== '' || (part.index ?? 0) !== 0) {
             push(StructureIssueCode.StockShape, `${label} is mounted at the host's root (mount '') with index 0.`, { part: name })
           }
+        } else if (isSite(part) && (part.mount ?? '') !== '') {
+          push(StructureIssueCode.SiteShape, `${label}: the static home site is at the host's root (mount '').`,
+            { part: name, mount: String(part.mount) })
         } else {
-          if (typeof part.mount !== 'string' || part.mount === '' || !TARGET_APP_MOUNT_PATTERN.test(part.mount)) {
+          if (isSite(part)) {
+            // At the root — its mount is checked above; only its index below.
+          } else if (typeof part.mount !== 'string' || part.mount === '' || !TARGET_APP_MOUNT_PATTERN.test(part.mount)) {
             push(StructureIssueCode.Mount, `${label}: the mount "${String(part.mount ?? '')}" is not one lower-case path segment.`,
               { part: name, mount: String(part.mount ?? '') })
           } else if (RESERVED_MOUNTS.includes(part.mount)) {
@@ -807,6 +897,10 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       push(StructureIssueCode.TooManyApps, `A project has at most ${STRUCTURE_APPS_MAX} apps beside "${STRUCTURE_MAIN_PART}".`,
         { max: STRUCTURE_APPS_MAX })
     }
+    const sites = (structure.parts as unknown[]).filter(part => isRecord(part) && part.kind === StructurePartKind.Site).length
+    if (sites > 1) {
+      push(StructureIssueCode.SiteShape, `A project has at most one static home site — ${sites} are listed.`, { max: 1 })
+    }
     const extraWorkers = [...parts.values()].filter(isExtraWorker).length
     if (extraWorkers > STRUCTURE_WORKERS_MAX) {
       push(StructureIssueCode.TooManyWorkers, `A project has at most ${STRUCTURE_WORKERS_MAX} workers beside "${STRUCTURE_WORKER_PART}".`,
@@ -846,7 +940,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       push(StructureIssueCode.GuestWeb, `The guest area must be "${STRUCTURE_MAIN_PART}"'s home area (its first).`,
         { area: ProjectArea.Guest, part: STRUCTURE_MAIN_PART })
     }
-    for (const key of main != null && isMain(main) && Array.isArray(main.areas) ? main.areas.slice(1) : []) {
+    // Main under a site's mount answers below its own segment, which no other mount can shadow.
+    for (const key of main != null && isMain(main) && !site && Array.isArray(main.areas) ? main.areas.slice(1) : []) {
       const segment = areas.get(key)?.segment ?? ''
       const holder = mounts.get(segment)
       if (segment !== '' && holder != null) {
@@ -932,7 +1027,7 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
 
     // The pairs' map — a safety net for a rule no code above names.
     if (issues.length === 0) {
-      for (const message of appMapHelper.validate(appMapOf(structure))) push(StructureIssueCode.AppMap, message)
+      for (const message of appMapHelper.validate(appMapOf(structure), { site })) push(StructureIssueCode.AppMap, message)
     }
 
     return issues
@@ -944,7 +1039,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
 
   return {
     defaultFor, fromApps, fromCard, fromTopology, narrow, isDerived, validate, validateRef, normalize, refOf, appMapOf,
-    topologyOf, appsOf, workersOf, librariesOf, edgesOf, webOf, apiOf, packagesOf, defaultPurposeOf, decisionFieldsOf, diff,
+    topologyOf, appsOf, workersOf, librariesOf, edgesOf, webOf, apiOf, siteOf, withSite, packagesOf, defaultPurposeOf,
+    decisionFieldsOf, diff,
   }
 }
 

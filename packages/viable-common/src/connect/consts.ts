@@ -740,11 +740,14 @@ export const connect = Object.freeze({
      * api, web, worker) with their areas, purposes and edges: read (the preliminary record while the
      * creation or the conversion is at its structure step, the project card's after), and submitted
      * from the structure step — an edit that asks for advice is an advice round billed as part of
-     * the initialization (`confirm: true` asked first); one without advice continues.
+     * the initialization (`confirm: true` asked first); one without advice continues. `accept` is the
+     * person's own decision: the blueprint and case they chose and their agreement to the structure
+     * (`agreed: true`) — the one way a record that requires the agreement goes on to the specification.
      */
     structure: Object.freeze({
       get: 'viable:manager-api:connect:project:structure:get',
       submit: 'viable:manager-api:connect:project:structure:submit',
+      accept: 'viable:manager-api:connect:project:structure:accept',
     }),
     /**
      * A NEW project's files ("materials"): the upload tree whose session IS the project (`state`, the
@@ -802,6 +805,16 @@ export const connect = Object.freeze({
      * cards client sends `modify_project` to; the legacy `modify` keeps its exact behaviour.
      */
     request: 'viable:manager-api:connect:project:request',
+    /**
+     * Cards PROPOSED by a request read beside a running card run (an advisory request: read-only, it files
+     * nothing): `list` the open proposals, `accept` all or some of a proposal's cards — created as the
+     * person's own, never started — or `dismiss` it. Proposals are filed only on the person's decision.
+     */
+    proposals: Object.freeze({
+      list: 'viable:manager-api:connect:project:proposals:list',
+      accept: 'viable:manager-api:connect:project:proposals:accept',
+      dismiss: 'viable:manager-api:connect:project:proposals:dismiss',
+    }),
     /**
      * Rename a project — its name, brief and what its code says it is called; never its address.
      * A new name is an agent run paid like free flight.
@@ -1121,3 +1134,18 @@ export const CONNECT_CARDS_TOGETHER_MAX = 24
 
 /** The longest idempotency key a Run together request names. */
 export const CONNECT_CARDS_KEY_MAX = 128
+
+/**
+ * The most cards one proposal holds — what a request read beside a running card proposes (the platform's
+ * `AGENT_CONSOLE_PROPOSALS_MAX`); an accept names its items by index below it.
+ */
+export const CONNECT_PROPOSAL_ITEMS_MAX = 8
+
+/** The most open proposals one `connect.project.proposals.list` answers, newest first. */
+export const CONNECT_PROPOSALS_LIST_MAX = 20
+
+/**
+ * Where a proposal stands: `open` (the person may accept all or some of its cards, or dismiss it), `accepted` (its
+ * cards were created — accepting again answers the same cards) or `dismissed` (nothing was created).
+ */
+export const CONNECT_PROPOSAL_STATES = Object.freeze(['open', 'accepted', 'dismissed'] as const)

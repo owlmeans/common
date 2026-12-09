@@ -136,8 +136,8 @@ export interface AppsPresentHelper {
 /** A project's structure step. */
 export interface StructurePresentHelper {
   /**
-   * project_structure and update_project_structure — where the step stands and its revision, the choice
-   * in force and the suggested one (in the tools' words: `blueprint` the wire's case, `case` its category, no
+   * project_structure, accept_project_structure and update_project_structure — where the step stands and its revision, the choice
+   * in force and the suggested one (in the wire's words: the `blueprint` and its `case`, no
    * stack), the areas and every part with its keys and purpose, the issues by
    * sentence, the latest advice by its changes, how many ideas, the kinds the platform takes.
    */

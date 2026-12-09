@@ -4,6 +4,8 @@ import { CodeScope, CodeStyle, FORMER_CODES_FIELD, makeSchemaRegistry, MAX_FORME
 import { ProjectArea } from '../src/areas/consts.js'
 import { UserStoryKind } from '../src/ba/consts.js'
 import {
+  VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE_PREFIX, VIABLE_BUGFIX_TYPE, VIABLE_BUGFIX_TYPE_SCHEMA, VIABLE_IMPROVEMENT_TYPE_SCHEMA,
+  ViableBugfixFieldsSchema, ViableImprovementFieldsSchema,
   VIABLE_CONTAINER_TYPES, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_FEATURE_TYPE_SCHEMA, VIABLE_FLOW_SCHEMAS,
   VIABLE_IMPROVEMENT_TYPE, VIABLE_LEAF_TYPES, VIABLE_PROJECT_TYPE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE,
   VIABLE_SPEC_CARD_TYPE_SCHEMA, VIABLE_TASK_TYPE, VIABLE_TYPE_SCHEMAS, VIABLE_USER_STORY_TYPE, VIABLE_WORK_FLOW,
@@ -20,10 +22,10 @@ import {
 const ajv = new Ajv({ allErrors: true, strict: false })
 
 describe('viable-common — work card types', () => {
-  test('five work types share one flow, one slot set and a code prefix each', () => {
+  test('six work types share one flow, one slot set and a code prefix each', () => {
     expect(VIABLE_WORK_FLOW).toBe(VIABLE_WORKCARD_FLOW)
     expect(VIABLE_WORK_TYPE_SCHEMAS.map(type => type.type)).toEqual([...VIABLE_WORK_TYPES])
-    expect(VIABLE_WORK_TYPE_SCHEMAS.map(type => type.code?.prefix)).toEqual(['US-', 'SPEC-', 'FEAT-', 'IMP-', 'TASK-'])
+    expect(VIABLE_WORK_TYPE_SCHEMAS.map(type => type.code?.prefix)).toEqual(['US-', 'SPEC-', 'FEAT-', 'IMP-', 'TASK-', 'FIX-'])
     for (const type of VIABLE_WORK_TYPE_SCHEMAS) {
       expect(type.kind).toBe(WorkcardKind.Card)
       expect(type.flows).toEqual([VIABLE_WORK_FLOW])
@@ -44,7 +46,7 @@ describe('viable-common — work card types', () => {
 
   test('a spec holds features, leaves and (by the schema) specs; a feature holds leaves; a leaf holds nothing', () => {
     expect(VIABLE_CONTAINER_TYPES).toEqual([VIABLE_SPEC_CARD_TYPE, VIABLE_FEATURE_TYPE])
-    expect(VIABLE_LEAF_TYPES).toEqual([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE])
+    expect(VIABLE_LEAF_TYPES).toEqual([VIABLE_USER_STORY_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_TASK_TYPE, VIABLE_BUGFIX_TYPE])
     expect(VIABLE_SPEC_CARD_TYPE_SCHEMA.children?.types).toEqual([...VIABLE_SPEC_CARD_MEMBERS])
     expect(VIABLE_FEATURE_TYPE_SCHEMA.children?.types).toEqual([...VIABLE_FEATURE_MEMBERS])
     expect(VIABLE_SPEC_CARD_MEMBERS).toContain(VIABLE_SPEC_CARD_TYPE)
@@ -83,6 +85,21 @@ describe('viable-common — work card types', () => {
     expect(task({ warning: '' })).toBe(true)
     expect(task({ value: 'secret' })).toBe(false)
     expect(story({ area: ProjectArea.User, primary: false, typeBy: ViableTypeBy.Person, formerCodes: ['FEAT-ABCDE'] })).toBe(true)
+  })
+
+  test('a bugfix is improvement-shaped: its fields, its parents, a FIX- code — the reserved bug type untouched', () => {
+    expect(VIABLE_BUGFIX_TYPE).toBe('viable:bugfix')
+    expect(VIABLE_BUGFIX_CODE_PREFIX).toBe('FIX-')
+    expect(VIABLE_BUGFIX_TYPE_SCHEMA.code?.prefix).toBe('FIX-')
+    expect(ViableBugfixFieldsSchema).toBe(ViableImprovementFieldsSchema)
+    expect(VIABLE_BUGFIX_TYPE_SCHEMA.parents).toEqual(VIABLE_IMPROVEMENT_TYPE_SCHEMA.parents)
+    expect(VIABLE_BUGFIX_TYPE_SCHEMA.specifications).toBe(VIABLE_IMPROVEMENT_TYPE_SCHEMA.specifications)
+    expect(VIABLE_SPEC_CARD_MEMBERS).toContain(VIABLE_BUGFIX_TYPE)
+    expect(VIABLE_FEATURE_MEMBERS).toContain(VIABLE_BUGFIX_TYPE)
+    expect(VIABLE_IMPROVEMENT_TYPE_SCHEMA.retypes).toContain(VIABLE_BUGFIX_TYPE)
+    expect(VIABLE_WORK_TYPES).not.toContain(VIABLE_BUG_TYPE)
+    expect(viableWorkHelper.isWorkCard({ kind: WorkcardKind.Card, type: VIABLE_BUGFIX_TYPE } as never)).toBe(true)
+    expect(viableWorkHelper.fieldsFor(VIABLE_BUGFIX_TYPE, { area: ProjectArea.User, primary: true })).toEqual({ area: ProjectArea.User })
   })
 
   test('a project records the confirm\'s choice — preview only or the first spec implemented', () => {

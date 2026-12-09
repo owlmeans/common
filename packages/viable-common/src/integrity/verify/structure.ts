@@ -18,6 +18,8 @@ export const createStructureIntegrityHelper = (): StructureIntegrityHelper => {
     [StructurePartKind.Api]: TargetPackage.Api,
     [StructurePartKind.Web]: TargetPackage.Web,
     [StructurePartKind.Worker]: TargetPackage.Worker,
+    // The static home site is a browser package like main's web: its files, build and markers.
+    [StructurePartKind.Site]: TargetPackage.Web,
   }
 
   const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -126,7 +128,8 @@ export const createStructureIntegrityHelper = (): StructureIntegrityHelper => {
       const edges = projectStructureHelper.edgesOf(ref, part.name).packages
       const webEdges = edges.filter(dep => { const target = parts.get(dep); return target != null && webKinds.includes(target.kind) })
       projectStructureHelper.packagesOf(part).forEach((dir, at) => {
-        const web = part.kind === StructurePartKind.Web || (part.kind === StructurePartKind.Pair && at === 1)
+        const web = part.kind === StructurePartKind.Web || part.kind === StructurePartKind.Site
+          || (part.kind === StructurePartKind.Pair && at === 1)
         const allowed = new Set((web ? webEdges : edges).map(dep => `${context.slug}-${dep}`))
         const manifest = context.manifestOf(dir)
         if (manifest == null) return

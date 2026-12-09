@@ -23,11 +23,12 @@ export const CHOICE_INPUT = {
   blueprint: z.string().min(1).max(64).optional().describe(
     'The blueprint — the kind of product: web, scalable, ai-pipeline, ai-agent, game, work-management,'
     + ' work-management-tenanted, bot or ai-bot. describe_blueprints lists them as the cases of its stack entry.'
-    + ' Leave it out to let the platform classify the description.'
+    + ' Name it only as the person chose it; left out, the platform suggests one from the description.'
   ),
   case: z.string().min(1).max(64).optional().describe(
     'The case of that blueprint — a kind of work (crm, service desk…), a game kind or a bot kit. describe_blueprints'
-    + ' lists them as the categories of each of its cases. Leave it out to let the platform decide.'
+    + ' lists them as the categories of each of its cases. Name it only as the person chose it; left out, the'
+    + ' platform suggests one.'
   ),
   bot_platforms: z.array(z.string().regex(new RegExp(BOT_PLATFORM_ID_FORMAT))).min(1).max(BOT_PLATFORMS_MAX).optional()
     .describe('The messaging platform ids a bot blueprint runs on, from describe_blueprints.'),
@@ -49,22 +50,34 @@ export const BLUEPRINTS_MAPPING = 'Each entry it lists is a stack (the platform 
   + ' it is never chosen); the ids under its cases are what creating, converting or the structure step takes as'
   + ' blueprint, and the categories under each case what they take as case.'
 
-/** What the create tools' descriptions say about the choice and the review. */
-export const CHOICE_SAID = `The blueprint (the kind of product) and its case may be chosen too (${CHOICE_SOURCE};`
-  + ' left out, the platform decides), and review_structure: true stops before the specification so the project'
-  + ' structure can be reviewed — project_structure, then update_project_structure.'
+/**
+ * What the person decides at a new project's structure step, and how — the words the create tools, the accept
+ * tool, the structure's `next:` line and the server instructions share: the platform suggests, the person chooses
+ * and agrees, the connector never decides alone.
+ */
+export const STRUCTURE_DECISION = 'Show the person the platform\'s suggestion (project_structure: the blueprint, the'
+  + ' case and the structure) and the options describe_blueprints lists, ask them to choose the blueprint and the case'
+  + ' and to agree to the structure — it cannot be changed later —, then call accept_project_structure with their'
+  + ' choice and agreed: true. Never choose or agree on the person\'s behalf.'
+
+/** What the create tools' descriptions say about the choice and the structure step every creation stops at. */
+export const CHOICE_SAID = 'Every new project stops at its structure step before the specification: the platform'
+  + ' suggests the blueprint (the kind of product), its case and the structure, and waits for the person. '
+  + STRUCTURE_DECISION + ` A blueprint and case the person already chose may be named here (${CHOICE_SOURCE}).`
 
 /** What `convert_project`'s description says about the choice. */
 export const CONVERT_CHOICE_SAID = `The blueprint (the kind of product) and its case may be chosen for the conversion too`
   + ` (${CHOICE_SOURCE}; left out, the platform decides); after the intake, project_structure reads`
   + ' the structure the conversion will be staged with and update_project_structure changes it before the analysis.'
 
-/** The stop at the structure step, as `create_project` and `create_project_with_files` take it. */
+/**
+ * The stop at the structure step, as `create_project` and `create_project_with_files` take it — still accepted,
+ * always on: every creation stops for the person's decision.
+ */
 export const REVIEW_INPUT = z.boolean().optional().describe(
-  'Stop before the specification so the project structure can be reviewed: the platform proposes the blueprint,'
-  + ' the case and the parts (applications with their areas, workers, libraries) and waits — read it with'
-  + ' project_structure, change it or ask for advice with update_project_structure, and continue with'
-  + ' update_project_structure. Without it the platform applies its own proposal and drafts on.'
+  'Always on: every new project stops before the specification at its structure step — the platform proposes the'
+  + ' blueprint, the case and the parts (applications with their areas, workers, libraries) and waits for the'
+  + ' person (project_structure, then accept_project_structure). Accepted for older callers; false changes nothing.'
 )
 
 /** One area of a structure as `update_project_structure` takes it. */
@@ -88,14 +101,17 @@ const PART_INPUT = z.object({
   queues: z.array(z.string()).optional().describe('The queues a worker consumes.'),
 })
 
+/** The whole structure as edited, as the structure step's tools take it. */
+const STRUCTURE_INPUT = z.object({ areas: z.array(AREA_INPUT).min(1), parts: z.array(PART_INPUT).min(1) }).optional().describe(
+  'The whole structure as edited — project_structure prints it as JSON to start from; every part keeps a purpose.'
+  + ' Leave it out to keep the structure in force.'
+)
+
 /** `update_project_structure`'s inputs beside the project. */
 export const SUBMIT_INPUT = {
   revision: z.number().int().min(0).describe('The revision project_structure printed — a change over an older one is refused.'),
   ...CHOICE_INPUT,
-  structure: z.object({ areas: z.array(AREA_INPUT).min(1), parts: z.array(PART_INPUT).min(1) }).optional().describe(
-    'The whole structure as edited — project_structure prints it as JSON to start from; every part keeps a purpose.'
-    + ' Leave it out to keep the structure in force.'
-  ),
+  structure: STRUCTURE_INPUT,
   advise: z.boolean().optional().describe('Ask the platform to advise an updated structure after this change — an advice round.'),
   ideas: z.string().min(1).max(CONNECT_STRUCTURE_IDEAS_MAX).optional().describe(
     'The user\'s ideas for the product, in their words — links included; they make this an advice round.'
@@ -105,6 +121,37 @@ export const SUBMIT_INPUT = {
     + ' credits starts nothing and answers with its cost instead.'
   ),
 }
+
+/**
+ * `accept_project_structure`'s inputs beside the project: the person's blueprint and case (both required — the
+ * decision is always stated), a bot's platforms, the tenancy flags, the structure as edited and the agreement,
+ * which only `true` satisfies.
+ */
+export const ACCEPT_INPUT = {
+  revision: z.number().int().min(0).describe('The revision project_structure printed — a decision over an older one is refused.'),
+  blueprint: z.string().min(1).max(64).describe(
+    'The blueprint THE PERSON chose — the kind of product (describe_blueprints lists them as the cases of its stack'
+    + ' entry; project_structure shows the platform\'s suggestion).'
+  ),
+  case: z.string().min(1).max(64).nullable().describe(
+    'The case of that blueprint THE PERSON chose — a kind of work, a game kind or a bot kit (describe_blueprints lists'
+    + ' them as the categories of each case); null for a blueprint that has no cases.'
+  ),
+  bot_platforms: CHOICE_INPUT.bot_platforms,
+  tenancy: CHOICE_INPUT.tenancy,
+  structure: STRUCTURE_INPUT,
+  agreed: z.literal(true).describe(
+    'true ONLY when the person agreed to this structure — it cannot be changed later. Never set it on your own.'
+  ),
+}
+
+/** What `accept_project_structure` answers to a call without the person's agreement. */
+export const AGREEMENT_MISSING = 'Nothing was accepted: the structure step needs the person\'s agreement. '
+  + STRUCTURE_DECISION
+
+/** What `update_project_structure` answers to a creation's submission that asks for no advice. */
+export const ADVICE_ONLY = 'Nothing was changed: update_project_structure only asks for advice on a new project\'s'
+  + ' structure (advise: true, or the person\'s ideas). To go on, the person decides. ' + STRUCTURE_DECISION
 
 /** What an advice round costs when the project's initialization allowance does not cover it. */
 export const STRUCTURE_ADVICE_COST = 'An advice round is model work the platform performs as part of the project\'s'
@@ -118,6 +165,14 @@ export const STRUCTURE_UNSUPPORTED_SUBMISSION: Readonly<Record<string, string>> 
     + ' then continue the conversion with proceed_conversion.',
   readonly: 'This conversion repairs a Viable project in place: its structure is the project\'s own and is shown, never'
     + ' edited. Continue the conversion as it stands with proceed_conversion.',
+})
+
+/** What the platform's `StructureAgreementRequired` refused, by its reason; any other reason reads as the first. */
+export const STRUCTURE_AGREEMENT_REQUIRED: Readonly<Record<string, string>> = Object.freeze({
+  decision: 'The structure step waits for the person\'s decision: the structure is not taken without it. '
+    + STRUCTURE_DECISION,
+  rounds: 'The free advice rounds of this project are used up: its structure takes no further advice round. '
+    + STRUCTURE_DECISION,
 })
 
 /**

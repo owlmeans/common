@@ -1,13 +1,13 @@
 ---
 name: viable-sdk
-description: How to use @owlmeans/viable-sdk — the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context, the two host kinds and their tool catalogue (the story tools, the `cards` group with the design stage's `design_card` / `card_design`, the triaged `modify_project`, `confirm_project`'s `implement`, the person's blueprint/case choice and the structure step — `project_structure` / `update_project_structure` —, the app-change tools `add_app` / `add_area` / `bind_area`), the client header every request names its edition with, the session operation loop and its model-task seam, the local slot executor and local run, the model-task envelope, the extension seam a host adds its own tools through, and the profile seam that presents the catalogue for a store listing or a plugin (the listing profiles). Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands on a developer's machine.
+description: How to use @owlmeans/viable-sdk — the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context, the two host kinds and their tool catalogue (the story tools, the `cards` group with the design stage's `design_card` / `card_design`, the triaged `modify_project` with the card proposals of a request beside a running card run — `card_proposals` / `accept_card_proposals` / `dismiss_card_proposals`, filed only on the person's confirmation —, `confirm_project`'s `implement`, the person's blueprint/case choice and the structure step every creation stops at — `project_structure` / `update_project_structure` (advice) / `accept_project_structure` (the person's decision) —, the app-change tools `add_app` / `add_area` / `bind_area`), the client header every request names its edition with, the session operation loop and its model-task seam, the local slot executor and local run, the model-task envelope, the extension seam a host adds its own tools through, and the profile seam that presents the catalogue for a store listing or a plugin (the listing profiles). Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands on a developer's machine.
 user-invocable: false
 ---
 
 # @owlmeans/viable-sdk
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
-**Install:** `"@owlmeans/viable-sdk": "^0.2.8-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/viable-sdk": "^0.2.8-rc.2"` in `dependencies`
 **Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
@@ -87,7 +87,9 @@ version is what the platform's floors read: a client below its edition's design 
 with no version included) is answered in the released work vocabulary — `in-design` as `in-progress`,
 `design-failed` as `failed`, `designed` as `planned`, its status filters widened — with nothing added
 to any answer. A host names its version so that `design_card` and `card_design` read the statuses they
-move a card into.
+move a card into. The platform's agreement floor reads the same header: a create from a client at or above it
+(npm editions and the SDK from `0.2.8-rc.2`, the hosted editions from `1.1.0`) waits for the person's
+`accept_project_structure`; below it the released go-ahead stays.
 
 **The `/mcp` URL is a value the SDK resolves, never one it derives:** `resolveMcpUrl(values)` returns
 `values[ENV_MCP_URL]` (`VIABLE_MCP_URL`, empty = unset) else `DEFAULT_MCP_URL`
@@ -256,7 +258,8 @@ per-method code:
 - every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode and whatever its method,
   an always-collected call (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}`
   — a short run with its rebuild —, `connect.project.request` — the triage may wait for the preview to
-  wake — and `connect.cards.plan`, Run all's proposal: a GET holding one model call of up to three minutes)
+  wake —, `connect.cards.plan`, Run all's proposal: a GET holding one model call of up to three minutes, and
+  `connect.project.proposals.accept` — up to eight planning Creates, each a format call)
   — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
   one keeps it, so a retry of that request is the same call to the platform; a platform that does not
   defer the route ignores the header and answers held open, as before;
@@ -444,7 +447,29 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   (once, within `ATTEND_REJOIN_MS`, 15 min — later the same words are a new request). In the delegated
   mode the handover attends it instead. `renderRequest` reads `apps` (the platform answers a change of the
   app structure as `fix` on this wire) and any unknown kind as the fix line. The description carries the
-  triage sentence.
+  triage sentence and `PROPOSALS_BESIDE_RUN` (a request beside a running card run is read-only: answered,
+  its work PROPOSED, never filed). After a `question` answer — what such a request answers — it (and
+  `modify_project_with_files`) reads the open proposals (`proposalsToolHelper.open`) and, when there are
+  some, appends `renderOpen` and adds structured `proposals`; any other kind, none open, no member or a bare
+  404 ⇒ the answer byte for byte as without them (`openAfter`, `catalogue.ts`).
+- **Card proposals — what a request beside a running card run proposed** (`tools/proposals.ts`,
+  `proposalsToolHelper`; `ConnectorApi.project.proposals?` = `connect.project.proposals.{list,accept,dismiss}`,
+  OPTIONAL — a host's own API without it and a bare 404 (`cardsToolHelper.routeMissing`) both answer
+  `PROPOSALS_UNSUPPORTED`). Three tools in the `free-flight` group, offered on every host; the person decides,
+  never the model — every text says SHOW the proposal and file only what the user confirmed:
+
+  | Tool | What it does | Annotation |
+  |---|---|---|
+  | `card_proposals { projectId? }` | `proposals.list` → each proposal `Proposal <messageId> · <date time> UTC · n card(s)`, each card `index · type word — title` (no type: `type decided when created`) and its gist (`PROPOSAL_GIST_MAX` 240), then `PROPOSALS_DECIDE`; structured = the view | read-only |
+  | `accept_card_proposals { projectId?, messageId, items?: int[0..7] (1..8), confirm: boolean }` | without `confirm: true` ⇒ `ACCEPT_UNCONFIRMED`, no call and no session; else `ensureSession` (the format calls may be the delegating parent's), `proposals.accept` with `items` only when given (none = every card) → `Created n card(s) as the user's own — none started` + `next: card_status … run_card … once the user agrees`; a dismissed one ⇒ nothing created; still `open` without cards ⇒ another accept is filing it; structured `{ projectId, messageId, state, cards }` | idempotent write (accepting again answers the same cards) |
+  | `dismiss_card_proposals { projectId?, messageId, confirm: boolean }` | without `confirm: true` ⇒ `DISMISS_UNCONFIRMED`; else `proposals.dismiss`; an accepted proposal stays accepted (its cards listed) | destructive, idempotent |
+
+  The remote member sends only `items` (a closed body); the accept is always collected. `STATUS_TOOL_OF`
+  maps `accept_card_proposals` → `list_cards`. Listings: `card_proposals` READ, `accept_card_proposals`
+  ENSURES (in the credit set: each card is a format call), `dismiss_card_proposals` REPLACES (destructive
+  set); presented as `ProposalsOutput` / `ProposalResultOutput` (`at` never crosses), and
+  `RequestStatusOutput` carries an optional `proposals`. `instructionsHelper.compose` adds one sentence to
+  the work-cards paragraph when `card_proposals` is offered. Spec: `tests/proposals-tools.spec.ts`.
 - **Gate refusals are phrased per gate** (`refusalHelper.personRefusalPhrase` over `ConnectOutOfCredits`):
   balance below zero → the organization is in debt, nothing new starts until a top-up settles it; gate
   `spec` → the 100,000-credit floor (`SPEC_FLOOR_CREDITS`) or the Pro plan's free spec of the month; gate
@@ -475,7 +500,8 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 ## An irreversible tool asks for `confirm: true`, and every tool declares its annotations
 
 `delete_project`, `delete_file`, `purge_origin`, `git_discard`, `git_revert`,
-`disconnect_github`, `revoke_access_token`, `publish_production` and `cancel_story_batch` take `confirm` (`z.boolean()`,
+`disconnect_github`, `revoke_access_token`, `publish_production`, `cancel_story_batch`, `accept_card_proposals` and
+`dismiss_card_proposals` take `confirm` (`z.boolean()`,
 described, NO default), and `manage_app_user`'s `remove`, `manage_app_group`'s `delete` and every
 `stop_agent` scope but `run` take it as an optional field the action requires; each answers "Not done … ask the user" without a single platform
 call unless it is `true` — the confirmation is the TOOL's, a person agreed before the route is reached.
@@ -497,7 +523,8 @@ or a host builds on the same four): `READ_ONLY` (reads, statuses, descriptions),
 `cancel_story_batch` and `stop_agent` (both idempotent — a story stop rolls code back),
 `publish_production` (it replaces the live site), and — also idempotent —
 `write_file` (it replaces a file whole), `delete_file`, `git_discard`, `disconnect_github`,
-`revoke_access_token` and `production_control` (it takes the live site down or restarts it); `preview_control` and
+`revoke_access_token`, `dismiss_card_proposals` and `production_control` (it takes the live site down or restarts it);
+`accept_card_proposals` (it only adds cards, and answers the same ones again), `preview_control` and
 `link_github_origin` are `IDEMPOTENT_WRITE`); `openWorldHint` is `false` everywhere except
 `convert_project`, which may clone a repository from the internet. A new tool picks one; a read is
 never destructive (`catalogue.spec.ts` pins the destructive set).
@@ -575,7 +602,7 @@ process are on the user's machine, read and run directly.
 - **`list_slots`** (any host, any target) — every workload of the organization, one line each plus
   its warnings. `viable-slot:not-found:` is phrased as a project with no workload yet.
 
-## The person's choice and the structure step: `project_structure` and `update_project_structure`
+## The person's choice and the structure step: `project_structure`, `update_project_structure` and `accept_project_structure`
 
 - **The person's vocabulary is the wire's.** A tool's **`blueprint`** is the kind of product (web, scalable,
   ai-pipeline, ai-agent, game, work-management, work-management-tenanted, bot, ai-bot) — `CatalogueChoice.blueprint`;
@@ -590,44 +617,67 @@ process are on the user's machine, read and run directly.
 - **The choice** (`tools/structure.ts` `structureToolHelper`, inputs `structure/consts.local.ts`):
   `create_project`, `create_project_with_files`, `convert_project` and `update_project_structure` take the
   optional `CHOICE_INPUT` (`blueprint`, `case`, `bot_platforms`, `tenancy { users, operators }` — every one
-  absent = Auto; no `category`, no stack) and the creates `review_structure` (`REVIEW_INPUT`).
-  `choiceOf(args)` → `{ choice, review, asked }` (the choice in the wire's words): nothing asked → the released route, byte for byte
-  (`referencesToolOf(...).create`, `materials.create`, `convert.create`); asked → the OPTIONAL
-  `api.project.createWithChoice` / `api.convert.createWithChoice` (`connect.{project,convert}.createWithChoice`;
-  the bridge's member absent, or a bare 404 — `routeMissing` — ⇒ `CHOICE_UNSUPPORTED`: nothing is created,
-  the choice is never dropped in silence). `convert_project` naming a filed project with a choice refuses
+  absent = Auto; no `category`, no stack); the creates' `review_structure` (`REVIEW_INPUT`) is still accepted
+  and always on — `false` changes nothing.
+- **Every creation stops.** `create_project` and `create_project_with_files` ALWAYS create through the OPTIONAL
+  `api.project.createWithChoice` (`connect.project.createWithChoice`) with `reviewStructure: true`, so every new
+  project waits at its structure step for the person (the platform files `agreementRequired` for a client at or
+  above its agreement floor). `choiceOf(args)` → `{ choice, review, asked }` decides only what happens without the
+  route: the bridge's member absent, or a bare 404 (`routeMissing`), with a choice or an explicit review asked ⇒
+  `CHOICE_UNSUPPORTED` (nothing is created, the choice is never dropped in silence); a bare prompt ⇒ the released
+  create (`referencesToolOf(...).create`, `materials.create`). `convert_project` keeps the released convert when
+  nothing is asked and `api.convert.createWithChoice` otherwise; naming a filed project with a choice refuses
   (its case was settled when it was filed).
+- **The person decides** (`STRUCTURE_DECISION`, shared by the create tools' `CHOICE_SAID`, the accept tool, the
+  awaiting `next:` and the instructions): show the platform's suggestion and `describe_blueprints`' options, ask the
+  person to choose the blueprint and case and to agree to the structure — it cannot be changed later —, then
+  `accept_project_structure` with their choice and `agreed: true`; never choose or agree on their behalf.
 - **`project_structure { projectId? }`** (`projects` group, READ) → `api.project.structure` →
   `renderStructure(view)`: status · revision, the choice (`blueprint: <wire case|auto> · case: <wire category>`,
   the stack unsaid) and the classifier's `suggestion` in the same words, areas, one line
   per part (kind, mount, areas, queues, depends on, purpose), issues, the latest advice with its changes,
   the ideas count with the latest one capped, the kinds this platform takes (or the read-only line of a
-  repair), refusal / error, then — awaiting — the structure as JSON to edit, and `next:` (`nextOf`:
-  working → read again; awaiting → `update_project_structure` with the revision (a conversion:
-  `proceed_conversion` analyze); specifying → `project_status` then `confirm_project`; failed → the web
-  application or a new project). Member absent or `routeMissing` ⇒ `STRUCTURE_UNSUPPORTED`.
+  repair), refusal / error, then — awaiting — the structure as JSON to edit (sent back as
+  `accept_project_structure`'s structure; a conversion's as `update_project_structure`'s), and `next:` (`nextOf`:
+  working → read again; awaiting → the person's decision through `accept_project_structure` with the revision, or
+  an advice round first (a conversion: `update_project_structure` keeps an edit, `proceed_conversion` analyze);
+  specifying → `project_status` then `confirm_project`; failed → the web application or a new project). Member
+  absent or `routeMissing` ⇒ `STRUCTURE_UNSUPPORTED`.
 - **`update_project_structure { projectId?, revision, blueprint?…, structure?, advise?, ideas?, confirm? }`**
   (`projects` group, WRITE; listing `REWRITES`) → `api.project.submitStructure(id, submitOf(args))`: the
   choice arguments given replace the whole choice; `advise: true` or non-blank `ideas` is an ADVICE round
   (`isAdvice`) — billed as part of the initialization (the plan's project allowance first, then credits), so a
   `ConnectConfirmationRequired` (action `structure-advise`, `STRUCTURE_ADVICE_COST`) or a bare 428 answers
-  the cost and the exact call to repeat with `confirm: true` (`confirmedCall`), pushed through `notify`;
-  without advice the structure is taken and the creation goes on to its specification (a conversion keeps
-  it for its analysis). An advice round's content check runs on the project's own session
-  (`ensureSession`) in the delegated mode.
+  the cost and the exact call to repeat with `confirm: true` (`confirmedCall`), pushed through `notify`.
+  Without advice it takes only a CONVERSION's edited structure (kept for its analysis): on a creation (the record's
+  origin read first through `api.project.structure`) it answers `ADVICE_ONLY` (isError) and sends nothing — a new
+  project's structure is taken by `accept_project_structure` alone. An advice round's content check runs on the
+  project's own session (`ensureSession`) in the delegated mode.
+- **`accept_project_structure { projectId?, revision, blueprint, case, bot_platforms?, tenancy?, structure?, agreed }`**
+  (`projects` group, WRITE, `IDEMPOTENT_WRITE`; listing `REPLACES`; inputs `ACCEPT_INPUT` — `blueprint` and `case`
+  required, `case` null for a blueprint without cases, `agreed` only `z.literal(true)`) → `acceptOf(args)` →
+  `ConnectStructureAcceptBody` → the OPTIONAL `api.project.acceptStructure` (`connect.project.structure.accept`).
+  `agreed` not true or no blueprint ⇒ `AGREEMENT_MISSING`, nothing sent. The member absent or a bare 404 ⇒ the
+  released `submitStructure(id, releasedOf(body))` without advice (the same decision on an older platform); neither
+  member ⇒ `STRUCTURE_UNSUPPORTED`. Answer: "The person's decision is taken: the specification is written with this
+  structure." + `renderStructure`. Delegated, the specification's model calls run on the project's session
+  (`ensureSession`).
 - **Status**: `statusTextHelper.atStructureStep(status)` — `waitingFor: person`, no pending inquiry, a
   `draft` project, no `waiting` run — makes `project_status` say "waiting for the person: the project
   structure" and name `project_structure` as `next:`; the released wire carries nothing else.
-- **Refusals** (`refusal.ts`, the platform's `preliminary:*` markers): `structure-invalid` (the issues),
+- **Refusals** (`refusal.ts`, the platform's `preliminary:*` markers): `agreement-required` (`StructureAgreementRequired`,
+  said through `STRUCTURE_AGREEMENT_REQUIRED[decision|rounds]` — a decision is missing; the free advice rounds are
+  used up — each followed by `STRUCTURE_DECISION`), `structure-invalid` (the issues),
   `case-choice` (the settle's issue codes, each said in the tool's words — `CHOICE_ISSUE_WORDS`:
   `stack-unknown` no such stack, `blueprint-unknown` no such blueprint, `case-unknown` no such case of it, …), `not-found` (no structure step: decided while drafting),
   `stale` (re-read, the new revision), `closed` (the step takes no change in its status), `unsupported`
   (`STRUCTURE_UNSUPPORTED_SUBMISSION`).
-- **Instructions**: while `update_project_structure` is listed the server instructions add the structure
-  workflow line (`describe_blueprints` → `create_project` with `blueprint` (a listed case), `case` (one of its
-  categories) and `review_structure` → `project_structure` → `update_project_structure` → `project_status` →
-  `confirm_project`). Presenters `presentation/platform/structure.ts` (`STRUCTURE_OUTPUT`, both tools: the
-  choice and the suggestion as `blueprint` / `case`, no stack, no `category`). Specs:
+- **Instructions**: while `accept_project_structure` is listed the server instructions add the structure line:
+  every new project stops at its structure step (`create_project` → `project_structure` →
+  `accept_project_structure`), the person chooses and agrees, advice rounds through `update_project_structure`.
+  Presenters `presentation/platform/structure.ts` (`STRUCTURE_OUTPUT`, all three tools: the choice and the
+  suggestion as the wire's own `CatalogueChoice.blueprint` / `.case`, no stack — a listing profile's structured
+  view is what a client reads first, so it must name the blueprint in force the person agrees to). Specs:
   `tests/structure-tools.spec.ts`, `tests/profile-presentation-platform.spec.ts`; the closed stdio specs pin
   the input properties of the built editions.
 

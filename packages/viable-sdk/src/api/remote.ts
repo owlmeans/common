@@ -2,7 +2,7 @@ import { apiStatusHelper } from '@owlmeans/api'
 import { DEFAULT_GUARD } from '@owlmeans/auth-common'
 import { makeUploadClient, type UploadRunOptions } from '@owlmeans/client-upload'
 import type { UploadProtocols } from '@owlmeans/upload'
-import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody, type ConnectBatchOpenBody, type ConnectCardMaterials, type ConnectCardReferencesBody, type ConnectRequestWithMaterialsBody, type ConnectSteerWithMaterialsBody, type MaterialsBatchView } from '@owlmeans/viable-common'
+import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody, type ConnectStructureAcceptBody, type ConnectBatchOpenBody, type ConnectCardMaterials, type ConnectCardReferencesBody, type ConnectRequestWithMaterialsBody, type ConnectSteerWithMaterialsBody, type MaterialsBatchView, type ConnectProposalResult, type ConnectProposalsAcceptBody, type ConnectProposalsView } from '@owlmeans/viable-common'
 import { TOOL_DEADLINE_MS } from '../consts.js'
 import { APPS_CHANGE_TIMEOUT_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
 import type { ConnectorApi, MaterialsUploadOptions, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
@@ -153,6 +153,20 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
           },
           timeout,
         }),
+      acceptStructure: async (id: string, body: ConnectStructureAcceptBody): Promise<ConnectProjectStructure> =>
+        await context.entrypoint(connectRef.project.structure.accept).call({
+          params: { id },
+          body: {
+            revision: body.revision,
+            blueprint: body.blueprint,
+            case: body.case,
+            ...(body.botPlatforms != null && body.botPlatforms.length > 0 ? { botPlatforms: body.botPlatforms } : {}),
+            ...(body.tenancy != null ? { tenancy: { users: body.tenancy.users, operators: body.tenancy.operators } } : {}),
+            ...(body.structure != null ? { structure: body.structure } : {}),
+            agreed: true,
+          },
+          timeout,
+        }),
       list: async () => await context.entrypoint(connectRef.project.list).call({ timeout }),
       status: async (id: string): Promise<ConnectProjectStatus> => await context
         .entrypoint(connectRef.project.status).call({ params: { id }, timeout }),
@@ -174,6 +188,18 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         await context.entrypoint(connectRef.project.requestWithMaterials).call({
           params: { id }, body: { prompt: body.prompt, ...(body.batch != null ? { batch: body.batch } : {}) }, timeout,
         }),
+      // An accept files cards (each a planning Create the platform formats): named and collected in every mode.
+      proposals: {
+        list: async (id: string): Promise<ConnectProposalsView> => await context
+          .entrypoint(connectRef.project.proposals.list).call({ params: { id }, timeout }),
+        // Only the picks named cross the wire: the body is a closed shape, and none means every card.
+        accept: async (id: string, messageId: string, body: ConnectProposalsAcceptBody): Promise<ConnectProposalResult> =>
+          await context.entrypoint(connectRef.project.proposals.accept).call({
+            params: { id, messageId }, body: { ...(body.items != null ? { items: [...body.items] } : {}) }, timeout,
+          }),
+        dismiss: async (id: string, messageId: string): Promise<ConnectProposalResult> => await context
+          .entrypoint(connectRef.project.proposals.dismiss).call({ params: { id, messageId }, timeout }),
+      },
       rename: async (id: string, name: string, description?: string) =>
         await context.entrypoint(connectRef.project.rename).call({
           params: { id }, body: { name, ...(description != null ? { description } : {}) }, timeout,

@@ -43,12 +43,14 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from './project/types.js'
 import type { ConnectReferences } from './references/types.js'
 import type {
   ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
   ConnectCardsRunAllBody, ConnectCardsTogetherBody,
-  ConnectCardsTogetherView, ConnectRequestView,
+  ConnectCardsTogetherView, ConnectRequestView, ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody,
+  ConnectProposalsView,
 } from './cards/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
@@ -125,6 +127,9 @@ export const connectRef: ConnectReferences = {
       submit: entrypointRef<{
         params: { id: string }, body: ConnectStructureSubmitBody
       }, ConnectProjectStructure>(connect.project.structure.submit),
+      accept: entrypointRef<{
+        params: { id: string }, body: ConnectStructureAcceptBody
+      }, ConnectProjectStructure>(connect.project.structure.accept),
     },
     confirmWithReferences: entrypointRef<{
       params: { id: string }, body: ConnectConfirmBody
@@ -172,6 +177,13 @@ export const connectRef: ConnectReferences = {
     reinit: entrypointRef<{ params: { id: string } }, ConnectProjectStatus>(connect.project.reinit),
     modify: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>(connect.project.modify),
     request: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>(connect.project.request),
+    proposals: {
+      list: entrypointRef<{ params: { id: string } }, ConnectProposalsView>(connect.project.proposals.list),
+      accept: entrypointRef<{
+        params: ConnectProposalParams, body: ConnectProposalsAcceptBody
+      }, ConnectProposalResult>(connect.project.proposals.accept),
+      dismiss: entrypointRef<{ params: ConnectProposalParams }, ConnectProposalResult>(connect.project.proposals.dismiss),
+    },
     rename: entrypointRef<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>(connect.project.rename),
     destroy: entrypointRef<{ params: { id: string } }, ConnectProjectSummary>(connect.project.destroy),
     stop: entrypointRef<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>(connect.project.stop),

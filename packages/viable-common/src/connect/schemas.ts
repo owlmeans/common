@@ -55,11 +55,15 @@ import type {
 import { AGENT_STEER_PROMPT_MAX, WORKCARD_BATCH_MAX } from '../batch/consts.js'
 import { WORK_NAME_MAX, WORK_TEXT_MAX } from '../work/consts.js'
 import { ViableImplementChoice, WorkRerunScope } from '../planning/consts.js'
-import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
-import type { ConnectCardParams, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody } from './cards/types.js'
+import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_PROPOSAL_ITEMS_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
+import type {
+  ConnectCardParams, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectProposalParams,
+  ConnectProposalsAcceptBody,
+} from './cards/types.js'
 import { CatalogueChoiceSchema } from '../stack/choice/schemas.js'
+import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX } from '../stack/consts.js'
 import { ProjectStructureSchema } from '../topology/structure/schemas.js'
-import type { ConnectCreateWithChoiceBody, ConnectStructureSubmitBody } from './project/types.js'
+import type { ConnectCreateWithChoiceBody, ConnectStructureAcceptBody, ConnectStructureSubmitBody } from './project/types.js'
 import type { ConnectConvertCreateWithChoiceBody } from './conversion/types.js'
 
 /**
@@ -1049,6 +1053,27 @@ export const ConnectCardParamsSchema = {
   additionalProperties: false,
 } as JSONSchemaType<ConnectCardParams>
 
+/** One proposal a proposals route addresses, under its project. */
+export const ConnectProposalParamsSchema = {
+  type: 'object',
+  properties: { id: idValue, messageId: idValue },
+  required: ['id', 'messageId'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectProposalParams>
+
+/** An accept: the cards picked, by index (at least one, each below `CONNECT_PROPOSAL_ITEMS_MAX`) — absent: every one. */
+export const ConnectProposalsAcceptBodySchema = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array', nullable: true, minItems: 1, maxItems: CONNECT_PROPOSAL_ITEMS_MAX,
+      items: { type: 'integer', minimum: 0, maximum: CONNECT_PROPOSAL_ITEMS_MAX - 1 },
+    },
+  },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectProposalsAcceptBody>
+
 /** Run together — the web's own body (`CardsTogetherArgs`), every limit the same. */
 export const ConnectCardsTogetherBodySchema = {
   type: 'object',
@@ -1161,3 +1186,37 @@ export const ConnectStructureSubmitBodySchema = {
   required: ['revision'],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ConnectStructureSubmitBody>
+
+/**
+ * The person's decision at the structure step: the revision read, the blueprint and the case they chose
+ * (`case` `null` for a blueprint without cases — required, so the decision is always stated), a bot's
+ * platforms, the tenancy flags, the structure (absent kept) and `agreed`, which only `true` satisfies.
+ * Closed: no advice, no ideas — an accepted structure goes on to the specification.
+ */
+export const ConnectStructureAcceptBodySchema = {
+  type: 'object',
+  properties: {
+    revision: { type: 'number', minimum: 0, multipleOf: 1 },
+    blueprint: { type: 'string', minLength: 1, maxLength: 64 },
+    case: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
+    botPlatforms: {
+      type: 'array',
+      items: { type: 'string', pattern: BOT_PLATFORM_ID_FORMAT },
+      minItems: 1,
+      maxItems: BOT_PLATFORMS_MAX,
+      uniqueItems: true,
+      nullable: true,
+    },
+    tenancy: {
+      type: 'object',
+      nullable: true,
+      properties: { users: { type: 'boolean' }, operators: { type: 'boolean' } },
+      required: ['users', 'operators'],
+      additionalProperties: false,
+    },
+    structure: { ...ProjectStructureSchema, nullable: true },
+    agreed: { type: 'boolean', enum: [true] },
+  },
+  required: ['revision', 'blueprint', 'case', 'agreed'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectStructureAcceptBody>

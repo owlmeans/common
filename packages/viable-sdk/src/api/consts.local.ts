@@ -51,12 +51,13 @@ export const APPS_CHANGE_TIMEOUT_MS = 20 * 60_000
  * The calls named (`x-viable-call`) and collected in EVERY mode, not only the delegated one, whatever
  * their method: each is work the platform does that may outlast what an edge holds a response open —
  * a change of the project's apps (a short run with its rebuild), a triaged request with or without files
- * (the preview may have to wake before the triage answers) and Run all's proposal (`connect.cards.plan`, a GET: one
- * model call of up to three minutes). The platform answers them `{ pending }` early and keeps working;
+ * (the preview may have to wake before the triage answers), Run all's proposal (`connect.cards.plan`, a GET: one
+ * model call of up to three minutes) and an accepted card proposal (`connect.project.proposals.accept`: up to eight
+ * planning Creates, each formatted by a model call). The platform answers them `{ pending }` early and keeps working;
  * the transport collects the outcome. A platform that does not defer one ignores the header and holds
  * the request open, exactly as before.
  */
 export const ALWAYS_COLLECTED_ALIASES: ReadonlySet<string> = new Set([
   connect.apps.add, connect.apps.addArea, connect.apps.bindArea, connect.project.request, connect.project.requestWithMaterials,
-  connect.cards.plan,
+  connect.cards.plan, connect.project.proposals.accept,
 ])

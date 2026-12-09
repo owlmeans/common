@@ -1,4 +1,5 @@
 import type { AgentStopScope } from '../../batch/consts.js'
+import type { ProjectTenancy } from '../../areas/types.js'
 import type { CatalogueChoice } from '../../stack/choice/types.js'
 import type { ViableImplementChoice } from '../../planning/consts.js'
 import type { StructurePartKind } from '../../topology/structure/consts.js'
@@ -227,6 +228,30 @@ export interface ConnectStructureSubmitBody {
   ideas?: string
   /** A person agreed to what an advice round spends. */
   confirm?: boolean
+}
+
+/**
+ * The person's decision at the structure step (`connect.project.structure.accept`): the blueprint and
+ * case THEY chose — the tool's words are the wire's: `blueprint` the kind of product, `case` its kind of
+ * work, game kind or bot kit (`null` for a blueprint that has none) — and their agreement to the
+ * structure, which cannot be changed later. It never asks for advice: a creation goes on to the
+ * specification. The agreement is recorded on the platform's record, never shown back.
+ */
+export interface ConnectStructureAcceptBody {
+  /** The view's `revision` the decision was made over — a stale one is refused. */
+  revision: number
+  /** The blueprint the person chose. */
+  blueprint: string
+  /** The blueprint's case the person chose; `null` for a blueprint without cases. */
+  case: string | null
+  /** A bot blueprint's messaging platforms. */
+  botPlatforms?: string[]
+  /** Both tenancy flags; absent keeps the ones in force. */
+  tenancy?: ProjectTenancy
+  /** The structure as edited, every part with its purpose; absent keeps the one in force. */
+  structure?: ProjectStructure
+  /** The person agreed to the structure — always `true`; anything else is refused by the schema. */
+  agreed: true
 }
 
 /**

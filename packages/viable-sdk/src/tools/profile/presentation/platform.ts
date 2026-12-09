@@ -68,6 +68,7 @@ export const platformPresentation: Readonly<Record<string, ToolPresentation>> = 
   bind_area: { output: APPS_CHANGE_OUTPUT, present: apps.change },
   project_structure: { output: STRUCTURE_OUTPUT, present: structure.view },
   update_project_structure: { output: STRUCTURE_OUTPUT, present: structure.view },
+  accept_project_structure: { output: STRUCTURE_OUTPUT, present: structure.view },
 
   git_status: { output: GIT_STATUS_OUTPUT, present: git.status },
   git_history: { output: GIT_HISTORY_OUTPUT, present: git.history },

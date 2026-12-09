@@ -46,6 +46,14 @@ export interface AreaDescriptor {
    * project's client and granted by the owner. Absent: the kind's own gate alone.
    */
   marker?: string
+  /**
+   * Whether this area's people act inside tenant organizations, beside the project's per-kind flag
+   * ({@link ProjectTenancy}). Only `false` means anything: it switches tenancy OFF for this one area
+   * inside a kind whose flag is on (`tenancyHelper.tenantedAreaOf`); `true` never switches it on.
+   * Absent everywhere ⇒ every area of a kind follows its flag, as before. Never on a guest or an
+   * admin area.
+   */
+  tenanted?: boolean
 }
 
 /**

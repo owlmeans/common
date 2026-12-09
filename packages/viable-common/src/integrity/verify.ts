@@ -6,6 +6,7 @@ import {
 } from '../topology/apps/consts.js'
 import { topologyCardHelper } from '../topology/card.js'
 import { topologyHelper } from '../topology/resolve.js'
+import { StructurePartKind } from '../topology/structure/consts.js'
 import type { TopologyDescriptor } from '../topology/types.js'
 import {
   IntegrityRule, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT, TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN,
@@ -189,7 +190,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
     // then whatever else the workspace holds. Nothing here runs on today's one-pass path.
     if (record != null) {
       if (record.split != null) {
-        checkAppMap(record.split)
+        checkAppMap(record.split, record.structure?.ref?.parts.some(part => part.kind === StructurePartKind.Site) === true)
       }
       if (record.structure != null) {
         violations.push(...structureIntegrityHelper.mapViolations(record.structure, {
@@ -402,7 +403,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
     }
 
     /** The record's own app list: well-formed, unique, and naming packages the record names. */
-    function checkAppMap(found: AppsRecord): void {
+    function checkAppMap(found: AppsRecord, site: boolean): void {
       const report = (detail: string): void => {
         violations.push({ path: TOPOLOGY_FILE, rule: IntegrityRule.AppMap, detail })
       }
@@ -410,7 +411,13 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
       if (dropped === 1) report('1 entry of the record\'s apps list is not an app.')
       if (dropped > 1) report(`${dropped} entries of the record's apps list are not apps.`)
       if (found.dir !== TARGET_PACKAGES_DIR) report(`A project split into apps keeps its packages under ${TARGET_PACKAGES_DIR}/.`)
-      if (!found.apps.some(app => app.name === MAIN_APP && app.mount === '' && app.index === 0)) {
+      // Beside a static home site main answers under a mount of its own; the site holds the root.
+      if (site) {
+        const main = found.apps.find(app => app.name === MAIN_APP && app.index === 0)
+        if (main == null || !TARGET_APP_MOUNT_PATTERN.test(main.mount) || RESERVED_MOUNTS.includes(main.mount)) {
+          report(`The record's apps list has no "${MAIN_APP}" app with index 0 under a free path segment beside the site.`)
+        }
+      } else if (!found.apps.some(app => app.name === MAIN_APP && app.mount === '' && app.index === 0)) {
         report(`The record's apps list has no "${MAIN_APP}" app at the host's root with index 0.`)
       }
 

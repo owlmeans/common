@@ -106,8 +106,24 @@ export interface AppWebEnv {
   BASE_URL: string
 }
 
+/** How {@link AppMapHelper.validate} reads a map. */
+export interface AppMapValidateOptions {
+  /**
+   * The project's structure holds a static home SITE (`StructurePartKind.Site`) at the host's root:
+   * `main` then answers under a mount of its own (one non-reserved segment, `app` by default) instead
+   * of `''`, and no app of the map is at the root — the site, which the map does not list, is.
+   */
+  site?: boolean
+}
+
 /**
  * Everything about a project's apps that is a pure function of its app map — no IO, no context.
+ *
+ * Two words are kept apart: the ROOT app is the one at mount `''` — what the host's bases, ports,
+ * routes and environment key off — and `main` is the app named {@link MAIN_APP}, the project's
+ * identity (its packages `web`/`api`, index 0, its api without a marker). They are the same app on
+ * every map but one whose structure holds a site: there main answers under its mount and the site is
+ * at the root.
  *
  * Every runtime that must agree about an app (the agent, the publisher, the manager, the connector)
  * asks this one object, so a port, a base path or a route order is decided once.
@@ -134,8 +150,15 @@ export interface AppMapHelper {
    * legacy-shaped `main` over the areas given.
    */
   defaultFor: (areas: AreaKey[]) => AppMap
-  /** Every rule the map breaks, one sentence each; `[]` for a valid map. */
-  validate: (map: AppMap) => string[]
+  /**
+   * Every rule the map breaks, one sentence each; `[]` for a valid map. With `site` (the structure
+   * holds a site), `main` is mounted under one non-reserved segment instead of at the root.
+   */
+  validate: (map: AppMap, opts?: AppMapValidateOptions) => string[]
+  /** The app answers at the host's root (mount `''`): bases, ports, routes and env key off this. */
+  isRoot: (app: Pick<SlotAppClaim, 'mount'>) => boolean
+  /** The app is `main` (by name): the project's identity — packages `web`/`api`, index 0, no api marker. */
+  isMain: (app: Pick<SlotAppClaim, 'name'>) => boolean
   app: (map: AppMap, name: string) => AppDescriptor | null
   /** The app serving an area; `main` when no app lists it. */
   homeAppOf: (map: AppMap, areaKey: AreaKey) => AppDescriptor
@@ -182,31 +205,37 @@ export interface AppMapHelper {
   apiPort: (app: SlotAppClaim) => number
   /** `5173 + index` (preview) / `8080 + index` (production). */
   webPort: (app: SlotAppClaim, kind: AppWebKind) => number
-  /** `api` for main, `<mount>/api` otherwise — no leading slash. */
+  /** `api` for the root app, `<mount>/api` otherwise — no leading slash. */
   apiBase: (app: SlotAppClaim) => string
-  /** The api's `BASE_URL`: `''` for main, `<mount>` otherwise — never a leading slash. */
+  /** The api's `BASE_URL`: `''` for the root app, `<mount>` otherwise — never a leading slash. */
   appBase: (app: SlotAppClaim) => string
-  /** The web build's `BASE_URL`: `/` for main, `/<mount>` otherwise. */
+  /** The web build's `BASE_URL`: `/` for the root app, `/<mount>` otherwise. */
   webBuildBase: (app: SlotAppClaim) => string
-  /** For main exactly today's publisher values: `{ BACKEND_PORT: '3000', BACKEND_BASE_URL: 'api', BASE_URL: '' }`. */
+  /**
+   * For the root app exactly today's publisher values: `{ BACKEND_PORT: '3000', BACKEND_BASE_URL: 'api', BASE_URL: '' }`
+   * — main's on every map without a site; main under a site's mount gets its mount's bases on port 3000.
+   */
   apiEnvOf: (app: SlotAppClaim) => AppApiEnv
-  /** For main exactly today's publisher values: `{ BACKEND_BASE_URL: 'api', BASE_URL: '/' }`. */
+  /** For the root app exactly today's publisher values: `{ BACKEND_BASE_URL: 'api', BASE_URL: '/' }`. */
   webEnvOf: (app: SlotAppClaim) => AppWebEnv
-  /** `/api/healtz` for main, `/<mount>/api/healtz` otherwise. */
+  /** `/api/healtz` for the root app, `/<mount>/api/healtz` otherwise (main under a site's mount included). */
   healthPath: (app: SlotAppClaim) => string
-  /** The argv token telling an app's api process from its siblings; `null` for main. */
+  /** The argv token telling an app's api process from its siblings; `null` for main (by name). */
   marker: (app: SlotAppClaim) => string | null
-  /** Every host prefix of the apps, longest first — `/<m>/api`, `/<m>`, …, `/api`, `/`. */
+  /** Every host prefix of the apps, longest first — `/<m>/api`, `/<m>`, …, `/api`, `/` (the root app's). */
   routes: (apps: SlotAppClaim[]) => AppRoute[]
   /** The Service ports of the apps, in index order: `api-<i>` and `web-<i>` each. */
   servicePorts: (apps: SlotAppClaim[], kind: AppWebKind) => AppServicePort[]
-  /** The topology packages of the EXTRA apps (`<app>-api`, `<app>-web`), each with `app` and `mount`. */
+  /** The topology packages of the EXTRA apps (every app but main, by name), each with `app` and `mount`. */
   packagesOf: (map: AppMap) => TargetPackageDescriptor[]
   /** The apps serving any of the areas, in index order. */
   touchedBy: (map: AppMap, areas: AreaKey[]) => AppDescriptor[]
   /** The next index to claim (one above the highest, else the lowest free); `null` when 1..9 are taken. */
   nextIndex: (map: AppMap) => number | null
-  /** The apps a recorded topology names, main first; no or invalid apps ⇒ `[legacy main]`. */
+  /**
+   * The apps a recorded topology names, main first; no or invalid apps ⇒ `[legacy main]`. A record whose
+   * structure holds a site is validated with `site` ({@link AppMapValidateOptions}).
+   */
   fromTopology: (meta: TopologyDescriptor | null) => AppDescriptor[]
   /** What a slot pins of each app, in index order. */
   claimsOf: (map: AppMap) => SlotAppClaim[]

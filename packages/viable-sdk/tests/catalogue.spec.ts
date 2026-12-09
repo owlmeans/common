@@ -1745,7 +1745,8 @@ describe('viable-sdk — tool annotations', () => {
     }
     const destructive = catalogue.filter(tool => tool.annotations.destructiveHint === true).map(tool => tool.name).sort()
     expect(destructive).toEqual([
-      'cancel_story_batch', 'delete_card', 'delete_file', 'delete_project', 'delete_story', 'disconnect_github', 'git_discard', 'git_revert',
+      'cancel_story_batch', 'delete_card', 'delete_file', 'delete_project', 'delete_story', 'disconnect_github', 'dismiss_card_proposals',
+      'git_discard', 'git_revert',
       'manage_app_grant', 'manage_app_group', 'manage_app_organization', 'manage_app_user', 'production_control', 'publish_production', 'purge_origin', 'reinitialize_project', 'remove_card_file', 'revoke_access_token',
       'stop_agent', 'write_file',
     ])

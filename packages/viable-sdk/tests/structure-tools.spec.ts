@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { z } from 'zod'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -103,6 +104,9 @@ describe('viable-sdk — the structure step\'s members', () => {
     } as never)
     await api.project.structure!('p1')
     await api.project.submitStructure!('p1', { revision: 4, choice: { blueprint: 'web' }, advise: true, confirm: true })
+    await api.project.acceptStructure!('p1', {
+      revision: 4, blueprint: 'game', case: 'online-turn', botPlatforms: [], agreed: true, extra: 'never sent',
+    } as never)
     await api.convert.createWithChoice!({ origin: { kind: 'github' as never, repoUrl: 'https://github.com/a/b' }, blueprint: 'web' })
 
     expect(calls.map(call => [call.alias, call.path, call.body, call.timeout])).toEqual([
@@ -112,6 +116,8 @@ describe('viable-sdk — the structure step\'s members', () => {
       [connect.project.structure.get, '/connect/project/:id/structure', undefined, TOOL_DEADLINE_MS],
       [connect.project.structure.submit, '/connect/project/:id/structure',
         { revision: 4, choice: { blueprint: 'web' }, advise: true, confirm: true }, TOOL_DEADLINE_MS],
+      [connect.project.structure.accept, '/connect/project/:id/structure/accept',
+        { revision: 4, blueprint: 'game', case: 'online-turn', agreed: true }, TOOL_DEADLINE_MS],
       [connect.convert.createWithChoice, '/connect/convert/with-choice',
         { origin: { kind: 'github', repoUrl: 'https://github.com/a/b' }, blueprint: 'web' }, TOOL_DEADLINE_MS],
     ])
@@ -119,16 +125,32 @@ describe('viable-sdk — the structure step\'s members', () => {
 })
 
 describe('viable-sdk — a create or a conversion with the person\'s choice', () => {
-  test('create_project without a choice is the released call — the references route, the same body', async () => {
+  test('create_project always stops at the structure step — the create with the choice, review on, whatever it was given', async () => {
     const { api, calls } = await platform()
 
     await tool('create_project').run({ prompt: 'A league' }, depsOf(api).deps)
     await tool('create_project').run({ prompt: 'A league', review_structure: false }, depsOf(api).deps)
 
     expect(calls.map(call => [call.alias, call.body])).toEqual([
-      [connect.project.createWithReferences, { prompt: 'A league', target: ConnectTarget.Cloud }],
+      [connect.project.createWithChoice, { prompt: 'A league', target: ConnectTarget.Cloud, reviewStructure: true }],
+      [connect.project.createWithChoice, { prompt: 'A league', target: ConnectTarget.Cloud, reviewStructure: true }],
+    ])
+  })
+
+  test('a bare prompt on an older platform (a bare 404) or a connector without the member is the released create', async () => {
+    const { api, calls } = await platform({ missing: [connect.project.createWithChoice] })
+    const created = await tool('create_project').run({ prompt: 'A league' }, depsOf(api).deps)
+
+    expect(created.isError).toBeUndefined()
+    expect(calls.map(call => [call.alias, call.body])).toEqual([
+      [connect.project.createWithChoice, { prompt: 'A league', target: ConnectTarget.Cloud, reviewStructure: true }],
       [connect.project.createWithReferences, { prompt: 'A league', target: ConnectTarget.Cloud }],
     ])
+
+    const released = await platform()
+    const memberless = { ...released.api, project: { ...released.api.project, createWithChoice: undefined } } as ConnectorApi
+    await tool('create_project').run({ prompt: 'A league' }, depsOf(memberless).deps)
+    expect(released.calls.map(call => call.alias)).toEqual([connect.project.createWithReferences])
   })
 
   test('create_project with a choice asks the create with the choice and attaches the new project', async () => {
@@ -140,7 +162,7 @@ describe('viable-sdk — a create or a conversion with the person\'s choice', ()
     }, deps)
 
     expect(created.isError).toBeUndefined()
-    // The blueprint is the wire's case and the case its category; no stack is sent.
+    // The blueprint and its case go as the wire names them; no stack is sent.
     expect(calls.map(call => [call.alias, call.body])).toEqual([[connect.project.createWithChoice, {
       prompt: 'A league', target: ConnectTarget.Cloud, blueprint: 'game', case: 'online-turn', reviewStructure: true,
     }]])
@@ -189,7 +211,7 @@ describe('viable-sdk — a create or a conversion with the person\'s choice', ()
     await tool('create_project_with_files').run({ prompt: 'A league', paths: [join(dir, 'brief.md')], blueprint: 'game' }, { ...deps, dir })
 
     expect(asked[0]).toEqual(['createWithChoice', {
-      prompt: 'A league', materials: { files: 1, bytes: 10 }, target: ConnectTarget.Cloud, blueprint: 'game',
+      prompt: 'A league', materials: { files: 1, bytes: 10 }, target: ConnectTarget.Cloud, blueprint: 'game', reviewStructure: true,
     }])
     expect(asked.slice(1).map(([what]) => what)).toEqual(['upload', 'seal'])
 
@@ -230,14 +252,16 @@ describe('viable-sdk — project_structure and update_project_structure', () => 
     const answer = await tool('project_structure').run({ projectId: 'p1' }, depsOf(api).deps)
 
     expect(answer.text).toContain('Project structure of p1 · creation · awaiting · revision 4')
-    // The person's words: the wire's case is the blueprint, its category the case; the one stack unsaid.
+    // The wire's words: the blueprint and its case; the one stack unsaid.
     expect(answer.text).toContain('\nblueprint: game · case: online-turn\n')
     expect(answer.text).toContain('suggested instead: blueprint: web — ')
     expect(answer.text.split('\n').slice(0, 3).join('\n')).not.toContain('owlmeans-fullstack-ts')
     expect(answer.text).toContain('main (pair) · at / · areas guest, user · depends on common — The game.')
     expect(answer.text).toContain('changes: add league → worker')
     expect(answer.text).toContain(JSON.stringify(VIEW.structure))
-    expect(answer.text).toContain('next: update_project_structure { "projectId": "p1", "revision": 4 }')
+    // The person decides: the connector shows the suggestion and the options, and accepts only with their choice and agreement.
+    expect(answer.text).toContain('next: the person decides — show them the blueprint, case and structure above')
+    expect(answer.text).toContain('accept_project_structure { "projectId": "p1", "revision": 4, "blueprint": …, "case": …, "agreed": true }')
     expect(answer.structured).toEqual(VIEW)
   })
 
@@ -252,17 +276,68 @@ describe('viable-sdk — project_structure and update_project_structure', () => 
     }
   })
 
-  test('update_project_structure sends only what it was given; without advice it continues', async () => {
+  test('update_project_structure only asks for advice on a creation; a conversion keeps an edited structure', async () => {
+    const { api, calls } = await platform()
+    const refused = await tool('update_project_structure').run({ projectId: 'p1', revision: 4, structure: VIEW.structure }, depsOf(api).deps)
+
+    // A creation's structure is taken by the person's decision alone: read, refused, nothing submitted.
+    expect([refused.isError, refused.text.includes('accept_project_structure')]).toEqual([true, true])
+    expect(calls.map(call => call.alias)).toEqual([connect.project.structure.get])
+
+    // A changed choice in the person's words reaches the platform in its own, with the advice it asks for.
+    await tool('update_project_structure').run({
+      projectId: 'p1', revision: 4, blueprint: 'work-management', case: 'crm', advise: true, confirm: true,
+    }, depsOf(api).deps)
+    expect(calls[1]!.body).toEqual({ revision: 4, choice: { blueprint: 'work-management', case: 'crm' }, advise: true, confirm: true })
+
+    const conversion = await platform({
+      answer: call => call.alias === connect.project.structure.get ? { ...VIEW, origin: 'conversion' } : { ...VIEW, origin: 'conversion', revision: 5 },
+    })
+    const kept = await tool('update_project_structure').run({ projectId: 'p1', revision: 4, structure: VIEW.structure }, depsOf(conversion.api).deps)
+    expect(conversion.calls.map(call => [call.alias, call.body])).toEqual([
+      [connect.project.structure.get, undefined],
+      [connect.project.structure.submit, { revision: 4, structure: VIEW.structure }],
+    ])
+    expect(kept.text).toContain('The structure is kept for the conversion.')
+  })
+
+  test('accept_project_structure sends the person\'s choice and agreement, the blueprint as chosen, never advice', async () => {
     const { api, calls } = await platform({ answer: () => ({ ...VIEW, status: 'specifying', revision: 5 }) })
-    const answer = await tool('update_project_structure').run({ projectId: 'p1', revision: 4, structure: VIEW.structure }, depsOf(api).deps)
+    const answer = await tool('accept_project_structure').run({
+      projectId: 'p1', revision: 4, blueprint: 'work-management', case: 'crm', structure: VIEW.structure, agreed: true,
+    }, depsOf(api).deps)
 
-    expect(calls[0]!.body).toEqual({ revision: 4, structure: VIEW.structure })
-    expect(answer.text).toContain('The structure is taken.')
-
-    // A changed choice in the person's words reaches the platform in its own: the blueprint as the case, the case as the category.
-    await tool('update_project_structure').run({ projectId: 'p1', revision: 4, blueprint: 'work-management', case: 'crm' }, depsOf(api).deps)
-    expect(calls[1]!.body).toEqual({ revision: 4, choice: { blueprint: 'work-management', case: 'crm' } })
+    expect(calls.map(call => [call.alias, call.body])).toEqual([[connect.project.structure.accept, {
+      revision: 4, blueprint: 'work-management', case: 'crm', structure: VIEW.structure, agreed: true,
+    }]])
+    expect(answer.text).toContain('The person\'s decision is taken')
     expect(answer.text).toContain('next: project_status { "projectId": "p1" } until the specification is in, then confirm_project')
+
+    // A blueprint without cases states it with null.
+    await tool('accept_project_structure').run({ projectId: 'p1', revision: 5, blueprint: 'web', case: null, agreed: true }, depsOf(api).deps)
+    expect(calls[1]!.body).toEqual({ revision: 5, blueprint: 'web', case: null, agreed: true })
+  })
+
+  test('accept_project_structure without the agreement sends nothing; an older platform takes the released submit', async () => {
+    const { api, calls } = await platform()
+    for (const args of [{ revision: 4, blueprint: 'web', case: null }, { revision: 4, blueprint: 'web', case: null, agreed: false }]) {
+      const refused = await tool('accept_project_structure').run({ projectId: 'p1', ...args }, depsOf(api).deps)
+      expect([refused.isError, refused.text.includes('needs the person\'s agreement')]).toEqual([true, true])
+    }
+    expect(calls).toEqual([])
+    // The input itself takes only true.
+    const agreed = z.object({ agreed: tool('accept_project_structure').input.agreed as z.ZodType })
+    expect(agreed.safeParse({ agreed: false }).success).toBe(false)
+    expect(agreed.safeParse({ agreed: true }).success).toBe(true)
+
+    const older = await platform({ missing: [connect.project.structure.accept] })
+    await tool('accept_project_structure').run({
+      projectId: 'p1', revision: 4, blueprint: 'game', case: 'online-turn', agreed: true,
+    }, depsOf(older.api).deps)
+    expect(older.calls.map(call => [call.alias, call.body])).toEqual([
+      [connect.project.structure.accept, { revision: 4, blueprint: 'game', case: 'online-turn', agreed: true }],
+      [connect.project.structure.submit, { revision: 4, choice: { blueprint: 'game', case: 'online-turn' } }],
+    ])
   })
 
   test('an advice round that would spend credits answers with its cost and the exact call to repeat', async () => {
@@ -288,7 +363,8 @@ describe('viable-sdk — project_structure and update_project_structure', () => 
 
   test('the structure step\'s refusals are phrased by marker', async () => {
     const { api } = await platform({ answer: () => { throw new Error('preliminary:stale:7') } })
-    const refused = await tool('update_project_structure').run({ projectId: 'p1', revision: 4 }, depsOf(api).deps).catch((e: unknown) => e)
+    const refused = await tool('accept_project_structure')
+      .run({ projectId: 'p1', revision: 4, blueprint: 'web', case: null, agreed: true }, depsOf(api).deps).catch((e: unknown) => e)
     const { refusalHelper } = await import('../src/tools/refusal.js')
 
     expect(refusalHelper.refusalPhrase(refused)).toContain('it is at revision 7 now')
@@ -297,6 +373,11 @@ describe('viable-sdk — project_structure and update_project_structure', () => 
     // The platform's codes and the phrase both name the blueprint and the case.
     expect(refusalHelper.refusalPhrase(new Error('preliminary:case-choice:blueprint-unknown,case-required')))
       .toContain('cannot stand as chosen (no such blueprint; a work-management blueprint needs its case, the kind of work)')
+    // A new project's step waits for the person's decision; its free advice rounds may be used up.
+    expect(refusalHelper.refusalPhrase(new Error('preliminary:agreement-required:decision')))
+      .toContain('waits for the person\'s decision')
+    expect(refusalHelper.refusalPhrase(new Error('preliminary:agreement-required:rounds')))
+      .toContain('free advice rounds of this project are used up')
   })
 })
 
@@ -313,14 +394,21 @@ describe('viable-sdk — where the structure step is said', () => {
       .toContain('next: next_question')
   })
 
-  test('both tools on every host, in the projects group, named by the workflow and the descriptions', () => {
+  test('the three tools on every host, in the projects group, named by the workflow and the descriptions', () => {
     for (const h of [host(), host({ kind: ToolHostKind.Http }), host({ target: ConnectTarget.Local, hasExecutor: true })]) {
       const offered = catalogueHelper.visibleTools(h).map(entry => entry.name)
-      expect(offered).toEqual(expect.arrayContaining(['project_structure', 'update_project_structure']))
-      expect(serverInstructions({ host: h })).toContain('project_structure → update_project_structure')
+      expect(offered).toEqual(expect.arrayContaining(['project_structure', 'accept_project_structure', 'update_project_structure']))
+      const instructions = serverInstructions({ host: h })
+      expect(instructions).toContain('create_project → project_structure → accept_project_structure')
+      expect(instructions).toContain('Never choose or agree on the person\'s behalf')
     }
     const projects = PLATFORM_CATALOGUE.capabilities.find(group => group.id === 'projects')!
-    expect(projects.tools).toEqual(expect.arrayContaining(['project_structure', 'update_project_structure']))
+    expect(projects.tools).toEqual(expect.arrayContaining(['project_structure', 'accept_project_structure', 'update_project_structure']))
+    for (const name of ['create_project', 'create_project_with_files', 'accept_project_structure']) {
+      expect([name, tool(name).description.includes('Never choose or agree on the person\'s behalf')]).toEqual([name, true])
+    }
+    expect(Object.keys(tool('accept_project_structure').input))
+      .toEqual(['projectId', 'revision', 'blueprint', 'case', 'bot_platforms', 'tenancy', 'structure', 'agreed'])
     expect(tool('update_project_structure').description).toContain('confirm: true')
     expect(tool('update_project_structure').description).toContain('credits')
     for (const name of ['create_project', 'create_project_with_files', 'convert_project', 'update_project_structure']) {

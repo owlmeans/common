@@ -68,7 +68,11 @@ export const createTopologyCardHelper = (): TopologyCardHelper => {
     const map = appMapHelper.narrow(raw)
     if (map == null || map.apps.length !== raw.apps.length) return {}
     if (Array.isArray(raw.areas) && map.areas.length !== raw.areas.length) return {}
-    if (appMapHelper.validate(map).length > 0) return {}
+    // A record whose structure holds the static home site keeps main under a mount of its own.
+    const structure = raw.structure as { parts?: unknown } | null | undefined
+    const site = Array.isArray(structure?.parts)
+      && structure.parts.some(part => part != null && typeof part === 'object' && (part as { kind?: unknown }).kind === StructurePartKind.Site)
+    if (appMapHelper.validate(map, { site }).length > 0) return {}
 
     return Array.isArray(raw.areas) ? { areas: map.areas, apps: map.apps } : { apps: map.apps }
   }

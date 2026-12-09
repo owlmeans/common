@@ -1,11 +1,11 @@
 import { WorkcardKind, type Workcard } from '@owlmeans/planning'
 import { ProjectArea } from '../areas/consts.js'
 import {
-  VIABLE_CONTAINER_TYPES, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE,
+  VIABLE_BUGFIX_TYPE, VIABLE_CONTAINER_TYPES, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE,
   VIABLE_USER_STORY_TYPE, VIABLE_WORK_TYPES, ViableWorkcardStatus,
 } from './consts.js'
 import {
-  ViableFeatureFieldsSchema, ViableImprovementFieldsSchema, ViableSpecCardFieldsSchema, ViableTaskFieldsSchema,
+  ViableBugfixFieldsSchema, ViableFeatureFieldsSchema, ViableImprovementFieldsSchema, ViableSpecCardFieldsSchema, ViableTaskFieldsSchema,
   ViableWorkcardFieldsSchema,
 } from './schemas.js'
 import type { AnyViableWorkCard, ViableWorkFields } from './types.js'
@@ -20,6 +20,7 @@ export const createViableWorkHelper = (): ViableWorkHelper => {
     [VIABLE_FEATURE_TYPE]: Object.keys(ViableFeatureFieldsSchema.properties),
     [VIABLE_IMPROVEMENT_TYPE]: Object.keys(ViableImprovementFieldsSchema.properties),
     [VIABLE_TASK_TYPE]: Object.keys(ViableTaskFieldsSchema.properties),
+    [VIABLE_BUGFIX_TYPE]: Object.keys(ViableBugfixFieldsSchema.properties),
   })
 
   const isWorkType = (type?: string | null): boolean => type != null && VIABLE_WORK_TYPES.includes(type)

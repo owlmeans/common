@@ -2,7 +2,7 @@ import { ResilientError } from '@owlmeans/error'
 import { AGENT_NOT_RUNNING_MARKER, ConnectConfirmationRequired, ConnectConsentRequired, ConnectOutOfCredits, WORKCARD_BATCH_ACTIVE_MARKER, WORKCARD_BATCH_EMPTY_MARKER, type ConnectConfirmation } from '@owlmeans/viable-common'
 import { settingsHelper } from './settings.js'
 import { BATCH_LOCKED_REFUSALS, CAPABILITY_LABELS, CHANGE_GATE, LIMIT_EXHAUSTED_FIELDS, MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, RETYPE_REFUSALS, SPEC_FLOOR_CREDITS, SPEC_GATE, STACK_FRAME } from './consts.local.js'
-import { CHOICE_ISSUE_WORDS, STRUCTURE_ADVICE_COST, STRUCTURE_UNSUPPORTED_SUBMISSION } from './structure/consts.local.js'
+import { CHOICE_ISSUE_WORDS, STRUCTURE_ADVICE_COST, STRUCTURE_AGREEMENT_REQUIRED, STRUCTURE_UNSUPPORTED_SUBMISSION } from './structure/consts.local.js'
 import { UNKNOWN_REFUSAL, UNPHRASED_REFUSAL } from './consts.js'
 import type { RefusalPhrase } from './types.js'
 import type { RefusalHelper } from './refusal/types.js'
@@ -615,6 +615,11 @@ export const createRefusalHelper = (): RefusalHelper => {
       marker: 'preliminary:closed:',
       phrase: status => `The structure step takes no change now${status !== '' ? ` — it is ${status}` : ''}.`
         + ' project_structure says where it stands.',
+    },
+    {
+      // The structure step of a new project waits for the person's decision: their choice and agreement.
+      marker: 'preliminary:agreement-required:',
+      phrase: why => STRUCTURE_AGREEMENT_REQUIRED[why.split(/[\s:]/)[0] ?? ''] ?? STRUCTURE_AGREEMENT_REQUIRED.decision!,
     },
     {
       marker: 'preliminary:unsupported:',

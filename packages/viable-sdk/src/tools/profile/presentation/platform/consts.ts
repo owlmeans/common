@@ -207,7 +207,7 @@ export const STRUCTURE_OUTPUT = {
   projectId: PROJECT_ID,
   origin: z.string().describe('creation or conversion.'),
   status: z.string().describe('pending, analysing, awaiting (the person may change it), advising, uploading, specifying, specified or failed.'),
-  revision: z.number().describe('What update_project_structure names as revision.'),
+  revision: z.number().describe('What accept_project_structure and update_project_structure name as revision.'),
   ...STRUCTURE_CHOICE,
   suggestion: z.object({ ...STRUCTURE_CHOICE, rationale: z.string() }).optional()
     .describe('The platform\'s different blueprint and case, beside the ones chosen.'),

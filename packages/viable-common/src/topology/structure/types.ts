@@ -79,9 +79,12 @@ export interface StructureIssue {
 
 // Kept as a type: a subset of an enum.
 /** The kinds that are mounted apps. */
-export type StructureAppKind = StructurePartKind.Pair | StructurePartKind.Api | StructurePartKind.Web
+export type StructureAppKind = StructurePartKind.Pair | StructurePartKind.Api | StructurePartKind.Web | StructurePartKind.Site
 
-/** A mounted part's packages by side: `web`/`api` for `main`, `<name>-web`/`<name>-api` otherwise; `null` for a side it lacks. */
+/**
+ * A mounted part's packages by side: `web`/`api` for `main`, `<name>-web`/`<name>-api` otherwise, the
+ * site's `site` web; `null` for a side it lacks.
+ */
 export interface StructureAppSides {
   web: string | null
   api: string | null
@@ -91,14 +94,14 @@ export interface StructureAppSides {
 export interface StructureApp {
   name: string
   kind: StructureAppKind
-  /** `''` for `main`. */
+  /** `''` for `main` (its own mount beside a site) and for the site. */
   mount: string
   /** 0 for `main`, 1..9 otherwise — ports derive from it as from an app's. */
   index: number
-  /** The areas its web serves (`areas[0]` its home); `[]` for an api. */
+  /** The areas its web serves (`areas[0]` its home); `[]` for an api and for the site. */
   areas: AreaKey[]
   sides: StructureAppSides
-  /** A web's callee — the api or pair whose api it calls. Absent for a pair and an api. */
+  /** A web's callee — the api or pair whose api it calls. Absent for a pair, an api and the site. */
   calls?: string
 }
 
@@ -211,10 +214,11 @@ export interface ProjectStructureHelper {
   /** {@link validate} without the purpose rule — for a ref (a run row, a topology record). */
   validateRef: (structure: StructureRef, opts?: StructureValidateOptions) => StructureIssue[]
   /**
-   * The same structure settled: `main` at mount `''` and index 0, the stock worker at worker index 0,
-   * every absent index assigned (one above the highest used or `taken`, else the lowest free; left
-   * absent when 1..9 are all used), the required edges added, duplicate edges, areas and queues
-   * dropped, purposes trimmed. Deterministic: the same input answers the same output.
+   * The same structure settled: `main` at index 0 (mount `''` unless it carries one — beside a site),
+   * the site at mount `''`, the stock worker at worker index 0, every absent index assigned (one above
+   * the highest used or `taken`, else the lowest free — the site last, at the lowest free; left absent
+   * when 1..9 are all used), the required edges added, duplicate edges, areas and queues dropped,
+   * purposes trimmed. Deterministic: the same input answers the same output.
    */
   normalize: <T extends StructureRef>(structure: T, opts?: StructureNormalizeOptions) => T
   /** The keys of every part, purposes dropped. */
@@ -252,6 +256,16 @@ export interface ProjectStructureHelper {
   webOf: (structure: StructureRef, area: AreaKey) => StructurePartKeys | null
   /** The pair or api answering an area's API — a web's callee for an area a web serves; `null` when none. */
   apiOf: (structure: StructureRef, area: AreaKey) => StructurePartKeys | null
+  /** The structure's static home site (`StructurePartKind.Site`), or `null` when it has none. */
+  siteOf: (structure?: StructureRef | null) => StructurePartKeys | null
+  /**
+   * The structure with its static home site switched on or off — `normalize`d. On: a `site` part (kind
+   * site, mount `''`, depending on `common`, its default purpose) is added when absent, and `main` moves
+   * to `mount` (default {@link STRUCTURE_SITE_MAIN_MOUNT}; a site already present keeps main where it is
+   * unless `mount` is given). Off: the site is removed and `main` returns to the root (`''`). Nothing
+   * else changes — areas, other parts, indices already assigned.
+   */
+  withSite: <T extends StructureRef>(structure: T, on: boolean, mount?: string) => T
   /** The package directory names a part owns (`[]` for an unknown kind). */
   packagesOf: (part: Pick<StructurePartKeys, 'name' | 'kind'>) => string[]
   /** The English purpose a part gets by default (by stock name, then by kind). */
