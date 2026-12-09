@@ -1,3 +1,5 @@
+import { TRIAGE_CARDS_MAX } from '../work/consts.js'
+
 /**
  * The connector contract — how an external coding agent drives the platform.
  *
@@ -1136,10 +1138,10 @@ export const CONNECT_CARDS_TOGETHER_MAX = 24
 export const CONNECT_CARDS_KEY_MAX = 128
 
 /**
- * The most cards one proposal holds — what a request read beside a running card proposes (the platform's
- * `AGENT_CONSOLE_PROPOSALS_MAX`); an accept names its items by index below it.
+ * The most cards one proposal holds — what a request read beside a running card proposes: one triage answer's cards
+ * ({@link TRIAGE_CARDS_MAX}, the platform's `AGENT_CONSOLE_PROPOSALS_MAX`); an accept names its items by index below it.
  */
-export const CONNECT_PROPOSAL_ITEMS_MAX = 8
+export const CONNECT_PROPOSAL_ITEMS_MAX = TRIAGE_CARDS_MAX
 
 /** The most open proposals one `connect.project.proposals.list` answers, newest first. */
 export const CONNECT_PROPOSALS_LIST_MAX = 20

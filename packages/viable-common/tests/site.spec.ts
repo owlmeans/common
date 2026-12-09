@@ -69,6 +69,27 @@ describe('viable-common - tenancy per area', () => {
     expect(tenancyHelper.forArea(NO_TENANCY, area(ProjectArea.User, false))).toBe(NO_TENANCY)
   })
 
+  test('forAreas keeps a kind\'s flag while any of its areas is tenanted; flagOf reads the kind table', () => {
+    const both = { users: true, operators: true }
+    const off = (key: string, kind: ProjectArea): AreaDescriptor => ({ key, kind, segment: key, tenanted: false })
+    const on = (key: string, kind: ProjectArea): AreaDescriptor => ({ key, kind, segment: key })
+    expect(tenancyHelper.forAreas(both, [off('a', ProjectArea.User), on('b', ProjectArea.User)])).toBe(both)
+    expect(tenancyHelper.forAreas(both, [off('a', ProjectArea.User), off('b', ProjectArea.User)]))
+      .toEqual({ users: false, operators: true })
+    expect(tenancyHelper.forAreas(both, [off('a', ProjectArea.User), off('o', ProjectArea.Operator)]))
+      .toEqual({ users: false, operators: false })
+    expect(tenancyHelper.forAreas(users, [off('o', ProjectArea.Operator), on('g', ProjectArea.Guest)])).toBe(users)
+    expect(tenancyHelper.forAreas(both, [])).toBe(both)
+    expect(tenancyHelper.forAreas(both, null)).toBe(both)
+    for (const one of [area(ProjectArea.User, false), area(ProjectArea.Operator, false), area(ProjectArea.User)]) {
+      expect(tenancyHelper.forAreas(both, [one])).toEqual(tenancyHelper.forArea(both, one))
+    }
+    expect(tenancyHelper.flagOf(ProjectArea.User)).toBe('users')
+    expect(tenancyHelper.flagOf(ProjectArea.Operator)).toBe('operators')
+    expect(tenancyHelper.flagOf(ProjectArea.Guest)).toBeNull()
+    expect(tenancyHelper.flagOf(ProjectArea.Admin)).toBeNull()
+  })
+
   test('a switch makes the areas non-standard, survives narrowing, and is refused on guest and admin', () => {
     const map = appMapHelper.legacy()
     map.areas = map.areas.map(one => one.kind === ProjectArea.User ? { ...one, tenanted: false } : one)
@@ -155,6 +176,22 @@ describe('viable-common - the static home site in a structure', () => {
     const gap = { ...on, parts: on.parts.map(part => part.name === 'seekers' ? { ...part, index: 4 } : part.name === 'site' ? { ...part, index: undefined } : part) }
     expect(structureHelper.siteOf(structureHelper.normalize(gap))?.index).toBe(1)
     expect(structureHelper.siteOf(structureHelper.normalize(gap, { taken: { apps: [1] } }))?.index).toBe(3)
+  })
+
+  test('a part added beside the laid site never takes the site\'s index — the structure stays valid', () => {
+    const on = structureHelper.withSite(audiences(), true)
+    expect(structureHelper.siteOf(on)?.index).toBe(3)
+    const added = { ...on, areas: [...on.areas, { key: 'clients', kind: ProjectArea.User, segment: 'clients', label: 'Clients' }],
+      parts: [...on.parts, pair('clients', 'clients')] }
+    const settled = structureHelper.normalize(added)
+    expect(settled.parts.find(part => part.name === 'clients')?.index).toBe(4)
+    expect(structureHelper.siteOf(settled)?.index).toBe(3)
+    expect(structureHelper.validate(settled)).toEqual([])
+    // The slot's taken indices still count, beside the site's.
+    expect(structureHelper.normalize(added, { taken: { apps: [4] } }).parts.find(part => part.name === 'clients')?.index).toBe(5)
+    // The pairs' map hands out the next index past the site's once told of it.
+    expect(appMapHelper.nextIndex(structureHelper.appMapOf(on))).toBe(3)
+    expect(appMapHelper.nextIndex(structureHelper.appMapOf(on), [3])).toBe(4)
   })
 
   test('the pairs\' map keeps its shape: main at /app, no site; it validates with the site option', () => {

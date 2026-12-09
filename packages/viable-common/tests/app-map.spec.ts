@@ -216,6 +216,10 @@ describe('viable-common - the app map in the topology', () => {
     full.apps.push({ name: 'nine', mount: 'nine', areas: [], web: 'nine-web', api: 'nine-api', index: 9 })
     full.apps.push({ name: 'two', mount: 'two', areas: [], web: 'two-web', api: 'two-api', index: 2 })
     expect(appMapHelper.nextIndex(full)).toBe(1)
+    // Indices held beside the map (a site's) count as used.
+    expect(appMapHelper.nextIndex(split(), [3])).toBe(4)
+    expect(appMapHelper.nextIndex(full, [1])).toBe(3)
+    expect(appMapHelper.nextIndex(appMapHelper.legacy(), [])).toBe(1)
     for (let index = 1; index <= TARGET_APP_MAX_INDEX; index++) {
       full.apps.push({ name: `a${index}`, mount: `a${index}`, areas: [], web: '', api: '', index })
     }

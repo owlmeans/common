@@ -6,7 +6,7 @@ import {
 } from '../topology/apps/consts.js'
 import { topologyCardHelper } from '../topology/card.js'
 import { topologyHelper } from '../topology/resolve.js'
-import { StructurePartKind } from '../topology/structure/consts.js'
+import { projectStructureHelper } from '../topology/structure.js'
 import type { TopologyDescriptor } from '../topology/types.js'
 import {
   IntegrityRule, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT, TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN,
@@ -190,7 +190,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
     // then whatever else the workspace holds. Nothing here runs on today's one-pass path.
     if (record != null) {
       if (record.split != null) {
-        checkAppMap(record.split, record.structure?.ref?.parts.some(part => part.kind === StructurePartKind.Site) === true)
+        checkAppMap(record.split, projectStructureHelper.siteOf(record.structure?.ref) != null)
       }
       if (record.structure != null) {
         violations.push(...structureIntegrityHelper.mapViolations(record.structure, {

@@ -15,6 +15,7 @@ import { makeSdkContext } from '../src/context/index.js'
 import { catalogue, catalogueHelper } from '../src/tools/catalogue.js'
 import { PLATFORM_CATALOGUE, ToolHostKind } from '../src/tools/consts.js'
 import { serverInstructions } from '../src/tools/mcp.js'
+import { platformPresentation } from '../src/tools/profile/presentation/platform.js'
 import { statusTextHelper } from '../src/tools/status.js'
 import type { ConnectorApi } from '../src/types.js'
 import type { ToolDeps, ToolHost } from '../src/tools/types.js'
@@ -243,6 +244,79 @@ describe('viable-sdk — a create or a conversion with the person\'s choice', ()
     const named = await tool('convert_project').run({ projectId: 'p9', blueprint: 'web' }, depsOf(filed.api).deps)
     expect([named.isError, named.text.includes('filed already')]).toEqual([true, true])
     expect(filed.calls).toEqual([])
+  })
+})
+
+/** The structure with a user area the person kept out of organizations — the switch every tool must carry back. */
+const TENANTED: ConnectProjectStructure['structure'] = {
+  ...VIEW.structure,
+  areas: [
+    { key: 'guest', kind: 'guest' as never, segment: '' },
+    { key: 'user', kind: 'user' as never, segment: 'app', tenanted: false },
+    { key: 'partners', kind: 'user' as never, segment: 'partners', label: 'Partners', marker: 'project--partners', tenanted: true },
+  ],
+}
+
+/** The structure the structure step's tools take, as the MCP layer parses a call's arguments (unknown keys stripped). */
+const structureOf = (name: string) => z.object({ structure: tool(name).input.structure as z.ZodType })
+
+describe('viable-sdk — a printed structure round-trips', () => {
+  test('both tools that take a structure keep an area\'s tenanted switch', () => {
+    for (const name of ['accept_project_structure', 'update_project_structure']) {
+      const parsed = structureOf(name).parse({ structure: TENANTED }) as { structure: ConnectProjectStructure['structure'] }
+      expect([name, parsed.structure]).toEqual([name, TENANTED])
+    }
+  })
+
+  test('project_structure prints the switch in words and in the structure to send back, which parses back equal', async () => {
+    const view = { ...VIEW, structure: TENANTED }
+    const { api } = await platform({ answer: () => view })
+    const answer = await tool('project_structure').run({ projectId: 'p1' }, depsOf(api).deps)
+
+    expect(answer.text).toContain('areas: guest (guest), user (user, /app, no organizations), partners (user, /partners)')
+    const printed = answer.text.split('\n').find(line => line.startsWith('structure (edit it'))!
+    const json = JSON.parse(printed.slice(printed.indexOf('): ') + 3))
+    expect(structureOf('accept_project_structure').parse({ structure: json })).toEqual({ structure: TENANTED })
+  })
+
+  test('the structured output carries the switch, and its areas parse back equal through the tools\' input', async () => {
+    const view = { ...VIEW, structure: TENANTED }
+    const { api } = await platform({ answer: () => view })
+    const answer = await tool('project_structure').run({ projectId: 'p1' }, depsOf(api).deps)
+    const entry = platformPresentation.project_structure!
+    const presented = entry.present!(answer.structured as object, { projectId: 'p1' }) as { areas: Array<Record<string, unknown>> }
+    // The schema keeps exactly what the presenter prints.
+    expect(z.object(entry.output!).strict().parse(presented)).toEqual(presented)
+
+    expect(presented.areas).toEqual([
+      { key: 'guest', kind: 'guest', segment: '' },
+      { key: 'user', kind: 'user', segment: 'app', tenanted: false },
+      { key: 'partners', kind: 'user', segment: 'partners', label: 'Partners', tenanted: true },
+    ])
+    const sent = structureOf('accept_project_structure').parse({ structure: { areas: presented.areas, parts: TENANTED.parts } }) as
+      { structure: ConnectProjectStructure['structure'] }
+    // Equal but for the marker, which the output never names: the platform derives it from the key.
+    expect(sent.structure.areas).toEqual(TENANTED.areas.map(({ marker: _marker, ...area }) => area))
+  })
+
+  test('the accept hint names bot_platforms when the step records a bot\'s platforms, and only then', async () => {
+    const bot = { ...VIEW, choice: { blueprint: 'bot', botPlatforms: ['telegram'] } }
+    const viaBot = await platform({ answer: () => bot })
+    const botText = (await tool('project_structure').run({ projectId: 'p1' }, depsOf(viaBot.api).deps)).text
+    expect(botText).toContain('accept_project_structure { "projectId": "p1", "revision": 4, "blueprint": …, "case": …, "bot_platforms": …, "agreed": true }')
+
+    const suggested = { ...VIEW, suggestion: { choice: { blueprint: 'ai-bot', botPlatforms: ['slack'] }, rationale: 'A bot.' } }
+    const viaSuggestion = await platform({ answer: () => suggested })
+    expect((await tool('project_structure').run({ projectId: 'p1' }, depsOf(viaSuggestion.api).deps)).text).toContain('"bot_platforms": …,')
+
+    const { api } = await platform()
+    expect((await tool('project_structure').run({ projectId: 'p1' }, depsOf(api).deps)).text).not.toContain('bot_platforms')
+    // The input takes them: what the accept sends the platform.
+    const { api: accepting, calls } = await platform({ answer: () => ({ ...bot, status: 'specifying', revision: 5 }) })
+    await tool('accept_project_structure').run({
+      projectId: 'p1', revision: 4, blueprint: 'bot', case: null, bot_platforms: ['telegram'], agreed: true,
+    }, depsOf(accepting).deps)
+    expect(calls[0]!.body).toEqual({ revision: 4, blueprint: 'bot', case: null, botPlatforms: ['telegram'], agreed: true })
   })
 })
 

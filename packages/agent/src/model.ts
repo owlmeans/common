@@ -138,7 +138,7 @@ const modelIdOf = (model: unknown): string | undefined => {
 export const makeAgentModel = (options: AgentOptions): AgentModel => {
   const {
     exec, tools, entrypoint: entrypointName = DEFAULT_ENTRYPOINT,
-    maxTurns = DEFAULT_MAX_TURNS, autoFinish = true, spectate,
+    maxTurns = DEFAULT_MAX_TURNS, autoFinish = true, spectate, readOnly,
   } = options
 
   const agentModel = options.agentModel ?? (exec as HelperExecution).model
@@ -177,6 +177,16 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
     seat(plugin)
   }
 
+  /**
+   * What a read-only run keeps of one contribution: the tools the caller's allowlist names, and — of a plugin's —
+   * the ones the plugin declares read-only. Applied to EVERY contribution, so a plugin's writing tool never reaches
+   * a run that must change nothing. Not read-only: the contribution itself, untouched.
+   */
+  const readable = (contribution: AgentToolSet, declared?: readonly string[]): AgentToolSet =>
+    readOnly == null
+      ? contribution
+      : toolHelper.pick(contribution, [...(readOnly.tools ?? []), ...(declared ?? [])])
+
   const model: AgentModel = {
     conversation: () => conversation,
 
@@ -209,7 +219,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       flow.transit(AgentRunTransition.Prepare, true)
 
       const contributed: string[] = []
-      let toolSet: AgentToolSet = { ...tools }
+      let toolSet: AgentToolSet = readOnly == null ? { ...tools } : readable(tools)
       for (const plugin of chain) {
         try {
           const chunks = await plugin.context?.(run)
@@ -220,7 +230,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
           }
           const extra = plugin.tools?.(run)
           if (extra != null) {
-            toolSet = { ...toolSet, ...extra }
+            toolSet = { ...toolSet, ...readable(extra, plugin.readOnly?.tools) }
           }
         } catch (e) {
           // A plugin that cannot contribute must not decide the run does not happen. Memory is an
@@ -449,6 +459,11 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
         finished = true
 
         for (const plugin of chain) {
+          // A read-only run records nothing: only a finish hook its plugin declares read-only runs (a compaction,
+          // a history line — each a write beside the run that holds the subject).
+          if (readOnly != null && plugin.readOnly?.finish !== true) {
+            continue
+          }
           try {
             await plugin.onFinish?.(run, result, outcome)
           } catch (e) {

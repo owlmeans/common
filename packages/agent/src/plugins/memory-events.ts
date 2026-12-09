@@ -3,6 +3,7 @@ import { DEFAULT_EVENT_WINDOW, DEFAULT_MEMORY_EVENTS_LIMIT, truncateAt } from '@
 import type { MemoryEventStore } from '../stores/types.js'
 import type { AgentPlugin, AgentRun, AgentToolSet } from '../types.js'
 import { DEFAULT_MEMORY_EVENT_CHARS, MEMORY_EVENTS_PLUGIN } from './consts.js'
+import { MEMORY_EVENTS_READ_TOOLS } from './consts.local.js'
 import type { MemoryEventsApi, MemoryEventsOptions } from './types.js'
 
 /**
@@ -40,6 +41,8 @@ export const memoryEventsPlugin = (options: MemoryEventsOptions = {}): AgentPlug
   return {
     alias: MEMORY_EVENTS_PLUGIN,
     order: 40,
+    // A read-only run may read the record, never append to it.
+    readOnly: { tools: MEMORY_EVENTS_READ_TOOLS },
 
     context: async run => {
       const events = api()

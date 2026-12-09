@@ -216,8 +216,8 @@ export interface ProjectStructureHelper {
   /**
    * The same structure settled: `main` at index 0 (mount `''` unless it carries one — beside a site),
    * the site at mount `''`, the stock worker at worker index 0, every absent index assigned (one above
-   * the highest used or `taken`, else the lowest free — the site last, at the lowest free; left absent
-   * when 1..9 are all used), the required edges added, duplicate edges, areas and queues dropped,
+   * the highest used or `taken` — a site's recorded index counted as used — else the lowest free; the
+   * site last, at the lowest free; left absent when 1..9 are all used), the required edges added, duplicate edges, areas and queues dropped,
    * purposes trimmed. Deterministic: the same input answers the same output.
    */
   normalize: <T extends StructureRef>(structure: T, opts?: StructureNormalizeOptions) => T

@@ -634,15 +634,23 @@ process are on the user's machine, read and run directly.
   `accept_project_structure` with their choice and `agreed: true`; never choose or agree on their behalf.
 - **`project_structure { projectId? }`** (`projects` group, READ) → `api.project.structure` →
   `renderStructure(view)`: status · revision, the choice (`blueprint: <wire case|auto> · case: <wire category>`,
-  the stack unsaid) and the classifier's `suggestion` in the same words, areas, one line
+  the stack unsaid) and the classifier's `suggestion` in the same words, areas (an area the person kept out of
+  organizations — `tenanted: false` — says `no organizations`), one line
   per part (kind, mount, areas, queues, depends on, purpose), issues, the latest advice with its changes,
   the ideas count with the latest one capped, the kinds this platform takes (or the read-only line of a
   repair), refusal / error, then — awaiting — the structure as JSON to edit (sent back as
   `accept_project_structure`'s structure; a conversion's as `update_project_structure`'s), and `next:` (`nextOf`:
-  working → read again; awaiting → the person's decision through `accept_project_structure` with the revision, or
+  working → read again; awaiting → the person's decision through `accept_project_structure` with the revision —
+  `"bot_platforms": …` named too whenever the choice or the suggestion records a bot's platforms —, or
   an advice round first (a conversion: `update_project_structure` keeps an edit, `proceed_conversion` analyze);
   specifying → `project_status` then `confirm_project`; failed → the web application or a new project). Member
   absent or `routeMissing` ⇒ `STRUCTURE_UNSUPPORTED`.
+- **A printed structure round-trips.** Both tools that take a `structure` parse it through `STRUCTURE_INPUT`, whose
+  `AREA_INPUT` names every area field the platform prints — `key`, `kind`, `segment`, `label`, `marker`, `tenanted` —
+  because the MCP layer strips an unknown key and this SDK is at the agreement floor, where the platform restores no
+  missing switch: a field absent here is a person's choice lost (an area kept out of organizations re-tenanted). The
+  structured output's `STRUCTURE_AREA` and its presenter carry `tenanted` too (never `marker`: the platform derives it
+  from the key); a new area field joins all three.
 - **`update_project_structure { projectId?, revision, blueprint?…, structure?, advise?, ideas?, confirm? }`**
   (`projects` group, WRITE; listing `REWRITES`) → `api.project.submitStructure(id, submitOf(args))`: the
   choice arguments given replace the whole choice; `advise: true` or non-blank `ideas` is an ADVICE round
@@ -677,7 +685,8 @@ process are on the user's machine, read and run directly.
   `accept_project_structure`), the person chooses and agrees, advice rounds through `update_project_structure`.
   Presenters `presentation/platform/structure.ts` (`STRUCTURE_OUTPUT`, all three tools: the choice and the
   suggestion as the wire's own `CatalogueChoice.blueprint` / `.case`, no stack — a listing profile's structured
-  view is what a client reads first, so it must name the blueprint in force the person agrees to). Specs:
+  view is what a client reads first, so it must name the blueprint in force the person agrees to; each area with
+  its `tenanted` switch). Specs:
   `tests/structure-tools.spec.ts`, `tests/profile-presentation-platform.spec.ts`; the closed stdio specs pin
   the input properties of the built editions.
 

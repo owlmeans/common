@@ -10,6 +10,7 @@ import { KINDS, ROLES } from './consts.local.js'
 import type { TopologyCardHelper } from './card/types.js'
 import { projectStructureHelper } from './structure.js'
 import { STRUCTURE_PURPOSE_MAX, StructurePartKind } from './structure/consts.js'
+import type { StructureRef } from './structure/types.js'
 
 export const createTopologyCardHelper = (): TopologyCardHelper => {
   const PART_KINDS = new Set<string>(Object.values(StructurePartKind))
@@ -69,9 +70,7 @@ export const createTopologyCardHelper = (): TopologyCardHelper => {
     if (map == null || map.apps.length !== raw.apps.length) return {}
     if (Array.isArray(raw.areas) && map.areas.length !== raw.areas.length) return {}
     // A record whose structure holds the static home site keeps main under a mount of its own.
-    const structure = raw.structure as { parts?: unknown } | null | undefined
-    const site = Array.isArray(structure?.parts)
-      && structure.parts.some(part => part != null && typeof part === 'object' && (part as { kind?: unknown }).kind === StructurePartKind.Site)
+    const site = projectStructureHelper.siteOf(raw.structure as StructureRef | null | undefined) != null
     if (appMapHelper.validate(map, { site }).length > 0) return {}
 
     return Array.isArray(raw.areas) ? { areas: map.areas, apps: map.apps } : { apps: map.apps }

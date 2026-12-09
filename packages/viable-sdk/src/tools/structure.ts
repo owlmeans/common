@@ -109,6 +109,10 @@ export const createStructureToolHelper = (): StructureToolHelper => {
   const nextOf: StructureToolHelper['nextOf'] = view => {
     const project = `"projectId": "${view.projectId}"`
     const conversion = view.origin === ConnectStructureOrigin.Conversion
+    // A bot's platforms are part of the person's decision: the accept names them whenever the step records any.
+    const platforms = (view.choice.botPlatforms?.length ?? 0) > 0 || (view.suggestion?.choice.botPlatforms?.length ?? 0) > 0
+      ? ' "bot_platforms": …,'
+      : ''
     if (STRUCTURE_WORKING.includes(view.status)) {
       return `project_structure { ${project} } again shortly — the platform is working on the structure`
     }
@@ -124,7 +128,7 @@ export const createStructureToolHelper = (): StructureToolHelper => {
           : `the person decides — show them the blueprint, case and structure above (the platform's suggestion) and`
             + ` describe_blueprints' options, ask them to choose`
             + ` the blueprint and case and to agree to the structure (it cannot be changed later), then`
-            + ` accept_project_structure { ${project}, "revision": ${view.revision}, "blueprint": …, "case": …, "agreed": true };`
+            + ` accept_project_structure { ${project}, "revision": ${view.revision}, "blueprint": …, "case": …,${platforms} "agreed": true };`
             + ` update_project_structure { ${project}, "revision": ${view.revision}, "advise": true } or ideas asks for advice first`
       case ConnectStructureStatus.Specifying:
         return `project_status { ${project} } until the specification is in, then confirm_project`
@@ -148,7 +152,8 @@ export const createStructureToolHelper = (): StructureToolHelper => {
     if (view.suggestion != null) {
       lines.push(`suggested instead: ${choiceLine(view.suggestion.choice)} — ${view.suggestion.rationale}`)
     }
-    lines.push(`areas: ${view.structure.areas.map(area => `${area.key} (${area.kind}${area.segment !== '' ? `, /${area.segment}` : ''})`).join(', ')}`)
+    lines.push(`areas: ${view.structure.areas.map(area => `${area.key} (${area.kind}${area.segment !== '' ? `, /${area.segment}` : ''}`
+      + `${area.tenanted === false ? ', no organizations' : ''})`).join(', ')}`)
     lines.push('parts:', ...partLines(view.structure))
     if (view.issues.length > 0) {
       lines.push('issues:', ...view.issues.map(issue => `  - ${issue.message}`))

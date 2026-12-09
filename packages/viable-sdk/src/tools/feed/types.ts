@@ -10,6 +10,8 @@ export interface FeedPageOptions {
 
 /** How the feed tools put a page of entries into words. */
 export interface FeedToolHelper {
+  /** One line, whatever the text carried: whitespace folded, cut at `max` (default `FEED_LINE_MAX`). */
+  line: (text: string, max?: number) => string
   /** One entry as one line: its time, what happened and the detail that matters. */
   renderEntry: (entry: ConnectFeedEntry) => string
   /**

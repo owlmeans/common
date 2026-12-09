@@ -189,6 +189,8 @@ const STRUCTURE_AREA = z.object({
   kind: z.string().describe('guest, user, admin or operator.'),
   segment: z.string().describe('Its path segment; empty for an application\'s home area.'),
   label: z.string().optional(),
+  tenanted: z.boolean().optional()
+    .describe('false: organizations are kept out of this area though its kind is split into them — send it back as it is.'),
 })
 
 const STRUCTURE_PART = z.object({

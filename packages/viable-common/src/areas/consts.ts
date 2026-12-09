@@ -133,6 +133,16 @@ export const ORIGIN_TENANCY_LIST_MAX = 8
 export const NO_TENANCY: ProjectTenancy = Object.freeze({ operators: false, users: false })
 
 /**
+ * Each tenancy flag and the area kind whose people it splits into tenant organizations — the kinds an area's own
+ * Organizations switch (`AreaDescriptor.tenanted`) is offered for. Guest and admin have no flag: they are never
+ * tenanted.
+ */
+export const TENANCY_AREA_KINDS: Readonly<Record<keyof ProjectTenancy, ProjectArea>> = Object.freeze({
+  users: ProjectArea.User,
+  operators: ProjectArea.Operator,
+})
+
+/**
  * The four standard areas, in menu order — what every project has unless its apps record says
  * otherwise. Keys are the kinds; the segments are the tails of {@link AREA_PATHS} (the guest area is
  * served at its app's root, so it carries `''`).

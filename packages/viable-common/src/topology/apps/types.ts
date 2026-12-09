@@ -230,8 +230,12 @@ export interface AppMapHelper {
   packagesOf: (map: AppMap) => TargetPackageDescriptor[]
   /** The apps serving any of the areas, in index order. */
   touchedBy: (map: AppMap, areas: AreaKey[]) => AppDescriptor[]
-  /** The next index to claim (one above the highest, else the lowest free); `null` when 1..9 are taken. */
-  nextIndex: (map: AppMap) => number | null
+  /**
+   * The next index to claim (one above the highest, else the lowest free); `null` when 1..9 are taken.
+   * `taken` adds indices held beside the map's apps — a structure's static home site's, which the map
+   * does not list but which shares the apps' index space.
+   */
+  nextIndex: (map: AppMap, taken?: readonly number[]) => number | null
   /**
    * The apps a recorded topology names, main first; no or invalid apps ⇒ `[legacy main]`. A record whose
    * structure holds a site is validated with `site` ({@link AppMapValidateOptions}).

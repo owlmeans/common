@@ -51,6 +51,8 @@ export const createStructurePresentHelper = (): StructurePresentHelper => {
         kind: read.text(area.kind),
         segment: read.text(area.segment),
         label: read.maybeText(area.label),
+        // The person's switch keeping organizations out of the area — what the structure step's tools take back.
+        tenanted: typeof area.tenanted === 'boolean' ? area.tenanted : undefined,
       })),
       parts: read.records(structure.parts).map(part => read.compact({
         name: read.text(part.name),

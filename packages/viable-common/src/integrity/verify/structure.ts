@@ -2,7 +2,7 @@ import { TOPOLOGY_FILE } from '../../metadata/consts.js'
 import { MAIN_APP } from '../../topology/apps/consts.js'
 import { projectStructureHelper } from '../../topology/structure.js'
 import {
-  STRUCTURE_EDGE_RULES, STRUCTURE_LIBRARY_KINDS, STRUCTURE_STOCK_PARTS, StructurePartKind,
+  STRUCTURE_EDGE_RULES, STRUCTURE_LIBRARY_KINDS, STRUCTURE_STOCK_PARTS, STRUCTURE_WEB_KINDS, StructurePartKind,
 } from '../../topology/structure/consts.js'
 import type { StructurePartKeys, StructureRef } from '../../topology/structure/types.js'
 import { IntegrityRule, TARGET_PACKAGES_DIR, TargetPackage } from '../consts.js'
@@ -128,8 +128,7 @@ export const createStructureIntegrityHelper = (): StructureIntegrityHelper => {
       const edges = projectStructureHelper.edgesOf(ref, part.name).packages
       const webEdges = edges.filter(dep => { const target = parts.get(dep); return target != null && webKinds.includes(target.kind) })
       projectStructureHelper.packagesOf(part).forEach((dir, at) => {
-        const web = part.kind === StructurePartKind.Web || part.kind === StructurePartKind.Site
-          || (part.kind === StructurePartKind.Pair && at === 1)
+        const web = STRUCTURE_WEB_KINDS.includes(part.kind) || (part.kind === StructurePartKind.Pair && at === 1)
         const allowed = new Set((web ? webEdges : edges).map(dep => `${context.slug}-${dep}`))
         const manifest = context.manifestOf(dir)
         if (manifest == null) return

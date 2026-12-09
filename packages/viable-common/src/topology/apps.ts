@@ -417,9 +417,10 @@ export const createAppMapHelper = (): AppMapHelper => {
     return byIndex([...touched.values()])
   }
 
-  const nextIndex: AppMapHelper['nextIndex'] = map => {
-    const used = new Set(map.apps.map(target => target.index))
-    const top = Math.max(0, ...map.apps.map(target => target.index).filter(index => Number.isInteger(index)))
+  const nextIndex: AppMapHelper['nextIndex'] = (map, taken = []) => {
+    const indices = [...map.apps.map(target => target.index), ...taken]
+    const used = new Set(indices)
+    const top = Math.max(0, ...indices.filter(index => Number.isInteger(index)))
     if (top < TARGET_APP_MAX_INDEX) return top + 1
     for (let index = 1; index <= TARGET_APP_MAX_INDEX; index++) {
       if (!used.has(index)) return index

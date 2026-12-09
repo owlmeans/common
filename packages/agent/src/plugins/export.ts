@@ -1,4 +1,4 @@
-export type { AgentPlugin, AgentRun, AgentRunOutcome, AgentToolSet } from '../types.js'
+export type { AgentPlugin, AgentPluginReadOnly, AgentRun, AgentRunOutcome, AgentToolSet } from '../types.js'
 
 export { summarizePlugin } from './summarize.js'
 export { SUMMARIZE_PLUGIN } from './consts.js'

@@ -194,9 +194,12 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     const valid = parts.filter(part => isRecord(part))
     const mounted = valid.filter(part => isMounted(part) && !isMain(part))
     // The other mounted parts first, so switching a site on or off never moves their indices; the
-    // site then takes the lowest index left free.
-    assignIndices(mounted.filter(part => !isSite(part)), opts?.taken?.apps ?? [])
-    assignIndices(mounted, opts?.taken?.apps ?? [], lowestFree)
+    // site then takes the lowest index left free. A site that already holds an index keeps it: a part
+    // added beside it never takes that index.
+    const taken = opts?.taken?.apps ?? []
+    const siteHeld = mounted.filter(part => isSite(part) && part.index != null).map(part => part.index!)
+    assignIndices(mounted.filter(part => !isSite(part)), [...taken, ...siteHeld])
+    assignIndices(mounted, taken, lowestFree)
     assignIndices(valid.filter(isExtraWorker), opts?.taken?.workers ?? [])
 
     return { ...structure, areas: structure.areas.map(area => isRecord(area) ? copyArea(area) : area), parts } as typeof structure
@@ -720,8 +723,19 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     const mounts = new Map<string, string>()
     const appIndices = new Map<number, string>()
     const workerIndices = new Map<number, string>()
+    /** A part takes a mount no other part holds yet. */
+    const claimMount = (name: string, mount: string): void => {
+      const holder = mounts.get(mount)
+      if (holder != null) {
+        push(StructureIssueCode.MountDuplicate, `Parts "${holder}" and "${name}" share the mount "/${mount}".`,
+          { part: name, other: holder, mount })
+      } else {
+        mounts.set(mount, name)
+      }
+    }
+    const sites = (structure.parts as unknown[]).filter(part => isRecord(part) && part.kind === StructurePartKind.Site).length
     // With a site at the root, main answers under a mount of its own.
-    const site = (structure.parts as unknown[]).some(part => isRecord(part) && part.kind === StructurePartKind.Site)
+    const site = sites > 0
     for (const value of structure.parts as unknown[]) {
       if (!isRecord(value) || typeof value.name !== 'string' || !Array.isArray(value.dependsOn)) {
         push(StructureIssueCode.Shape, 'A part must be an object with a name, a kind and a dependsOn list.')
@@ -776,13 +790,7 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
               `${label} answers under one free lower-case path segment of its own — the static home site is at the host's root.`,
               { part: name, mount: String(part.mount ?? '') })
           } else {
-            const holder = mounts.get(part.mount)
-            if (holder != null) {
-              push(StructureIssueCode.MountDuplicate, `Parts "${holder}" and "${name}" share the mount "/${part.mount}".`,
-                { part: name, other: holder, mount: part.mount })
-            } else {
-              mounts.set(part.mount, name)
-            }
+            claimMount(name, part.mount)
           }
         } else if (isMain(part)) {
           if ((part.mount ?? '') !== '' || (part.index ?? 0) !== 0) {
@@ -792,20 +800,15 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
           push(StructureIssueCode.SiteShape, `${label}: the static home site is at the host's root (mount '').`,
             { part: name, mount: String(part.mount) })
         } else {
-          if (isSite(part)) {
-            // At the root — its mount is checked above; only its index below.
-          } else if (typeof part.mount !== 'string' || part.mount === '' || !TARGET_APP_MOUNT_PATTERN.test(part.mount)) {
-            push(StructureIssueCode.Mount, `${label}: the mount "${String(part.mount ?? '')}" is not one lower-case path segment.`,
-              { part: name, mount: String(part.mount ?? '') })
-          } else if (RESERVED_MOUNTS.includes(part.mount)) {
-            push(StructureIssueCode.MountReserved, `${label}: the mount "/${part.mount}" is reserved.`, { part: name, mount: part.mount })
-          } else {
-            const holder = mounts.get(part.mount)
-            if (holder != null) {
-              push(StructureIssueCode.MountDuplicate, `Parts "${holder}" and "${name}" share the mount "/${part.mount}".`,
-                { part: name, other: holder, mount: part.mount })
+          // A site here is at the root — its mount is checked above; only its index below.
+          if (!isSite(part)) {
+            if (typeof part.mount !== 'string' || part.mount === '' || !TARGET_APP_MOUNT_PATTERN.test(part.mount)) {
+              push(StructureIssueCode.Mount, `${label}: the mount "${String(part.mount ?? '')}" is not one lower-case path segment.`,
+                { part: name, mount: String(part.mount ?? '') })
+            } else if (RESERVED_MOUNTS.includes(part.mount)) {
+              push(StructureIssueCode.MountReserved, `${label}: the mount "/${part.mount}" is reserved.`, { part: name, mount: part.mount })
             } else {
-              mounts.set(part.mount, name)
+              claimMount(name, part.mount)
             }
           }
           if (part.index != null) {
@@ -897,7 +900,6 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
       push(StructureIssueCode.TooManyApps, `A project has at most ${STRUCTURE_APPS_MAX} apps beside "${STRUCTURE_MAIN_PART}".`,
         { max: STRUCTURE_APPS_MAX })
     }
-    const sites = (structure.parts as unknown[]).filter(part => isRecord(part) && part.kind === StructurePartKind.Site).length
     if (sites > 1) {
       push(StructureIssueCode.SiteShape, `A project has at most one static home site — ${sites} are listed.`, { max: 1 })
     }

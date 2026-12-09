@@ -13,6 +13,8 @@ export interface TenancyHelper {
    * read as off leaves the application exactly as it was before tenancy existed.
    */
   tenancyOf: (stack?: Pick<Stack, 'experience'> | null) => ProjectTenancy
+  /** The tenancy flag of an area KIND ({@link TENANCY_AREA_KINDS}); `null` for guest and admin, which have none. */
+  flagOf: (kind: ProjectArea) => keyof ProjectTenancy | null
   /**
    * Whether an area KIND's people act inside a tenant organization — the kind's flag alone.
    *
@@ -35,4 +37,12 @@ export interface TenancyHelper {
    * on untouched. `null`/absent area: the tenancy itself.
    */
   forArea: (tenancy: ProjectTenancy, area?: Pick<AreaDescriptor, 'kind' | 'tenanted'> | null) => ProjectTenancy
+  /**
+   * The project's tenancy as a SET of areas sees it — what an app serving those areas, or a structure listing
+   * them, applies: a kind's flag holds while ANY of its areas in the set is tenanted ({@link tenantedAreaOf}),
+   * and goes off only when every area of its kind there switches it off; a flag whose kind has no area in the
+   * set, and every flag already off, stays as it is. The same object (`tenancy`) when nothing changes;
+   * `null`/absent or empty areas: the tenancy itself. One area is exactly {@link forArea}.
+   */
+  forAreas: (tenancy: ProjectTenancy, areas?: readonly Pick<AreaDescriptor, 'kind' | 'tenanted'>[] | null) => ProjectTenancy
 }

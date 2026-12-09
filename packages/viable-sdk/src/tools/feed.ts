@@ -3,11 +3,10 @@ import { FEED_LINE_MAX, FEED_TOAST_WORDS } from './consts.local.js'
 import type { FeedToolHelper } from './feed/types.js'
 
 export const createFeedToolHelper = (): FeedToolHelper => {
-  /** One line, whatever the entry carried: whitespace folded, cut at {@link FEED_LINE_MAX}. */
-  const line = (text: string): string => {
+  const line: FeedToolHelper['line'] = (text, max = FEED_LINE_MAX) => {
     const folded = text.replace(/\s+/g, ' ').trim()
 
-    return folded.length > FEED_LINE_MAX ? `${folded.slice(0, FEED_LINE_MAX - 1)}…` : folded
+    return folded.length > max ? `${folded.slice(0, max - 1)}…` : folded
   }
   const str = (value: unknown): string | null => typeof value === 'string' && value !== '' ? value : null
   const num = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -79,7 +78,7 @@ export const createFeedToolHelper = (): FeedToolHelper => {
     `next: ${opts.next} — holds up to ${CONNECT_FEED_WAIT_MAX_SEC} s for what comes next; keep passing the cursor each call answers.`,
   ].join('\n')
 
-  return { renderEntry, renderPage, nextCall }
+  return { line, renderEntry, renderPage, nextCall }
 }
 
 export const feedToolHelper = createFeedToolHelper()

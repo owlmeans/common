@@ -1,9 +1,11 @@
 import type { Stack } from '../stack/types.js'
-import { ProjectArea, NO_TENANCY } from './consts.js'
+import { ProjectArea, NO_TENANCY, TENANCY_AREA_KINDS } from './consts.js'
 import type { ProjectTenancy } from './types.js'
 import type { TenancyHelper } from './tenancy/types.js'
 
 export const createTenancyHelper = (): TenancyHelper => {
+  const FLAGS = Object.keys(TENANCY_AREA_KINDS) as (keyof ProjectTenancy)[]
+
   const tenancyOf = (stack?: Pick<Stack, 'experience'> | null): ProjectTenancy => {
     const tenancy = stack?.experience?.tenancy
     const operators = tenancy?.operators === true
@@ -12,24 +14,32 @@ export const createTenancyHelper = (): TenancyHelper => {
     return operators || users ? Object.freeze({ operators, users }) : NO_TENANCY
   }
 
+  const flagOf: TenancyHelper['flagOf'] = kind => FLAGS.find(flag => TENANCY_AREA_KINDS[flag] === kind) ?? null
+
   const tenantedArea = (area: ProjectArea, tenancy: ProjectTenancy): boolean => {
-    switch (area) {
-      case ProjectArea.User: return tenancy.users === true
-      case ProjectArea.Operator: return tenancy.operators === true
-      default: return false
-    }
+    const flag = flagOf(area)
+
+    return flag != null && tenancy[flag] === true
   }
 
   const tenantedAreaOf: TenancyHelper['tenantedAreaOf'] = (area, tenancy) =>
     tenantedArea(area.kind, tenancy) && area.tenanted !== false
 
-  const forArea: TenancyHelper['forArea'] = (tenancy, area) => {
-    if (area == null || area.tenanted !== false || !tenantedArea(area.kind, tenancy)) return tenancy
+  const forAreas: TenancyHelper['forAreas'] = (tenancy, areas) => {
+    const off = FLAGS.filter(flag => {
+      if (tenancy[flag] !== true) return false
+      const own = (areas ?? []).filter(area => area.kind === TENANCY_AREA_KINDS[flag])
 
-    return area.kind === ProjectArea.User ? { ...tenancy, users: false } : { ...tenancy, operators: false }
+      return own.length > 0 && !own.some(area => tenantedAreaOf(area, tenancy))
+    })
+    if (off.length === 0) return tenancy
+
+    return { ...tenancy, ...Object.fromEntries(off.map(flag => [flag, false])) }
   }
 
-  return { tenancyOf, tenantedArea, tenantedAreaOf, forArea }
+  const forArea: TenancyHelper['forArea'] = (tenancy, area) => forAreas(tenancy, area != null ? [area] : [])
+
+  return { tenancyOf, flagOf, tenantedArea, tenantedAreaOf, forArea, forAreas }
 }
 
 export const tenancyHelper = createTenancyHelper()

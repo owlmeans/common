@@ -47,6 +47,7 @@ import { ACCEPT_INPUT, ADVICE_ONLY, AGREEMENT_MISSING, BLUEPRINTS_MAPPING, CHOIC
 import { LOCAL_APP_RESTART_HINT, ONE_APP_PLATFORM, RESTART_WHOLE_PREVIEW } from './apps/consts.local.js'
 import type { ToolDeps, ToolDefinition, ToolHost, ToolResult } from './types.js'
 import type { CatalogueHelper } from './catalogue/types.js'
+import type { ChosenCreate, ChosenCreateBody } from './catalogue/types.local.js'
 import { toolHostHelper } from './host.js'
 import { makeHandoverHelper } from './handover.js'
 import { makeToolProfileModel } from './profile.js'
@@ -319,15 +320,6 @@ const cardStatusResult = async (
 }
 
 /**
- * Attach a connector, where this host can hold one.
- *
- * Called by everything that starts platform work, because from that moment the platform may begin
- * sending file writes and model tasks and nothing must arrive before somebody is listening. A host
- * that answers one request and forgets is not that somebody: opening a session there would claim
- * the project's single connector slot from the stdio connector that can actually serve it, so it
- * opens none and the platform performs the run itself.
- */
-/**
  * What a request's answer adds about the cards proposed: after a question — what a request read beside a running
  * card answers, its work proposed rather than filed — the project's open proposals, with what to do with them. Nothing
  * at all (the released answer, byte for byte) for any other kind, with none open, or where proposals are not offered.
@@ -342,6 +334,15 @@ const openAfter = async (
   return { text: `\n\n${proposalsToolHelper.renderOpen(open, '')}`, structured: { proposals: open.proposals } }
 }
 
+/**
+ * Attach a connector, where this host can hold one.
+ *
+ * Called by everything that starts platform work, because from that moment the platform may begin
+ * sending file writes and model tasks and nothing must arrive before somebody is listening. A host
+ * that answers one request and forgets is not that somebody: opening a session there would claim
+ * the project's single connector slot from the stdio connector that can actually serve it, so it
+ * opens none and the platform performs the run itself.
+ */
 const ensureSession = async (deps: ToolDeps, projectId: string): Promise<void> => {
   if (!toolHostHelper.sessionCapable(deps.host)) return
 
@@ -368,6 +369,31 @@ const unattachedSessionId = async (deps: ToolDeps): Promise<string | undefined> 
   }
 
   return (await deps.session()).session.id
+}
+
+/**
+ * A create tool's project on the create with the choice, stopping at its structure step for the person's decision
+ * (accept_project_structure). A choice or an explicit review that a connector or a platform without that route cannot
+ * carry creates NOTHING — `null`, the tool's refusal, never dropped in silence — and is refused before `bodyOf` opens
+ * or sends anything; a bare prompt is then the tool's `released` create.
+ */
+const createChosen = async <B extends ChosenCreateBody>(
+  deps: ToolDeps, args: Record<string, unknown>,
+  bodyOf: () => Promise<B>, released: (body: B) => Promise<ConnectProjectStatus>,
+): Promise<ChosenCreate<B> | null> => {
+  const chosen = structureToolHelper.choiceOf(args)
+  const withChoice = typeof deps.api.project.createWithChoice === 'function'
+  if (chosen.asked && !withChoice) return null
+  const body = await bodyOf()
+  if (!withChoice) return { status: await released(body), body }
+  try {
+    return { status: await deps.api.project.createWithChoice!({ ...body, ...chosen.choice, reviewStructure: true }), body }
+  } catch (e) {
+    if (!structureToolHelper.routeMissing(e)) throw e
+    if (chosen.asked) return null
+
+    return { status: await released(body), body }
+  }
 }
 
 /**
@@ -729,39 +755,24 @@ export const catalogue: ToolDefinition[] = [
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
     run: async (args, deps) => {
-      // Every creation travels on the create with the choice and stops at its structure step for the person's
-      // decision (accept_project_structure). A choice or an explicit review a connector or a platform without
-      // that route cannot carry creates NOTHING — never dropped in silence; a bare prompt is then the released create.
-      const chosen = structureToolHelper.choiceOf(args)
-      const withChoice = typeof deps.api.project.createWithChoice === 'function'
-      if (chosen.asked && !withChoice) {
-        return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
+      // Every creation travels on the create with the choice and stops at its structure step (createChosen).
+      const bodyOf = async () => {
+        // In the delegated mode the platform's checks of the prompt run before the project exists, so
+        // they go to a session that names no project yet — and the drafting after them to the
+        // project's own, attached as soon as the platform answers with it.
+        const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
+        const target = deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud
+
+        return { prompt: args.prompt as string, target, ...(sessionId != null ? { sessionId } : {}) }
       }
-      // In the delegated mode the platform's checks of the prompt run before the project exists, so
-      // they go to a session that names no project yet — and the drafting after them to the
-      // project's own, attached as soon as the platform answers with it.
-      const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
-      const target = deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud
       // The platform reads the prompt's references (links, research requests, npm packages); an older
       // platform without that route drafts from the released create, the prompt as plain text.
-      const released = async () => await referencesToolOf(deps.api).create(args.prompt as string, target, sessionId)
-      let status: ConnectProjectStatus
-      if (withChoice) {
-        try {
-          status = await deps.api.project.createWithChoice!({
-            prompt: args.prompt as string, target, ...(sessionId != null ? { sessionId } : {}), ...chosen.choice,
-            reviewStructure: true,
-          })
-        } catch (e) {
-          if (!structureToolHelper.routeMissing(e)) throw e
-          if (chosen.asked) return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
-          status = await released()
-        }
-      } else {
-        status = await released()
-      }
+      const created = await createChosen(deps, args, bodyOf, async body =>
+        await referencesToolOf(deps.api).create(body.prompt, body.target, body.sessionId))
+      if (created == null) return fail(CHOICE_UNSUPPORTED('create_project', 'created'))
+      const { status, body } = created
       deps.attach(status.project.id)
-      if (sessionId != null) await ensureSession(deps, status.project.id)
+      if (body.sessionId != null) await ensureSession(deps, status.project.id)
 
       return projectResult(status)
     },
@@ -803,36 +814,24 @@ export const catalogue: ToolDefinition[] = [
 
       // As create_project: the create with the choice, the files announced beside it, stopping at the structure
       // step; a choice or an explicit review it cannot carry creates and sends nothing.
-      const chosen = structureToolHelper.choiceOf(args)
-      const withChoice = typeof deps.api.project.createWithChoice === 'function'
-      if (chosen.asked && !withChoice) {
-        return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
-      }
-      // As create_project: in the delegated mode the platform's checks of the prompt go to a session
-      // that names no project yet, and everything after them to the project's own.
-      const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
-      const body = {
-        prompt: args.prompt as string,
-        materials: checked.totals,
-        target: deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud,
-        ...(sessionId != null ? { sessionId } : {}),
-      }
-      let status: ConnectProjectStatus
-      if (withChoice) {
-        try {
-          status = await deps.api.project.createWithChoice!({ ...body, ...chosen.choice, reviewStructure: true })
-        } catch (e) {
-          if (!structureToolHelper.routeMissing(e)) throw e
-          if (chosen.asked) return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
-          status = await deps.api.materials.create(body)
+      const created = await createChosen(deps, args, async () => {
+        // As create_project: in the delegated mode the platform's checks of the prompt go to a session
+        // that names no project yet, and everything after them to the project's own.
+        const sessionId = toolHostHelper.performsModelTasks(deps.host) ? await unattachedSessionId(deps) : undefined
+
+        return {
+          prompt: args.prompt as string,
+          materials: checked.totals,
+          target: deps.host.target === ConnectTarget.Local ? ConnectTarget.Local : ConnectTarget.Cloud,
+          ...(sessionId != null ? { sessionId } : {}),
         }
-      } else {
-        status = await deps.api.materials.create(body)
-      }
+      }, async body => await deps.api.materials.create(body))
+      if (created == null) return fail(CHOICE_UNSUPPORTED('create_project_with_files', 'created or sent'))
+      const { status, body } = created
       const projectId = status.project.id
       deps.attach(projectId)
       // The seal hands the drafting to the project's delegating session: it must be attached first.
-      if (sessionId != null) await ensureSession(deps, projectId)
+      if (body.sessionId != null) await ensureSession(deps, projectId)
 
       const sending = materialsToolHelper.send(deps, projectId, checked.admitted)
       const remaining = MATERIALS_ANSWER_MS - (Date.now() - started)

@@ -827,7 +827,10 @@ hold).
 - **Addresses**: `appsOf` (every mounted part, index order), `workersOf` (queues default: the stock
   worker `jobs`, an extra worker its own name), `librariesOf` (build order), `webOf(s, area)` /
   `apiOf(s, area)` (where an area's screens / endpoints go), `normalize` (indices assigned, never reusing
-  a `taken` one), `diff(before, after)` → `StructureChange[]` (an advice round's changes).
+  a `taken` one nor the index the static home site already holds — a part added beside the site never
+  takes it; an unindexed site itself last, at the lowest free), `diff(before, after)` →
+  `StructureChange[]` (an advice round's changes). The pairs' map does not list the site:
+  `appMapHelper.nextIndex(map, taken?)` counts `taken` (the site's index) as used.
 - **Slot wire**: `SlotShellArgs.part` scopes `RestartWorker` (absent/`worker` = stock), `Validate` and `Bun`
   (the part's own package; an unknown one → `Unknown part: <name>`); `RuntimeInfo` adds `parts?:
   SlotRuntimePart[]` only for a record naming a runnable part beyond the pairs; capability

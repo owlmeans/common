@@ -33,7 +33,10 @@ export const createToolHelper = (): ToolHelper => {
     }
   }
 
-  return { toErrorResponse, isToolError, safeInvokeTool }
+  const pick: ToolHelper['pick'] = (tools, names) =>
+    Object.fromEntries(Object.entries(tools).filter(([, tool]) => names.includes(tool.name)))
+
+  return { toErrorResponse, isToolError, safeInvokeTool, pick }
 }
 
 export const toolHelper = createToolHelper()

@@ -1,14 +1,10 @@
 import { cardsToolHelper } from './cards.js'
+import { feedToolHelper } from './feed.js'
 import { PROPOSAL_GIST_MAX, PROPOSAL_TITLE_MAX, PROPOSALS_DECIDE } from './proposals/consts.js'
 import type { ProposalsToolHelper } from './proposals/types.js'
 
 export const createProposalsToolHelper = (): ProposalsToolHelper => {
-  /** One line, whatever the text carried: whitespace folded, cut at `max`. */
-  const line = (text: string, max: number): string => {
-    const folded = text.replace(/\s+/g, ' ').trim()
-
-    return folded.length > max ? `${folded.slice(0, max - 1)}…` : folded
-  }
+  const { line } = feedToolHelper
   /** An ISO time as a person reads it: the date and the minute, UTC. */
   const when = (at: string): string => at.length >= 16 ? `${at.slice(0, 10)} ${at.slice(11, 16)} UTC` : at
 

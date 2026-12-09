@@ -80,13 +80,20 @@ export const REVIEW_INPUT = z.boolean().optional().describe(
   + ' person (project_structure, then accept_project_structure). Accepted for older callers; false changes nothing.'
 )
 
-/** One area of a structure as `update_project_structure` takes it. */
+/**
+ * One area of a structure as the structure step's tools take it — every field project_structure prints, so a printed
+ * structure sent back unchanged keeps the person's choices (an area kept out of organizations included).
+ */
 const AREA_INPUT = z.object({
   key: z.string().min(1).max(AREA_KEY_MAX),
   kind: z.enum(Object.values(ProjectArea) as [string, ...string[]]),
   segment: z.string().max(AREA_KEY_MAX),
   label: z.string().optional(),
   marker: z.string().optional(),
+  tenanted: z.boolean().optional().describe(
+    'false keeps organizations out of this one area though its kind (user or operator) is split into them; keep it'
+    + ' as printed. Left out, the area follows its kind\'s tenancy flag; true changes nothing.'
+  ),
 })
 
 /** One part of a structure as `update_project_structure` takes it — the platform checks its rules. */

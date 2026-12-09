@@ -34,4 +34,9 @@ export interface ToolHelper {
    * mean "stop" says so here, and those alone travel out.
    */
   safeInvokeTool: (tools: AgentToolSet, toolCall: ToolCall, fatal?: (e: unknown) => boolean) => Promise<unknown>
+  /**
+   * The tools of a set whose OWN name (`tool.name`, what `bindTools` advertises) `names` lists, under their keys —
+   * what a read-only run (`AgentOptions.readOnly`) keeps of one contribution.
+   */
+  pick: (tools: AgentToolSet, names: readonly string[]) => AgentToolSet
 }

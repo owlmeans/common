@@ -160,6 +160,17 @@ export const STRUCTURE_MOUNTED_KINDS: readonly StructurePartKind[] = Object.free
   StructurePartKind.Pair, StructurePartKind.Api, StructurePartKind.Web, StructurePartKind.Site,
 ])
 
+/** The kinds that are a web of their own, with no API side: a web and the static home site. */
+export const STRUCTURE_WEB_KINDS: readonly StructurePartKind[] = Object.freeze([StructurePartKind.Web, StructurePartKind.Site])
+
+/**
+ * The kinds a runtime runs as processes of their own beside the pairs: an api, a web, a worker and the static
+ * home site (a pair runs as its two sides; common, libraries and shared parts are only compiled).
+ */
+export const STRUCTURE_RUNNABLE_KINDS: readonly StructurePartKind[] = Object.freeze([
+  StructurePartKind.Api, StructurePartKind.Web, StructurePartKind.Worker, StructurePartKind.Site,
+])
+
 /** The kinds that serve areas (a web side). */
 export const STRUCTURE_AREA_KINDS: readonly StructurePartKind[] = Object.freeze([StructurePartKind.Pair, StructurePartKind.Web])
 
