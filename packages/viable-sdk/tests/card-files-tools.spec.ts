@@ -94,7 +94,7 @@ describe('viable-sdk — a work card\'s files, offered where they can work', () 
     expect(['attach_card_files', 'card_materials', 'remove_card_file', 'modify_project_with_files', 'steer_agent_with_files'].map(groupOf))
       .toEqual(['materials', 'materials', 'materials', 'free-flight', 'free-flight'])
     expect(PLATFORM_CATALOGUE.pipelines.find(pipeline => pipeline.id === 'free flight')!.startedBy)
-      .toEqual(['modify_project', 'modify_project_with_files', 'rename_project'])
+      .toEqual(['modify_project', 'modify_project_with_files', 'rename_project', 'repair_card'])
 
     expect(tool('card_materials').annotations.readOnlyHint).toBe(true)
     expect(tool('remove_card_file').annotations).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false })

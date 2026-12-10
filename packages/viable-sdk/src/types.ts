@@ -25,7 +25,7 @@ import type {
   ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialsState, ConnectMaterialText,
   ConnectAppAddBody, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody, ConnectAreaBindBody,
   ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
-  ConnectCardsTogetherView,
+  ConnectCardsTogetherView, ConnectCardsRepairBody, ConnectCardsRepairView,
   ConnectRequestView, ViableImplementChoice,
   ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectRequestWithMaterialsBody,
   ConnectSteerWithMaterialsBody, MaterialsBatchView,
@@ -319,6 +319,14 @@ export interface ConnectorApi {
      * (`failed`) or its unfinished (`unfinished`) members — the container's gate, spending credits.
      */
     rerun: (projectId: string, body: ConnectCardsRerunBody) => Promise<ConnectCardsRerunView>
+    /**
+     * Repair project: a card whose design a design-repair contradiction blocked (`design-repair:blocked` /
+     * `design-repair:unresolved` in its warning) — a free-flight run fixes the project's code, then the card's
+     * last assignment (its Design or its Start) starts again as the person's own, spending credits. Answers once
+     * the platform accepted it; the repair runs detached. Optional: an implementation written before it has
+     * none, and a platform older than the route answers 404.
+     */
+    repair?: (projectId: string, body: ConnectCardsRepairBody) => Promise<ConnectCardsRepairView>
     /**
      * A card's files and links (`connect.cards.materials.*`): its batch — `null` for a card nothing was ever
      * attached to — and one of its files' text. Optional: an implementation written before them has none, and

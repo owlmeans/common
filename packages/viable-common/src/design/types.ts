@@ -455,10 +455,12 @@ export interface WorkcardDesignJob {
    */
   schedule?: WorkcardDesignJobSchedule
   /**
-   * The PLANNING commit that starts it — on a project whose record the planning mount stores, where no
-   * endpoint of the application writes the record and none can enqueue. Its producer is the target's
-   * planning producer chain (`sources/backend/src/planning/producers.ts`), which enqueues the job with the
-   * committed card's id. Optional: a job an endpoint enqueues or a schedule produces carries none. Read
+   * The committed RECORD write that starts it — where no endpoint of the application writes the record and
+   * none can enqueue: a planning card, container or document the planning mount stores, or the target's own
+   * record whose every write the job follows. Its producer is the target's producer chain for that
+   * representation (`sources/backend/src/planning/producers.ts` for a planning record,
+   * `sources/backend/src/lib/record-producers.ts` for an own record), which enqueues the job with the
+   * written record's id. Optional: a job an endpoint enqueues or a schedule produces carries none. Read
    * through `jobTriggerHelper.triggerOf`, which answers only a valid one.
    */
   trigger?: WorkcardDesignJobTrigger
@@ -492,12 +494,17 @@ export interface WorkcardDesignJobSchedule {
 }
 
 /**
- * The planning write that produces a job (`WorkcardDesignJob.trigger`): a person creates a record of `type`,
- * or moves one INTO `status`. Never a plain field update — a processor writing its result back onto the
- * record would start its own job again.
+ * The record write that produces a job (`WorkcardDesignJob.trigger`): a record of `type` is created, moves
+ * INTO `status`, or (a planning document) gets a new revision. Never a plain field update — a processor
+ * writing its result back onto the record would start its own job again. It carries no representation: the
+ * engine reads that from the type catalogue whenever it writes the producer, so a later rebind of the type
+ * never leaves it stale.
  */
 export interface WorkcardDesignJobTrigger {
-  /** The planning record type whose committed write starts it — `app:<entity>`, as the planning plugin declares it. */
+  /**
+   * The record type whose committed write starts it — a planning record's schema `app:<entity>`, as the
+   * planning plugin declares it, or an own record's resource alias `<entity>`.
+   */
   type: string
   /** Which write starts it. */
   on: JobTriggerOn

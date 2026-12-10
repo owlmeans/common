@@ -2608,6 +2608,43 @@ export const catalogue: ToolDefinition[] = [
   },
 
   {
+    name: 'repair_card',
+    title: 'Repair the project for a blocked card',
+    description:
+      'Fix the project\'s code that a card\'s design is blocked by, then start the card again: the platform\'s agent'
+      + ' changes the files that contradict the project\'s type catalogue, and the card\'s last run (its design or its'
+      + ' start) begins again. Offered only for a failed card whose design a design-repair contradiction blocked —'
+      + ' card_status shows the warning; run_card alone would fail the same way. It takes many minutes and spends'
+      + ' credits: the repair is an open-ended change (a positive balance) and the card\'s restart spends like'
+      + ' run_card; nothing new starts while the organization is in debt. Refused for a card that is not blocked, while'
+      + ' the project is busy or while a story batch runs; calling it again after the repair ended repairs and spends'
+      + ' again. Returns the card status.',
+    input: {
+      projectId: z.string().optional(),
+      cardId: z.string().min(1).describe('The blocked card, by code or id.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      await ensureSession(deps, project)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      const repair = deps.api.cards.repair
+      // A connector written before the route has no member: answered like a platform older than it.
+      if (repair == null) return fail(CARDS_UNSUPPORTED)
+      try {
+        // The web's Repair project: the platform's own admission (the card, the lock, the floors), then its free flight.
+        const view = await repair(project, { card: card.id! })
+
+        return await cardStatusResult(deps, project, card.id!, cardsToolHelper.renderRepair(view, card))
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(CARDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
     name: 'card_status',
     title: 'Where a work card stands',
     description:

@@ -56,7 +56,9 @@ import { AGENT_STEER_PROMPT_MAX, WORKCARD_BATCH_MAX } from '../batch/consts.js'
 import { WORK_NAME_MAX, WORK_TEXT_MAX } from '../work/consts.js'
 import { ViableImplementChoice, WorkRerunScope } from '../planning/consts.js'
 import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
-import type { ConnectCardParams, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody } from './cards/types.js'
+import type {
+  ConnectCardParams, ConnectCardsRepairBody, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+} from './cards/types.js'
 import { CatalogueChoiceSchema } from '../stack/choice/schemas.js'
 import { ProjectStructureSchema } from '../topology/structure/schemas.js'
 import type { ConnectCreateWithChoiceBody, ConnectStructureSubmitBody } from './project/types.js'
@@ -1114,6 +1116,14 @@ export const ConnectCardsRerunBodySchema = {
   required: ['card', 'scope'],
   additionalProperties: false,
 } as JSONSchemaType<ConnectCardsRerunBody>
+
+/** Repair project — the web's own body (`CardRepairArgs`): the card alone, a closed shape. */
+export const ConnectCardsRepairBodySchema = {
+  type: 'object',
+  properties: { card: idValue },
+  required: ['card'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectCardsRepairBody>
 
 /**
  * `connect.project.createWithChoice`: the create body's properties exactly, the person's choice

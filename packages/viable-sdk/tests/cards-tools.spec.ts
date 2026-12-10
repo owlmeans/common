@@ -6,7 +6,7 @@ import {
   CONNECT_TOKEN_PREFIX, connect, ConnectHarness, ConnectLlm, ConnectOutOfCredits, ConnectTarget, TaskOperationKind,
   TaskOperationStatus, TriageKind, VIABLE_FEATURE_TYPE, VIABLE_SPEC_CARD_TYPE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_TYPE,
   ViableSpecCategory, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, WorkProposalKind, WorkProposalStatus,
-  WorkRerunScope, WorkcardBatchEmpty, WorkcardLearnedKind, ProjectAgentOccupied, ProjectArea, workcardDesignHelper,
+  WorkRerunScope, WorkcardBatchActive, WorkcardBatchEmpty, WorkcardLearnedKind, ProjectAgentOccupied, ProjectArea, workcardDesignHelper,
   type ConnectCardStatus, type ConnectCardsPlanView, type ConnectProjectStatus, type ConnectRequestView, type ContainerSummary,
   type WorkcardDesign,
 } from '@owlmeans/viable-common'
@@ -15,6 +15,7 @@ import { makeRemoteConnectorApi } from '../src/api/remote.js'
 import { TOOL_DEADLINE_MS } from '../src/consts.js'
 import { makeSdkContext } from '../src/context/index.js'
 import { catalogue, catalogueHelper } from '../src/tools/catalogue.js'
+import { cardsToolHelper } from '../src/tools/cards.js'
 import { CARD_INPUTS_HEADING, CARDS_UNSUPPORTED } from '../src/tools/cards/consts.js'
 import { PLATFORM_CATALOGUE, ToolHostKind } from '../src/tools/consts.js'
 import { refusalHelper } from '../src/tools/refusal.js'
@@ -30,7 +31,7 @@ import { captureTransport } from './context.js'
  */
 const CARD_TOOLS = [
   'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards',
-  'rerun_card', 'card_status', 'card_design', 'delete_card',
+  'rerun_card', 'repair_card', 'card_status', 'card_design', 'delete_card',
 ]
 
 const STATUS = { project: { id: 'p1', name: 'Pots', alias: 'pots', status: 'confirmed' }, agent: { locked: false } } as unknown as ConnectProjectStatus
@@ -61,6 +62,8 @@ const fake = (opts: {
   missing?: boolean
   plan?: ConnectCardsPlanView
   request?: ConnectRequestView | 'missing'
+  /** The repair: answered as accepted (default), declined, or absent from the connector (`member`). */
+  repair?: 'declined' | 'member'
   proposals?: string
   /** Documents under a card, by card id then category: each one's revisions, oldest first (bodies). */
   documents?: Record<string, Record<string, string[]>>
@@ -98,6 +101,14 @@ const fake = (opts: {
         if (opts.refuse != null) throw opts.refuse
         return { card: body.card, code: 'SPEC-1', scope: body.scope, members: ['m1', 'm2'], started: true }
       },
+      ...(opts.repair === 'member' ? {} : {
+        repair: async (projectId: string, body: { card: string }) => {
+          calls.push(['repair', { projectId, body }])
+          if (opts.missing === true) missing()
+          if (opts.refuse != null) throw opts.refuse
+          return { card: body.card, code: 'US-4', accepted: opts.repair !== 'declined' }
+        },
+      }),
     },
     planning: {
       cards: {
@@ -153,7 +164,7 @@ const depsOf = (api: ConnectorApi, h: ToolHost = host()): ToolDeps => {
 }
 
 describe('viable-sdk — the cards tool group', () => {
-  test('twelve tools in ONE capability group, offered on every host, annotated by kind', () => {
+  test('thirteen tools in ONE capability group, offered on every host, annotated by kind', () => {
     const group = PLATFORM_CATALOGUE.capabilities.find(entry => entry.id === 'cards')!
     expect(group.tools).toEqual(CARD_TOOLS)
     for (const hostKind of [host(), host({ kind: ToolHostKind.Http, hasExecutor: false }), host({ target: ConnectTarget.Local, hasExecutor: true })]) {
@@ -162,8 +173,8 @@ describe('viable-sdk — the cards tool group', () => {
     }
     expect(['list_cards', 'card_status', 'card_design'].map(name => tool(name).annotations.readOnlyHint)).toEqual([true, true, true])
     expect(tool('delete_card').annotations.destructiveHint).toBe(true)
-    expect(['create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card'].map(name => tool(name).annotations.readOnlyHint))
-      .toEqual([false, false, false, false, false, false])
+    expect(['create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card'].map(name => tool(name).annotations.readOnlyHint))
+      .toEqual([false, false, false, false, false, false, false])
     // A task's inputs carry names only: no value field anywhere in the input.
     expect(JSON.stringify(Object.keys(tool('create_card').input))).not.toContain('value')
     // Story tools keep their own names and inputs.
@@ -320,6 +331,76 @@ describe('viable-sdk — the cards tool group', () => {
     // The batch's own refusal and a plain occupied project read as before.
     expect(phrase(new WorkcardBatchEmpty())).toContain('a batch implements planned and designed stories only')
     expect(phrase(new ProjectAgentOccupied('story'))).toContain('already working on this project')
+  })
+
+  test('repair_card: the blocked card repaired through its own route, then its status', async () => {
+    const { api, executed, calls } = fake({ cards: [card({ id: 'c1', code: 'US-4', status: 'design-failed' })] })
+
+    const answer = await tool('repair_card').run({ cardId: 'US-4' }, depsOf(api))
+
+    // The repair route alone, never a planning transition of its own: the platform restarts the card after the fix.
+    expect(executed).toEqual([])
+    expect(calls.filter(([name]) => name === 'repair')).toEqual([['repair', { projectId: 'p1', body: { card: 'c1' } }]])
+    expect(calls.at(-1)).toEqual(['status', { projectId: 'p1', cardId: 'c1' }])
+    expect(answer.isError).not.toBe(true)
+    expect(answer.text).toContain('Repairing the project for the user story US-4')
+    expect(answer.text).toContain('Do not call repair_card again while it works')
+    // It spends credits and is offered for a blocked card only — the description says both; the card alone is its input.
+    expect(tool('repair_card').description).toContain('spends credits')
+    expect(tool('repair_card').description).toContain('design-repair')
+    expect(tool('repair_card').description).toContain('card_status shows the warning')
+    expect(Object.keys(tool('repair_card').input).sort()).toEqual(['cardId', 'projectId'])
+
+    const declined = fake({ cards: [card({ id: 'c1', code: 'US-4' })], repair: 'declined' })
+    expect((await tool('repair_card').run({ cardId: 'c1' }, depsOf(declined.api))).text).toContain('did not take the repair')
+  })
+
+  test('repair_card: an older platform or connector answers the cards notice; its refusals are phrased for the person', async () => {
+    const old = fake({ cards: [card({ id: 'c1' })], missing: true })
+    expect((await tool('repair_card').run({ cardId: 'c1' }, depsOf(old.api))).text).toBe(CARDS_UNSUPPORTED)
+    const memberless = fake({ cards: [card({ id: 'c1' })], repair: 'member' })
+    expect((await tool('repair_card').run({ cardId: 'c1' }, depsOf(memberless.api))).text).toBe(CARDS_UNSUPPORTED)
+    expect(memberless.calls.filter(([name]) => name === 'repair')).toEqual([])
+
+    const phrase = (e: Error) => refusalHelper.refusalPhrase(e)
+    // A card no design-repair contradiction blocked: run_card is the way, not the repair.
+    const notBlocked = phrase(new WorkcardBatchEmpty('repair:not-blocked'))
+    expect(notBlocked).toContain('repair_card has nothing to fix')
+    expect(notBlocked).toContain('run_card')
+    // The siblings' refusals read as before: the project busy, a batch running, the balance.
+    expect(phrase(new ProjectAgentOccupied('repair'))).toContain('already working on this project')
+    expect(phrase(new WorkcardBatchActive('b1'))).toContain('A story batch is already running')
+    expect(refusalHelper.personRefusalPhrase(new ConnectOutOfCredits(ConnectOutOfCredits.encode('change', 0.02, 0, 'https://web/billing'))))
+      .toContain('positive balance')
+
+    // A refused repair is the tool's error, phrased.
+    const refused = fake({ cards: [card({ id: 'c1' })], refuse: new WorkcardBatchEmpty('repair:not-blocked') })
+    await expect(tool('repair_card').run({ cardId: 'c1' }, depsOf(refused.api))).rejects.toThrow()
+  })
+
+  test('a card blocked by a design-repair contradiction: its warning phrased, repair_card its next action', async () => {
+    const warning = 'Design failed: design-repair:blocked: ApplicationDocument is bound as a specification owned by JobPosting'
+    const blocked = cardStatus({
+      card: { ...cardStatus().card, code: 'US-4', type: VIABLE_USER_STORY_TYPE, status: ViableWorkcardStatus.DesignFailed, warning },
+    })
+    const text = cardsToolHelper.renderStatus(blocked)
+    expect(text).toContain('warning: The card\'s design is blocked')
+    expect(text).toContain('ApplicationDocument is bound as a specification owned by JobPosting')
+    expect(text).toContain('next: repair_card { "projectId": "p1", "cardId": "c1" }')
+    expect(text).not.toContain('next: run_card')
+
+    const unresolved = cardsToolHelper.renderStatus(cardStatus({
+      card: { ...cardStatus().card, status: ViableWorkcardStatus.Failed, warning: 'design-repair:unresolved: still bound twice' },
+    }))
+    expect(unresolved).toContain('still contradicts the project\'s type catalogue')
+    expect(unresolved).toContain('next: repair_card')
+
+    // Any other failure keeps run_card; a lead on a card that is not failed changes nothing.
+    const other = cardsToolHelper.renderStatus(cardStatus({ card: { ...cardStatus().card, status: ViableWorkcardStatus.Failed, warning: 'boot gate failed' } }))
+    expect(other).toContain('next: run_card')
+    const planned = cardsToolHelper.renderStatus(cardStatus({ card: { ...cardStatus().card, warning } }))
+    expect(planned).toContain('next: run_card')
+    expect(planned).not.toContain('next: repair_card')
   })
 
   test('run_all_cards: the placement first, nothing run; confirm applies exactly the placement shown', async () => {
@@ -554,6 +635,7 @@ describe('viable-sdk — the cards routes over HTTP', () => {
     await api.cards.plan('p1')
     await api.cards.runAll('p1', { assignment: { placements: [] } })
     await api.cards.rerun('p1', { card: 'c1', scope: WorkRerunScope.Failed, extra: 'x' } as never)
+    await api.cards.repair!('p1', { card: 'c1', scope: WorkRerunScope.Failed } as never)
 
     expect(calls.map(call => [call.alias, call.path, call.body ?? null, call.timeout])).toEqual([
       [connect.project.request, '/connect/project/:id/request', { prompt: 'Add billing' }, TOOL_DEADLINE_MS],
@@ -562,6 +644,7 @@ describe('viable-sdk — the cards routes over HTTP', () => {
       [connect.cards.plan, '/connect/project/:id/cards/plan', null, TOOL_DEADLINE_MS],
       [connect.cards.runAll, '/connect/project/:id/cards/run-all', { assignment: { placements: [] } }, TOOL_DEADLINE_MS],
       [connect.cards.rerun, '/connect/project/:id/cards/rerun', { card: 'c1', scope: WorkRerunScope.Failed }, TOOL_DEADLINE_MS],
+      [connect.cards.repair, '/connect/project/:id/cards/repair', { card: 'c1' }, TOOL_DEADLINE_MS],
     ])
   })
 })

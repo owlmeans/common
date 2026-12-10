@@ -24,12 +24,13 @@ import {
   ConnectBatchOpenBodySchema, ConnectCardReferencesBodySchema, ConnectRequestWithMaterialsBodySchema,
   ConnectSteerWithMaterialsBodySchema,
   ConnectAppParamsSchema, ConnectAppRestartBodySchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
-  ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema, ConnectCardsTogetherBodySchema,
+  ConnectCardParamsSchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
+  ConnectCardsTogetherBodySchema,
   ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
 } from './schemas.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
-  ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectCardsTogetherView, ConnectRequestView,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView, ConnectCardsRerunBody,
+  ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectCardsTogetherView, ConnectRequestView,
 } from './cards/types.js'
 import type {
   ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
@@ -668,8 +669,8 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
     },
 
     // Work cards of every type: one card's composed status, Run together, Run all (the proposal
-    // first, then the accepted assignment) and a container's re-run. The ownership gate alone — no payment gate on a route, as
-    // on the web's twins: every start inside is admitted like a person's Start.
+    // first, then the accepted assignment), a container's re-run and a blocked card's repair. The ownership gate alone — no
+    // payment gate on a route, as on the web's twins: every start inside is admitted like a person's Start.
     cards: {
       status: protocol(
         route(connect.cards.status, '/project/:id/cards/:cardId/status', { parent: base, method: RouteMethod.GET }),
@@ -700,6 +701,15 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           params: typed<{ id: string }>(ConnectProjectIdSchema),
           body: typed<ConnectCardsRerunBody>(ConnectCardsRerunBodySchema),
         }, typed<ConnectCardsRerunView>())
+      ),
+      // A card whose design a design-repair contradiction blocked: a free-flight fix of the project's code, then the
+      // card's last assignment started again — the person's own (the free-flight floor, then the card's own gate).
+      repair: protocol(
+        route(connect.cards.repair, '/project/:id/cards/repair', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsRepairBody>(ConnectCardsRepairBodySchema),
+        }, typed<ConnectCardsRepairView>())
       ),
       // The card's batch and one of its files' text — reads; its files are uploaded through `project.batches`.
       materials: {

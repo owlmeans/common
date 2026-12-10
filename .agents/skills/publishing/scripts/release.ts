@@ -12,12 +12,17 @@
  * The one thing it still does itself is the canonical **Install:** sweep, which is a property of
  * this repo's skills rather than of releasing in general.
  *
- * Usage (unchanged):
+ * Usage:
  *   bun .agents/skills/publishing/scripts/release.ts                  # plan only (default)
- *   bun .agents/skills/publishing/scripts/release.ts --apply          # write versions + ranges
- *   bun .agents/skills/publishing/scripts/release.ts --publish --confirm
+ *   bun .agents/skills/publishing/scripts/release.ts --apply          # next stable versions + ranges (--bump patch)
+ *   bun .agents/skills/publishing/scripts/release.ts --publish --confirm --stable
  *
- * Options that still map through: --tag, --all, --filter, --concurrency, --otp, --force.
+ * npm takes stable releases only, through 2FA: `--publish` stages every version by default
+ * (`--mode staged`) for the operator to approve, or publishes on this terminal with `--mode direct`.
+ * Prereleases never go to npm — development environments get them from their own registry.
+ *
+ * Options that map through: --tag, --mode, --bump (patch | rc, default patch for --apply), --all,
+ * --filter, --concurrency, --otp, --stable, --allow-npm-prerelease, --force.
  * `--baseline`, `--set`, `--only` and `--json` are gone: the engine compares against the version
  * each package declares and derives the next one, so there is nothing left for them to select.
  */
@@ -68,13 +73,15 @@ for (const dropped of ['--baseline', '--set', '--only', '--json']) {
 
 const forwarded = ['--project', PROJECT]
 forwarded.push(has('--all') ? '--all' : '--changed')
-if (apply && !publish) forwarded.push('--bump', 'rc')
+if (apply && !publish) forwarded.push('--bump', value('--bump') ?? 'patch')
 if (!apply) forwarded.push('--dry-run')
-for (const passthrough of ['--tag', '--filter', '--concurrency', '--otp']) {
+for (const passthrough of ['--tag', '--mode', '--filter', '--concurrency', '--otp']) {
   const given = value(passthrough)
   if (given != null) forwarded.push(passthrough, given)
 }
-if (has('--force')) forwarded.push('--force')
+for (const flag of ['--force', '--stable', '--allow-npm-prerelease']) {
+  if (has(flag)) forwarded.push(flag)
+}
 
 const libraryManager = resolveLibraryManager()
 

@@ -19,7 +19,7 @@ import {
   ConnectGithubLinkBodySchema, ConnectGithubPublishBodySchema, ConnectGithubRepoQuerySchema, ConnectKitApplyBodySchema,
   ConnectProductionDomainBodySchema, ConnectProductionRedirectsBodySchema, ConnectKitApplyResultSchema, ConnectKitDescribeSchema, ConnectProjectBrandingSaveSchema,
   PlanningKitViewSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema, ConnectAppParamsSchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
-  ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
+  ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
   ConnectCardsTogetherBodySchema,
 } from '../src/connect/schemas.js'
 import { WorkRerunScope } from '../src/planning/consts.js'
@@ -71,6 +71,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.cards.plan.alias).toBe(connect.cards.plan)
     expect(tree.cards.runAll.alias).toBe(connect.cards.runAll)
     expect(tree.cards.rerun.alias).toBe(connect.cards.rerun)
+    expect(tree.cards.repair.alias).toBe(connect.cards.repair)
     expect(tree.project.createWithChoice.alias).toBe(connect.project.createWithChoice)
     expect(tree.project.structure.get.alias).toBe(connect.project.structure.get)
     expect(tree.project.structure.submit.alias).toBe(connect.project.structure.submit)
@@ -82,7 +83,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.cards.materials.get.alias).toBe(connect.cards.materials.get)
     expect(tree.cards.materials.read.alias).toBe(connect.cards.materials.read)
     expect(tree.cards.references.alias).toBe(connect.cards.references)
-    expect(protocols(tree)).toHaveLength(152)
+    expect(protocols(tree)).toHaveLength(153)
     expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
@@ -115,7 +116,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/batch/cancel', 'POST /project/:id/batches', 'POST /project/:id/branding',
       'POST /project/:id/branding/copy-defaults', 'POST /project/:id/branding/credit',
       'POST /project/:id/cards/:cardId/references',
-      'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
+      'POST /project/:id/cards/repair', 'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
       'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/confirm-implementation',
       'POST /project/:id/confirm-with-references',
       'POST /project/:id/files/content',
@@ -850,16 +851,20 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       gate: { alias: 'test-gate', params: ['owner'] },
       localLlm: { alias: 'test-paid-llm', params: ['cap'] },
     })
-    const routes = [owned.project.request, owned.cards.status, owned.cards.together, owned.cards.plan, owned.cards.runAll, owned.cards.rerun]
+    const routes = [
+      owned.project.request, owned.cards.status, owned.cards.together, owned.cards.plan, owned.cards.runAll, owned.cards.rerun,
+      owned.cards.repair,
+    ]
     expect(routes.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`)).toEqual([
       'POST /project/:id/request', 'GET /project/:id/cards/:cardId/status', 'POST /project/:id/cards/together',
       'GET /project/:id/cards/plan', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/rerun',
+      'POST /project/:id/cards/repair',
     ])
     // The legacy modify is untouched: same path, same body schema, answering the project status.
     expect(owned.project.modify.route.route.path).toBe('/project/:id/modify')
     expect(routes.every(protocol => protocol.route.route.parent === connect.base)).toBe(true)
-    expect([connectRef.project.request.alias, connectRef.cards.status.alias, connectRef.cards.together.alias, connectRef.cards.plan.alias, connectRef.cards.runAll.alias, connectRef.cards.rerun.alias])
-      .toEqual([connect.project.request, connect.cards.status, connect.cards.together, connect.cards.plan, connect.cards.runAll, connect.cards.rerun])
+    expect([connectRef.project.request.alias, connectRef.cards.status.alias, connectRef.cards.together.alias, connectRef.cards.plan.alias, connectRef.cards.runAll.alias, connectRef.cards.rerun.alias, connectRef.cards.repair.alias])
+      .toEqual([connect.project.request, connect.cards.status, connect.cards.together, connect.cards.plan, connect.cards.runAll, connect.cards.rerun, connect.cards.repair])
 
     const ajv = new Ajv({ strict: false })
     const together = ajv.compile(ConnectCardsTogetherBodySchema)
@@ -877,6 +882,12 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(rerun({ card: 'c', scope: 'all' })).toBe(false)
     expect(rerun({ card: 'c' })).toBe(false)
     expect(rerun({ card: 'c', scope: WorkRerunScope.Failed, members: ['m'] })).toBe(false)
+    // Repair project: the card alone — the web's own body, closed.
+    const repair = ajv.compile(ConnectCardsRepairBodySchema)
+    expect(repair({ card: 'c' })).toBe(true)
+    expect(repair({})).toBe(false)
+    expect(repair({ card: '' })).toBe(false)
+    expect(repair({ card: 'c', scope: WorkRerunScope.Failed })).toBe(false)
     const params = ajv.compile(ConnectCardParamsSchema)
     expect(params({ id: 'p', cardId: 'c' })).toBe(true)
     expect(params({ id: 'p' })).toBe(false)

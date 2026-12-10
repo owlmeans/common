@@ -92,7 +92,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       what: 'Plans the spec\'s members, designs them together, implements every piece once for all the members it'
         + ' serves, then checks the application still boots. Members that pass complete and the rest fail ("k of n");'
         + ' running it again runs only the members still open — or only the failed ones (rerun_card).',
-      startedBy: ['run_card', 'run_cards_together', 'run_all_cards', 'rerun_card'],
+      startedBy: ['run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card'],
       stages: ['plan', 'design', 'implement', 'widget', 'landing', 'boot gate'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
@@ -103,7 +103,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       what: 'An architect picks the shortest set of steps the change needs, then the platform runs exactly those'
         + ' (a feature first scopes its capability and the user stories it needs; its re-run builds only the stories'
         + ' inside it that failed or are unfinished).',
-      startedBy: ['run_card', 'rerun_card'],
+      startedBy: ['run_card', 'rerun_card', 'repair_card'],
       stages: ['scope', 'plan', 'design', 'implement', 'report'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
@@ -113,7 +113,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       title: 'A task — no code',
       what: 'Configuration variables, secrets the person types into the task\'s secure input, one guarded data'
         + ' change at a time behind an automatic backup, backups and restores. It asks before it changes data.',
-      startedBy: ['run_card'],
+      startedBy: ['run_card', 'repair_card'],
       stages: ['prepare', 'execute', 'verify', 'record'],
       resumable: true,
       waitsFor: [ConnectWaitReason.Person, ConnectWaitReason.ModelTask],
@@ -124,7 +124,7 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       what: 'The platform\'s own coding agent makes a change described in words — a fix, a styling'
         + ' pass, or restating a new name through the code. A request is read first: a question is answered'
         + ' without changes, and work bigger than a fix is filed as cards instead (started only when asked now).',
-      startedBy: ['modify_project', 'modify_project_with_files', 'rename_project'],
+      startedBy: ['modify_project', 'modify_project_with_files', 'rename_project', 'repair_card'],
       resumable: true,
       waitsFor: [ConnectWaitReason.ModelTask, ConnectWaitReason.LocalConnector],
     },
@@ -382,13 +382,14 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
         + ' (configuration, secrets, a data change — no code). A card is designed before it is developed: run one'
         + ' (a planned card is designed, then developed), design one only and read its design before any code is'
         + ' written, build several together, run every loose card, build a spec\'s or a feature\'s failed or unfinished'
-        + ' cards again; list, add (type auto lets the platform decide), reword, retype, decide proposals, follow one'
+        + ' cards again, repair the project when a card\'s design is blocked by code that contradicts the project\'s type'
+        + ' catalogue; list, add (type auto lets the platform decide), reword, retype, decide proposals, follow one'
         + ' and delete it. A task\'s secrets are typed by the user into its secure input — never sent here.'
         + ' The links, "search online" requests and npm packages of a'
         + ' card\'s text, and the files attached to it, are read when it starts — never before.',
       tools: [
         'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together',
-        'run_all_cards', 'rerun_card', 'card_status', 'card_design', 'delete_card',
+        'run_all_cards', 'rerun_card', 'repair_card', 'card_status', 'card_design', 'delete_card',
       ],
       absent: 'no cards tools are offered here',
     },

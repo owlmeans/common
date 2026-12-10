@@ -74,6 +74,17 @@ export const CARD_RERUN_WORDS: Readonly<Record<WorkRerunScope, string>> = Object
   [WorkRerunScope.Unfinished]: 'unfinished',
 })
 
+/**
+ * How `repair_card`'s answer goes on once the platform accepted a repair: it runs detached (the project's fix, then
+ * the card's restart), so it is followed, never repeated.
+ */
+export const CARD_REPAIR_FOLLOW = ' Do not call repair_card again while it works: project_activity follows the repair, and'
+  + ' card_status shows the card once its design or its start begins again.'
+
+/** What a blocked card's `next:` offers: the repair — `run_card` alone would fail the same way. */
+export const CARD_REPAIR_NEXT = 'fixes the project\'s code its design is blocked by, then starts it again (run_card alone'
+  + ' fails the same way) — after a repair was accepted, project_activity follows it instead'
+
 /** How many names of one kind (screens, components, entities, endpoints) `card_design` prints before `+n more`. */
 export const CARD_DESIGN_NAMES_MAX = 12
 

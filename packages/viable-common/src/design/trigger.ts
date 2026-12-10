@@ -1,12 +1,16 @@
 /**
- * A job a PLANNING commit starts — the trigger a design gives a job whose record the planning mount stores.
+ * A job a committed RECORD write starts — the trigger a design gives a job whose record no endpoint of the
+ * application writes.
  *
  * On a work-management project the records a person works on are planning cards and documents, written
  * through the planning mount: no endpoint of the application stores them, so no endpoint can enqueue the
- * job that should follow. The design names the write instead — a create of a type, or a move into a status —
- * and the target's planning producer chain (`sources/backend/src/planning/producers.ts`, an `after` commit
- * hook) enqueues the job with the committed card's id. A plain field update is never a trigger: a processor
- * writing its result back would start its own job again.
+ * job that should follow. The same holds for a record the application stores itself when the job must
+ * follow every write of it. The design names the write instead — a create of a type, a move into a status
+ * or a document's new revision — and the target's producer chain (the planning producers, an `after` commit
+ * hook, or the record producers wrapped around the record's resource) enqueues the job with the record's
+ * id. Which writes a type may name follows its representation, decided by the engine from the type
+ * catalogue. A plain field update is never a trigger: a processor writing its result back would start its
+ * own job again.
  */
 import { JOB_TRIGGER_TYPE, JobTriggerOn } from './trigger/consts.js'
 import type { JobTriggerHelper } from './trigger/types.js'
@@ -24,7 +28,7 @@ export const createJobTriggerHelper = (): JobTriggerHelper => {
     if (!JOB_TRIGGER_TYPE.test(type) || !ONS.has(on)) return null
     if (on === JobTriggerOn.Status) return status !== '' ? { type, on: JobTriggerOn.Status, status } : null
 
-    return { type, on: JobTriggerOn.Create }
+    return { type, on: on as JobTriggerOn.Create | JobTriggerOn.Revision }
   }
 
   const isTriggered: JobTriggerHelper['isTriggered'] = job => triggerOf(job) != null

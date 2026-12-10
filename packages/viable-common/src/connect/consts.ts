@@ -897,7 +897,9 @@ export const connect = Object.freeze({
    * (its members, plan, proposals, a task's inputs and its run), Run together (a new spec of the
    * selected cards, started on request), and Run all as a proposal first (`plan`, nothing written) and
    * the accepted assignment applied (`runAll`, one batch); `rerun` starts a container for exactly its
-   * failed or unfinished members (the person's Start, the container's gate).
+   * failed or unfinished members (the person's Start, the container's gate); `repair` fixes the project's
+   * code a card's design was blocked by (a design-repair contradiction) in a free-flight run, then starts
+   * the card's last assignment again (the web's Repair project).
    */
   cards: Object.freeze({
     status: 'viable:manager-api:connect:cards:status',
@@ -905,6 +907,7 @@ export const connect = Object.freeze({
     plan: 'viable:manager-api:connect:cards:plan',
     runAll: 'viable:manager-api:connect:cards:run-all',
     rerun: 'viable:manager-api:connect:cards:rerun',
+    repair: 'viable:manager-api:connect:cards:repair',
     /**
      * A card's batch: read (`get` — the batch or `null`) and one of its files' text (`read`, the
      * materials read's answer). Its files are uploaded through `project.batches`.

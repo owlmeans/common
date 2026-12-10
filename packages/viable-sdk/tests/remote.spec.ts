@@ -398,10 +398,10 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     expect(Object.keys(api.account.intent)).toEqual(['pickup'])
     expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['llm', 'setLlm', 'activity', 'stop', 'steer', 'batch', 'apps']))
     expect(Object.keys(api.project.batch).sort()).toEqual(['cancel', 'get', 'start'])
-    // The cards wire: a request triaged first, one card's status, Run together, Run all (proposal, then run) and a
-    // container's re-run.
+    // The cards wire: a request triaged first, one card's status, Run together, Run all (proposal, then run), a
+    // container's re-run and a blocked card's repair.
     expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['modify', 'request']))
-    expect(Object.keys(api.cards).sort()).toEqual(['materials', 'plan', 'references', 'rerun', 'runAll', 'status', 'together'])
+    expect(Object.keys(api.cards).sort()).toEqual(['materials', 'plan', 'references', 'repair', 'rerun', 'runAll', 'status', 'together'])
     // A card's files and links: its batch read, one file's text, its references switch.
     expect(Object.keys(api.cards.materials!).sort()).toEqual(['get', 'read'])
     // The files of a card, a request or a steering message: the batch opened, its upload (its state read and
