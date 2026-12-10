@@ -16,6 +16,12 @@ export interface VoiceHandlerHooks<A = unknown, C extends BasicContext<BasicConf
    */
   enabled?: (request: AbstractRequest, context: C) => boolean | Promise<boolean>
   /**
+   * Whether dictation streams live for this request (an organization's setting) — `options` reports
+   * it as `live`, the live socket refuses a `start` with 503 when it is off. Asked only when a
+   * configured live provider is registered and `enabled` allows dictation. Default: on.
+   */
+  live?: (request: AbstractRequest, context: C) => boolean | Promise<boolean>
+  /**
    * Admit the request BEFORE its body is read: an entitlement or balance check. A refusal throws
    * and is answered as it is (a 402 or 428 of the application); no provider is called.
    */
@@ -42,7 +48,10 @@ export interface VoiceHandlerHooks<A = unknown, C extends BasicContext<BasicConf
  * bindings can be declared before any context exists.
  */
 export interface VoiceHandlers {
-  /** GET `<path>` — `VoiceOptions`: whether dictation is on, the ceilings, the accepted types. */
+  /**
+   * GET `<path>` — `VoiceOptions`: whether dictation is on, the ceilings, the accepted types, and —
+   * when the host has a live provider — whether it streams live.
+   */
   options: BoundEntrypointHandler<VoiceProtocols['options']>
   /** POST `<path>/transcribe` — the recording in, `VoiceTranscript` out. */
   transcribe: BoundEntrypointHandler<VoiceProtocols['transcribe']>

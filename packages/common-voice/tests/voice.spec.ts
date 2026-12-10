@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { ResilientError } from '@owlmeans/error'
-import { RouteMethod, streamBodyOf } from '@owlmeans/route'
+import { openProtocol } from '@owlmeans/entrypoint'
+import { route, RouteMethod, RouteProtocols, streamBodyOf } from '@owlmeans/route'
 import {
-  DEFAULT_VOICE_ALIAS, makeVoiceProtocols, VOICE_AUDIO_TYPES, VOICE_LIMITS, VoiceEmptyError, VoiceOptionsSchema,
-  VoiceProviderError, VoiceTooLongError, VoiceTranscribeQuerySchema, VoiceTranscriptSchema, voiceTypeHelper,
-  VoiceUnavailableError, VoiceUnsupportedTypeError,
+  DEFAULT_VOICE_ALIAS, makeVoiceProtocols, VOICE_AUDIO_TYPES, VOICE_LIMITS, VOICE_LIVE_MAX_FRAME_BYTES, VoiceEmptyError,
+  VoiceLiveAudioSchema, VoiceLiveDoneSchema, VoiceLiveError, VoiceLiveFailureSchema, VoiceLiveReadySchema,
+  VoiceLiveStartSchema, VoiceOptionsSchema, VoiceProviderError, VoiceTooLongError, VoiceTranscribeQuerySchema,
+  VoiceTranscriptSchema, voiceTypeHelper, VoiceUnavailableError, VoiceUnsupportedTypeError,
 } from '../src/index.js'
 
 describe('@owlmeans/common-voice — makeVoiceProtocols', () => {
@@ -33,6 +35,18 @@ describe('@owlmeans/common-voice — makeVoiceProtocols', () => {
     expect(tree.transcribe.route.route.service).toBe('manager-api')
     expect(streamBodyOf(tree.transcribe.route.route)).toEqual({ maxBytes: 1024, types: ['audio/webm'] })
   })
+
+  test('live is a socket route under the base, or at <path>/live under a socket base it inherits', () => {
+    const tree = makeVoiceProtocols({ path: '/voice', guards: 'g' })
+    expect(tree.live.alias).toBe('voice:live')
+    expect(tree.live.route.route).toMatchObject({ path: '/live', parent: DEFAULT_VOICE_ALIAS, protocol: RouteProtocols.SOCKET })
+
+    const socketBase = openProtocol(route('app:update', '/update'))
+    const moved = makeVoiceProtocols({ alias: 'app:voice', path: '/voice', guards: 'g', socketBase })
+    expect(moved.live.alias).toBe('app:voice:live')
+    expect(moved.live.route.route).toMatchObject({ path: '/voice/live', parent: 'app:update', protocol: RouteProtocols.SOCKET })
+    expect(moved.transcribe.route.route.parent).toBe('app:voice')
+  })
 })
 
 describe('@owlmeans/common-voice — schemas', () => {
@@ -54,6 +68,23 @@ describe('@owlmeans/common-voice — schemas', () => {
     expect(ajv.compile(VoiceTranscriptSchema)({ text: 'hello', seconds: 3, language: 'en' })).toBe(true)
     expect(ajv.compile(VoiceTranscriptSchema)({ text: 'hello' })).toBe(false)
     expect(ajv.compile(VoiceOptionsSchema)({ enabled: true, maxSeconds: 300, maxBytes: 1024, types: ['audio/webm'] })).toBe(true)
+    expect(ajv.compile(VoiceOptionsSchema)({ enabled: true, maxSeconds: 300, maxBytes: 1024, types: [], live: true })).toBe(true)
+  })
+
+  test('the live frames validate their wire shapes; audio is canonical base64 up to one frame', () => {
+    const strict = new Ajv()
+    const audio = strict.compile(VoiceLiveAudioSchema)
+    expect(strict.compile(VoiceLiveStartSchema)({ language: 'en', scope: 'p1' })).toBe(true)
+    expect(strict.compile(VoiceLiveStartSchema)({ language: 'not a tag' })).toBe(false)
+    expect(strict.compile(VoiceLiveStartSchema)({ seconds: 3 })).toBe(false)
+    expect(audio({ audio: Buffer.alloc(4800).toString('base64') })).toBe(true)
+    expect(audio({ audio: Buffer.alloc(VOICE_LIVE_MAX_FRAME_BYTES).toString('base64') })).toBe(true)
+    expect(audio({ audio: Buffer.alloc(VOICE_LIVE_MAX_FRAME_BYTES + 3).toString('base64') })).toBe(false)
+    expect(audio({ audio: 'not base64!' })).toBe(false)
+    expect(strict.compile(VoiceLiveReadySchema)({ maxSeconds: 300 })).toBe(true)
+    expect(strict.compile(VoiceLiveDoneSchema)({ text: 'hi', seconds: 2 })).toBe(true)
+    expect(strict.compile(VoiceLiveFailureSchema)({ status: 402, code: 'out-of-tokens:voice-budget' })).toBe(true)
+    expect(strict.compile(VoiceLiveFailureSchema)({ status: 200, code: 'x' })).toBe(false)
   })
 })
 
@@ -87,5 +118,15 @@ describe('@owlmeans/common-voice — errors', () => {
     const rebuilt = ResilientError.ensure(ResilientError.marshal(new VoiceTooLongError('320')))
     expect(rebuilt).toBeInstanceOf(VoiceTooLongError)
     expect(rebuilt.message).toContain('voice:too-long:320')
+  })
+
+  test('a live failure keeps the frame\'s code as its message and the status as its response status', () => {
+    const error = VoiceLiveError.fromFailure({ status: 402, code: 'out-of-tokens:voice-budget' })
+
+    expect(error).toBeInstanceOf(VoiceLiveError)
+    expect(error.message).toBe('out-of-tokens:voice-budget')
+    expect(error.responseStatus).toBe(402)
+    expect(new VoiceLiveError().message).toBe('voice:live:failed')
+    expect(ResilientError.ensure(ResilientError.marshal(error))).toBeInstanceOf(VoiceLiveError)
   })
 })

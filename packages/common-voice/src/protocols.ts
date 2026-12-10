@@ -1,8 +1,8 @@
 import { contract, openProtocol, protocol, typed } from '@owlmeans/entrypoint'
 import type { BinaryBody, EntrypointOptions } from '@owlmeans/entrypoint'
-import { backend, route, RouteMethod, streamBody } from '@owlmeans/route'
+import { backend, route, RouteMethod, socket, streamBody } from '@owlmeans/route'
 import type { RouteOptions } from '@owlmeans/route'
-import { DEFAULT_VOICE_ALIAS, VOICE_AUDIO_TYPES, VOICE_LIMITS } from './consts.js'
+import { DEFAULT_VOICE_ALIAS, VOICE_AUDIO_TYPES, VOICE_LIMITS, VOICE_LIVE_PATH } from './consts.js'
 import { VoiceTranscribeQuerySchema } from './schemas.js'
 import type { VoiceProtocolOptions, VoiceProtocols } from './protocols/types.js'
 import type { VoiceOptions, VoiceTranscribeQuery, VoiceTranscript } from './types.js'
@@ -10,7 +10,7 @@ import type { VoiceOptions, VoiceTranscribeQuery, VoiceTranscript } from './type
 /**
  * The voice protocol tree. A tree with a `parent` inherits its guards and gate; one without may carry
  * `guards`/`gate` itself. The recording travels as the raw body of `transcribe`, under its own audio
- * content type.
+ * content type. The `live` socket hangs under the voice base, or under `socketBase` when given.
  */
 export const makeVoiceProtocols = (opts: VoiceProtocolOptions): VoiceProtocols => {
   const alias = opts.alias ?? DEFAULT_VOICE_ALIAS
@@ -41,5 +41,10 @@ export const makeVoiceProtocols = (opts: VoiceProtocolOptions): VoiceProtocols =
         query: typed<VoiceTranscribeQuery>(VoiceTranscribeQuerySchema), body: typed<BinaryBody>(),
       }, typed<VoiceTranscript>()),
     ),
+    live: openProtocol(route(
+      `${alias}:live`,
+      opts.socketBase != null ? `${opts.path}${VOICE_LIVE_PATH}` : VOICE_LIVE_PATH,
+      socket(located({ parent: opts.socketBase ?? base })),
+    )),
   }
 }

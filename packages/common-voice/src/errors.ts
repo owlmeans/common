@@ -1,4 +1,5 @@
 import { ResilientError } from '@owlmeans/error'
+import type { VoiceLiveFailure } from './types.js'
 
 /** The voice family — `voice:<area>:<detail>`. */
 export class VoiceError extends ResilientError {
@@ -66,9 +67,37 @@ export class VoiceUnavailableError extends VoiceError {
   }
 }
 
+/**
+ * A live session that ended in a failure frame, or broke off before one. The message is the frame's
+ * code as the server sent it (`voice:unavailable:disabled`, an application's `out-of-tokens:…`); the
+ * frame's status rides as `responseStatus`, the field `@owlmeans/api`'s status reading answers first —
+ * so a live refusal is classified exactly like the transcribe route's answer with the same status.
+ */
+export class VoiceLiveError extends VoiceError {
+  public static override typeName: string = `${VoiceError.typeName}Live`
+
+  /** The HTTP status the failure frame named; absent when the session broke off without one. */
+  public responseStatus?: number
+
+  constructor(message: string = 'voice:live:failed') {
+    super()
+    this.type = VoiceLiveError.typeName
+    this.message = message
+  }
+
+  /** The error a failure frame stands for: its code as the message, its status as `responseStatus`. */
+  public static fromFailure(failure: VoiceLiveFailure): VoiceLiveError {
+    const error = new VoiceLiveError(failure.code)
+    error.responseStatus = failure.status
+
+    return error
+  }
+}
+
 ResilientError.registerErrorClass(VoiceError)
 ResilientError.registerErrorClass(VoiceEmptyError)
 ResilientError.registerErrorClass(VoiceTooLongError)
 ResilientError.registerErrorClass(VoiceUnsupportedTypeError)
 ResilientError.registerErrorClass(VoiceProviderError)
 ResilientError.registerErrorClass(VoiceUnavailableError)
+ResilientError.registerErrorClass(VoiceLiveError)

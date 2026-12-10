@@ -1,6 +1,6 @@
 ---
 name: client-voice
-description: "How to use @owlmeans/client-voice — the platform-agnostic voice client: makeVoiceClient over a client-bound voice tree (options, transcribe with the recording's base type, measured seconds, language, scope), the VoiceRecorder contract a platform implements, voiceFailureHelper.of (VoiceFailureKind: denied, no-microphone, busy, unsupported, too-long, empty, refused for 402/428, unavailable, failed) and the dictation state machine (createVoiceDictation, useVoiceDictation: idle, arming, recording, transcribing; admit, auto-stop, transcribe override, cancel). Auto-invoked when wiring dictation into a client, classifying a voice failure, or implementing a recorder for a new platform."
+description: "How to use @owlmeans/client-voice — the platform-agnostic voice client: makeVoiceClient over a client-bound voice tree (options, transcribe with the recording's base type, measured seconds, language, scope), makeVoiceLiveClient (the live socket: connect, in-band authenticate, start → ready, audio frames, deltas, stop → done, cancel, timeouts), the VoiceRecorder and VoiceStreamer contracts a platform implements, voiceFailureHelper.of (VoiceFailureKind: denied, no-microphone, busy, unsupported, too-long, empty, refused for 402/428, unavailable, failed) and the dictation state machine (createVoiceDictation, useVoiceDictation: idle, arming, recording, transcribing; file or live mode with interim text; admit, auto-stop, transcribe override, cancel). Auto-invoked when wiring dictation or live dictation into a client, classifying a voice failure, or implementing a recorder or streamer for a new platform."
 user-invocable: false
 ---
 
@@ -11,7 +11,8 @@ user-invocable: false
 
 Client half of the voice family: the contract is `@owlmeans/common-voice`, the server
 `@owlmeans/server-voice`, the browser recorder and UI `@owlmeans/web-voice` (built on this). No DOM,
-no `MediaRecorder`: a platform supplies the `VoiceRecorder`.
+no `MediaRecorder`: a platform supplies the `VoiceRecorder` (file mode) and the `VoiceStreamer` (live
+mode).
 
 ## Key Exports
 
@@ -20,11 +21,17 @@ no `MediaRecorder`: a platform supplies the `VoiceRecorder`.
 | `makeVoiceClient(ctx, protocols)` → `VoiceClient` | `options()`, `transcribe(recording, { scope?, language?, signal?, onUploadProgress? })` |
 | `VoiceRecording` | `{ blob, type, seconds, bytes }` |
 | `VoiceRecorder` | `supported()`, `start({ maxSeconds? })`, `stop()` → recording, `cancel()`, `level()` 0…1, `elapsedMs()`, `recording` |
+| `VoiceStreamer` | `supported?()`, `start(onChunk)` (PCM16 LE 24 kHz frames), `stop()` (last partial frame first), `cancel()`, `level()`, `elapsedMs?()` |
+| `makeVoiceLiveClient(ctx, protocols, options?)` → `VoiceLiveClient` | `open({ scope?, language?, onDelta })` → `VoiceLiveChannel` |
+| `VoiceLiveClientOptions` | `connect?()` (default client-socket `ws` on `protocols.live`, `reconnect: false`), `authenticate?(connection)`, `readyTimeoutMs?`, `doneTimeoutMs?` |
+| `VoiceLiveChannel` | `maxSeconds`, `send(pcm)`, `stop()` → transcript, `cancel()`, `result` (settles on any end) |
+| `VOICE_LIVE_READY_TIMEOUT_MS`, `VOICE_LIVE_DONE_TIMEOUT_MS` | 15 000, 30 000 |
+| `VOICE_LIVE_CLOSED`, `VOICE_LIVE_TIMEOUT`, `VOICE_LIVE_CANCELLED` | `voice:live:closed`, `voice:live:timeout`, `voice:live:cancelled` — `VoiceLiveError` messages without a frame |
 | `voiceFailureHelper` · `createVoiceFailureHelper()` | `of(error)` → `VoiceFailure { kind, status?, error }` |
 | `VoiceFailureKind` | `denied`, `no-microphone`, `busy`, `unsupported`, `too-long`, `empty`, `refused`, `unavailable`, `failed` |
 | `createVoiceDictation(options)` → `VoiceDictation` | `start`, `stop`, `toggle`, `cancel`, `state()`, `subscribe`, `configure`, `dispose` |
-| `useVoiceDictation(options)` | `{ state, elapsedMs, level, failure, start, stop, toggle, cancel }` |
-| `VoiceDictationOptions` | `client`, `recorder`, `maxSeconds?`, `scope?`, `language?`, `admit?`, `transcribe?`, `onText`, `onError?`, `tickMs?` |
+| `useVoiceDictation(options)` | `{ state, elapsedMs, level, failure, interim?, start, stop, toggle, cancel }` |
+| `VoiceDictationOptions` | `client`, `recorder`, `mode?` (`VoiceDictationMode`: `file` \| `live`), `liveClient?`, `streamer?`, `maxSeconds?`, `scope?`, `language?`, `admit?`, `transcribe?`, `onText`, `onError?`, `tickMs?` |
 | `VoiceDictationState` | `idle`, `arming`, `recording`, `transcribing` |
 | `VOICE_DICTATION_TICK_MS`, `VOICE_DEVICE_FAILURES`, `VOICE_STATUS_FAILURES` | 100; DOM error name → kind; status → kind |
 
@@ -42,6 +49,17 @@ const dictation = useVoiceDictation({
 })
 ```
 
+Live — the same machine, a live client and a platform streamer:
+
+```typescript
+const live = makeVoiceLiveClient(context, voiceProtocols, {
+  // An application whose socket authenticates in-band (an unguarded socketBase):
+  authenticate: async conn => { await conn.auth(AuthenticationStage.Authenticate, { token: context.auth().token }) },
+})
+const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liveClient: live, streamer, onText })
+// dictation.interim — the text so far while recording
+```
+
 ## Behaviour
 
 - **transcribe** sends `body: recording.blob`, `headers['content-type']` = the recording's base type
@@ -53,6 +71,20 @@ const dictation = useVoiceDictation({
   `stop` → `transcribing` → `recorder.stop()`; `bytes < VOICE_LIMITS.minBytes` → `empty` without an
   upload; else `transcribe ?? client.transcribe` with an `AbortController` signal; a trimmed empty
   text → `empty`; else `onText(trimmed, transcript)`.
+- **Live mode** runs only with `mode: 'live'`, a `liveClient` and a `streamer` whose `supported()` is
+  not false — otherwise the same start records a file. `arming` → `admit` → `liveClient.open` (the
+  socket, `authenticate`, `start`, `ready`) → `streamer.start(pcm => channel.send(pcm))` →
+  `recording` with `interim: ''`, growing with every delta; auto-stop at
+  `min(maxSeconds, ready.maxSeconds)`. `stop` → `transcribing` → `streamer.stop()` (its last frame
+  still sent) → `channel.stop()` → `done`. A session the service ends by itself while arming or
+  recording (its cap, silence, an `error` frame, a closed socket) ends the dictation the same way
+  (streamer cancelled, text or failure). A refused microphone cancels the opened channel; a refused
+  open never asks for the microphone. `interim` exists only in a live run.
+- **The live client** uses one socket per session and closes it after `done`, `error`, `cancel` or a
+  timeout. An `error` frame rejects with `VoiceLiveError.fromFailure(frame)` (its `responseStatus`
+  classifies it like the HTTP answer); a closed or never-opened socket → `voice:live:closed`; no
+  `ready` within `readyTimeoutMs` or no `done` within `doneTimeoutMs` after `stop` →
+  `voice:live:timeout`. Audio sent after `stop` is dropped.
 - **cancel** from any active state: back to idle, the recorder cancelled, the upload aborted, a late
   answer of the cancelled run dropped, nothing reported. `toggle`: idle → start, recording → stop,
   arming → cancel, transcribing → ignored.
@@ -69,7 +101,12 @@ const dictation = useVoiceDictation({
 - A recorder must release the microphone on `stop` and `cancel` — the browser indicator stays on
   otherwise.
 - `transcribe` override receives `(recording, { scope, language, signal })` — pass the signal on so
-  cancel aborts the upload.
+  cancel aborts the upload. It does not apply to live mode.
+- With the default `connect`, a socket the server refuses or closes is reported `'lost'` to
+  client-socket's status service until `close()` — the client closes it itself on every end; a
+  `ws()` that never opened stays `'lost'` until a `retry()` (web-panel's reload dialog may show).
+- A streamer must release the microphone on `stop` and `cancel`, and `cancel` must be safe while
+  `start` is pending — the machine calls it when a run ends during arming.
 
 ## Maintaining this package
 
@@ -77,15 +114,21 @@ const dictation = useVoiceDictation({
   with the static provider over HTTP, a client context calling it), `tests/dictation.spec.ts` (a
   scripted recorder and client through the platform seam): states, auto-stop, empty / short /
   denied, 413 classification, admit false, unsupported, toggle, cancel while arming, the transcribe
-  override.
+  override. `tests/live.spec.ts`: the live client against a real live socket (`tests/live-context.ts`:
+  server-voice's live handler, static live provider, in-band authentication) — ready, deltas, done,
+  402 refusal classified, missing / wrong authentication, cancel, the service's cap, the ready
+  timeout; the live dictation with a scripted streamer and channel — interim, fallback to file,
+  auto-stop at the shorter ceiling, service-ended sessions, cancel, refused microphone, refused open.
 - **Invariants** — no DOM APIs; failures always end in idle with `failure` set and `onError` called
-  once; `onText` never receives an empty string.
+  once; `onText` never receives an empty string; file-mode snapshots never carry `interim`; the
+  machine's own channel cancellation is never reported as an ending.
 - **Extending** — a new failure kind goes into `VoiceFailureKind`, the classification tables and
   every `@owlmeans/web-voice` language file.
 
 ## Depends On
 
-- `@owlmeans/common-voice`, `@owlmeans/api` (`./status`), `@owlmeans/context`, `@owlmeans/entrypoint`
+- `@owlmeans/common-voice`, `@owlmeans/api` (`./status`), `@owlmeans/client-socket` (`socketClientHelper.ws`),
+  `@owlmeans/socket`, `@owlmeans/context`, `@owlmeans/entrypoint`
 
 ## Related
 
@@ -93,3 +136,4 @@ const dictation = useVoiceDictation({
 - [[web-voice]] — the browser recorder and the button over this machine
 - [[server-voice]] — what the server checks and answers
 - [[client-upload]] — the same client pattern for files
+- [[client-socket]] — the socket carrier, its status service and reconnection policy

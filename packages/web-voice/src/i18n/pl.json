@@ -3,13 +3,15 @@
     "start": "Dyktuj",
     "stop": "Zatrzymaj i wstaw tekst",
     "arming": "Włączanie mikrofonu",
-    "transcribing": "Rozpoznawanie mowy"
+    "transcribing": "Rozpoznawanie mowy",
+    "startLive": "Dyktuj na żywo"
   },
   "status": {
     "recording": "Nagrywanie, maksymalnie {max}. Naciśnij Esc, aby anulować.",
     "transcribing": "Rozpoznawanie mowy…",
     "inserted": "Tekst wstawiony.",
-    "cancelled": "Dyktowanie anulowane."
+    "cancelled": "Dyktowanie anulowane.",
+    "live": "Słucham na żywo, maksymalnie {max}. Naciśnij Esc, aby anulować."
   },
   "failure": {
     "denied": "Dostęp do mikrofonu jest zablokowany. Zezwól na niego w ustawieniach witryny w przeglądarce i spróbuj ponownie.",
@@ -21,5 +23,9 @@
     "refused": "Wprowadzanie głosowe jest teraz niedostępne.",
     "unavailable": "Wprowadzanie głosowe jest wyłączone.",
     "failed": "Nie udało się rozpoznać mowy. Spróbuj ponownie."
+  },
+  "live": {
+    "listening": "Słucham…",
+    "label": "Transkrypcja na żywo"
   }
 }

@@ -55,3 +55,18 @@ export const VOICE_STATUS_FAILURES: Readonly<Record<number, VoiceFailureKind>> =
   428: VoiceFailureKind.Refused,
   503: VoiceFailureKind.Unavailable,
 })
+
+/** How long opening a live session may take — the socket, its authentication and `ready`, in milliseconds. */
+export const VOICE_LIVE_READY_TIMEOUT_MS = 15_000
+
+/** How long a stopped live session may take to answer `done`, in milliseconds. */
+export const VOICE_LIVE_DONE_TIMEOUT_MS = 30_000
+
+/** The code of a live session whose socket closed before it answered. */
+export const VOICE_LIVE_CLOSED = 'voice:live:closed'
+
+/** The code of a live session that did not answer in time. */
+export const VOICE_LIVE_TIMEOUT = 'voice:live:timeout'
+
+/** The code a cancelled live session's result rejects with. */
+export const VOICE_LIVE_CANCELLED = 'voice:live:cancelled'

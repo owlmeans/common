@@ -2,7 +2,7 @@ import { VoiceUnavailableError } from '@owlmeans/common-voice'
 import { createService } from '@owlmeans/context'
 import type { BasicConfig, BasicContext, Contextual } from '@owlmeans/context'
 import { VOICE_SERVICE } from './consts.js'
-import type { VoiceProvider, VoiceService } from './types.js'
+import type { VoiceLiveProvider, VoiceProvider, VoiceService } from './types.js'
 
 /**
  * Every host registered on a context, by alias. Process-wide on purpose: a host is reachable here
@@ -13,12 +13,14 @@ const hosts = new WeakMap<BasicContext<any>, Map<string, VoiceService>>()
 
 /**
  * The voice host under `alias`: the providers by id, `transcribe` dispatching to the named or the
- * active (most recently registered) one. It runs every registered provider's `init` while the
- * context initializes.
+ * active (most recently registered) one, and the live providers beside them, kept apart. It runs
+ * every registered provider's `init` while the context initializes.
  */
 export const createVoiceService = (alias: string = VOICE_SERVICE): VoiceService => {
   const providers = new Map<string, VoiceProvider>()
   let selected: VoiceProvider | null = null
+  const liveProviders = new Map<string, VoiceLiveProvider>()
+  let selectedLive: VoiceLiveProvider | null = null
 
   const register: VoiceService['register'] = provider => {
     providers.delete(provider.id)
@@ -53,8 +55,24 @@ export const createVoiceService = (alias: string = VOICE_SERVICE): VoiceService 
     return await provider.transcribe(audio, rest)
   }
 
+  const registerLive: VoiceService['registerLive'] = provider => {
+    liveProviders.delete(provider.id)
+    liveProviders.set(provider.id, provider)
+    selectedLive = provider
+  }
+
+  const getLive: VoiceService['getLive'] = id => liveProviders.get(id) ?? null
+
+  const activeLive: VoiceService['activeLive'] = () => selectedLive
+
+  const liveAvailable: VoiceService['liveAvailable'] = id => {
+    const provider = id != null && id !== '' ? getLive(id) : activeLive()
+
+    return provider != null && provider.ready?.() !== false
+  }
+
   const service: VoiceService = createService<VoiceService>(alias, {
-    register, get, list, active, available, transcribe,
+    register, get, list, active, available, transcribe, registerLive, getLive, activeLive, liveAvailable,
   }, current => async () => {
     for (const provider of providers.values()) {
       await provider.init?.()

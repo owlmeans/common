@@ -56,6 +56,55 @@ export interface VoiceProvider {
   ready?: () => boolean
 }
 
+/** How a live session is opened. */
+export interface VoiceLiveOpenOptions {
+  /** The model; absent = the provider's default. */
+  model?: string
+  /** A language hint (`en`); absent = the provider detects it. */
+  language?: string
+  /** Words the recognition should favour (product names, terms). */
+  keywords?: string[]
+  /** Aborts the opening (the client went away meanwhile); after it opened, cancels the session. */
+  signal?: AbortSignal
+}
+
+/**
+ * One open live session with a provider: PCM in (`VOICE_LIVE_FORMAT`), pieces of text out while it
+ * flows, the transcript at the end. Used by one handler, from one socket, until `finish` or `cancel`.
+ */
+export interface VoiceLiveSession {
+  /** The model the session transcribes with — what a session cancelled before `finish` is settled under. */
+  readonly model?: string
+  /** Forward one frame of mono PCM16 little-endian audio at 24 kHz (an even byte count) — never logged. */
+  append: (pcm: Uint8Array) => void
+  /** Called with every piece of recognized text, in order, while audio flows. */
+  onDelta: (listener: (text: string) => void) => void
+  /**
+   * Called once when the provider fails while audio flows (its connection broke, it refused the
+   * stream). The handler answers a 502 at once and settles nothing. Optional: without it a failure
+   * surfaces at `finish`.
+   */
+  onFailure?: (listener: (error: Error) => void) => void
+  /** End the audio and answer the transcript and the usage. A provider with no audio answers empty text. */
+  finish: () => Promise<VoiceProviderResult>
+  /** Drop the session without a transcript. Safe to call at any time, more than once. */
+  cancel: () => void
+}
+
+/**
+ * One live transcription service, plugged into the voice host beside the recording providers. A
+ * provider package builds it (bound to the context it reads its settings from) and registers it with
+ * `appendVoiceService(ctx).registerLive(…)`.
+ */
+export interface VoiceLiveProvider {
+  /** The id the host keeps the live provider by; registering the same id again replaces it. */
+  readonly id: string
+  /** Open one session. A refusal throws (a `VoiceError`, or anything the handler wraps as `VoiceProviderError`). */
+  open: (options: VoiceLiveOpenOptions) => Promise<VoiceLiveSession>
+  /** `false` while the provider is not configured (no key): live dictation is then reported off. */
+  ready?: () => boolean
+}
+
 /** A transcription asked of the host: the provider's options, plus which provider (default the active one). */
 export interface VoiceTranscribeOptions extends VoiceProviderOptions {
   /** The id of a registered provider; absent = the active one. */
@@ -83,6 +132,14 @@ export interface VoiceService extends InitializedService {
    * none or it is not configured; the provider's own failure is thrown as it is.
    */
   transcribe: (audio: VoiceAudio, options?: VoiceTranscribeOptions) => Promise<VoiceProviderResult>
+  /** Add a live provider (replacing one of the same id) and make it the active live one. */
+  registerLive: (provider: VoiceLiveProvider) => void
+  /** A registered live provider by id, or `null`. */
+  getLive: (id: string) => VoiceLiveProvider | null
+  /** The most recently registered live provider, or `null` while none is. */
+  activeLive: () => VoiceLiveProvider | null
+  /** Whether the live provider (by id, else the active live one) is registered and configured. */
+  liveAvailable: (id?: string) => boolean
 }
 
 /** What one transcription cost and produced — what an application settles (bills) by. */
@@ -127,4 +184,42 @@ export interface StaticVoiceCall {
 export interface StaticVoiceProvider extends VoiceProvider {
   /** The calls received since the provider was made (use in tests). */
   readonly calls: StaticVoiceCall[]
+}
+
+/** The static live provider's answer — for tests and local development. */
+export interface StaticVoiceLiveProviderOptions {
+  /** The provider id; default `static`. */
+  id?: string
+  /** The text `finish` answers. */
+  text: string
+  /** Pieces of text sent as deltas, one per appended frame, in order. */
+  deltas?: string[]
+  /** The duration it reports; absent = no usage reported (the handler's own metering bills). */
+  seconds?: number
+  /** The model it reports; default `static`. */
+  model?: string
+  /** The language it reports. */
+  language?: string
+  /**
+   * Fail on purpose: `open` throws, `stream` reports a failure through `onFailure` at the first
+   * appended frame, `finish` throws.
+   */
+  fail?: 'open' | 'stream' | 'finish'
+}
+
+/** One session the static live provider opened. */
+export interface StaticVoiceLiveCall {
+  options: VoiceLiveOpenOptions
+  /** Bytes appended. */
+  bytes: number
+  /** Frames appended. */
+  frames: number
+  finished: boolean
+  cancelled: boolean
+}
+
+/** The static live provider: answers the configured text and keeps every session for inspection. */
+export interface StaticVoiceLiveProvider extends VoiceLiveProvider {
+  /** The sessions opened since the provider was made (use in tests). */
+  readonly sessions: StaticVoiceLiveCall[]
 }

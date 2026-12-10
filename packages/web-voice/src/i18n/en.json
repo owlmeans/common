@@ -3,13 +3,15 @@
     "start": "Dictate",
     "stop": "Stop and insert text",
     "arming": "Turning on the microphone",
-    "transcribing": "Recognizing speech"
+    "transcribing": "Recognizing speech",
+    "startLive": "Dictate live"
   },
   "status": {
     "recording": "Recording, up to {max}. Press Esc to cancel.",
     "transcribing": "Recognizing speech…",
     "inserted": "Text inserted.",
-    "cancelled": "Dictation cancelled."
+    "cancelled": "Dictation cancelled.",
+    "live": "Listening live, up to {max}. Press Esc to cancel."
   },
   "failure": {
     "denied": "Microphone access is blocked. Allow it in the browser's site settings and try again.",
@@ -21,5 +23,9 @@
     "refused": "Voice input is not available right now.",
     "unavailable": "Voice input is turned off.",
     "failed": "Speech could not be recognized. Try again."
+  },
+  "live": {
+    "listening": "Listening…",
+    "label": "Live transcript"
   }
 }

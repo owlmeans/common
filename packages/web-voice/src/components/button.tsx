@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FC } from 'react'
 import { LoaderCircle, Mic, Square } from 'lucide-react'
 import { toast } from 'sonner'
@@ -11,22 +11,28 @@ import { cn } from '../@/lib/utils.js'
 import { VOICE_BUTTON_TEST_ID } from '../consts.js'
 import { useVoiceI18n } from '../hooks.js'
 import { makeBrowserVoiceRecorder } from '../recorder.js'
+import { makeBrowserVoiceStreamer } from '../streamer.js'
 import type { VoiceButtonProps } from '../types.js'
 
 /**
  * The dictation button: a press starts recording (after `admit` and the microphone), a second press
  * stops and transcribes, Esc cancels. Idle shows a microphone; recording a stop square, the elapsed
  * time and a ring that follows the input level; transcribing a spinner. The state is on `data-state`
- * and `aria-pressed`, the labels come from the packaged eight-language bundle and an `aria-live` line
- * announces what happens. A failure `onError` does not handle (`true`) becomes a toast.
+ * and `aria-pressed`, the mode that runs on `data-mode`, the labels come from the packaged
+ * eight-language bundle and an `aria-live` line announces what happens. A failure `onError` does not
+ * handle (`true`) becomes a toast. In live mode the text recognized so far goes to `onInterim`.
  */
 export const VoiceButton: FC<VoiceButtonProps> = ({
-  client, recorder: given, maxSeconds = VOICE_LIMITS.maxSeconds, scope, language, admit, transcribe, onText, onError,
-  disabled = false, size = 'icon', className, 'data-testid': testId = VOICE_BUTTON_TEST_ID,
+  client, recorder: given, mode = 'file', liveClient, streamer: givenStreamer, onInterim, maxSeconds = VOICE_LIMITS.maxSeconds,
+  scope, language, admit, transcribe, onText, onError, disabled = false, size = 'icon', className,
+  'data-testid': testId = VOICE_BUTTON_TEST_ID,
 }) => {
   const strings = useVoiceI18n()
-  // Building the browser recorder touches no device: the microphone is asked for on the first press.
+  // Building the browser recorder and streamer touches no device: the microphone is asked for on the first press.
   const [own] = useState(() => makeBrowserVoiceRecorder())
+  const [ownStreamer] = useState(() => makeBrowserVoiceStreamer())
+  const streamer = givenStreamer ?? ownStreamer
+  const live = mode === 'live' && liveClient != null && streamer.supported?.() !== false
   const [announcement, setAnnouncement] = useState('')
   const max = strings.duration(maxSeconds * 1000)
 
@@ -46,10 +52,26 @@ export const VoiceButton: FC<VoiceButtonProps> = ({
 
   const dictation = useVoiceDictation({
     client, recorder: given ?? own, maxSeconds, scope, language, admit, transcribe, onText: handleText, onError: handleError,
+    ...(live ? { mode: 'live' as const, liveClient, streamer } : {}),
   })
-  const { state, elapsedMs, level } = dictation
+  const { state, elapsedMs, level, interim } = dictation
   const recording = state === VoiceDictationState.Recording
   const active = state !== VoiceDictationState.Idle
+
+  // The caption follows the live text; the latest callback is used without re-running the effect.
+  const interimListener = useRef(onInterim)
+  interimListener.current = onInterim
+  const shown = useRef(false)
+  const streaming = active && interim != null
+  useEffect(() => {
+    if (streaming) {
+      shown.current = true
+      interimListener.current?.(interim ?? '', true)
+    } else if (shown.current) {
+      shown.current = false
+      interimListener.current?.('', false)
+    }
+  }, [streaming, interim])
 
   // Esc cancels from anywhere while a dictation runs — the focus is usually in the field it fills.
   useEffect(() => {
@@ -81,9 +103,9 @@ export const VoiceButton: FC<VoiceButtonProps> = ({
     recording ? 'button.stop'
       : state === VoiceDictationState.Arming ? 'button.arming'
         : state === VoiceDictationState.Transcribing ? 'button.transcribing'
-          : 'button.start',
+          : live ? 'button.startLive' : 'button.start',
   )
-  const status = recording ? strings.text('status.recording', { max })
+  const status = recording ? strings.text(streaming ? 'status.live' : 'status.recording', { max })
     : state === VoiceDictationState.Arming ? strings.text('button.arming')
       : state === VoiceDictationState.Transcribing ? strings.text('status.transcribing')
         : announcement
@@ -96,6 +118,7 @@ export const VoiceButton: FC<VoiceButtonProps> = ({
         variant={recording ? 'destructive' : 'ghost'}
         size={size}
         data-state={state}
+        data-mode={live ? 'live' : 'file'}
         data-testid={testId}
         aria-pressed={recording}
         aria-disabled={inert || undefined}

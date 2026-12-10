@@ -7,12 +7,16 @@ transcribing — with a React hook. No DOM: the browser recorder and the button 
 `@owlmeans/web-voice`.
 
 - **Calls** — `makeVoiceClient(ctx, protocols)`: `options()` and `transcribe(recording, options)`.
-- **Recorder contract** — `VoiceRecorder`: `supported`, `start`, `stop` (answers a
-  `VoiceRecording`), `cancel`, `level`, `elapsedMs`.
+- **Live socket** — `makeVoiceLiveClient(ctx, protocols, options?)`: `open()` a session, `send` PCM
+  frames, receive deltas, `stop` for the transcript, `cancel`.
+- **Platform contracts** — `VoiceRecorder`: `supported`, `start`, `stop` (answers a
+  `VoiceRecording`), `cancel`, `level`, `elapsedMs`; `VoiceStreamer` (live): `start(onChunk)`,
+  `stop`, `cancel`, `level`, optional `supported`, `elapsedMs`.
 - **Failures** — `voiceFailureHelper.of(error)`: `VoiceFailureKind` (`denied`, `no-microphone`,
   `busy`, `unsupported`, `too-long`, `empty`, `refused`, `unavailable`, `failed`) plus the status.
-- **Dictation** — `createVoiceDictation(options)` and `useVoiceDictation(options)`: auto-stop at
-  `maxSeconds`, an `admit` step, an application `transcribe` override, cancel at any stage.
+- **Dictation** — `createVoiceDictation(options)` and `useVoiceDictation(options)`: file or live
+  mode, auto-stop at `maxSeconds`, an `admit` step, an application `transcribe` override, the text so
+  far (`interim`) in live mode, cancel at any stage.
 
 ## Installation
 
@@ -20,7 +24,8 @@ transcribing — with a React hook. No DOM: the browser recorder and the button 
 bun add @owlmeans/client-voice@^0.2.8-rc.0 @owlmeans/common-voice@^0.2.8-rc.0
 ```
 
-`react` is a peer dependency (only `useVoiceDictation` uses it).
+`react` is a peer dependency (only `useVoiceDictation` uses it). Live dictation uses
+`@owlmeans/client-socket` (a dependency) — the context needs nothing more than the bound tree.
 
 ## Quick start
 
@@ -71,6 +76,41 @@ A recording smaller than `VOICE_LIMITS.minBytes` ends as `empty` without an uplo
 `createVoiceDictation` is the same machine outside React (`subscribe`, `state`, `configure`,
 `dispose`).
 
+### Live dictation
+
+```typescript
+import { AuthenticationStage } from '@owlmeans/auth'
+import { makeVoiceLiveClient } from '@owlmeans/client-voice'
+
+const live = makeVoiceLiveClient(context, voiceProtocols, {
+  // A socket under an unguarded base authenticates in-band, before `start`:
+  authenticate: async connection => {
+    await connection.auth(AuthenticationStage.Authenticate, { token: context.auth().token })
+  },
+})
+
+const dictation = useVoiceDictation({
+  client: voice, recorder, mode: 'live', liveClient: live, streamer,   // web: makeBrowserVoiceStreamer()
+  onText: text => insert(text),
+})
+// dictation.interim — the text recognized so far, while recording
+```
+
+Live mode needs a live client and a supported streamer; otherwise the same start records a file.
+The session ends at `stop`, at the service's ceiling (`ready.maxSeconds`), after its silence limit
+or on a failure — whichever comes first ends the dictation with text or a failure.
+
+The channel on its own:
+
+```typescript
+const channel = await live.open({ scope: projectId, language: 'en', onDelta: piece => show(piece) })
+channel.send(pcmFrame)             // mono PCM16 LE at 24 kHz, about 100 ms per frame
+const { text, seconds } = await channel.stop()
+```
+
+A refusal rejects `open` (or `channel.result`) with a `VoiceLiveError` whose `responseStatus` is the
+frame's status — `voiceFailureHelper.of` classifies it exactly like an HTTP answer.
+
 ### An application's own sending
 
 `transcribe` replaces `client.transcribe` — for example to retry once after a consent the person
@@ -96,11 +136,15 @@ useVoiceDictation({ client: voice, recorder, onText, transcribe: async (recordin
 | `makeVoiceClient(ctx, protocols)` | function | `VoiceClient` `{ options(), transcribe(recording, options?) }` |
 | `VoiceTranscribeCallOptions` | type | `scope?`, `language?`, `signal?`, `onUploadProgress?` |
 | `VoiceRecorder`, `VoiceRecording`, `VoiceRecorderStartOptions` | types | The platform recorder contract |
+| `VoiceStreamer` | type | The platform streamer contract (live) |
+| `makeVoiceLiveClient(ctx, protocols, options?)` | function | `VoiceLiveClient` `{ open(options) }` |
+| `VoiceLiveClientOptions`, `VoiceLiveChannelOptions`, `VoiceLiveChannel` | types | `connect?`, `authenticate?`, `readyTimeoutMs?`, `doneTimeoutMs?`; `scope?`, `language?`, `onDelta`; `maxSeconds`, `send`, `stop`, `cancel`, `result` |
+| `VOICE_LIVE_READY_TIMEOUT_MS`, `VOICE_LIVE_DONE_TIMEOUT_MS`, `VOICE_LIVE_CLOSED`, `VOICE_LIVE_TIMEOUT`, `VOICE_LIVE_CANCELLED` | consts | 15 s, 30 s, and the codes of a session without a failure frame |
 | `voiceFailureHelper` / `createVoiceFailureHelper()` | helper | `of(error): VoiceFailure` |
 | `VoiceFailure`, `VoiceFailureKind` | type, enum | `{ kind, status?, error }` |
 | `createVoiceDictation(options)` | function | `VoiceDictation` — the state machine |
-| `useVoiceDictation(options)` | hook | `{ state, elapsedMs, level, failure, start, stop, toggle, cancel }` |
-| `VoiceDictationOptions`, `VoiceDictationSnapshot`, `VoiceDictationResult` | types | Options and state |
+| `useVoiceDictation(options)` | hook | `{ state, elapsedMs, level, failure, interim?, start, stop, toggle, cancel }` |
+| `VoiceDictationOptions`, `VoiceDictationSnapshot`, `VoiceDictationResult`, `VoiceDictationMode` | types | Options and state; `file` \| `live` |
 | `VoiceDictationState` | enum | `idle`, `arming`, `recording`, `transcribing` |
 | `VOICE_DICTATION_TICK_MS`, `VOICE_DEVICE_FAILURES`, `VOICE_STATUS_FAILURES` | consts | The tick and the classification tables |
 
@@ -124,7 +168,7 @@ useVoiceDictation({ client: voice, recorder, onText, transcribe: async (recordin
 - `@owlmeans/common-voice` — the tree, the shapes and the errors.
 - `@owlmeans/web-voice` — the browser recorder, the button and the form field.
 - `@owlmeans/server-voice` — the serving side.
-- `@owlmeans/api` (`apiStatusHelper`), `@owlmeans/client-entrypoint` (`bindAll`).
+- `@owlmeans/api` (`apiStatusHelper`), `@owlmeans/client-entrypoint` (`bindAll`), `@owlmeans/client-socket` (the live socket).
 
 <!-- owlmeans:agent-guidance:start -->
 ## Agent guidance

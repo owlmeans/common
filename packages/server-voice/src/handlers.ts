@@ -21,7 +21,8 @@ import { voiceSniffUtils } from './utils/sniff.js'
 const log = logger('voice')
 
 /**
- * HTTP handlers of a voice tree over the context's voice host. `transcribe` runs, in order: the
+ * HTTP handlers of a voice tree over the context's voice host (the `live` socket has its own,
+ * `voiceLiveHandlerOf`). `transcribe` runs, in order: the
  * `enabled` check (503), `admit` before a byte of the body is read, the body read under its ceiling,
  * the emptiness check (400), the type and container check (415), the duration check against the
  * client's measure and the size floor (413), the provider (502 on failure), then `settle` with the
@@ -50,9 +51,20 @@ export const voiceHandlersOf = <A = unknown, C extends BasicContext<BasicConfig>
   const enabledFor = async (request: AbstractRequest, context: C, host: VoiceService | null): Promise<boolean> =>
     host?.available() === true && (hooks.enabled == null || await hooks.enabled(request, context))
 
-  const options = api.request(protocols.options, async (request, context) => ({
-    enabled: await enabledFor(request, context, hostOf(context)), maxSeconds, maxBytes, types: [...types],
-  }))
+  /** Live streaming for this request — asked only of a host that has a live provider. */
+  const liveFor = async (request: AbstractRequest, context: C, host: VoiceService, enabled: boolean): Promise<boolean> =>
+    enabled && host.liveAvailable()
+    && (hooks.live == null || await hooks.live(request, context))
+
+  const options = api.request(protocols.options, async (request, context) => {
+    const host = hostOf(context)
+    const enabled = await enabledFor(request, context, host)
+
+    return {
+      enabled, maxSeconds, maxBytes, types: [...types],
+      ...(host?.activeLive() != null ? { live: await liveFor(request, context, host, enabled) } : {}),
+    }
+  })
 
   const transcribe = api.request(protocols.transcribe, async (request, context): Promise<VoiceTranscript> => {
     const body = streamedBody(request)

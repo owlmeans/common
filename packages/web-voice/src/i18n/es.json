@@ -3,13 +3,15 @@
     "start": "Dictar",
     "stop": "Detener e insertar el texto",
     "arming": "Activando el micrófono",
-    "transcribing": "Reconociendo la voz"
+    "transcribing": "Reconociendo la voz",
+    "startLive": "Dictar en directo"
   },
   "status": {
     "recording": "Grabando, hasta {max}. Pulsa Esc para cancelar.",
     "transcribing": "Reconociendo la voz…",
     "inserted": "Texto insertado.",
-    "cancelled": "Dictado cancelado."
+    "cancelled": "Dictado cancelado.",
+    "live": "Escuchando en directo, hasta {max}. Pulsa Esc para cancelar."
   },
   "failure": {
     "denied": "El acceso al micrófono está bloqueado. Permítelo en la configuración del sitio del navegador y vuelve a intentarlo.",
@@ -21,5 +23,9 @@
     "refused": "La entrada por voz no está disponible en este momento.",
     "unavailable": "La entrada por voz está desactivada.",
     "failed": "No se pudo reconocer la voz. Vuelve a intentarlo."
+  },
+  "live": {
+    "listening": "Escuchando…",
+    "label": "Transcripción en directo"
   }
 }

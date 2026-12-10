@@ -8,10 +8,14 @@ in eight languages (en, pl, ru, be, uk, es, de, fr). It drives the state machine
 - **Recorder** — `makeBrowserVoiceRecorder()`: `getUserMedia` (mono, echo cancellation, noise
   suppression, auto gain) into a `MediaRecorder` at 32 kbit/s, a level meter, the measured duration;
   every track stops when a recording ends.
+- **Streamer** (live) — `makeBrowserVoiceStreamer()`: the same microphone through an `AudioWorklet`,
+  resampled to 24 kHz PCM16 and sent in 100 ms frames (`voicePcmHelper` does the arithmetic).
 - **Button** — `VoiceButton`: microphone, then a stop square with the elapsed time and a ring that
-  follows the voice level, then a spinner; Esc cancels; an `aria-live` line announces each step.
+  follows the voice level, then a spinner; Esc cancels; an `aria-live` line announces each step. In
+  live mode the text recognized so far goes to `onInterim`.
+- **Caption** — `VoiceLiveCaption`: the live text, muted, at most three lines.
 - **Field** — `VoiceTextInput`: web-panel's `TextInput` (or a textarea) with the button; the text
-  goes in at the caret or replaces the selection.
+  goes in at the caret or replaces the selection; in live mode the caption shows under the box.
 - **Helpers** — `voiceMimeHelper.pick()` (the recorder type), `voiceTextHelper.merge()` (the text
   into a value), `makeVoiceText()` / `useVoiceI18n()` (the strings).
 
@@ -43,8 +47,8 @@ const voice = makeVoiceClient(context, voiceProtocols)
 <VoiceButton client={voice} scope={projectId} onText={text => setPrompt(prompt => `${prompt} ${text}`)} />
 ```
 
-The button renders `data-state` (`idle`, `arming`, `recording`, `transcribing`), `aria-pressed` and
-`data-testid="voice-button"` unless you pass your own.
+The button renders `data-state` (`idle`, `arming`, `recording`, `transcribing`), `data-mode`
+(`file`, `live`), `aria-pressed` and `data-testid="voice-button"` unless you pass your own.
 
 ## Usage
 
@@ -62,6 +66,30 @@ import { VoiceTextInput } from '@owlmeans/web-voice'
   voice={{ client: voice, scope: projectId, 'data-testid': 'description-voice' }}
 />
 ```
+
+### Live dictation
+
+```tsx
+import { makeVoiceLiveClient } from '@owlmeans/client-voice'
+
+const live = makeVoiceLiveClient(context, voiceProtocols, { authenticate })   // once, outside a render
+const { live: streams } = await voice.options()
+
+<VoiceTextInput name="description" multiline
+  voice={{ client: voice, mode: streams === true ? 'live' : 'file', liveClient: live, 'data-testid': 'description-voice' }} />
+// while the person speaks: <div data-testid="description-voice-caption" aria-live="polite">…</div>
+```
+
+With a bare button, show the text yourself:
+
+```tsx
+<VoiceButton client={voice} mode="live" liveClient={live}
+  onInterim={(text, active) => setCaption(active ? text : null)} onText={insert} />
+{caption != null && <VoiceLiveCaption text={caption} />}
+```
+
+The button falls back to file mode without a live client or where the browser cannot stream. The
+streamer loads its worklet from a `blob:` URL: a Content Security Policy must allow `blob:` scripts.
 
 ### Refusals the application explains
 
@@ -87,6 +115,16 @@ await recorder.start()
 const recording = await recorder.stop() // { blob, type, seconds, bytes }
 ```
 
+### The streamer alone
+
+```typescript
+import { makeBrowserVoiceStreamer } from '@owlmeans/web-voice'
+
+const streamer = makeBrowserVoiceStreamer()
+await streamer.start(frame => channel.send(frame))   // 4 800-byte frames of PCM16 LE at 24 kHz
+await streamer.stop()                                 // the last partial frame first, then the microphone is released
+```
+
 ### Merging text
 
 ```typescript
@@ -97,17 +135,21 @@ voiceTextHelper.merge('one three', 'two', { start: 3 })   // { value: 'one two t
 
 | Export | Kind | Description |
 |---|---|---|
-| `VoiceButton` | component | `VoiceButtonProps`: `client`, `recorder?`, `maxSeconds?`, `scope?`, `language?`, `admit?`, `transcribe?`, `onText`, `onError?`, `disabled?`, `size?` (`icon` \| `sm`), `className?`, `data-testid?` |
+| `VoiceButton` | component | `VoiceButtonProps`: `client`, `recorder?`, `mode?` (`file` \| `live`), `liveClient?`, `streamer?`, `onInterim?`, `maxSeconds?`, `scope?`, `language?`, `admit?`, `transcribe?`, `onText`, `onError?`, `disabled?`, `size?` (`icon` \| `sm`), `className?`, `data-testid?` |
+| `VoiceLiveCaption` | component | `VoiceLiveCaptionProps`: `text`, `className?`, `placeholder?`, `data-testid?` (`voice-live-caption`) |
 | `VoiceTextInput` | component | `VoiceTextInputProps`: web-panel `TextInputProps` + `voice`, `multiline?`, `rows?`, `maxLength?` |
 | `makeBrowserVoiceRecorder(options?)` | function | A `VoiceRecorder`; `BrowserVoiceRecorderOptions`: `bitsPerSecond?`, `timesliceMs?`, `constraints?`, `types?` |
+| `makeBrowserVoiceStreamer(options?)` | function | A `VoiceStreamer`; `BrowserVoiceStreamerOptions`: `constraints?`, `chunkBytes?`, `batchSamples?` |
+| `voicePcmHelper` / `createVoicePcmHelper()` | helper | `resampler(inputRate, outputRate?)`, `pcm16(samples)`, `chunker(size, emit)`, `levelOf(samples)` |
 | `voiceMimeHelper` / `createVoiceMimeHelper()` | helper | `pick(isTypeSupported?, types?)` |
 | `voiceTextHelper` / `createVoiceTextHelper()` | helper | `merge(value, text, { start?, end?, maxLength? })` |
 | `makeVoiceText(lng?)` / `useVoiceI18n()` | function, hook | `VoiceText` `{ text(key, values?), duration(ms), locale }` |
-| `WEB_VOICE_RESOURCE`, `VOICE_RECORDER_TYPES`, `DEFAULT_VOICE_BITS_PER_SECOND`, `DEFAULT_VOICE_TIMESLICE_MS`, `VOICE_BUTTON_TEST_ID` | consts | Defaults |
+| `WEB_VOICE_RESOURCE`, `VOICE_RECORDER_TYPES`, `DEFAULT_VOICE_BITS_PER_SECOND`, `DEFAULT_VOICE_TIMESLICE_MS`, `VOICE_BUTTON_TEST_ID`, `VOICE_LIVE_CAPTION_TEST_ID` | consts | Defaults |
+| `VOICE_STREAM_BATCH_SAMPLES`, `VOICE_STREAM_FLUSH_MS`, `VOICE_STREAM_WORKLET`, `VOICE_STREAM_WORKLET_SOURCE` | consts | The capture worklet |
 
 ## Localization
 
-The strings live in the `lib` namespace under `web-voice` (`button.*`, `status.*`, `failure.<kind>`)
+The strings live in the `lib` namespace under `web-voice` (`button.*`, `status.*`, `live.*`, `failure.<kind>`)
 and are registered when the package is imported. They are read from the registry, so the button
 works without an i18n instance; an application overrides a string with
 `i18nHelper.addI18nApp(lng, WEB_VOICE_RESOURCE, { … })`.
@@ -118,6 +160,8 @@ works without an i18n instance; an application overrides a string with
 - `title` and `aria-label` follow the state; the timer and the level ring are hidden from screen
   readers, the `aria-live` line says what happens.
 - Esc cancels a running dictation from anywhere on the page.
+- The live caption is a polite live region labelled `live.label`; it says `live.listening` until the
+  first words arrive.
 
 ## Related packages
 

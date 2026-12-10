@@ -3,13 +3,15 @@
     "start": "Dicter",
     "stop": "Arrêter et insérer le texte",
     "arming": "Activation du microphone",
-    "transcribing": "Reconnaissance vocale en cours"
+    "transcribing": "Reconnaissance vocale en cours",
+    "startLive": "Dicter en direct"
   },
   "status": {
     "recording": "Enregistrement en cours, {max} au maximum. Appuyez sur Échap pour annuler.",
     "transcribing": "Reconnaissance vocale en cours…",
     "inserted": "Texte inséré.",
-    "cancelled": "Dictée annulée."
+    "cancelled": "Dictée annulée.",
+    "live": "Écoute en direct, {max} au maximum. Appuyez sur Échap pour annuler."
   },
   "failure": {
     "denied": "L’accès au microphone est bloqué. Autorisez-le dans les paramètres du site de votre navigateur, puis réessayez.",
@@ -21,5 +23,9 @@
     "refused": "La saisie vocale n’est pas disponible pour le moment.",
     "unavailable": "La saisie vocale est désactivée.",
     "failed": "La parole n’a pas pu être reconnue. Réessayez."
+  },
+  "live": {
+    "listening": "À l’écoute…",
+    "label": "Transcription en direct"
   }
 }

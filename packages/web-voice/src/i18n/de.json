@@ -3,13 +3,15 @@
     "start": "Diktieren",
     "stop": "Beenden und Text einfügen",
     "arming": "Mikrofon wird eingeschaltet",
-    "transcribing": "Sprache wird erkannt"
+    "transcribing": "Sprache wird erkannt",
+    "startLive": "Live diktieren"
   },
   "status": {
     "recording": "Aufnahme läuft, höchstens {max}. Drücken Sie Esc zum Abbrechen.",
     "transcribing": "Sprache wird erkannt…",
     "inserted": "Text eingefügt.",
-    "cancelled": "Diktat abgebrochen."
+    "cancelled": "Diktat abgebrochen.",
+    "live": "Live-Zuhören läuft, höchstens {max}. Drücken Sie Esc zum Abbrechen."
   },
   "failure": {
     "denied": "Der Mikrofonzugriff ist blockiert. Erlauben Sie ihn in den Website-Einstellungen des Browsers und versuchen Sie es erneut.",
@@ -21,5 +23,9 @@
     "refused": "Die Spracheingabe ist gerade nicht verfügbar.",
     "unavailable": "Die Spracheingabe ist ausgeschaltet.",
     "failed": "Die Sprache konnte nicht erkannt werden. Versuchen Sie es erneut."
+  },
+  "live": {
+    "listening": "Hört zu…",
+    "label": "Live-Transkript"
   }
 }

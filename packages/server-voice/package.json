@@ -1,7 +1,7 @@
 {
   "name": "@owlmeans/server-voice",
   "version": "0.2.8-rc.0",
-  "description": "Server-side voice input: a provider-agnostic transcription host (register, select, transcribe), a static test provider, and HTTP handlers for the voice protocol tree that admit before reading the body, bound the recording by bytes and duration, verify its container, call the provider and settle the billed seconds — never logging audio or text.",
+  "description": "Server-side voice input: a provider-agnostic transcription host (recording and live providers), static test providers, HTTP handlers for the voice protocol tree that admit before reading the body, bound the recording by bytes and duration, verify its container, call the provider and settle the billed seconds, and the live socket handler that admits, meters, caps and relays streamed audio to a live provider — never logging audio or text.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -36,17 +36,24 @@
     "@owlmeans/common-voice": "^0.2.8-rc.0",
     "@owlmeans/context": "^0.2.8-rc.0",
     "@owlmeans/entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/error": "^0.2.8-rc.0",
     "@owlmeans/log": "^0.2.8-rc.0",
     "@owlmeans/route": "^0.2.8-rc.0",
     "@owlmeans/server-api": "^0.2.8-rc.0",
-    "@owlmeans/server-entrypoint": "^0.2.8-rc.0"
+    "@owlmeans/server-entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/server-socket": "^0.2.8-rc.0",
+    "@owlmeans/socket": "^0.2.8-rc.0"
+  },
+  "peerDependencies": {
+    "ajv": "*"
   },
   "devDependencies": {
+    "@owlmeans/auth": "^0.2.8-rc.0",
     "@owlmeans/dep-config": "^0.2.8-rc.0",
-    "@owlmeans/error": "^0.2.8-rc.0",
     "@owlmeans/server-context": "^0.2.8-rc.0",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
+    "ajv": "^8.20.0",
     "nodemon": "^3.1.14",
     "typescript": "^7.0.2"
   },

@@ -1,5 +1,8 @@
 import type { VoiceTranscript } from '@owlmeans/common-voice'
-import type { VoiceClient, VoiceFailure, VoiceRecorder, VoiceRecording, VoiceTranscribeCallOptions } from '@owlmeans/client-voice'
+import type {
+  VoiceClient, VoiceDictationMode, VoiceFailure, VoiceLiveClient, VoiceRecorder, VoiceRecording, VoiceStreamer,
+  VoiceTranscribeCallOptions,
+} from '@owlmeans/client-voice'
 import type { TextInputProps } from '@owlmeans/web-panel'
 
 /** How the browser microphone records. */
@@ -12,6 +15,16 @@ export interface BrowserVoiceRecorderOptions {
   constraints?: MediaTrackConstraints
   /** The recorder types tried in order; default `VOICE_RECORDER_TYPES`. */
   types?: string[]
+}
+
+/** How the browser microphone streams for live dictation. */
+export interface BrowserVoiceStreamerOptions {
+  /** Track constraints merged over mono + echo cancellation + noise suppression + auto gain. */
+  constraints?: MediaTrackConstraints
+  /** The frame size in bytes; default 100 ms of the live format (4 800). */
+  chunkBytes?: number
+  /** The samples the worklet batches per message; default `VOICE_STREAM_BATCH_SAMPLES`. */
+  batchSamples?: number
 }
 
 /**
@@ -33,6 +46,20 @@ export interface VoiceButtonProps {
   client: VoiceClient
   /** The microphone; default one browser recorder per button (`makeBrowserVoiceRecorder()`). */
   recorder?: VoiceRecorder
+  /**
+   * `live` streams the microphone through `liveClient` and shows the text while the person speaks;
+   * without a live client, or where the browser cannot stream, the button records a file. Default `file`.
+   */
+  mode?: VoiceDictationMode
+  /** The live socket client (`makeVoiceLiveClient(ctx, protocols, …)`) — live mode only. */
+  liveClient?: VoiceLiveClient
+  /** The microphone as a PCM stream; default one browser streamer per button (`makeBrowserVoiceStreamer()`). */
+  streamer?: VoiceStreamer
+  /**
+   * The text recognized so far while a live dictation runs (`active` true), then `('', false)` once
+   * it ends — what a caption shows (`VoiceLiveCaption`). The final text still goes to `onText`.
+   */
+  onInterim?: (text: string, active: boolean) => void
   /** The auto-stop, in seconds; default `VOICE_LIMITS.maxSeconds`. */
   maxSeconds?: number
   /** Opaque attribution sent with each recording (a project id). */
@@ -53,6 +80,17 @@ export interface VoiceButtonProps {
   size?: 'icon' | 'sm'
   className?: string
   /** Default `voice-button`. */
+  'data-testid'?: string
+}
+
+/** The text of a live dictation while the person speaks. */
+export interface VoiceLiveCaptionProps {
+  /** The text recognized so far. */
+  text: string
+  className?: string
+  /** Shown while nothing is recognized yet; default the bundle's `live.listening`. */
+  placeholder?: string
+  /** Default `voice-live-caption`. */
   'data-testid'?: string
 }
 

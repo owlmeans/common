@@ -19,6 +19,13 @@ export interface VoiceProtocolOptions {
   maxBytes?: number
   /** Content types the transcribe route accepts — 415 for any other. Default `VOICE_AUDIO_TYPES`. */
   types?: string[]
+  /**
+   * The socket base the `live` route hangs under, at `<path>/live`, inheriting THAT base's guards —
+   * for an application whose sockets authenticate in-band under an unguarded base (a browser cannot
+   * send an `Authorization` header on a WebSocket upgrade). Absent: `live` is `/live` under the voice
+   * base and inherits its guards and gate.
+   */
+  socketBase?: RouteParent
 }
 
 /**
@@ -28,9 +35,12 @@ export interface VoiceProtocolOptions {
  * |---|---|
  * | `options` | GET `<path>` — answers `VoiceOptions` |
  * | `transcribe` | POST `<path>/transcribe?seconds=…&language=…&scope=…`, the recording as the raw body (`streamBody`) |
+ * | `live` | socket `<path>/live` (or `<socketBase>/<path>/live`) — a live session in `VoiceLiveMessage` events |
  */
 export interface VoiceProtocols extends EntrypointTree {
   readonly base: EntrypointProtocol<OpenRequest, OpenValue>
   readonly options: EntrypointProtocol<{}, VoiceOptions>
   readonly transcribe: EntrypointProtocol<{ query: VoiceTranscribeQuery, body: BinaryBody }, VoiceTranscript>
+  /** The live socket: its frames are `VoiceLiveMessage` events, not a request and a reply. */
+  readonly live: EntrypointProtocol<OpenRequest, OpenValue>
 }

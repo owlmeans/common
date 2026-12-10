@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import type { FC } from 'react'
 import { Controller, useFormContext } from 'react-hook-form'
 import { useClientFormContext, useFormError, useFormI18n } from '@owlmeans/web-panel'
@@ -8,6 +8,7 @@ import { cn } from '../@/lib/utils.js'
 import { voiceTextHelper } from '../text.js'
 import type { VoiceTextInputProps } from '../types.js'
 import { VoiceButton } from './button.js'
+import { VoiceLiveCaption } from './caption.js'
 import type { VoiceFieldProps, VoiceFieldSelection } from './types.local.js'
 
 const VoiceField: FC<VoiceFieldProps> = ({
@@ -22,6 +23,13 @@ const VoiceField: FC<VoiceFieldProps> = ({
   // The transcript arrives after an upload: it goes into the value of that moment, not of the press.
   const latest = useRef(value)
   latest.current = value
+  // The live text, under the box while a live dictation runs.
+  const [caption, setCaption] = useState<string | null>(null)
+
+  const interim = (text: string, active: boolean): void => {
+    setCaption(active ? text : null)
+    voice.onInterim?.(text, active)
+  }
 
   const remember = (): void => {
     const node = element.current
@@ -79,8 +87,14 @@ const VoiceField: FC<VoiceFieldProps> = ({
             autoComplete={autoComplete}
             ref={node => { field.ref(node); element.current = node }}
           />}
-        <VoiceButton {...voice} disabled={busy || voice.disabled === true} onText={insert} />
+        <VoiceButton {...voice} disabled={busy || voice.disabled === true} onText={insert} onInterim={interim} />
       </div>
+      {caption != null && (
+        <VoiceLiveCaption
+          text={caption}
+          {...(voice['data-testid'] != null ? { 'data-testid': `${voice['data-testid']}-caption` } : {})}
+        />
+      )}
       {(message != null || hint != null) && (
         <p className={message != null ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{message ?? hint}</p>
       )}
@@ -91,7 +105,9 @@ const VoiceField: FC<VoiceFieldProps> = ({
 /**
  * A web-panel form field (`TextInput`'s props, the same label, placeholder and hint resolution) with
  * a dictation button: recognized text replaces the selection or goes in at the caret, else at the
- * end, and the caret lands after it. `multiline` renders a textarea.
+ * end, and the caret lands after it. `multiline` renders a textarea. In live mode the text recognized
+ * so far shows under the box (`VoiceLiveCaption`, test id `<button test id>-caption`) until the final
+ * text is inserted.
  */
 export const VoiceTextInput: FC<VoiceTextInputProps> = ({
   name, label, placeholder, hint, type, def, disableAutocomplete, voice, multiline = false, rows, maxLength,
