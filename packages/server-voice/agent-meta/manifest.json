@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "package": "@owlmeans/server-voice",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-10T19:28:24.571Z",
+  "canonicalRepo": "https://github.com/owlmeans/common",
+  "entries": [
+    {
+      "kind": "skill",
+      "name": "server-voice",
+      "category": "package-specific",
+      "file": "skills/server-voice/SKILL.md",
+      "canonicalPath": ".agents/skills/server-voice/SKILL.md"
+    }
+  ]
+}

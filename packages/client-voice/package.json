@@ -1,0 +1,61 @@
+{
+  "name": "@owlmeans/client-voice",
+  "version": "0.2.8-rc.0",
+  "description": "Platform-agnostic voice input client: the transcribe and options calls over the voice protocol tree, the recorder contract a platform implements, a failure classifier (permission, device, refusal, length) and the dictation state machine (idle, arming, recording, transcribing) with a React hook.",
+  "license": "MIT",
+  "homepage": "https://owlmeans.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owlmeans/common.git",
+    "directory": "packages/client-voice"
+  },
+  "bugs": {
+    "url": "https://github.com/owlmeans/common/issues"
+  },
+  "author": "Igor Tkachenko <igor.tkachenko@owlmeans.com> (https://owlmeans.com)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "sleep 406 && nodemon -e ts,tsx,json --watch src --exec \"tsc -p ./tsconfig.json\"",
+    "watch": "tsc -b -w --preserveWatchOutput --pretty",
+    "test": "bun test ./tests"
+  },
+  "main": "build/index.js",
+  "module": "build/index.js",
+  "types": "build/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./build/index.js",
+      "require": "./build/index.js",
+      "default": "./build/index.js",
+      "module": "./build/index.js",
+      "types": "./build/index.d.ts"
+    }
+  },
+  "dependencies": {
+    "@owlmeans/api": "^0.2.8-rc.0",
+    "@owlmeans/common-voice": "^0.2.8-rc.0",
+    "@owlmeans/context": "^0.2.8-rc.0",
+    "@owlmeans/entrypoint": "^0.2.8-rc.0"
+  },
+  "peerDependencies": {
+    "react": "*"
+  },
+  "devDependencies": {
+    "@owlmeans/client-context": "^0.2.8-rc.1",
+    "@owlmeans/client-entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/dep-config": "^0.2.8-rc.0",
+    "@owlmeans/server-api": "^0.2.8-rc.0",
+    "@owlmeans/server-context": "^0.2.8-rc.0",
+    "@owlmeans/server-voice": "^0.2.8-rc.0",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "nodemon": "^3.1.14",
+    "react": "^19.3.1",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

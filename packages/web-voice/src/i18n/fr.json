@@ -1,0 +1,25 @@
+{
+  "button": {
+    "start": "Dicter",
+    "stop": "Arrêter et insérer le texte",
+    "arming": "Activation du microphone",
+    "transcribing": "Reconnaissance vocale en cours"
+  },
+  "status": {
+    "recording": "Enregistrement en cours, {max} au maximum. Appuyez sur Échap pour annuler.",
+    "transcribing": "Reconnaissance vocale en cours…",
+    "inserted": "Texte inséré.",
+    "cancelled": "Dictée annulée."
+  },
+  "failure": {
+    "denied": "L’accès au microphone est bloqué. Autorisez-le dans les paramètres du site de votre navigateur, puis réessayez.",
+    "no-microphone": "Aucun microphone trouvé. Branchez-en un, puis réessayez.",
+    "busy": "Le microphone est utilisé par une autre application.",
+    "unsupported": "Ce navigateur ne prend pas en charge la saisie vocale.",
+    "too-long": "L’enregistrement est trop long. Restez sous {max}.",
+    "empty": "Aucune parole reconnue. Réessayez plus près du microphone.",
+    "refused": "La saisie vocale n’est pas disponible pour le moment.",
+    "unavailable": "La saisie vocale est désactivée.",
+    "failed": "La parole n’a pas pu être reconnue. Réessayez."
+  }
+}

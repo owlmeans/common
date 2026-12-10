@@ -1,0 +1,56 @@
+{
+  "name": "@owlmeans/server-voice",
+  "version": "0.2.8-rc.0",
+  "description": "Server-side voice input: a provider-agnostic transcription host (register, select, transcribe), a static test provider, and HTTP handlers for the voice protocol tree that admit before reading the body, bound the recording by bytes and duration, verify its container, call the provider and settle the billed seconds — never logging audio or text.",
+  "license": "MIT",
+  "homepage": "https://owlmeans.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owlmeans/common.git",
+    "directory": "packages/server-voice"
+  },
+  "bugs": {
+    "url": "https://github.com/owlmeans/common/issues"
+  },
+  "author": "Igor Tkachenko <igor.tkachenko@owlmeans.com> (https://owlmeans.com)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "sleep 405 && nodemon -e ts,tsx,json --watch src --exec \"tsc -p ./tsconfig.json\"",
+    "watch": "tsc -b -w --preserveWatchOutput --pretty",
+    "test": "bun test ./tests"
+  },
+  "main": "build/index.js",
+  "module": "build/index.js",
+  "types": "build/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./build/index.js",
+      "require": "./build/index.js",
+      "default": "./build/index.js",
+      "module": "./build/index.js",
+      "types": "./build/index.d.ts"
+    }
+  },
+  "dependencies": {
+    "@owlmeans/common-voice": "^0.2.8-rc.0",
+    "@owlmeans/context": "^0.2.8-rc.0",
+    "@owlmeans/entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/log": "^0.2.8-rc.0",
+    "@owlmeans/route": "^0.2.8-rc.0",
+    "@owlmeans/server-api": "^0.2.8-rc.0",
+    "@owlmeans/server-entrypoint": "^0.2.8-rc.0"
+  },
+  "devDependencies": {
+    "@owlmeans/dep-config": "^0.2.8-rc.0",
+    "@owlmeans/error": "^0.2.8-rc.0",
+    "@owlmeans/server-context": "^0.2.8-rc.0",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.5",
+    "nodemon": "^3.1.14",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

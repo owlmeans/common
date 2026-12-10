@@ -1,0 +1,25 @@
+{
+  "button": {
+    "start": "Dyktuj",
+    "stop": "Zatrzymaj i wstaw tekst",
+    "arming": "Włączanie mikrofonu",
+    "transcribing": "Rozpoznawanie mowy"
+  },
+  "status": {
+    "recording": "Nagrywanie, maksymalnie {max}. Naciśnij Esc, aby anulować.",
+    "transcribing": "Rozpoznawanie mowy…",
+    "inserted": "Tekst wstawiony.",
+    "cancelled": "Dyktowanie anulowane."
+  },
+  "failure": {
+    "denied": "Dostęp do mikrofonu jest zablokowany. Zezwól na niego w ustawieniach witryny w przeglądarce i spróbuj ponownie.",
+    "no-microphone": "Nie znaleziono mikrofonu. Podłącz mikrofon i spróbuj ponownie.",
+    "busy": "Mikrofon jest używany przez inną aplikację.",
+    "unsupported": "Ta przeglądarka nie obsługuje wprowadzania głosowego.",
+    "too-long": "Nagranie jest za długie. Zmieść się w {max}.",
+    "empty": "Nie rozpoznano mowy. Spróbuj ponownie, bliżej mikrofonu.",
+    "refused": "Wprowadzanie głosowe jest teraz niedostępne.",
+    "unavailable": "Wprowadzanie głosowe jest wyłączone.",
+    "failed": "Nie udało się rozpoznać mowy. Spróbuj ponownie."
+  }
+}

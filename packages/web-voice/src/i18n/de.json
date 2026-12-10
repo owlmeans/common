@@ -1,0 +1,25 @@
+{
+  "button": {
+    "start": "Diktieren",
+    "stop": "Beenden und Text einfügen",
+    "arming": "Mikrofon wird eingeschaltet",
+    "transcribing": "Sprache wird erkannt"
+  },
+  "status": {
+    "recording": "Aufnahme läuft, höchstens {max}. Drücken Sie Esc zum Abbrechen.",
+    "transcribing": "Sprache wird erkannt…",
+    "inserted": "Text eingefügt.",
+    "cancelled": "Diktat abgebrochen."
+  },
+  "failure": {
+    "denied": "Der Mikrofonzugriff ist blockiert. Erlauben Sie ihn in den Website-Einstellungen des Browsers und versuchen Sie es erneut.",
+    "no-microphone": "Kein Mikrofon gefunden. Schließen Sie eines an und versuchen Sie es erneut.",
+    "busy": "Das Mikrofon wird von einer anderen Anwendung verwendet.",
+    "unsupported": "Dieser Browser unterstützt keine Spracheingabe.",
+    "too-long": "Die Aufnahme ist zu lang. Bleiben Sie unter {max}.",
+    "empty": "Es wurde keine Sprache erkannt. Versuchen Sie es näher am Mikrofon erneut.",
+    "refused": "Die Spracheingabe ist gerade nicht verfügbar.",
+    "unavailable": "Die Spracheingabe ist ausgeschaltet.",
+    "failed": "Die Sprache konnte nicht erkannt werden. Versuchen Sie es erneut."
+  }
+}

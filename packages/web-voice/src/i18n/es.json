@@ -1,0 +1,25 @@
+{
+  "button": {
+    "start": "Dictar",
+    "stop": "Detener e insertar el texto",
+    "arming": "Activando el micrófono",
+    "transcribing": "Reconociendo la voz"
+  },
+  "status": {
+    "recording": "Grabando, hasta {max}. Pulsa Esc para cancelar.",
+    "transcribing": "Reconociendo la voz…",
+    "inserted": "Texto insertado.",
+    "cancelled": "Dictado cancelado."
+  },
+  "failure": {
+    "denied": "El acceso al micrófono está bloqueado. Permítelo en la configuración del sitio del navegador y vuelve a intentarlo.",
+    "no-microphone": "No se encontró ningún micrófono. Conecta uno y vuelve a intentarlo.",
+    "busy": "Otra aplicación está usando el micrófono.",
+    "unsupported": "Este navegador no admite la entrada por voz.",
+    "too-long": "La grabación es demasiado larga. No superes {max}.",
+    "empty": "No se reconoció ninguna voz. Vuelve a intentarlo más cerca del micrófono.",
+    "refused": "La entrada por voz no está disponible en este momento.",
+    "unavailable": "La entrada por voz está desactivada.",
+    "failed": "No se pudo reconocer la voz. Vuelve a intentarlo."
+  }
+}

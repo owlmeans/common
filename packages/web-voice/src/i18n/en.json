@@ -1,0 +1,25 @@
+{
+  "button": {
+    "start": "Dictate",
+    "stop": "Stop and insert text",
+    "arming": "Turning on the microphone",
+    "transcribing": "Recognizing speech"
+  },
+  "status": {
+    "recording": "Recording, up to {max}. Press Esc to cancel.",
+    "transcribing": "Recognizing speech…",
+    "inserted": "Text inserted.",
+    "cancelled": "Dictation cancelled."
+  },
+  "failure": {
+    "denied": "Microphone access is blocked. Allow it in the browser's site settings and try again.",
+    "no-microphone": "No microphone was found. Connect one and try again.",
+    "busy": "The microphone is in use by another application.",
+    "unsupported": "Voice input is not supported in this browser.",
+    "too-long": "The recording is too long. Keep it under {max}.",
+    "empty": "No speech was recognized. Try again, closer to the microphone.",
+    "refused": "Voice input is not available right now.",
+    "unavailable": "Voice input is turned off.",
+    "failed": "Speech could not be recognized. Try again."
+  }
+}

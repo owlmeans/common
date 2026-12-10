@@ -858,6 +858,33 @@
         "typescript": "^7.0.2",
       },
     },
+    "packages/client-voice": {
+      "name": "@owlmeans/client-voice",
+      "version": "0.2.8-rc.0",
+      "dependencies": {
+        "@owlmeans/api": "^0.2.8-rc.0",
+        "@owlmeans/common-voice": "^0.2.8-rc.0",
+        "@owlmeans/context": "^0.2.8-rc.0",
+        "@owlmeans/entrypoint": "^0.2.8-rc.0",
+      },
+      "devDependencies": {
+        "@owlmeans/client-context": "^0.2.8-rc.1",
+        "@owlmeans/client-entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@owlmeans/server-api": "^0.2.8-rc.0",
+        "@owlmeans/server-context": "^0.2.8-rc.0",
+        "@owlmeans/server-voice": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "@types/node": "^26.6.5",
+        "@types/react": "^19.3.0",
+        "nodemon": "^3.1.14",
+        "react": "^19.3.1",
+        "typescript": "^7.0.2",
+      },
+      "peerDependencies": {
+        "react": "*",
+      },
+    },
     "packages/client-wl": {
       "name": "@owlmeans/client-wl",
       "version": "0.2.8-rc.0",
@@ -888,6 +915,26 @@
       "optionalPeers": [
         "ajv",
       ],
+    },
+    "packages/common-voice": {
+      "name": "@owlmeans/common-voice",
+      "version": "0.2.8-rc.0",
+      "dependencies": {
+        "@owlmeans/entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/error": "^0.2.8-rc.0",
+        "@owlmeans/route": "^0.2.8-rc.0",
+      },
+      "devDependencies": {
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "ajv": "^8.20.0",
+        "ajv-formats": "^3.0.1",
+        "nodemon": "^3.1.14",
+        "typescript": "^7.0.2",
+      },
+      "peerDependencies": {
+        "ajv": "*",
+      },
     },
     "packages/config": {
       "name": "@owlmeans/config",
@@ -2497,6 +2544,28 @@
         "typescript": "^7.0.2",
       },
     },
+    "packages/server-voice": {
+      "name": "@owlmeans/server-voice",
+      "version": "0.2.8-rc.0",
+      "dependencies": {
+        "@owlmeans/common-voice": "^0.2.8-rc.0",
+        "@owlmeans/context": "^0.2.8-rc.0",
+        "@owlmeans/entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/log": "^0.2.8-rc.0",
+        "@owlmeans/route": "^0.2.8-rc.0",
+        "@owlmeans/server-api": "^0.2.8-rc.0",
+        "@owlmeans/server-entrypoint": "^0.2.8-rc.0",
+      },
+      "devDependencies": {
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@owlmeans/error": "^0.2.8-rc.0",
+        "@owlmeans/server-context": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "@types/node": "^26.6.5",
+        "nodemon": "^3.1.14",
+        "typescript": "^7.0.2",
+      },
+    },
     "packages/server-wl": {
       "name": "@owlmeans/server-wl",
       "version": "0.2.8-rc.0",
@@ -3588,6 +3657,44 @@
         "tailwindcss": "*",
       },
     },
+    "packages/web-voice": {
+      "name": "@owlmeans/web-voice",
+      "version": "0.2.8-rc.0",
+      "dependencies": {
+        "@owlmeans/client-i18n": "^0.2.8-rc.0",
+        "@owlmeans/client-voice": "^0.2.8-rc.0",
+        "@owlmeans/common-voice": "^0.2.8-rc.0",
+        "@owlmeans/i18n": "^0.2.8-rc.0",
+        "@owlmeans/web-panel": "^0.2.8-rc.0",
+        "sonner": "^2.0.8",
+      },
+      "devDependencies": {
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "lucide-react": "^1.71.0",
+        "nodemon": "^3.1.14",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "react-hook-form": "^7.91.0",
+        "tailwind-merge": "^3.7.0",
+        "tailwindcss": "^4.3.3",
+        "typescript": "^7.0.2",
+      },
+      "peerDependencies": {
+        "class-variance-authority": "*",
+        "clsx": "*",
+        "lucide-react": "*",
+        "react": "*",
+        "react-dom": "*",
+        "react-hook-form": "*",
+        "tailwind-merge": "*",
+        "tailwindcss": "*",
+      },
+    },
     "packages/web-wl": {
       "name": "@owlmeans/web-wl",
       "version": "0.2.8-rc.0",
@@ -3952,9 +4059,13 @@
 
     "@owlmeans/client-upload": ["@owlmeans/client-upload@workspace:packages/client-upload"],
 
+    "@owlmeans/client-voice": ["@owlmeans/client-voice@workspace:packages/client-voice"],
+
     "@owlmeans/client-wl": ["@owlmeans/client-wl@workspace:packages/client-wl"],
 
     "@owlmeans/common-inquiry": ["@owlmeans/common-inquiry@workspace:packages/common-inquiry"],
+
+    "@owlmeans/common-voice": ["@owlmeans/common-voice@workspace:packages/common-voice"],
 
     "@owlmeans/config": ["@owlmeans/config@workspace:packages/config"],
 
@@ -4094,6 +4205,8 @@
 
     "@owlmeans/server-upload": ["@owlmeans/server-upload@workspace:packages/server-upload"],
 
+    "@owlmeans/server-voice": ["@owlmeans/server-voice@workspace:packages/server-voice"],
+
     "@owlmeans/server-wl": ["@owlmeans/server-wl@workspace:packages/server-wl"],
 
     "@owlmeans/socket": ["@owlmeans/socket@workspace:packages/socket"],
@@ -4165,6 +4278,8 @@
     "@owlmeans/web-router-react-router": ["@owlmeans/web-router-react-router@workspace:packages/web-router-react-router"],
 
     "@owlmeans/web-upload": ["@owlmeans/web-upload@workspace:packages/web-upload"],
+
+    "@owlmeans/web-voice": ["@owlmeans/web-voice@workspace:packages/web-voice"],
 
     "@owlmeans/web-wl": ["@owlmeans/web-wl@workspace:packages/web-wl"],
 
