@@ -390,7 +390,7 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
                   ],
                 },
               },
-              // Optional: a job a planning commit starts carries one (`jobTriggerHelper.triggerOf` checks the values).
+              // Optional: a job a committed record write starts carries one (`jobTriggerHelper.triggerOf` checks the values).
               trigger: {
                 type: 'object',
                 nullable: true,

@@ -1,7 +1,7 @@
 ---
 node: versioning
 scope: "**/package.json"
-updated: 2026-10
+updated: 2026-12
 ---
 
 # Versioning
@@ -11,6 +11,8 @@ updated: 2026-10
 - Versions are per package and deliberately uneven (`versions`, `publishing` skills); internal
   cross-package dependencies use explicit semver carets, including `@owlmeans/dep-config`.
   An explicit stable promotion removes the prerelease suffix from active dependency floors.
+- Development steps the rc; prereleases live only in each dev release's registry, npm holds stable
+  versions only (`publishing` skill). An npm release gives the closure its next stable (`--bump patch`).
 - Stale `build/` leftovers on npm: published tarballs carried compiled files of sources deleted
   earlier (`flow/build/advertise.js`, `postgres/build/health.js`, `agent-skills/build/llm/*`,
   `web-panel/build/hooks`) because `build/` was not cleaned — a "registry-only" file in a pack diff

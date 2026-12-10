@@ -580,6 +580,16 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
       + ' when nothing matches or while the card or one of its cards runs; calling it again after its run ended starts'
       + ' it again and spends again.',
   },
+  repair_card: {
+    annotations: REWRITES,
+    description: 'Fix the project\'s code that a card\'s design is blocked by, then start the card again: the platform\'s'
+      + ' agent changes the files that contradict the project\'s type catalogue, and the card\'s last run (its design or'
+      + ' its start) begins again. Only for a failed card whose design a design-repair contradiction blocked — card_status'
+      + ' shows the warning; run_card alone would fail the same way. It takes many minutes and spends credits: the repair'
+      + ' is an open-ended change (a positive balance) and the card\'s restart spends like run_card; nothing new starts'
+      + ' while the organization is in debt. Refused for a card that is not blocked or while the project is busy; calling'
+      + ' it again after the repair ended repairs and spends again.',
+  },
   delete_card: { annotations: REPLACES },
   steer_agent: {
     annotations: ADDS,

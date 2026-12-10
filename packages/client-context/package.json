@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-context",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.8-rc.1",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -28,13 +28,6 @@
       "default": "./build/index.js",
       "module": "./build/index.js",
       "types": "./build/index.d.ts"
-    },
-    "./utils": {
-      "import": "./build/utils/index.js",
-      "require": "./build/utils/index.js",
-      "default": "./build/utils/index.js",
-      "module": "./build/utils/index.js",
-      "types": "./build/utils/index.d.ts"
     }
   },
   "dependencies": {

@@ -2,7 +2,27 @@ import { apiStatusHelper } from '@owlmeans/api'
 import { DEFAULT_GUARD } from '@owlmeans/auth-common'
 import { makeUploadClient, type UploadRunOptions } from '@owlmeans/client-upload'
 import type { UploadProtocols } from '@owlmeans/upload'
-import { connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody, type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition, type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs, type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm, type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope, type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten, type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody, type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe, type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary, type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView, type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView, type ConnectCardsRerunBody, type ConnectCardsRerunView, type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView, type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody, type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody, type ConnectStructureAcceptBody, type ConnectBatchOpenBody, type ConnectCardMaterials, type ConnectCardReferencesBody, type ConnectRequestWithMaterialsBody, type ConnectSteerWithMaterialsBody, type MaterialsBatchView, type ConnectProposalResult, type ConnectProposalsAcceptBody, type ConnectProposalsView } from '@owlmeans/viable-common'
+import {
+  connectProtocols, connectRef, type ConnectClientView, type ConnectAppAddBody, type ConnectAppRestartBody,
+  type ConnectAppsChangeView, type ConnectAppsView, type ConnectAreaAddBody, type ConnectAreaAddition,
+  type ConnectAreaBindBody, type AgentSteerArgs, type AgentStopArgs, type WorkcardBatchStartArgs,
+  type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm,
+  type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope,
+  type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten,
+  type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody,
+  type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe,
+  type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState,
+  type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectProjectSummary,
+  type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView,
+  type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView,
+  type ConnectCardsRepairBody, type ConnectCardsRepairView, type ConnectCardsRerunBody, type ConnectCardsRerunView,
+  type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView,
+  type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody,
+  type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody,
+  type ConnectStructureAcceptBody, type ConnectBatchOpenBody, type ConnectCardMaterials,
+  type ConnectCardReferencesBody, type ConnectRequestWithMaterialsBody, type ConnectSteerWithMaterialsBody,
+  type MaterialsBatchView, type ConnectProposalResult, type ConnectProposalsAcceptBody, type ConnectProposalsView,
+} from '@owlmeans/viable-common'
 import { TOOL_DEADLINE_MS } from '../consts.js'
 import { APPS_CHANGE_TIMEOUT_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
 import type { ConnectorApi, MaterialsUploadOptions, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
@@ -332,6 +352,8 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.cards.runAll).call({ params: { id }, body: { assignment: body.assignment }, timeout }),
       rerun: async (id: string, body: ConnectCardsRerunBody): Promise<ConnectCardsRerunView> => await context
         .entrypoint(connectRef.cards.rerun).call({ params: { id }, body: { card: body.card, scope: body.scope }, timeout }),
+      repair: async (id: string, body: ConnectCardsRepairBody): Promise<ConnectCardsRepairView> => await context
+        .entrypoint(connectRef.cards.repair).call({ params: { id }, body: { card: body.card }, timeout }),
       materials: {
         get: async (id: string, cardId: string): Promise<ConnectCardMaterials> => await context
           .entrypoint(connectRef.cards.materials.get).call({ params: { id, cardId }, timeout }),

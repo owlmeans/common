@@ -155,7 +155,8 @@ path)`; the tree has no `open` and no `abort`), files
 `client()` (how the platform sees this connection, `ConnectClientView`; `null` when an older platform
 answers the route 404 — any other failure throws), the triaged request (`project.request(id, prompt)` →
 `ConnectRequestView`), work cards (`cards.status(id, cardId)`, `cards.together(id, body)` — only the named
-fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
+fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`, `cards.rerun(id, { card, scope })`, `cards.repair?(id, { card })` —
+optional, absent on an implementation written before it), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
 — the bodies are the route's, `confirm` included —, `status`, `purge`) and inquiry answers. There is
 no capability view, no session read or heartbeat, no conversion cancel, no token create and no
 consent grant. A member is added together with the route in `connectProtocols` and its
@@ -403,6 +404,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 | `run_cards_together { projectId?, cards[], title? }` | `cards.together { cards: ids, start: true }` over cards that are not running (planned, design-failed, designed or failed, in no spec), then the spec's status | write |
 | `run_all_cards { projectId?, confirm? }` | without `confirm`: `cards.plan` rendered, remembered for 30 min, nothing run; with `confirm: true`: the remembered proposal (else a fresh one) → `cards.runAll` | write |
 | `rerun_card { projectId?, cardId, scope: failed\|unfinished }` | `cards.rerun { card, scope }` (`CARD_RERUN_SCOPES` = the wire values of `WorkRerunScope`): a spec or a feature started as the person's Start for exactly its failed cards (their design or their development — `failed`, `design-failed`) or its unfinished ones (planned, designed, design-failed, failed; a feature: its user stories) — spends credits like `run_card` for a spec or a feature, no `confirm` (as `run_card`); answered `renderRerun` + the card's status | write |
+| `repair_card { projectId?, cardId }` | `cards.repair { card }` (an absent member → `CARDS_UNSUPPORTED`): a failed card whose design a design-repair contradiction blocked — the platform's free flight fixes the code that contradicts the type catalogue, then starts the card's last assignment (Design or Start) again; spends credits (the free-flight floor, then the card's own gate), no `confirm`; answered `renderRepair` (accepted: followed through `project_activity`, never repeated — `CARD_REPAIR_FOLLOW`) + the card's status | write |
 | `card_status { projectId?, cardId }` | `cards.status`: members, plan, open proposals, a task's inputs `set`/`missing` with `inputsUrl` (where the USER types a secret), run, question, `next:` | read-only |
 | `card_design { projectId?, cardId }` | `cardsToolHelper.designOf` → `renderDesign`: the card's current design digested, what its development learned, a container's overview, `next:` | read-only |
 | `delete_card { projectId?, cardId }` | the delete, then the two unlocked observations `delete_story` waits for | destructive |
@@ -412,7 +414,9 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 - **`next:` follows intrinsic state** (`nextOf`, `renderStatus`): a question, a waiting run or missing task
   inputs first; then intrinsic planned → `run_card` — a `designed` card (intrinsically planned on purpose)
   `run_card` develops its design or `design_card` realigns it first, a failed one (`viableWorkHelper.isFailed`:
-  `failed`, `design-failed`) `run_card` runs it again (only the members still open); intrinsic in progress
+  `failed`, `design-failed`) `run_card` runs it again (only the members still open) — unless its warning carries a
+  design-repair lead (`DESIGN_REPAIR_LEADS`, `tools/consts.local.ts`, matched anywhere in the wrapped warning): then
+  `repair_card` (`CARD_REPAIR_NEXT`; `card_design`'s `designNextOf` says the same); intrinsic in progress
   (`in-design`, `in-progress`) → `card_status` or `project_activity`; closed → settled.
 - **`card_design` reads documents, never a route of its own.** `cardsToolHelper.currentDocument` lists the
   card's specifications of one category over the planning card list (`kind: specification`, `parent`,
@@ -432,7 +436,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 - **A card's files** (`attach_card_files`, `card_materials`, `remove_card_file`) and a request's or a steering
   message's (`modify_project_with_files`, `steer_agent_with_files`): part [materials](parts/materials.md).
 - **A platform older than the cards routes** answers a bare 404: `card_status`, `run_cards_together`,
-  `run_all_cards` and `rerun_card` answer `CARDS_UNSUPPORTED`; `run_card` keeps its lead line.
+  `run_all_cards`, `rerun_card` and `repair_card` answer `CARDS_UNSUPPORTED`; `run_card` keeps its lead line.
 - **`modify_project` asks `connect.project.requestWithMaterials` (no batch) first** (`requestToolOf(api)`,
   `tools/request.ts`) — the platform then also reads the request's links, "search online" requests and npm
   packages when its run starts (`REQUEST_REFERENCES_READ` in the descriptions) —, then `connect.project.request`,
@@ -477,12 +481,16 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   `RETYPE_REFUSALS`), `artifact-locked:` and `card-type-not-allowed:` have their own sentences, and so do a
   re-run's (listed BEFORE the generic occupied and batch-empty entries, first match wins):
   `occupied:rerun:running` / `occupied:rerun:member` (the card or one of its cards runs) and
-  `story-batch-empty:rerun:failed` / `:unfinished` (nothing to build).
+  `story-batch-empty:rerun:failed` / `:unfinished` (nothing to build), and a repair's
+  `story-batch-empty:repair:not-blocked` (no design-repair lead: `run_card`, the web's Retry). A card's
+  `design-repair:blocked:` / `design-repair:unresolved:` warning (or run error) reads as the block with its
+  reasons and names `repair_card`. The repair's other refusals are its siblings' (`locked:`, `occupied:`,
+  `story-batch-active:`, the balance).
 - **Feeds**: `FEED_TOAST_WORDS` phrases `credits-finishing` (the run finishes, settled from the next
   top-up) and `credits-stopping` (the step finishes, then the run stops).
-- **Listings** name every card tool in `LISTING_TOOLS` (credits, repeats; `rerun_card` and `design_card`
+- **Listings** name every card tool in `LISTING_TOOLS` (credits, repeats; `rerun_card`, `repair_card` and `design_card`
   REWRITES, in the destructive, credit and repeating sets; `card_design` READ) and present them
-  (`rerun_card` and `design_card` as `CardStatusOutput`, `card_design` as `CardDesignOutput` through
+  (`rerun_card`, `repair_card` and `design_card` as `CardStatusOutput`, `card_design` as `CardDesignOutput` through
   `cardDesign`) (`CardPageOutput`, `CardOutput`, `CardStatusOutput`, `CardsRunAllOutput`, `CardDeletedOutput`;
   `modify_project` → `RequestStatusOutput` = the project status + an optional `request`).
 - **The words carry the two stages.** `run_card` / `develop_story` say a planned card is designed, then
@@ -491,10 +499,11 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   instructions (`instructionsHelper.compose`) give the story flow (planned → in-design → designed →
   in-progress → completed | failed, design-failed) and `run_card` / `design_card` / `card_design`, and
   `PLATFORM_CATALOGUE.capabilities` `stories` and `cards` say the same.
-- Spec: `tests/cards-tools.spec.ts` (the group of twelve, the marker, inputs without values, members, the start and
+- Spec: `tests/cards-tools.spec.ts` (the group of thirteen, the marker, inputs without values, members, the start and
   its status, `design_card`'s move and its refusals, a designed card's next action, `card_design`'s digest,
   overview, absent and outdated design, the per-gate phrases, Run together, Run all's proposal and its
-  confirm, a container's re-run and its refusals, the status rendering,
+  confirm, a container's re-run and its refusals, a blocked card's repair (its route, the member-less connector, its
+  refusals, the warning and `next:` of a blocked card), the status rendering,
   proposals, the older platform, the triaged `modify_project` and its fallback, the routes over HTTP).
 
 ## An irreversible tool asks for `confirm: true`, and every tool declares its annotations

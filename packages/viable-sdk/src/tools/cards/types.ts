@@ -1,6 +1,7 @@
 import type { Specification, Workcard, WorkcardQuery } from '@owlmeans/planning'
 import type {
-  AnyViableWorkCard, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunView, ConnectCardsTogetherView, ConnectRequestView,
+  AnyViableWorkCard, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairView, ConnectCardsRerunView, ConnectCardsTogetherView,
+  ConnectRequestView,
   ContainerSummary, WorkcardBatchView, WorkcardLearnedFact,
 } from '@owlmeans/viable-common'
 import type { ConnectorApi } from '../../types.js'
@@ -96,6 +97,8 @@ export interface CardsToolHelper {
   renderRunAll: (view: WorkcardBatchView) => string
   /** A container's re-run, started: the card, the scope and how many of its cards it builds (its status follows it). */
   renderRerun: (view: ConnectCardsRerunView, card: Pick<Workcard, 'type' | 'code' | 'id'>) => string
+  /** A blocked card's repair, accepted (it runs detached: followed, never repeated) or not (its status follows it). */
+  renderRepair: (view: ConnectCardsRepairView, card: Pick<Workcard, 'type' | 'code' | 'id'>) => string
   /** What a triaged request became: the cards filed, the start, or the free flight under way. */
   renderRequest: (view: ConnectRequestView) => string
   /** Whether a failure is a platform older than the cards routes (a bare 404 naming no incident). */

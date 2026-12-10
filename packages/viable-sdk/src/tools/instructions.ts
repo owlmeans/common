@@ -37,7 +37,7 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         ...(toolHostHelper.uploadsMaterials(host) ? ['attach_card_files'] : []), 'card_materials', 'remove_card_file',
       ),
       ...family('stories', 'list_stories', 'create_story', 'develop_story', 'start_story_batch', 'story_batch_status'),
-      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'card_status', 'card_design'),
+      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card', 'card_status', 'card_design'),
       `open-ended changes (${list('modify_project', 'steer_agent',
         ...(toolHostHelper.uploadsMaterials(host) ? ['modify_project_with_files', 'steer_agent_with_files'] : []))}),`
       + ` stopping the agent (${list('stop_agent')})`
@@ -101,7 +101,8 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + `; ${list('run_cards_together')} builds several`
       + ` cards together in one new spec; ${list('run_all_cards')} answers where every loose card would go and runs`
       + ' it only with confirm: true'
-      + `${list('rerun_card') === '' ? '' : `; ${list('rerun_card')} builds again only the cards of a spec or a feature that failed (scope failed) or are not completed (scope unfinished)`}.`
+      + `${list('rerun_card') === '' ? '' : `; ${list('rerun_card')} builds again only the cards of a spec or a feature that failed (scope failed) or are not completed (scope unfinished)`}`
+      + `${list('repair_card') === '' ? '' : `; ${list('repair_card')} fixes the project's code when a card's design is blocked by it (card_status shows the warning), then starts the card again`}.`
       + ' A spec or a feature start needs the 100,000-credit floor (a spec on the Pro plan may'
       + ' use its free spec of the month), an improvement or a task a positive balance. '
       + `${list('modify_project')} reads a request first: a question is answered without changes, a small fix is made at once,`

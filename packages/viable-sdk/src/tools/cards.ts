@@ -8,11 +8,12 @@ import {
   type ConnectCardStatus, type ConnectCardsPlanView, type ContainerSummary, type WorkcardDesign,
 } from '@owlmeans/viable-common'
 import { NOT_FOUND } from '../api/consts.local.js'
+import { DESIGN_REPAIR_LEADS } from './consts.local.js'
 import { refusalHelper } from './refusal.js'
 import {
   CARD_DESIGN_NAMES_MAX, CARD_DOCUMENT_PAGE, CARD_INPUTS_HEADING, CARD_INPUT_NOTE_MAX,
-  CARD_REFERENCES_MARKED, CARD_REFERENCES_UNMARKED, CARD_RERUN_WORDS, CARD_TYPE_KEYS, CARD_TYPE_NAMES,
-  CARDS_PLAN_MEMO_MS,
+  CARD_REFERENCES_MARKED, CARD_REFERENCES_UNMARKED, CARD_REPAIR_FOLLOW, CARD_REPAIR_NEXT, CARD_RERUN_WORDS, CARD_TYPE_KEYS,
+  CARD_TYPE_NAMES, CARDS_PLAN_MEMO_MS,
 } from './cards/consts.js'
 import type { CardDesignDigest, CardDesignView, CardsPlanMemo, CardsPlanMemoFactory, CardsToolHelper, CardTypeWord } from './cards/types.js'
 
@@ -92,6 +93,10 @@ export const createCardsToolHelper = (): CardsToolHelper => {
     return lines
   }
 
+  /** A failed card whose design a design-repair contradiction blocked — `repair_card` is its way out, not `run_card`. */
+  const repairBlocked = (status: string, warning: string | undefined): boolean => viableWorkHelper.isFailed(status)
+    && warning != null && DESIGN_REPAIR_LEADS.some(lead => warning.includes(lead))
+
   const nextOf = (status: ConnectCardStatus): string => {
     const card = `"projectId": "${status.projectId}", "cardId": "${status.card.id}"`
     if (status.pendingInquiry != null) return `answer_question { "questionId": "${status.pendingInquiry.id}" }`
@@ -103,6 +108,7 @@ export const createCardsToolHelper = (): CardsToolHelper => {
       return `the user types ${missing.map(input => input.name).join(', ')} at ${status.inputsUrl} (never into this`
         + ` conversation); then run_card { ${card} }`
     }
+    if (repairBlocked(status.card.status, status.card.warning)) return `repair_card { ${card} } ${CARD_REPAIR_NEXT}`
     const again = `run_card { ${card} } runs it again${(status.members?.length ?? 0) > 0 ? ' (only the members still open)' : ''}`
     switch (status.card.intrinsic) {
       case IntrinsicStatus.Planned:
@@ -200,6 +206,15 @@ export const createCardsToolHelper = (): CardsToolHelper => {
   const renderRerun: CardsToolHelper['renderRerun'] = (view, card) =>
     `Started the ${wordOf(card.type)} ${view.code ?? card.code ?? view.card} again for its ${view.members.length}`
     + ` ${CARD_RERUN_WORDS[view.scope] ?? view.scope} card(s) — the completed ones are left as they are.`
+
+  const renderRepair: CardsToolHelper['renderRepair'] = (view, card) => {
+    const named = `the ${wordOf(card.type)} ${view.code ?? card.code ?? view.card}`
+
+    return view.accepted
+      ? `Repairing the project for ${named}: the platform's agent fixes the code its design is blocked by, then starts`
+        + ` the card's last run again (its design or its start).${CARD_REPAIR_FOLLOW}`
+      : `The platform did not take the repair of ${named}; card_status says where it stands.`
+  }
 
   /** A refused start's sentence: the marshalled refusal rebuilt into its class first, so a balance refusal reads as one. */
   const startRefusalOf = (refusal: string | undefined): string => {
@@ -316,6 +331,7 @@ export const createCardsToolHelper = (): CardsToolHelper => {
 
   const designNextOf = (view: CardDesignView): string => {
     const card = `"projectId": "${view.projectId}", "cardId": "${view.card.id}"`
+    if (repairBlocked(view.card.status, view.card.fields?.warning)) return `repair_card { ${card} } ${CARD_REPAIR_NEXT}`
     switch (view.card.status) {
       case ViableWorkcardStatus.InDesign:
         return `card_status { ${card} } — its design run is working; card_design again once it is designed`
@@ -373,7 +389,7 @@ export const createCardsToolHelper = (): CardsToolHelper => {
 
   return {
     typeOf, wordOf, cardQuery, resolveCard, describe, renderCards, renderStatus, renderPlan, renderTogether,
-    renderRunAll, renderRerun, renderRequest, routeMissing, currentDocument, designOf, renderDesign, markReferences,
+    renderRunAll, renderRerun, renderRepair, renderRequest, routeMissing, currentDocument, designOf, renderDesign, markReferences,
   }
 }
 

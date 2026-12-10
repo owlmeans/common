@@ -68,6 +68,7 @@ export const createWorkPresentation = (): WorkPresentation => {
     run_cards_together: cardStatus,
     run_all_cards: { output: CardsRunAllOutput, present: p.cardsRunAll },
     rerun_card: cardStatus,
+    repair_card: cardStatus,
     card_status: cardStatus,
     card_design: { output: CardDesignOutput, present: p.cardDesign },
     delete_card: { output: CardDeletedOutput, present: p.cardDeleted },

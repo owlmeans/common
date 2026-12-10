@@ -267,6 +267,16 @@ export const CHANGE_GATE = 'change'
 /** The spec gate's floor in credits — three times a story's: what a spec or a feature start needs in the balance. */
 export const SPEC_FLOOR_CREDITS = 100_000
 
+/**
+ * The leads of a design the platform refused because the project's code contradicts its type catalogue —
+ * `design-repair:blocked: <reasons>` before any model call, `design-repair:unresolved: <reasons>` when its
+ * repair step still found one. Read off a failed card's warning (wrapped and capped, so matched anywhere in
+ * it): such a card is offered `repair_card`, never `run_card` alone, which fails the same way again.
+ */
+export const DESIGN_REPAIR_BLOCKED_LEAD = 'design-repair:blocked:'
+export const DESIGN_REPAIR_UNRESOLVED_LEAD = 'design-repair:unresolved:'
+export const DESIGN_REPAIR_LEADS: readonly string[] = Object.freeze([DESIGN_REPAIR_BLOCKED_LEAD, DESIGN_REPAIR_UNRESOLVED_LEAD])
+
 /** Why a retype was refused (`retype:<why>`), in words. */
 export const RETYPE_REFUSALS: Readonly<Record<string, string>> = {
   client: 'This connector does not change card types through this platform (it predates the cards tools). Nothing was changed.',

@@ -75,6 +75,24 @@ export interface ConnectCardsRerunView {
   started: boolean
 }
 
+/**
+ * Repair project (`connect.cards.repair`) — the web's own body (`CardRepairArgs`): a failed work card whose
+ * design was refused with a design-repair lead (`design-repair:blocked` / `design-repair:unresolved` in its
+ * warning). A free-flight run fixes the project's code from a fresh audit, then the card's last assignment
+ * (its Design or its Start) starts again as the person's own.
+ */
+export interface ConnectCardsRepairBody {
+  /** The card, by id. */
+  card: string
+}
+
+/** What Repair project did: the card it took and whether the platform accepted the repair (it runs detached). */
+export interface ConnectCardsRepairView {
+  card: string
+  code?: string
+  accepted: boolean
+}
+
 /** The card a card route addresses, under its project. */
 export interface ConnectCardParams {
   id: string
