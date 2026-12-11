@@ -53,7 +53,9 @@ await feed.stop()         // stops folding; the shared socket stays open
    (`queryHelper.criteriaOf(query)` by default). A PAGED seed only writes — a page cannot say what
    does not exist.
 3. Folds every frame with `planningMirrorOf(stores).applyCommitEvent`, and re-seeds every `refresh`
-   ms — the authoritative backstop to a socket that can drop frames.
+   ms — the authoritative backstop to a socket that can drop frames. Those interval reseeds go
+   through a `{ poll: true }` facade (one attempt; a blip is a skipped poll the next tick repairs);
+   the first seed and `refresh()` are ordinary reads. `makePlanningResourceFeed` does the same.
 
 `connected` reports whether a socket was open when the feed subscribed; `seeded` tells "nothing
 there" from "not loaded yet". A React hook wraps the feed in an effect and stops it on unmount.

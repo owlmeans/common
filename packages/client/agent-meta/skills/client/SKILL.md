@@ -1,6 +1,6 @@
 ---
 name: client
-description: How to use @owlmeans/client — the platform-agnostic React client framework (web and native) — makeClientContext, App/Router, useNavigate/Navigator, useEntrypoint/RoutedComponent, useStoreModel/useStoreList, useValue, lazyComponent/lazyHandler code-splitting and chunk-failure recovery (lazyRetryHelper), the modal and debug services. Auto-invoked when importing client framework primitives, navigating between screens, or reading client state from React.
+description: How to use @owlmeans/client — the platform-agnostic React client framework (web and native) — makeClientContext, App/Router, useNavigate/Navigator, useEntrypoint/RoutedComponent, useStoreModel/useStoreList, useValue, lazyComponent/lazyHandler code-splitting and chunk-failure recovery (lazyRetryHelper), the modal and debug services, the network status of HTTP calls (appendNetworkStatus, useNetworkStatus, useNetworkRetry). Auto-invoked when importing client framework primitives, navigating between screens, or reading client state from React.
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
@@ -18,7 +18,7 @@ package, which re-exports what it needs — **except the hooks below, which are 
 
 | Import from `@owlmeans/client` | Import from `@owlmeans/web-client` |
 |---|---|
-| `useNavigate`, `useEntrypoint`, `useStoreModel`, `useStoreList`, `useValue`, `useToggle`, `useSetupModalNavigator` — none of these are re-exported | `renderApp`, `makeContext`, the web auth service (`appendWebAuthService`), the dispatcher, and protocol binding helpers from `@owlmeans/client-entrypoint` |
+| `useNavigate`, `useEntrypoint`, `useStoreModel`, `useStoreList`, `useValue`, `useToggle`, `useSetupModalNavigator`, `useNetworkStatus`, `useNetworkRetry`, `useNetworkRetryEffect` — none of these are re-exported | `renderApp`, `makeContext`, the web auth service (`appendWebAuthService`), the dispatcher, and protocol binding helpers from `@owlmeans/client-entrypoint` |
 | `RoutedComponent`, `EntrypointContextParams`, `Navigator`, `NavRequest`, `ClientContext` | `AppConfig`, `AppContext` |
 | `App`, `Router`, `makeClientContext` — the platform-agnostic mounts | `WebApp`, `renderApp` — the browser mounts that wrap them |
 
@@ -47,6 +47,7 @@ package, which re-exports what it needs — **except the hooks below, which are 
 | `appendModalService` / `createModalService` / `ModalService` / `ModalStackLayer` | The modal stack — `context.modal()`: `request` `response` `cancel` `error` `layer()` `link(toggle)` |
 | `ModalBodyProps` / `useSetupModalNavigator()` | `{ modal?: ModalService }` — the props a modal body is rendered with; and the hook that lets a body navigate |
 | `appendDebugService` / `createDebugService` / `appendStateDebug(ctx, alias)` / `DebugService` | The debug menu — `context.debug()` |
+| `appendNetworkStatus(ctx)` / `createNetworkStatusService` / `NetworkStatusService` / `useNetworkStatus()` / `useNetworkCause()` / `useNetworkRetry()` / `useNetworkRetryEffect(cb)` | The app's HTTP connectivity (`online` · `unstable` · `lost`, with its cause) the API client reports into — `context.networkStatus()`; see [parts/network-status.md](parts/network-status.md) |
 | `ClientError`, `ComponentError`, `ComponentPropError`, `ComponentPropUndefined` | The client error family, registered with `ResilientError` |
 | `DEF_MODAL_ALIAS` (`modal`), `DEF_DEBUG_ALIAS` (`debug`), `DEBUGGER_FLAG` / `DEBUG_CONFIG_KEY` (`debugger`), `DEF_IMPORT_RETRY_ATTEMPTS` (2), `DEF_IMPORT_RETRY_DELAYS_MS` (500, 1500), `CHUNK_RELOAD_KEY` (`owlmeans:chunk-reload`), `CHUNK_RELOAD_WINDOW_MS` (60 s) | Constants |
 
@@ -65,8 +66,7 @@ relative path pass through unchanged, and at the root every member is the identi
 ## Subpath Exports
 
 - `./utils` — `clientRouterOf(ctx)` (`buildEntrypointTree`, `visitEntrypointTree`, `initializeRouter`), `createRouteRenderer`,
-  `EntrypointContext`. What the router is assembled from; a package building its own routing surface
-  uses these, an application does not.
+  `EntrypointContext`: what a package building its own routing surface uses, never an app.
 
 ## Client state
 
@@ -88,12 +88,10 @@ yields a model whose `empty` is true, and nothing is written into the store on t
 `useStoreList` takes `{ query?, sort?, resource? }` and matches everything when `query` is omitted.
 Full contract: [[state]].
 
-Both hooks go through `useSyncExternalStore`, and the live subscription React installs is torn down
-with the component. The FIRST snapshot is taken during render, by subscribing and unsubscribing
-again in one statement — a state resource seeds its listener synchronously, so no render runs
-without a value and that momentary subscription never outlives the call. The value is then cached
-and the same reference is returned until something actually changes, which is what keeps React from
-re-rendering forever.
+Both hooks go through `useSyncExternalStore`; the subscription dies with the component. The first
+snapshot is taken during render by a subscribe-and-unsubscribe (a state resource seeds its listener
+synchronously), then cached: the same reference returns until something changes, so React never
+re-renders forever.
 
 ## Async values
 
@@ -114,20 +112,20 @@ same argument: `default` off a `UseValueParams` object, `null` when an array was
 itself otherwise. `forceDefault: true` changes only the second half — the argument is then taken as
 the default whatever its shape, while still deciding the deps.
 
-The loader is handed a `MutableRefObject<boolean>` cancel ref, which the effect's cleanup sets to
-`true`, so a loader that awaits more than once checks `cancel.current` before it commits. A loader that resolves to a **function** is kept aside and returned as it is, rather than
-being run as a state updater — which is what lets a component be an async value.
+The loader gets a `MutableRefObject<boolean>` cancel ref the effect's cleanup sets, so a loader
+that awaits more than once checks `cancel.current` before it commits. A loader resolving to a
+**function** has it returned as it is, never run as a state updater.
 
 ## Debug menu
 
-`appendDebugService` registers the menu only when `cfg.debug.all` or `cfg.debug.debugger` is set,
-so `context.debug()` answers `undefined` in a normal build and a caller must handle that. A package
-that owns a client resource calls `appendStateDebug(context, alias)` at wiring time to have it
-listed under "Reset states"; "Reset app" erases the whole client DB.
+`appendDebugService` registers the menu only under `cfg.debug.all` or `cfg.debug.debugger`, so
+`context.debug()` may be `undefined`. A package owning a client resource calls
+`appendStateDebug(context, alias)` to list it under "Reset states"; "Reset app" erases the client DB.
 
 ## Depends On
 
-- `@owlmeans/client-context`, `@owlmeans/client-entrypoint`, `@owlmeans/client-resource`
+- `@owlmeans/client-context`, `@owlmeans/client-entrypoint`, `@owlmeans/client-resource`, `@owlmeans/api`
+  (the reporter contract and `API_NETWORK_STATUS`)
 - `@owlmeans/router` (the routing plugin surface), `@owlmeans/state`, `@owlmeans/entrypoint`,
   `@owlmeans/resource`, `@owlmeans/config`, `@owlmeans/context`, `@owlmeans/auth`, `@owlmeans/error`
 - `react` and `@remix-run/router` (peer)
@@ -140,10 +138,9 @@ listed under "Reset states"; "Reset app" erases the whole client DB.
 
 ## Parts
 
-Load a part on top of this core when its job is in play.
-
 | Part | Load it when |
 |---|---|
 | [navigation](parts/navigation.md) | Navigating between screens (`useNavigate`, `Navigator`), reading route params (`useEntrypoint`), or how `Router` mounts entrypoints and checks guards |
 | [code-splitting](parts/code-splitting.md) | Code-splitting a screen or component (`lazyComponent`, `lazyHandler`) or recovering from chunk-load failures (`lazyRetryHelper`) |
 | [modals](parts/modals.md) | Building the modal surface or a modal body (`context.modal()`, `ModalBodyProps`, `request`/`response`) |
+| [network-status](parts/network-status.md) | Showing connectivity (`useNetworkStatus`), a "Try again" (`useNetworkRetry`), re-polling on retry (`useNetworkRetryEffect`), or tuning when polls count as lost |

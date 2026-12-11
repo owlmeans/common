@@ -3,7 +3,7 @@ import { apiStatusHelper } from './helper.js'
 export { INCIDENT_ID_HEADER } from '../consts.js'
 export { DENIAL_KIND_HEADER, ACCESS_DENIED_KIND } from '../consts.js'
 export { parseClientMarker } from './marker.js'
-export { API_CLIENT_MARKER, API_STATUS_MARKER } from './consts.js'
+export { API_CLIENT_MARKER, API_STATUS_MARKER, API_NETWORK_MARKER } from './consts.js'
 export type { ClientMarker, ResponseStatusCarrier, ApiStatusHelper } from './types.js'
 export { apiStatusHelper, createApiStatusHelper } from './helper.js'
 

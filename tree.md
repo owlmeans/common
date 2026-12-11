@@ -117,7 +117,7 @@ Sits between core and the server/client auth implementations. References both se
 
 HTTP client and the runtime API-config endpoint that lets clients discover backend services.
 
-- [`api`](packages/api) → `auth-common`, `client-config`, `client-route`, `config`, `context`, `entrypoint`, `error`, `log`, `route`
+- [`api`](packages/api) → `auth-common`, `client-config`, `client-route`, `config`, `context`, `entrypoint`, `error`, `i18n`, `log`, `route`
 - [`api-config`](packages/api-config) → `config`, `context`, `entrypoint`, `route`
 - [`api-config-client`](packages/api-config-client) → `api-config`, `client-context`, `client-entrypoint`, `context`, `log`
 - [`api-config-server`](packages/api-config-server) → `api-config`, `server-api`, `server-context`, `server-entrypoint`
@@ -199,7 +199,7 @@ React-based, but no DOM or React Native specifics. Web and Native packages consu
 - [`client-resource`](packages/client-resource) → `client-context`, `context`, `resource`
 - [`client-entrypoint`](packages/client-entrypoint) → `api`, `client-config`, `client-context`, `client-route`, `config`, `context`, `entrypoint`, `error`, `log`, `route`
 - [`client-i18n`](packages/client-i18n) → `client`, `client-context`, `i18n`, `log`
-- [`client`](packages/client) → `auth`, `client-context`, `client-entrypoint`, `client-resource`, `config`, `context`, `entrypoint`, `error`, `resource`, `router`, `state`
+- [`client`](packages/client) → `api`, `auth`, `client-context`, `client-entrypoint`, `client-resource`, `config`, `context`, `entrypoint`, `error`, `resource`, `router`, `state`
 - [`client-did`](packages/client-did) → `auth`, `client`, `client-context`, `client-resource`, `context`, `did`, `log`, `state`
 - [`client-flow`](packages/client-flow) → `auth-common`, `client`, `client-context`, `client-entrypoint`, `client-resource`, `config`, `context`, `entrypoint`, `error`, `flow`, `resource`, `route`
 - [`client-socket`](packages/client-socket) → `auth`, `basic-envelope`, `basic-ids`, `client`, `client-context`, `client-entrypoint`, `context`, `entrypoint`, `log`, `socket`
@@ -224,7 +224,7 @@ Browser-specific React (DOM, IndexedDB) plus the Astro integration. The panel an
 - [`web-log`](packages/web-log) → `consent`, `log`
 - [`web-inquiry`](packages/web-inquiry) → `common-inquiry`, `log`
 - [`web-captcha`](packages/web-captcha) → *(no `@owlmeans/*` deps)*
-- [`web-client`](packages/web-client) → `auth`, `auth-common`, `client`, `client-auth`, `client-context`, `client-entrypoint`, `client-i18n`, `client-resource`, `client-route`, `config`, `context`, `error`, `i18n`, `log`, `route`, `web-db`, `web-router`
+- [`web-client`](packages/web-client) → `api`, `auth`, `auth-common`, `client`, `client-auth`, `client-context`, `client-entrypoint`, `client-i18n`, `client-resource`, `client-route`, `config`, `context`, `error`, `i18n`, `log`, `route`, `web-db`, `web-router`
 - [`web-flow`](packages/web-flow) → `client`, `client-context`, `client-entrypoint`, `client-flow`, `client-resource`, `context`, `error`, `flow`
 - [`web-auth`](packages/web-auth) → `auth`, `auth-common`, `basic-ids`, `basic-keys`, `client`, `client-auth`, `client-flow`, `config`, `context`, `log`, `web-client`
 - [`web-auth-token`](packages/web-auth-token) → `auth-token`, `client`, `client-entrypoint`, `client-i18n`, `context`, `entrypoint`, `error`, `i18n`, `web-panel`

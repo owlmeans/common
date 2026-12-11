@@ -37,6 +37,7 @@ export const AccessTokensPanel: FC<AccessTokensPanelProps> = ({
   items, issued, loading, error, onCreate, onRevoke, onDismissIssued, usageHint
 }) => {
   const t = useI18nLib(AUTH_TOKEN_I18N, 'panel')
+  const tErrors = useI18nLib('errors')
   const [lng] = useLanguage()
   const fieldId = useId()
 
@@ -117,7 +118,7 @@ export const AccessTokensPanel: FC<AccessTokensPanelProps> = ({
     <CardContent className="flex flex-col gap-4">
       {error != null && <Alert variant="destructive">
         <AlertTitle>{t('error')}</AlertTitle>
-        <AlertDescription>{error.message}</AlertDescription>
+        <AlertDescription>{accessTokenViewHelper.errorText(error, type => tErrors(type, { defaultValue: '' }))}</AlertDescription>
       </Alert>}
 
       <Table>

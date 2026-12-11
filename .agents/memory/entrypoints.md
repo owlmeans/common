@@ -1,7 +1,7 @@
 ---
 node: entrypoints
 scope: "packages/entrypoint/**, packages/server-entrypoint/**, packages/client-entrypoint/**, packages/route/**, packages/server-route/**, packages/client-route/**, packages/context/**"
-updated: 2026-11
+updated: 2026-12
 ---
 
 # Entrypoints
@@ -68,14 +68,13 @@ registry that holds them is [[context]].
   under `transportAlias(protocol)` (`transport:<protocol>`) implementing
   `EntrypointTransport { protocol, handle }` takes the call; HTTP carries it when no such service
   is registered. Consumers write `ep.call(...)` either way and learn nothing about the carrier.
+- `AbstractRequest`'s `timeout`, `signal`, `delivery`, `retry` and `poll` are in-process controls
+  (`retry`/`poll` drive the HTTP client's retry loop, `/api`): a bridge copying a request across a
+  hop drops or re-derives them, never serializes them.
 
-- `Object.freeze` on an exported protocol tree is a manual template/application convention, not
-  something `protocol()`/`contract()`/`openProtocol()` enforce themselves. An application's
-  `entrypoints.ts` is expected to export `appProtocols` (and each of its top-level members) wrapped
-  in `Object.freeze(...)` — one freeze per member plus the outer tree — but the library does not
-  freeze on your behalf, so a hand-rolled tree that skips it still compiles and runs; it is a
-  convention to copy from a known-good template (viable-agent's scaffold, `create-app`'s own
-  template), not something the type system catches.
+- `Object.freeze` on an exported protocol tree (each top-level member plus the outer `appProtocols`)
+  is a template convention the library never enforces: a tree that skips it still compiles and runs,
+  so copy it from a known-good template (viable-agent's scaffold, `create-app`).
 
 ## Gotchas
 

@@ -8,8 +8,16 @@ export interface ResponseUtils {
   processResponse: (response: AxiosResponse, reply: AbstractResponse<any>) => void
   /**
    * The typed error of a bare status: `ServerCrashedError` (500), `ServerAuthError` (401),
-   * `ApiClientError('forbidden[:<id>]')` (403), `ApiStatusError` (`api:client:status:<n>[:<id>]`)
-   * for every other one.
+   * `ApiClientError('forbidden[:<id>]')` (403), `ApiUnavailableError` for a 408/502/503/504 with no
+   * incident id, `ApiStatusError` (`api:client:status:<n>[:<id>]`) for every other one.
    */
   statusError: (status: number, incidentId?: string) => ApiClientError
+  /** One response header, from an `AxiosHeaders` instance or a plain header object alike. */
+  headerOf: (headers: unknown, name: string) => string | undefined
+  /**
+   * The answer is the application's own: it carries an `X-Incident-ID`, a marshaled `ResilientError`
+   * or a bare incident id — what an `@owlmeans/server-api` boundary sends with every failure. An
+   * answer without any of them came from the infrastructure in front of the application.
+   */
+  isAppAnswer: (response: AxiosResponse) => boolean
 }

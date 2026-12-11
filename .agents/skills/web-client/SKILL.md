@@ -1,6 +1,6 @@
 ---
 name: web-client
-description: Bind OwlMeans shared entrypoint protocols in a browser application. Use when registering client routes, attaching React screens (including lazily-loaded ones), calling API protocols, or configuring the browser context.
+description: Bind OwlMeans shared entrypoint protocols in a browser application. Use when registering client routes, attaching React screens (including lazily-loaded ones), calling API protocols, configuring the browser context, or changing how its calls retry and report the network status.
 ---
 
 # Browser protocol entrypoints
@@ -55,6 +55,16 @@ The fallback renders inside the screen's own `Suspense` boundary, so the layout 
 mounted while the chunk loads, and the screen's own error boundary keeps a failed chunk from
 unmounting it: a fetch failure is retried, then `error` renders — or, without one, the guarded
 reload starts. Rules and options: the `client` skill, Code-splitting and Chunk failures.
+
+## Retries and the network status
+
+`makeContext` installs `appendApiRetry(context, BROWSER_RETRY_POLICY)` and `appendNetworkStatus(context)`:
+a call whose CONNECTION failed is retried (3 retries, 1 s → 2 s → 4 s; a dropped connection for
+GET/HEAD/OPTIONS only, a request that never left for any method; never an answer) and reports into
+`context.networkStatus()`. `cfg.http.retry`
+(`false` or a `RetryPolicy`) set by the app wins over the default. A poll marks its ticks
+`poll: true`; a call owning its own fallback passes `retry: false`. What is retried: the `api` skill's
+`retry` part; the states and hooks: the `client` skill's `network-status` part.
 
 ## Rendering after an async boot
 

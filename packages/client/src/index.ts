@@ -2,6 +2,7 @@
 export * from './context.js'
 export * from './components/index.js'
 export * from './services/index.js'
+export * from './network-status.js'
 export * from './helper.js'
 export * from './lazy.js'
 export * from './lazy-retry.js'

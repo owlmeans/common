@@ -1,5 +1,6 @@
 
-import { makeClientContext } from '@owlmeans/client'
+import { appendNetworkStatus, makeClientContext } from '@owlmeans/client'
+import { appendApiRetry, BROWSER_RETRY_POLICY } from '@owlmeans/api'
 import { AppConfig, AppContext } from './types.js'
 import { AUTH_RESOURCE } from '@owlmeans/client-auth'
 import { appendWebDbService } from '@owlmeans/web-db'
@@ -15,6 +16,11 @@ export const makeContext = <C extends AppConfig = AppConfig, T extends AppContex
 ): T => {
   const context = makeClientContext(cfg) as T
   extractPrimaryHost<C, T>(context)
+
+  // Every call retries a transient failure (unless the app's `cfg.http.retry` says otherwise) and
+  // reports into the network status a notice or a reload prompt reads.
+  appendApiRetry<C, T>(context, BROWSER_RETRY_POLICY)
+  appendNetworkStatus<C, T>(context)
 
   appendWebAuthService<C, T>(context)
   appendWebDbService<C, T>(context)

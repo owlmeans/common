@@ -1,6 +1,6 @@
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
 import { logger } from '@owlmeans/log'
-import { PLANNING_SERVICE, queryHelper, type Relationship, type RelationshipQuery, type Unsubscribe } from '@owlmeans/planning'
+import { PLANNING_SERVICE, queryHelper, type PlanningFacade, type Relationship, type RelationshipQuery, type Unsubscribe } from '@owlmeans/planning'
 import type { Criteria } from '@owlmeans/resource'
 import { planningMirrorOf } from './events.js'
 import { planningContextOf } from './helper.js'
@@ -38,6 +38,9 @@ export const makePlanningFeed = <C extends BasicConfig, T extends BasicContext<C
   const { lifecycle } = service
   const operation = lifecycle.capture()
   const facade = service.for(opts.scope)
+  // The interval's reseeds are a poll: one attempt each, a blip skipped rather than retried — the
+  // next tick asks again. The first seed and a `refresh()` stay ordinary reads.
+  const polling = service.for(opts.scope, { poll: true })
   const mirror = planningMirrorOf(stores)
 
   const state: PlanningFeedState = { connected: false, seeded: false, error: null }
@@ -60,13 +63,13 @@ export const makePlanningFeed = <C extends BasicConfig, T extends BasicContext<C
   let unsubscribe: Unsubscribe | null = null
   let timer: ReturnType<typeof setInterval> | undefined
 
-  const seed = async (): Promise<void> => {
+  const seed = async (source: PlanningFacade = facade): Promise<void> => {
     if (!active()) {
       return
     }
     seeding += 1
     try {
-      const answer = await operation.wait(facade.cards.list(paged ? opts.query : { ...opts.query, size: 0 }))
+      const answer = await operation.wait(source.cards.list(paged ? opts.query : { ...opts.query, size: 0 }))
       if (!active()) {
         return
       }
@@ -76,7 +79,7 @@ export const makePlanningFeed = <C extends BasicConfig, T extends BasicContext<C
         await lifecycle.mutate(operation, async () => await syncHelper.syncCards(stores.cards, answer.items, where, { keep: touched }))
       }
       if (opts.links != null) {
-        const links = await operation.wait(facade.relationships.list({ ...opts.links, size: opts.links.size ?? 0 }))
+        const links = await operation.wait(source.relationships.list({ ...opts.links, size: opts.links.size ?? 0 }))
         if (active()) {
           const criteria = linkCriteriaOf(opts.links)
           await lifecycle.mutate(operation, async () => await syncHelper.syncLinks(stores.links, links.items, criteria))
@@ -121,7 +124,7 @@ export const makePlanningFeed = <C extends BasicConfig, T extends BasicContext<C
     }
     await seed()
     if (active() && opts.refresh != null && opts.refresh > 0) {
-      timer = setInterval(() => { void seed() }, opts.refresh)
+      timer = setInterval(() => { void seed(polling) }, opts.refresh)
     }
   })()
 
@@ -131,7 +134,7 @@ export const makePlanningFeed = <C extends BasicConfig, T extends BasicContext<C
     get seeded() { return state.seeded },
     get error() { return state.error },
     ready,
-    refresh: seed,
+    refresh: async () => await seed(),
     stop: async () => {
       stopped = true
       operation.cancel()

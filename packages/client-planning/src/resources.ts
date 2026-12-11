@@ -22,7 +22,7 @@ export const makeRemoteResourceFacade = <C extends BasicConfig, T extends BasicC
     if (known == null || known.version <= row.version) await store.save(row as never)
   }
   const get = async (name: 'assignees' | 'teams' | 'comments' | 'mentions', id: string) => lifecycle.run(async operation => {
-    const row = planningReplyHelper.hydrate<PlanningRecord>(await operation.wait(context.entrypoint(tree(name).get).call({ params: { id }, timeout: opts.timeout, signal: operation.signal })))
+    const row = planningReplyHelper.hydrate<PlanningRecord>(await operation.wait(context.entrypoint(tree(name).get).call({ params: { id }, timeout: opts.timeout, signal: operation.signal, ...opts.request })))
     await lifecycle.mutate(operation, async () => await mirror(name, row))
     return row
   })
@@ -30,11 +30,11 @@ export const makeRemoteResourceFacade = <C extends BasicConfig, T extends BasicC
     try { return await get(name, id) } catch (error) { if (error instanceof WorkcardNotFound) return null; throw error }
   }
   const list = async (name: 'assignees' | 'teams' | 'comments' | 'mentions', query?: object) => lifecycle.run(async operation => {
-    const rows = planningReplyHelper.hydrate<ListResult<PlanningRecord>>(await operation.wait(context.entrypoint(tree(name).list).call({ query: { query: JSON.stringify(query ?? {}) }, timeout: opts.timeout, signal: operation.signal })))
+    const rows = planningReplyHelper.hydrate<ListResult<PlanningRecord>>(await operation.wait(context.entrypoint(tree(name).list).call({ query: { query: JSON.stringify(query ?? {}) }, timeout: opts.timeout, signal: operation.signal, ...opts.request })))
     return rows
   })
   const write = async (name: 'assignees' | 'teams' | 'comments' | 'mentions', body: PlanningResourceCommand) => lifecycle.run(async operation => {
-    const answer = planningReplyHelper.hydrate<PlanningResourceReply>(await operation.wait(context.entrypoint(tree(name).write).call({ body, timeout: opts.timeout, signal: operation.signal })))
+    const answer = planningReplyHelper.hydrate<PlanningResourceReply>(await operation.wait(context.entrypoint(tree(name).write).call({ body, timeout: opts.timeout, signal: operation.signal, ...opts.request })))
     await lifecycle.mutate(operation, async () => {
       if (answer != null && !Array.isArray(answer)) await mirror(name, answer)
       if (name === 'mentions' && Array.isArray(answer)) for (const row of answer) if (typeof row !== 'string') await mirror(name, row)

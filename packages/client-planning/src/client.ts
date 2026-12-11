@@ -4,14 +4,14 @@ import type { EntrypointTree } from '@owlmeans/entrypoint'
 import {
   appSchemaHelper, DEFAULT_PLUGIN_ORDER, makeSchemaRegistry, PLANNING_SERVICE, PlanningUnsupported,
 } from '@owlmeans/planning'
-import type { PlanningAppDeclarations, PlanningFacade, PlanningPlugin, PlanningSchemaRegistry } from '@owlmeans/planning'
+import type { PlanningAppDeclarations, PlanningFacade, PlanningPlugin, PlanningSchemaRegistry, PlanningScope } from '@owlmeans/planning'
 import { makeRemoteCommitSource } from './commits.js'
 import { makeRemoteDefinitions } from './definitions.js'
 import { makeRemoteFacade } from './facade.js'
 import { planningContextOf } from './helper.js'
 import { makePlanningClientLifecycle } from './lifecycle.js'
 import type {
-  Config, Context, PlanningClientOptions, PlanningClientService, WithPlanningClient,
+  Config, Context, PlanningClientOptions, PlanningClientService, PlanningRequestDefaults, WithPlanningClient,
 } from './types.js'
 
 /**
@@ -92,13 +92,24 @@ export const makePlanningClientService = <C extends Config, T extends Context<C>
     ? undefined
     : makeRemoteDefinitions(context, options.protocols, { lifecycle, timeout: options.timeout, onWrite: () => { loaded = false; loading = null } })
 
-  const facadeFor = (scope: Parameters<PlanningClientService['for']>[0]): PlanningFacade =>
+  const facadeFor = (scope: Partial<PlanningScope> | undefined, request?: PlanningRequestDefaults): PlanningFacade =>
     makeRemoteFacade(context, options.protocols, { ...options.scope, ...scope }, {
       commits, schemas: registry, loadSchemas, scopeKey, lifecycle, timeout: options.timeout, stores,
       ...(definitions != null ? { definitions } : {}),
+      ...(request != null ? { request } : {}),
     })
 
-  let fallback: PlanningFacade | null = null
+  // The default scope's facades are kept, one per set of request defaults: a poll asks every tick.
+  const fallbacks = new Map<string, PlanningFacade>()
+  const fallbackFor = (request?: PlanningRequestDefaults): PlanningFacade => {
+    const key = JSON.stringify({ poll: request?.poll, retry: request?.retry })
+    let facade = fallbacks.get(key)
+    if (facade == null) {
+      facade = facadeFor({}, request)
+      fallbacks.set(key, facade)
+    }
+    return facade
+  }
   lifecycle.onInvalidate(async () => {
     const stopping = [...feeds]
     feeds.clear()
@@ -140,7 +151,7 @@ export const makePlanningClientService = <C extends Config, T extends Context<C>
       throw new PlanningUnsupported('client:store')
     },
 
-    for: scope => scope == null ? (fallback ??= facadeFor({})) : facadeFor(scope),
+    for: (scope, request) => scope == null ? fallbackFor(request) : facadeFor(scope, request),
 
     committed: async () => {
       throw new PlanningUnsupported('client:committed')

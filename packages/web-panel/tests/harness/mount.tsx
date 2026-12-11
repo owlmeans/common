@@ -30,6 +30,7 @@ import { makeEnvelopeModel } from '@owlmeans/basic-envelope'
 import { EditorHarness } from './editor.js'
 import { PickerScreen, TranslatedPickerScreen } from './picker.js'
 import { DialogScreen } from './dialog.js'
+import { NetworkStatusScreen } from './network.js'
 
 // A real app: a context, a layout entrypoint rendering NavLayout, and screens under it.
 // The nav model resolves the active screen from the router, so nothing here may be faked.
@@ -46,6 +47,7 @@ const alias = {
   prefs: `${SERVICE}:web:prefs`,
   login: `${SERVICE}:web:login`,
   socket: `${SERVICE}:web:socket`,
+  network: `${SERVICE}:web:network`,
   lazy: `${SERVICE}:web:lazy`,
   lazyEntry: `${SERVICE}:web:lazy-entry`,
   picker: `${SERVICE}:web:picker`,
@@ -396,6 +398,12 @@ if (providerPlacement != null) {
 // test that needs the OFF case loads `?reloadDialog=0` — one harness process, both branches.
 const reloadDialogEnabled = new URLSearchParams(window.location.search).get('reloadDialog') !== '0'
 ;(base as { socket?: { reloadDialog?: boolean } }).socket = { reloadDialog: reloadDialogEnabled }
+// The network notice and dialog, on the same terms: inert until something reports into the network
+// status service, so on by default; `?http=0` loads the OFF case.
+const httpVisuals = new URLSearchParams(window.location.search).get('http') !== '0'
+;(base as { http?: { notice?: boolean, reloadDialog?: boolean } }).http = {
+  notice: httpVisuals, reloadDialog: httpVisuals,
+}
 if (consentCfg === 'window' || consentCfg === 'bar') {
   ;(base as { cookieConsent?: { mode: 'window' | 'bar' } }).cookieConsent = { mode: consentCfg }
 }
@@ -461,6 +469,7 @@ const protocols = {
   prefs: openProtocol(route(alias.prefs, '/prefs', frontend({ parent: BASE }))),
   login: openProtocol(route(alias.login, '/login', frontend({ parent: BASE }))),
   socket: openProtocol(route(alias.socket, '/socket', frontend({ parent: BASE }))),
+  network: openProtocol(route(alias.network, '/network', frontend({ parent: BASE }))),
   lazy: openProtocol(route(alias.lazy, '/lazy', frontend({ parent: BASE }))),
   lazyEntry: openProtocol(route(alias.lazyEntry, '/lazy-entry', frontend({ parent: BASE }))),
   picker: openProtocol(route(alias.picker, '/picker', frontend({ parent: BASE }))),
@@ -492,6 +501,7 @@ const entrypoints = [
   bindScreen(protocols.prefs, handler(PrefsScreen)),
   bindScreen(protocols.login, handler(LoginHarness)),
   bindScreen(protocols.socket, handler(SocketStatusScreen)),
+  bindScreen(protocols.network, handler(NetworkStatusScreen)),
   bindScreen(protocols.lazy, lazyScreen),
   bindScreen(protocols.lazyEntry, handler(LazyEntry)),
   bindScreen(protocols.picker, handler(TranslatedPickerScreen)),
