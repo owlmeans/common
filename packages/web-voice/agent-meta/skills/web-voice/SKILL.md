@@ -68,7 +68,8 @@ Consumer stylesheet: `@source "<relative>/node_modules/@owlmeans/web-voice/src";
   size between states: `icon` keeps its square and shows `m:ss` as a badge above it, `sm` shows
   `m:ss` inline in place of the label — a box beside it never reflows. `title` and
   `aria-label` follow the state; one `aria-live` line says recording (with the limit), recognizing,
-  inserted, cancelled or the failure. Esc (window listener while active) cancels. `disabled` blocks
+  inserted, cancelled or the failure. Esc (window listener on the capture phase while active) cancels
+  and is stopped there — a dialog around the box stays open. `disabled` blocks
   starting only; rendered `aria-disabled`.
 - **Field**: remembers the selection on select/blur; inserts at it (append when never focused),
   refocuses and places the caret after the text; read-only + `aria-disabled` while the form loader runs.

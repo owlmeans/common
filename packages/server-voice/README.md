@@ -91,7 +91,7 @@ the socket stays open), `options`, the provider opens → `ready { maxSeconds }`
 forwarded and metered (48 000 bytes a second) until `maxSeconds`, where the session finishes by
 itself, as after `idleMs` without audio; `stop` → `settle` → `done { text, seconds }` (the provider's
 seconds, else the metered ones rounded up; no audio → empty text, nothing settled); `cancel` or a
-closed socket drop the session and settle what the provider received when it is at least a second.
+closed socket drop the session and settle any audio the provider received (at least a second).
 A second `start` is 409, a malformed frame 415, a malformed `start` 400, a provider failure 502 and
 never settled. `options` reports `live` only while a live provider is registered.
 

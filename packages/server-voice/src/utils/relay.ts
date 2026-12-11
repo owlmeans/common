@@ -21,7 +21,7 @@ const log = logger('voice:live')
  * is metered (`bytes / VOICE_LIVE_BYTES_PER_SECOND`) and forwarded up to `maxSeconds`, where the
  * session finishes by itself, as it does after `idleMs` without audio; `stop` finishes, settles on
  * the provider's seconds (else the metered ones, rounded up) and answers `done`; `cancel` and a closed
- * socket drop the session and settle what the provider received when that is at least a second. A
+ * socket drop the session and settle any audio the provider received (at least a second, rounded up). A
  * provider failure is an `error` 502 and is never settled. Audio and text never reach a log.
  */
 export const makeVoiceLiveRelay = <A, C extends BasicContext<BasicConfig>>(deps: VoiceLiveRelayDeps<A, C>): VoiceLiveRelay => {
@@ -133,7 +133,10 @@ export const makeVoiceLiveRelay = <A, C extends BasicContext<BasicConfig>>(deps:
     await send(VoiceLiveMessage.Done, { text, seconds })
   }
 
-  /** Drop the session; what the provider received is settled once it is at least a second. */
+  /**
+   * Drop the session; whatever audio the provider received is settled — at least a second, rounded
+   * up — because it transcribed it (its words may already have reached the client as deltas).
+   */
   const abandon = async (run: VoiceLiveRun<A>, reason: string): Promise<void> => {
     if (run.ended) {
       return
@@ -144,9 +147,10 @@ export const makeVoiceLiveRelay = <A, C extends BasicContext<BasicConfig>>(deps:
     } catch {
       // The session is dropped either way.
     }
-    if (run.bytes >= VOICE_LIVE_BYTES_PER_SECOND) {
+    const seconds = billedOf({}, run.bytes)
+    if (seconds > 0) {
       await settle(run, {
-        provider: run.provider, model: run.model, seconds: Math.ceil(run.bytes / VOICE_LIVE_BYTES_PER_SECOND), usage: {},
+        provider: run.provider, model: run.model, seconds, usage: {},
         bytes: run.bytes, type: VOICE_LIVE_FORMAT.type, empty: true,
       })
     }

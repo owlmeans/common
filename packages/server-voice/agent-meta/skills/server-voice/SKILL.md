@@ -107,9 +107,10 @@ The live socket (`voiceLiveHandlerOf`), per connection, frames handled one at a 
 - `stop` (or cap, idle) → `finish()`; billed = `usage.seconds` when finite and positive, else
   `max(1, ceil(bytes / 48 000))`; `settle` then `done { text: trimmed, seconds }`. No audio and no
   usage: `done { text: '', seconds: 0 }`, nothing settled.
-- `cancel` or a closed socket → a pending open is aborted (`signal`), the session cancelled; at
-  least 48 000 bytes forwarded → settled with `ceil(bytes / 48 000)` seconds, `usage: {}`,
-  `empty: true`, under `asked model ?? session.model ?? provider id`.
+- `cancel` or a closed socket → a pending open is aborted (`signal`), the session cancelled; any
+  audio forwarded → settled with `max(1, ceil(bytes / 48 000))` seconds (the provider transcribed
+  it, and its deltas may have reached the client), `usage: {}`, `empty: true`, under
+  `asked model ?? session.model ?? provider id`; no audio → nothing settled.
 - A provider failure while audio flows (`onFailure`), in `finish` or in `append` → `error` 502 at
   once, never settled.
 - An `error` frame's code: the message of a registered error answering 4xx or of any `VoiceError`,

@@ -66,3 +66,13 @@ describe('@owlmeans/web-voice — the live caption over the box', () => {
     expect(field).toContain("{...(multiline ? { box: frame } : { lines: 1, className: VOICE_FIELD_FLOATING_CAPTION })}")
   })
 })
+
+/** Esc belongs to the running dictation: a dialog around its box must not close with it. */
+describe('@owlmeans/web-voice — Esc during a dictation', () => {
+  test('is taken on the window\'s capture phase and stopped there, ahead of a dialog\'s dismiss', () => {
+    const button = source('components/button.tsx')
+    expect(button).toContain("window.addEventListener('keydown', escape, true)")
+    expect(button).toContain("window.removeEventListener('keydown', escape, true)")
+    expect(button).toMatch(/event\.preventDefault\(\)\s+event\.stopPropagation\(\)\s+dictation\.cancel\(\)/)
+  })
+})

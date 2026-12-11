@@ -181,21 +181,27 @@ describe('@owlmeans/server-voice — live socket', () => {
     expect(trace.settled).toHaveLength(0)
   })
 
-  test('cancel settles audio the provider received only from a second on', async () => {
+  test('cancel settles any audio the provider received — at least a second; none without audio', async () => {
     reset()
-    const short = await open()
-    await short.stream(SECOND / 2)
-    await short.send(VoiceLiveMessage.Cancel)
+    const silent = await open()
+    await silent.send(VoiceLiveMessage.Cancel)
     await until(() => metered.sessions.at(-1)?.cancelled === true)
     await settleDown()
     expect(trace.settled).toHaveLength(0)
 
+    const short = await open()
+    await short.stream(SECOND / 2)
+    await short.send(VoiceLiveMessage.Cancel)
+    await until(() => trace.settled.length === 1)
+    expect(trace.settled[0]).toMatchObject({ provider: 'metered', model: 'live-model', seconds: 1, bytes: SECOND / 2, usage: {}, empty: true })
+    expect(metered.sessions.at(-1)?.cancelled).toBe(true)
+
     const long = await open()
     await long.stream(SECOND * 1.2)
     await long.send(VoiceLiveMessage.Cancel)
-    await until(() => trace.settled.length === 1)
+    await until(() => trace.settled.length === 2)
 
-    expect(trace.settled[0]).toMatchObject({ provider: 'metered', model: 'live-model', seconds: 2, bytes: SECOND * 1.2, usage: {}, empty: true })
+    expect(trace.settled[1]).toMatchObject({ provider: 'metered', model: 'live-model', seconds: 2, bytes: SECOND * 1.2, usage: {}, empty: true })
     expect(metered.sessions.at(-1)?.cancelled).toBe(true)
     expect(long.of(VoiceLiveMessage.Done)).toHaveLength(0)
   })

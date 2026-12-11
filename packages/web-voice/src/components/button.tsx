@@ -73,20 +73,24 @@ export const VoiceButton: FC<VoiceButtonProps> = ({
     }
   }, [streaming, interim])
 
-  // Esc cancels from anywhere while a dictation runs — the focus is usually in the field it fills.
+  // Esc cancels from anywhere while a dictation runs — the focus is usually in the field it fills. Taken
+  // on the window's capture phase and stopped there: that Esc belongs to the dictation, so a dialog
+  // around the box (a Radix layer dismisses on the document's capture phase) stays open with its text.
   useEffect(() => {
     if (!active) {
       return
     }
     const escape = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
         dictation.cancel()
         setAnnouncement(strings.text('status.cancelled'))
       }
     }
-    window.addEventListener('keydown', escape)
+    window.addEventListener('keydown', escape, true)
 
-    return () => { window.removeEventListener('keydown', escape) }
+    return () => { window.removeEventListener('keydown', escape, true) }
   }, [active, dictation.cancel, strings])
 
   const press = (): void => {

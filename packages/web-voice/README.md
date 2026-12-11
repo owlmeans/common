@@ -168,7 +168,8 @@ works without an i18n instance; an application overrides a string with
 - The button is never natively disabled: `aria-disabled` keeps its label readable.
 - `title` and `aria-label` follow the state; the timer and the level ring are hidden from screen
   readers, the `aria-live` line says what happens.
-- Esc cancels a running dictation from anywhere on the page.
+- Esc cancels a running dictation from anywhere on the page, and only the dictation: the key is
+  taken on the window's capture phase and stopped, so a dialog around the box stays open.
 - The live caption is a polite live region labelled `live.label`; it says `live.listening` until the
   first words arrive. It never takes a pointer (`pointer-events-none`) and never covers typed text:
   the box reserves its strip.
