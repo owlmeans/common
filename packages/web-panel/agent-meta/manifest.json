@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/web-panel",
   "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-11T11:27:33.440Z",
+  "generatedAt": "2026-12-11T13:40:19.571Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -143,17 +143,23 @@
         {
           "name": "reload",
           "file": "skills/web-panel/parts/reload.md",
-          "description": "The global connection-lost prompt — SocketReloadDialog, the cfg.socket.reloadDialog opt-in, and its Try again and Reload page actions.",
+          "description": "The global connection prompts — SocketReloadDialog (cfg.socket.reloadDialog) for sockets, and for HTTP calls the NetworkStatusNotice toast (cfg.http.notice) and the NetworkReloadDialog (cfg.http.reloadDialog), with their Try again and Reload page actions.",
           "purposes": [
             "feedback",
             "config"
           ],
           "mentions": [
             "SocketReloadDialog",
+            "NetworkStatusNotice",
+            "NetworkReloadDialog",
             "reloadDialog",
+            "notice",
+            "PanelHttpSettings",
             "useSocketStatus",
             "useSocketRetry",
-            "appendSocketStatus"
+            "appendSocketStatus",
+            "useNetworkStatus",
+            "useNetworkRetry"
           ]
         },
         {

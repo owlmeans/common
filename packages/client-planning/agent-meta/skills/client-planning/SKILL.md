@@ -70,6 +70,8 @@ appendPlanningStores(context)        // a browser mirror; a Node client usually 
   changes.
 - `timeout` (ms) bounds every call that is not a long poll; a long poll's deadline is its own hold
   plus `LONG_POLL_GRACE`.
+- `for(scope?, request?)` merges `PlanningRequestDefaults { poll?, retry? }` into every call of that
+  facade: `{ poll: true }` for a poll's ticks, `{ retry: false }` for a call owning its fallback.
 
 ### The schema bundle
 
@@ -148,24 +150,23 @@ const card = await receipt.committed({ timeout: 15_000 })     // or execute(exec
 A `failed` commit throws `CommitFailed` with the store's reason. A settled commit is folded into
 the mirror when stores are registered. A poll the server answers without holding is followed by a
 short pause ladder instead of a tight loop, and a dropped hold is replaced by one non-holding read.
+Both go `retry: false`: a transport retry of a hold would multiply the wait.
 
 `execute({ wait: true })` never holds the POST on the wire: the receipt returns at once and the
-wait above runs from the client. A lost response therefore never leaves a caller unsure whether
-the transition was appended — the key (`exec.key`) still makes a retry of the POST itself safe.
+wait runs from the client; the key (`exec.key`) makes a retry of the POST itself safe.
 
 ## The socket seam
 
 `socket` is a `PlanningSocketOpener` — `(protocol, request?) => Promise<Connection | null>`. The
-package never imports `@owlmeans/client-socket`, whose helpers pull React; a browser host wraps its
-own `ws()` there (which also puts the session token on the connection). `null` means "no socket
-right now" and the next subscription asks again. ONE connection serves every subscription of the
-service; releasing a subscription never closes it — `context.planning().close()` does.
+package never imports `@owlmeans/client-socket` (React); a browser host wraps its own `ws()` there. `null` means "no socket
+right now" and the next subscription asks again. ONE connection serves every subscription;
+releasing one never closes it — `context.planning().close()` does.
 
-A Node client passes no opener and relies on the long poll.
+A Node client passes no opener: the long poll alone.
 
 ## Gotchas
 
-- Mount a feed once per screen; read the store everywhere else.
+- One feed per screen; read the store everywhere else.
 - A refusal crosses the hop as its class (`IllegalTransition`, `WorkcardConflict`,
   `FieldsInvalid`, a plugin's own class) — branch on `instanceof`, never on message text.
 - `CommitTimeout` is not a failure of the transition; re-wait or re-read the card.

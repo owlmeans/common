@@ -1,0 +1,14 @@
+{
+  "notice": {
+    "retrying": "Votre connexion semble instable. Nouvelle tentative…",
+    "failed": "Votre connexion semble instable — votre dernière action n'a peut-être pas abouti. Vérifiez-le avant de réessayer.",
+    "waiting": "Votre connexion semble instable. En attente de son rétablissement…"
+  },
+  "reload": {
+    "title": "Impossible de joindre le serveur",
+    "description": "Nous n’avons pas pu joindre le serveur après plusieurs tentatives. Réessayez ou actualisez la page — cela suffit généralement.",
+    "action": "Actualiser la page",
+    "retry": "Réessayer",
+    "retrying": "Nouvelle tentative…"
+  }
+}

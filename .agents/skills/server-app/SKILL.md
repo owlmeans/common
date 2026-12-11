@@ -1,6 +1,6 @@
 ---
 name: server-app
-description: Build OwlMeans server applications from immutable entrypoint protocol declarations. Use when starting a server, binding endpoint implementations, configuring services, or registering server entrypoints.
+description: Build OwlMeans server applications from immutable entrypoint protocol declarations. Use when starting a server, binding endpoint implementations, configuring services, registering server entrypoints, or deciding how outgoing service calls retry.
 ---
 
 # Server application entrypoints
@@ -39,6 +39,13 @@ boundary.
   handler.
 - `entrypoints` contains framework registrations. Add local entrypoints to a new array and register
   that array during context initialization.
+
+`makeContext` installs `appendApiRetry(context, SERVER_RETRY_POLICY)` after `appendApiClient`: an
+outgoing service call is repeated (twice, 200 ms → 400 ms) only when it provably never left — a
+refused connect, a failed lookup that may resolve — never a dropped connection, a timeout, an answer
+(any status) or `ENOTFOUND`. A
+signed request is resent identical. `cfg.http.retry` (`false` or a `RetryPolicy`) overrides it; the
+`api` skill's `retry` part has the rules.
 
 `holdApiPort`, `config`, `sservice`, `service`, `AppType` and the context bootstrap exports remain
 available from this package for process wiring. A streamed upload route's handler reads its body with

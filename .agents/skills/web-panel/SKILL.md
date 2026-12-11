@@ -1,6 +1,6 @@
 ---
 name: web-panel
-description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot), and the standard dialogs (`./dialog`: RecordDialog + useRecordDialog for a record opened from a list, ConfirmDialog, the Dialog/AlertDialog primitives, ModalHost). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, opening a record, a form or a confirmation in a dialog, or letting a person choose (or showing) an icon or a colour."
+description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot), the connection prompts (SocketReloadDialog; NetworkStatusNotice + NetworkReloadDialog via cfg.http), and the standard dialogs (`./dialog`: RecordDialog + useRecordDialog for a record opened from a list, ConfirmDialog, the Dialog/AlertDialog primitives, ModalHost). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, opening a record, a form or a confirmation in a dialog, or letting a person choose (or showing) an icon or a colour."
 user-invocable: false
 ---
 
@@ -27,6 +27,7 @@ root unless the import column names a subpath.
 | A panel, a heading, an error | `Block`, `Text`, `Status` | root | `<Status error={error} />` |
 | An image upload | `ImageUploader` (react-dropzone options) | root | `<ImageUploader accept={{ 'image/*': [] }} onDrop={files => upload(files[0])} previewUrl={url} />` |
 | "Connection lost" prompt | `SocketReloadDialog` (mounted by `PanelApp`) | root | `cfg.socket = { reloadDialog: true }` |
+| "Connection looks unstable" notice + "Can't reach the server" prompt for HTTP calls | `NetworkStatusNotice`, `NetworkReloadDialog` (mounted by `PanelApp`) | root | `cfg.http = { ...cfg.http, notice: true, reloadDialog: true }` |
 | The sign-in screen | `LoginScreen` / `LocalizedLoginScreen` / `appendLoginScreen` | root | `appendLoginScreen(context, { Logo })` |
 | A layout, screen or whole app only a signed-in person may see — loading until the session is confirmed, then sign-in | `RequireAuth` | root | `<RequireAuth fallback={<PanelLoading page />}>{shell}</RequireAuth>` |
 | A neutral loading state (a status region, the spinner after a delay) | `PanelLoading` | root | `<PanelLoading page label={t('loading')} />` |
@@ -75,8 +76,8 @@ root unless the import column names a subpath.
 ## Key Exports
 
 Rows the chooser above already covers (`makeContext`, the shell pieces, `Toaster`, `Link`) are not
-repeated here, and the rows of `ThemeToggle`, `SocketReloadDialog`, `LoginScreen` and the
-`Form` family live in their parts.
+repeated here, and the rows of `ThemeToggle`, `SocketReloadDialog`, `NetworkStatusNotice`,
+`NetworkReloadDialog`, `LoginScreen` and the `Form` family live in their parts.
 
 | Export | Description |
 |--------|-------------|
@@ -188,6 +189,9 @@ in a linked workspace, so it is the reliable scan target in both modes.
 
 - `@owlmeans/web-client`, `@owlmeans/client-panel`, `@owlmeans/client-i18n`, `@owlmeans/web-router`
 - `@owlmeans/client-socket` — `appendSocketStatus`, `useSocketStatus`, `useSocketRetry`, behind `SocketReloadDialog`
+- `@owlmeans/client` — `useNetworkStatus`, `useNetworkRetry` (the network status service `@owlmeans/web-client`'s
+  `makeContext` appends), behind `NetworkStatusNotice` / `NetworkReloadDialog`; `NetworkStatusSettings` and
+  `@owlmeans/api`'s `HttpClientSettings` make up `cfg.http` (`PanelHttpSettings`)
 - `react-colorful` — the custom-colour wheel of `./picker` (`customColors`); `sonner` — toasts
 - Peers (app-provided): `react`, `react-dom`, `react-hook-form`, `tailwindcss`, `tailwind-merge`,
   `clsx`, `class-variance-authority`, `lucide-react` (`./picker` imports its ~250 catalogue icons
@@ -207,7 +211,7 @@ Load a part on top of this core when its job is in play.
 | [navigation](parts/navigation.md) | Building or restyling the application shell — `NavLayout`, `TopNav`/`SideNav`/`MobileNav`/`Footer`, the nav config, `mobileMenu`, the skip link, the footer credit, the header surface |
 | [forms](parts/forms.md) | Writing a form (`Form`, `TextInput`, the buttons) or raising a toast (`Toaster`, `sonner`, the permission-denied toast) |
 | [theme](parts/theme.md) | Adding the light/dark switch (`ThemeToggle`, `useColorScheme`), the head bootstrap from `./scheme`, or CSS that follows the scheme |
-| [reload](parts/reload.md) | Opting into the "connection lost" prompt (`cfg.socket.reloadDialog`, `SocketReloadDialog`) |
+| [reload](parts/reload.md) | Opting into the "connection lost" prompt (`cfg.socket.reloadDialog`, `SocketReloadDialog`) or the HTTP network notice and prompt (`cfg.http.notice`, `cfg.http.reloadDialog`) |
 | [sign-in](parts/sign-in.md) | Changing the sign-in screen's terms confirmation, privacy notice or provider disclosure |
 | [require-auth](parts/require-auth.md) | Keeping a signed-in layout, screen or app off the page until a session is confirmed (`RequireAuth`, `PanelLoading`) |
 | [consent](parts/consent.md) | Mounting cookie consent through `./consent`, its geo gate, or a host menu's cookie-settings row |

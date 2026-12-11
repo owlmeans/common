@@ -39,6 +39,9 @@ Two rules keep that split honest:
   (`ResilientError.ensure`) instead of throwing. A panel that cannot list its tokens must still
   render, with the failure on it — an error boundary swallowing the screen leaves a user who cannot
   see that revoking is still possible.
+- **The alert says a sentence, never a marker.** `accessTokenViewHelper.errorText` reads the shared
+  `errors` phrase of the failure's type (a lost connection: `ApiNetworkError`, from `@owlmeans/api`),
+  else the message's first line — a stack or `api:network:<code>` never reaches the panel.
 - **The issued plaintext is state, not a return value.** `create` stores the `IssuedAccessToken`
   so the panel can show it once; `dismissIssued` clears it. It is never persisted — a page reload
   is the same as pressing Done, and that is what makes showing it safe. While `issued` is set the

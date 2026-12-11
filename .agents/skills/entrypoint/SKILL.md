@@ -66,9 +66,15 @@ An upload route types its body `typed<BinaryBody>()` — no schema; `BinaryBody`
 `Blob`/`File`, an `ArrayBuffer`, a typed array or a Node `Readable` (structurally) — and declares
 `protocolOptions: streamBody({ maxBytes, types? })` on its route (`/route`); the server reads it with
 `streamedBody(request)` (`/server-api`). `CallOptions` carries the transport controls a call may add
-to its sections: `auth`, `host`, `base`, `unsecure`, `timeout`, `signal`, and the
+to its sections: `auth`, `host`, `base`, `unsecure`, `timeout`, `signal`, `retry`, `poll`, and the
 `TransferProgressListener`s `onUploadProgress` / `onDownloadProgress`
 (`{ loaded, total?, progress?, bytes, rate?, estimated? }`).
+
+`retry` (`boolean | RequestRetryOptions { retries?, idempotent? }`) and `poll` live on
+`AbstractRequest` in-process only, never on the wire, and are read by the HTTP client (`/api`, its
+`retry` part): `retry: false` — one attempt, nothing reported (a call that owns its fallback, a long
+poll); `retry: true` — the caller vouches a non-GET call cannot do anything twice; `poll: true` — one
+tick of a poll: one attempt, a lost connection reported as a skipped poll.
 
 `RequestOf<Protocol>`, `ResponseOf<Protocol>`, `BodyOf<Protocol>`, `ParamsOf<Protocol>`,
 `QueryOf<Protocol>`, and `HeadersOf<Protocol>` derive the contract types. A handler receives

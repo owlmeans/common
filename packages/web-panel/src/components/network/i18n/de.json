@@ -1,0 +1,14 @@
+{
+  "notice": {
+    "retrying": "Deine Verbindung scheint instabil zu sein. Neuer Versuch läuft…",
+    "failed": "Deine Verbindung scheint instabil zu sein – deine letzte Aktion ist möglicherweise nicht angekommen. Prüfe das, bevor du es erneut versuchst.",
+    "waiting": "Deine Verbindung scheint instabil zu sein. Wir warten, bis sie wieder da ist…"
+  },
+  "reload": {
+    "title": "Server nicht erreichbar",
+    "description": "Der Server war nach mehreren Versuchen nicht erreichbar. Versuche es erneut oder lade die Seite neu – das hilft meistens.",
+    "action": "Seite neu laden",
+    "retry": "Erneut versuchen",
+    "retrying": "Neuer Versuch…"
+  }
+}

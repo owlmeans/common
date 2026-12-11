@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "package": "@owlmeans/api",
   "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.602Z",
+  "generatedAt": "2026-12-11T11:13:49.172Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -10,7 +10,33 @@
       "name": "api",
       "category": "package-specific",
       "file": "skills/api/SKILL.md",
-      "canonicalPath": ".agents/skills/api/SKILL.md"
+      "canonicalPath": ".agents/skills/api/SKILL.md",
+      "parts": [
+        {
+          "name": "retry",
+          "file": "skills/api/parts/retry.md",
+          "description": "The API client's retry engine — policies, which connection failures are retried and when, backoff, signed requests, per-call retry/poll overrides, and the network status it reports into.",
+          "purposes": [
+            "client-api",
+            "server-api",
+            "feedback",
+            "config"
+          ],
+          "mentions": [
+            "appendApiRetry",
+            "apiRetryHelper",
+            "BROWSER_RETRY_POLICY",
+            "SERVER_RETRY_POLICY",
+            "API_NETWORK_STATUS",
+            "NetworkStatusReporter",
+            "RetryPolicy",
+            "HttpClientSettings",
+            "RequestRetryOptions",
+            "ApiNetworkError",
+            "ApiUnavailableError"
+          ]
+        }
+      ]
     }
   ]
 }
