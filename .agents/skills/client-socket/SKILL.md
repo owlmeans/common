@@ -25,7 +25,7 @@ re-registered after a network blip.
 | `connect(address, ctx, options?)` | The same machinery with no entrypoint behind it — an `address` callback returning the URL, for an adapter or a test |
 | `appendSocketStatus(ctx, alias?)` / `useSocketStatus()` / `useSocketRetry()` | The status aggregator and its retry — see below |
 | `Config` / `Context` | The client config (`socket?: SocketClientSettings`) and context types this package expects |
-| `ReconnectPolicy` / `SocketClientSettings` / `ConnectOptions` / `WsOptions` | The reconnect policy shape and where it can be set — config, or per-call `options` |
+| `ReconnectPolicy` / `SocketClientSettings` / `ConnectOptions` / `WsOptions` | The reconnect policy shape and where it can be set — config, or per-call `options`; per call also `track` (`false` = a detached connection, below) |
 
 ## How the address is built
 
@@ -133,8 +133,8 @@ connection.listen(async message => {
 })
 ```
 
-**The status aggregator.** `appendSocketStatus(ctx)` registers a shared service every
-`ws()`/`useWs()` connection reports its state into; `useSocketStatus()` reads the WORST state
+**The status aggregator.** `appendSocketStatus(ctx)` registers a shared service every tracked
+`ws()`/`useWs()`/`connect()` connection reports its state into; `useSocketStatus()` reads the WORST state
 across all of them (`'online' | 'reconnecting' | 'lost'`). A `'lost'` connection stays in the
 aggregate — that is what `@owlmeans/web-panel`'s `SocketReloadDialog` reads to put up its global
 prompt (`cfg.socket.reloadDialog`) — until something revives or closes it. Calling
@@ -159,6 +159,17 @@ comes back depends on whether it ever opened:
   released. `useWs` re-dials by itself on `onRetry` (a fresh `ws()`, full `budget`); a direct
   `ws()` caller re-opens on its own terms.
 - A terminal close (1000/1008, `reconnect: false`) is never revived.
+
+**Detached connections (`track: false`).** `ws(entrypoint, request, { track: false })` (also
+`connect(address, ctx, { track: false })` and `useWs(…, { track: false })`) opens a connection the
+status service never tracks: it never reports `'reconnecting'` or `'lost'`, never raises
+`SocketReloadDialog` and is never revived by `retry()`. Authentication, messages, the heartbeat,
+reconnection (if not also `reconnect: false`), the system frames and `close` work exactly as on a
+tracked one. Use it for a one-shot session socket that a refusal, a failed upgrade or its own end may
+drop at any moment without the page's feeds being lost — client-voice's live dictation opens every
+session socket `{ reconnect: false, track: false }`. Default `true`: every existing caller is
+tracked. A detached `useWs` that never opened is still re-dialed on the service's next retry (it
+listens to `onRetry` like any other).
 
 `useSocketRetry()` gives a UI `{ retry, retrying }` — `retrying` is true from any retry (the
 button, or the service's own on activation) until the aggregate settles on `'online'` or `'lost'`.

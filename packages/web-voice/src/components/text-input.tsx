@@ -9,6 +9,7 @@ import { voiceTextHelper } from '../text.js'
 import type { VoiceTextInputProps } from '../types.js'
 import { VoiceButton } from './button.js'
 import { VoiceLiveCaption } from './caption.js'
+import { VOICE_FIELD_FLOATING_CAPTION } from './consts.local.js'
 import type { VoiceFieldProps, VoiceFieldSelection } from './types.local.js'
 
 const VoiceField: FC<VoiceFieldProps> = ({
@@ -23,8 +24,9 @@ const VoiceField: FC<VoiceFieldProps> = ({
   // The transcript arrives after an upload: it goes into the value of that moment, not of the press.
   const latest = useRef(value)
   latest.current = value
-  // The live text, under the box while a live dictation runs.
+  // The live text, over the box's bottom edge while a live dictation runs.
   const [caption, setCaption] = useState<string | null>(null)
+  const frame = useRef<HTMLDivElement | null>(null)
 
   const interim = (text: string, active: boolean): void => {
     setCaption(active ? text : null)
@@ -79,22 +81,27 @@ const VoiceField: FC<VoiceFieldProps> = ({
         <label htmlFor={name} className="flex items-center gap-2 text-sm leading-none font-medium select-none">{label}</label>
       )}
       <div className={cn('flex w-full gap-2', multiline ? 'items-end' : 'items-center')}>
-        {multiline
-          ? <Textarea {...shared} rows={rows} ref={node => { field.ref(node); element.current = node }} />
-          : <Input
-            {...shared}
-            type={type ?? 'text'}
-            autoComplete={autoComplete}
-            ref={node => { field.ref(node); element.current = node }}
-          />}
+        <div ref={frame} className="relative min-w-0 flex-1">
+          {multiline
+            ? <Textarea {...shared} rows={rows} ref={node => { field.ref(node); element.current = node }} />
+            : <Input
+              {...shared}
+              type={type ?? 'text'}
+              autoComplete={autoComplete}
+              ref={node => { field.ref(node); element.current = node }}
+            />}
+          {caption != null && (
+            <VoiceLiveCaption
+              text={caption}
+              // A textarea makes room inside its bottom edge; a one-line input has none, so the strip
+              // floats under it, over what follows — the layout never shifts either way.
+              {...(multiline ? { box: frame } : { lines: 1, className: VOICE_FIELD_FLOATING_CAPTION })}
+              {...(voice['data-testid'] != null ? { 'data-testid': `${voice['data-testid']}-caption` } : {})}
+            />
+          )}
+        </div>
         <VoiceButton {...voice} disabled={busy || voice.disabled === true} onText={insert} onInterim={interim} />
       </div>
-      {caption != null && (
-        <VoiceLiveCaption
-          text={caption}
-          {...(voice['data-testid'] != null ? { 'data-testid': `${voice['data-testid']}-caption` } : {})}
-        />
-      )}
       {(message != null || hint != null) && (
         <p className={message != null ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{message ?? hint}</p>
       )}
@@ -106,8 +113,9 @@ const VoiceField: FC<VoiceFieldProps> = ({
  * A web-panel form field (`TextInput`'s props, the same label, placeholder and hint resolution) with
  * a dictation button: recognized text replaces the selection or goes in at the caret, else at the
  * end, and the caret lands after it. `multiline` renders a textarea. In live mode the text recognized
- * so far shows under the box (`VoiceLiveCaption`, test id `<button test id>-caption`) until the final
- * text is inserted.
+ * so far shows over the box's bottom edge (`VoiceLiveCaption`, test id `<button test id>-caption`)
+ * until the final text is inserted — inside a textarea's reserved bottom strip, floating under a
+ * one-line input; the layout never shifts.
  */
 export const VoiceTextInput: FC<VoiceTextInputProps> = ({
   name, label, placeholder, hint, type, def, disableAutocomplete, voice, multiline = false, rows, maxLength,

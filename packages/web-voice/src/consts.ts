@@ -31,6 +31,9 @@ export const VOICE_BUTTON_TEST_ID = 'voice-button'
 /** The live caption's default test id. */
 export const VOICE_LIVE_CAPTION_TEST_ID = 'voice-live-caption'
 
+/** The most lines the live caption shows; a box too short for them gets fewer (at least one). */
+export const VOICE_LIVE_CAPTION_LINES = 2
+
 /** The samples the capture worklet batches into one message to the page (about 21 ms at 48 kHz). */
 export const VOICE_STREAM_BATCH_SAMPLES = 1024
 

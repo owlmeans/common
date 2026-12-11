@@ -32,7 +32,9 @@ export interface VoiceLiveChannel {
 export interface VoiceLiveClientOptions {
   /**
    * Open the socket of the tree's `live` route. Default: `@owlmeans/client-socket`'s `ws` on the
-   * client-bound protocol, without reconnection (a reopened socket is a new session).
+   * client-bound protocol, without reconnection (a reopened socket is a new session) and detached
+   * (`track: false`): the shared socket status never sees it, so a refused or ended session never puts
+   * a "connection lost" prompt up.
    */
   connect?: () => Promise<Connection>
   /**

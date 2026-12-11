@@ -24,7 +24,7 @@ mode).
 | `VoiceRecorder` | `supported()`, `start({ maxSeconds? })`, `stop()` → recording, `cancel()`, `level()` 0…1, `elapsedMs()`, `recording` |
 | `VoiceStreamer` | `supported?()`, `start(onChunk)` (PCM16 LE 24 kHz frames), `stop()` (last partial frame first), `cancel()`, `level()`, `elapsedMs?()` |
 | `makeVoiceLiveClient(ctx, protocols, options?)` → `VoiceLiveClient` | `open({ scope?, language?, onDelta })` → `VoiceLiveChannel` |
-| `VoiceLiveClientOptions` | `connect?()` (default client-socket `ws` on `protocols.live`, `reconnect: false`), `authenticate?(connection)`, `readyTimeoutMs?`, `doneTimeoutMs?` |
+| `VoiceLiveClientOptions` | `connect?()` (default client-socket `ws` on `protocols.live`, `{ reconnect: false, track: false }` — detached), `authenticate?(connection)`, `readyTimeoutMs?`, `doneTimeoutMs?` |
 | `VoiceLiveChannel` | `maxSeconds`, `send(pcm)`, `stop()` → transcript, `cancel()`, `result` (settles on any end) |
 | `VOICE_LIVE_READY_TIMEOUT_MS`, `VOICE_LIVE_DONE_TIMEOUT_MS` | 15 000, 30 000 |
 | `VOICE_LIVE_CLOSED`, `VOICE_LIVE_TIMEOUT`, `VOICE_LIVE_CANCELLED` | `voice:live:closed`, `voice:live:timeout`, `voice:live:cancelled` — `VoiceLiveError` messages without a frame |
@@ -82,7 +82,9 @@ const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liv
   (streamer cancelled, text or failure). A refused microphone cancels the opened channel; a refused
   open never asks for the microphone. `interim` exists only in a live run.
 - **The live client** uses one socket per session and closes it after `done`, `error`, `cancel` or a
-  timeout. An `error` frame rejects with `VoiceLiveError.fromFailure(frame)` (its `responseStatus`
+  timeout. The default socket is DETACHED (`track: false`): client-socket's shared status never sees
+  it, so a refused upgrade, a refused authentication or a session's own end never shows as a lost
+  main connection (web-panel's `SocketReloadDialog`) — no application wraps a socket of its own. An `error` frame rejects with `VoiceLiveError.fromFailure(frame)` (its `responseStatus`
   classifies it like the HTTP answer); a closed or never-opened socket → `voice:live:closed`; no
   `ready` within `readyTimeoutMs` or no `done` within `doneTimeoutMs` after `stop` →
   `voice:live:timeout`. Audio sent after `stop` is dropped.
@@ -103,9 +105,9 @@ const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liv
   otherwise.
 - `transcribe` override receives `(recording, { scope, language, signal })` — pass the signal on so
   cancel aborts the upload. It does not apply to live mode.
-- With the default `connect`, a socket the server refuses or closes is reported `'lost'` to
-  client-socket's status service until `close()` — the client closes it itself on every end; a
-  `ws()` that never opened stays `'lost'` until a `retry()` (web-panel's reload dialog may show).
+- A custom `connect` opens its socket detached too (`socketClientHelper.ws(…, { reconnect: false,
+  track: false })`): a tracked socket that never opens stays `'lost'` in the shared status until a
+  `retry()`, and web-panel's reload dialog shows for a dictation that merely failed.
 - A streamer must release the microphone on `stop` and `cancel`, and `cancel` must be safe while
   `start` is pending — the machine calls it when a run ends during arming.
 
@@ -118,7 +120,8 @@ const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liv
   override. `tests/live.spec.ts`: the live client against a real live socket (`tests/live-context.ts`:
   server-voice's live handler, static live provider, in-band authentication) — ready, deltas, done,
   402 refusal classified, missing / wrong authentication, cancel, the service's cap, the ready
-  timeout; the live dictation with a scripted streamer and channel — interim, fallback to file,
+  timeout, the default socket outside the shared socket status (a session, a closed refusal, a socket
+  that never connects — beside a tracked `ws()` that reads `lost`); the live dictation with a scripted streamer and channel — interim, fallback to file,
   auto-stop at the shorter ceiling, service-ended sessions, cancel, refused microphone, refused open.
 - **Invariants** — no DOM APIs; failures always end in idle with `failure` set and `onError` called
   once; `onText` never receives an empty string; file-mode snapshots never carry `interim`; the
@@ -128,7 +131,7 @@ const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liv
 
 ## Depends On
 
-- `@owlmeans/common-voice`, `@owlmeans/api` (`./status`), `@owlmeans/client-socket` (`socketClientHelper.ws`),
+- `@owlmeans/common-voice`, `@owlmeans/api` (`./status`), `@owlmeans/client-socket` (`socketClientHelper.ws`, detached),
   `@owlmeans/socket`, `@owlmeans/context`, `@owlmeans/entrypoint`
 
 ## Related

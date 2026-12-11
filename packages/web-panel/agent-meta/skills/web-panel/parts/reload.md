@@ -24,9 +24,10 @@ on every navigation. Neither does anything unless an app opts in:
 cfg.socket = { reloadDialog: true }
 ```
 
-Once any `socketClientHelper.ws()`/`useWs()` connection in the app has exhausted its own retry budget
-(`useSocketStatus() === 'lost'`), a global, blocking `AlertDialog` covers the screen — no Escape,
-no outside click, two actions:
+Once any tracked `socketClientHelper.ws()`/`useWs()` connection in the app has exhausted its own retry
+budget (`useSocketStatus() === 'lost'`), a global, blocking `AlertDialog` covers the screen — no Escape,
+no outside click, two actions (a connection opened with `track: false` — a one-shot session socket
+such as client-voice's live dictation — never reaches it):
 
 - **"Try again"** (`data-socket-retry-action`) — `useSocketRetry().retry()` revives every lost
   connection (see the `client-socket` skill). The dialog stays up with the button disabled and

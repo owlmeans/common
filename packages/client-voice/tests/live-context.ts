@@ -2,11 +2,13 @@ import type { AddressInfo } from 'node:net'
 import { AuthenticationStage } from '@owlmeans/auth'
 import type { Auth } from '@owlmeans/auth'
 import { makeVoiceProtocols } from '@owlmeans/common-voice'
-import type { VoiceTranscript } from '@owlmeans/common-voice'
+import type { VoiceProtocols, VoiceTranscript } from '@owlmeans/common-voice'
 import { appendApiClient } from '@owlmeans/api'
 import { makeClientContext } from '@owlmeans/client-context'
 import type { ClientConfig, ClientContext } from '@owlmeans/client-context'
 import { bindAll } from '@owlmeans/client-entrypoint'
+import { appendSocketStatus } from '@owlmeans/client-socket'
+import type { SocketStatusServiceAppend } from '@owlmeans/client-socket'
 import { AppType } from '@owlmeans/context'
 import { appendApiServer } from '@owlmeans/server-api'
 import { config, makeServerContext } from '@owlmeans/server-context'
@@ -26,6 +28,9 @@ export const LIVE_TOKEN = 'live-token'
 
 export interface VoiceLiveHarness {
   live: (options?: VoiceLiveClientOptions) => VoiceLiveClient
+  /** The client context, with client-socket's shared socket status registered (what a reload dialog reads). */
+  client: ClientContext<ClientConfig> & SocketStatusServiceAppend
+  tree: VoiceProtocols
   provider: StaticVoiceLiveProvider
   settled: VoiceOutcome[]
   /** What `admit` throws next, once. */
@@ -88,12 +93,14 @@ export const makeVoiceLiveHarness = async (
     security: { unsecure: true },
   } as unknown as ClientConfig) as ClientContext<ClientConfig>
   appendApiClient(client)
+  const watched = appendSocketStatus(client as any) as unknown as ClientContext<ClientConfig> & SocketStatusServiceAppend
   client.registerEntrypoints(bindAll(tree))
   client.configure()
   await client.init()
 
   return {
     live: options => makeVoiceLiveClient(client, tree, options),
+    client: watched, tree,
     provider: live, settled, refuse,
     close: async () => { await server.close() },
   }

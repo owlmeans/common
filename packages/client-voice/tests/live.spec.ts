@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { AuthenticationStage } from '@owlmeans/auth'
 import { VoiceLiveError } from '@owlmeans/common-voice'
+import type { ClientEntrypoint } from '@owlmeans/client-entrypoint'
+import { socketClientHelper } from '@owlmeans/client-socket'
 import { ResilientError } from '@owlmeans/error'
 import type { Connection } from '@owlmeans/socket'
 import {
@@ -111,6 +113,43 @@ describe('@owlmeans/client-voice — makeVoiceLiveClient against a real live soc
       .open({ onDelta: () => {} }))
 
     expect((error as Error).message).toBe(VOICE_LIVE_TIMEOUT)
+  })
+
+  test('the default socket stays outside the shared socket status: a session and a closed refusal report nothing', async () => {
+    const status = harness.client.socketStatus()
+    const heard: string[] = []
+    const stop = status.subscribe(state => { heard.push(state) })
+
+    const channel = await harness.live({ authenticate: authenticate() }).open({ onDelta: () => {} })
+    channel.send(new Uint8Array(SECOND / 2))
+    await channel.stop()
+    // The service closes the socket of a refused authentication.
+    await failureOf(harness.live({ authenticate: authenticate('nope') }).open({ onDelta: () => {} }))
+    stop()
+
+    expect(status.state()).toBe('online')
+    expect(heard).toEqual([])
+  })
+})
+
+describe('@owlmeans/client-voice — a live socket that never connects', () => {
+  test('rejects as closed and leaves the shared socket status online, where a tracked socket reads lost', async () => {
+    const harness = await makeVoiceLiveHarness('detached')
+    await harness.close()
+    const status = harness.client.socketStatus()
+
+    const error = await failureOf(harness.live({ authenticate: authenticate() }).open({ onDelta: () => {} }))
+    expect((error as Error).message).toBe(VOICE_LIVE_CLOSED)
+    expect(status.state()).toBe('online')
+    expect(status.retry()).toBe(false)
+
+    // The same refused upgrade through client-socket's default (tracked) socket is the lost main connection.
+    const entrypoint = harness.client.entrypoint<ClientEntrypoint<string>>(harness.tree.live as never)
+    await failureOf(socketClientHelper.ws(entrypoint, undefined, { reconnect: false }))
+    expect(status.state()).toBe('lost')
+    // Never opened: a retry releases it, and its owner would dial again.
+    expect(status.retry()).toBe(true)
+    expect(status.state()).toBe('online')
   })
 })
 

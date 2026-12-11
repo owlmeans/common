@@ -4,6 +4,7 @@ import type {
   VoiceTranscribeCallOptions,
 } from '@owlmeans/client-voice'
 import type { TextInputProps } from '@owlmeans/web-panel'
+import type { RefObject } from 'react'
 
 /** How the browser microphone records. */
 export interface BrowserVoiceRecorderOptions {
@@ -83,10 +84,22 @@ export interface VoiceButtonProps {
   'data-testid'?: string
 }
 
-/** The text of a live dictation while the person speaks. */
+/**
+ * The text of a live dictation while the person speaks: a strip over the bottom edge of its box, inside
+ * the box's border, absolutely positioned in the nearest positioned ancestor (a `relative` wrapper the
+ * size of the box).
+ */
 export interface VoiceLiveCaptionProps {
   /** The text recognized so far. */
   text: string
+  /**
+   * The textarea the caption overlays, or an element holding it. While the caption shows, the box keeps
+   * its outer size and its bottom padding grows by the strip, so typed text never runs under it and no
+   * layout shifts. Without it the caller reserves the room (or floats the strip by `className`).
+   */
+  box?: RefObject<HTMLElement | null>
+  /** The most lines the strip shows (default `VOICE_LIVE_CAPTION_LINES`); a short box gets fewer, at least one. */
+  lines?: number
   className?: string
   /** Shown while nothing is recognized yet; default the bundle's `live.listening`. */
   placeholder?: string

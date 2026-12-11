@@ -25,8 +25,10 @@ export const makeVoiceLiveClient = (
 ): VoiceLiveClient => {
   const readyTimeoutMs = options.readyTimeoutMs ?? VOICE_LIVE_READY_TIMEOUT_MS
   const doneTimeoutMs = options.doneTimeoutMs ?? VOICE_LIVE_DONE_TIMEOUT_MS
+  // One socket per session, detached from the shared socket status: a refused, failed or ended session
+  // never reads as the page's connection lost (web-panel's `SocketReloadDialog`).
   const connect = options.connect ?? (async (): Promise<Connection> => await socketClientHelper.ws(
-    ctx.entrypoint<ClientEntrypoint<string>>(protocols.live as never), undefined, { reconnect: false },
+    ctx.entrypoint<ClientEntrypoint<string>>(protocols.live as never), undefined, { reconnect: false, track: false },
   ))
 
   const open: VoiceLiveClient['open'] = async ({ scope, language, onDelta }) => {

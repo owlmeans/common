@@ -100,6 +100,11 @@ Live mode needs a live client and a supported streamer; otherwise the same start
 The session ends at `stop`, at the service's ceiling (`ready.maxSeconds`), after its silence limit
 or on a failure — whichever comes first ends the dictation with text or a failure.
 
+Each session opens its own socket through `@owlmeans/client-socket`, without reconnection and
+detached from the shared socket status (`{ reconnect: false, track: false }`): a refused, failed or
+ended session never reads as the page's lost connection, so no application needs a socket of its
+own for it. A custom `connect` should open its socket the same way.
+
 The channel on its own:
 
 ```typescript

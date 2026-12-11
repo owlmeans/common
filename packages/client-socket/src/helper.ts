@@ -12,11 +12,11 @@ import { DEFAULT_RECONNECT_POLICY, SOCKET_STATUS } from './consts.js'
 export const createSocketClientHelper = (): SocketClientHelper => {
   const resolvePolicy = (
     ctx: Context, options?: ConnectOptions
-  ): { policy: ReconnectPolicy, retry: boolean } => {
+  ): { policy: ReconnectPolicy, retry: boolean, track: boolean } => {
     const requested = options?.reconnect !== undefined ? options.reconnect : ctx.cfg.socket?.reconnect
     const retry = requested !== false
     const overrides = requested === false || requested == null ? {} : requested
-    return { policy: { ...DEFAULT_RECONNECT_POLICY, ...overrides }, retry }
+    return { policy: { ...DEFAULT_RECONNECT_POLICY, ...overrides }, retry, track: options?.track !== false }
   }
 
   const openRawSocket = async (url: string): Promise<WebSocket> => {
@@ -36,10 +36,11 @@ export const createSocketClientHelper = (): SocketClientHelper => {
   }
 
   const establish = async (
-    ctx: Context, policy: ReconnectPolicy, retry: boolean, open: () => Promise<WebSocket>
+    ctx: Context, policy: ReconnectPolicy, retry: boolean, track: boolean, open: () => Promise<WebSocket>
   ): Promise<Connection> => {
     const statusId = createIdOfLength(8)
-    const status = ctx.hasService(SOCKET_STATUS)
+    // A detached connection (`track: false`) has no status at all: nothing reported, nothing to revive.
+    const status = track && ctx.hasService(SOCKET_STATUS)
       ? (ctx as unknown as SocketStatusServiceAppend).socketStatus() : null
 
     let opened = false
@@ -81,8 +82,8 @@ export const createSocketClientHelper = (): SocketClientHelper => {
   const connect = async (
     address: () => Promise<string> | string, ctx: Context, options?: ConnectOptions
   ): Promise<Connection> => {
-    const { policy, retry } = resolvePolicy(ctx, options)
-    return await establish(ctx, policy, retry, async () => openRawSocket(await address()))
+    const { policy, retry, track } = resolvePolicy(ctx, options)
+    return await establish(ctx, policy, retry, track, async () => openRawSocket(await address()))
   }
 
   const ws = async (
@@ -90,9 +91,9 @@ export const createSocketClientHelper = (): SocketClientHelper => {
   ): Promise<Connection> => {
     const ctx = assertContext<Config, Context>(module.ctx as Context, 'client-ws')
     request = request ?? clientRequestHelper.provideRequest(module.alias, module.path())
-    const { policy, retry } = resolvePolicy(ctx, options)
+    const { policy, retry, track } = resolvePolicy(ctx, options)
 
-    return await establish(ctx, policy, retry, async () => {
+    return await establish(ctx, policy, retry, track, async () => {
       await options?.beforeConnect?.(request!)
       const url = await makeApiCallHelper({ ref: module }).entrypointUrl(request)
       return await openRawSocket(url)
