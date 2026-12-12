@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import Fastify from 'fastify'
 import type { FastifyInstance } from 'fastify'
 import {
-  AuthenExists, AuthenFailed, AuthenPayloadError, AuthForbidden, AuthorizationError, AuthRefused, AuthUnknown,
+  AuthenExists, AuthenFailed, AuthenPayloadError, AuthenSignatureError, AuthForbidden, AuthorizationError, AuthRefused,
+  AuthUnknown,
 } from '@owlmeans/auth'
 import { ResilientError, SEPARATOR } from '@owlmeans/error'
 import { provideResponse } from '@owlmeans/entrypoint'
@@ -309,6 +310,20 @@ describe('@owlmeans/server-api — handleError status', () => {
       expect({ type: failed.type, status: answered.status, denialKind: answered.denialKind })
         .toEqual({ type: failed.type, status: 500, denialKind: undefined })
     }
+  })
+
+  // A request signature the Ed25519 guard refuses (a malformed header, a timestamp that is not an
+  // exact instant, a missing or replayed nonce, an expired signature) is the caller's unusable
+  // credential: 401, like a signature that fails to verify, and still typed for the caller.
+  test('a refused request signature answers 401 and stays typed', async () => {
+    for (const reason of ['signature', 'timestamp', 'nonce', 'expired']) {
+      const answered = await answer(new AuthenSignatureError(reason))
+      expect({ status: answered.status, denialKind: answered.denialKind }).toEqual({ status: 401, denialKind: undefined })
+    }
+    const development = await answer(new AuthenSignatureError('expired'), '/handle-development')
+    const rebuilt = ResilientError.ensure(development.body)
+    expect(rebuilt).toBeInstanceOf(AuthenSignatureError)
+    expect(rebuilt).toBeInstanceOf(AuthenPayloadError)
   })
 
   test('honours an explicitly exposed 5xx without opening arbitrary server statuses', async () => {

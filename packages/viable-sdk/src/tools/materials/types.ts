@@ -1,5 +1,8 @@
-import type { UploadInput } from '@owlmeans/client-upload'
-import type { ConnectMaterialCatalogue, ConnectMaterialText, MaterialGeneratedDoc, ReferencesLedger } from '@owlmeans/viable-common'
+import type { UploadInput, UploadInputResult } from '@owlmeans/client-upload'
+import type { UploadPolicy } from '@owlmeans/upload'
+import type {
+  ConnectMaterialCatalogue, ConnectMaterialText, MaterialGeneratedDoc, MaterialsLimits, ReferencesLedger,
+} from '@owlmeans/viable-common'
 import type { ToolDeps } from '../types.js'
 
 /**
@@ -30,7 +33,7 @@ export interface MaterialInputs {
   unreadable: MaterialOutcome[]
 }
 
-/** The precheck of a set of inputs against `MATERIALS_UPLOAD_POLICY`, before anything is sent. */
+/** The precheck of a set of inputs against an upload policy (`MATERIALS_UPLOAD_POLICY` by default), before anything is sent. */
 export interface MaterialPrecheck {
   /** The inputs the policy admits, in order. */
   admitted: UploadInput[]
@@ -58,15 +61,23 @@ export interface MaterialsToolHelper {
    * cannot be read is answered as `unreadable`, never thrown.
    */
   inputsOf: (paths: string[], base?: string) => Promise<MaterialInputs>
-  /** The inputs `MATERIALS_UPLOAD_POLICY` admits and the refusals per file — nothing is sent. */
-  precheck: (inputs: UploadInput[]) => MaterialPrecheck
+  /**
+   * The inputs the policy admits and the refusals per file — nothing is sent. `MATERIALS_UPLOAD_POLICY` when no
+   * policy is named; a batch names its kind's (`MATERIALS_BATCH_POLICIES`).
+   */
+  precheck: (inputs: UploadInput[], policy?: Readonly<UploadPolicy>) => MaterialPrecheck
+  /** What the platform answered for one input — a file, an archive's files, a refusal or a failure — as outcomes. */
+  outcomesOf: (result: UploadInputResult, input: UploadInput | undefined) => MaterialOutcome[]
   /**
    * Send the admitted inputs into the project's upload, then seal it; a refused seal asks for the
    * drafting with what arrived. Never throws: every failure is an outcome or `error`.
    */
   send: (deps: ToolDeps, projectId: string, inputs: UploadInput[]) => Promise<MaterialsSent>
-  /** The outcomes as lines: a count per status, then one line per file with its reason. */
-  renderOutcomes: (outcomes: MaterialOutcome[]) => string
+  /**
+   * The outcomes as lines: a count per status, then one line per file with its reason — an over-the-limits
+   * reason in `limits`' numbers when they are named (a batch's), else a new project's.
+   */
+  renderOutcomes: (outcomes: MaterialOutcome[], limits?: Readonly<MaterialsLimits>) => string
   /**
    * The references and the generated documents as lines — a count line, then one line per link (status,
    * URL, folder, files, documents, reason), research request (status, query, report, sources, gap) and
@@ -80,6 +91,6 @@ export interface MaterialsToolHelper {
   renderCatalogue: (projectId: string, catalogue: ConnectMaterialCatalogue) => string
   /** One material's text as `read_material` answers it: the text, and a note on where it came from and any cut. */
   renderText: (text: ConnectMaterialText) => string
-  /** A reason value in words. */
-  reasonPhrase: (reason: string) => string
+  /** A reason value in words — an over-the-limits reason in `limits`' numbers when they are named. */
+  reasonPhrase: (reason: string, limits?: Readonly<MaterialsLimits>) => string
 }

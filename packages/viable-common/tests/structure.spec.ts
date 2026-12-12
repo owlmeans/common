@@ -413,7 +413,7 @@ describe('viable-common - projectStructureHelper: settling, addressing and the c
   test('the barrel exports the helper and its vocabulary', () => {
     expect(barrel.projectStructureHelper).toBe(structureHelper)
     expect(barrel.StructurePartKind.Library).toBe(Kind.Library)
-    expect(Object.values(barrel.StructurePartKind)).toEqual(['common', 'shared', 'library', 'pair', 'api', 'web', 'worker'])
+    expect(Object.values(barrel.StructurePartKind)).toEqual(['common', 'shared', 'library', 'pair', 'api', 'web', 'worker', 'site'])
     expect(barrel.StructureIssueCode.Cycle).toBe(Code.Cycle)
   })
 })

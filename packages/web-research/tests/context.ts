@@ -117,6 +117,26 @@ export const recordedRegistry = (records: Record<string, RecordedPackage>): Pack
   }
 }
 
+/**
+ * `tinycode`: genuine and popular, but with no readme, no homepage and a GitHub repository — its
+ * documentation is thin, so research reads the repository's docs pages and studies its code.
+ */
+export const thinInspector = (): PackageInspector => createPackageInspector({
+  now: () => Date.parse('2026-11-12T12:00:00Z'),
+  registry: recordedRegistry({
+    tinycode: {
+      downloads: 3_100_000,
+      repository: { name: 'tinycode', root: false },
+      facts: {
+        name: 'tinycode', description: 'A tiny counter', latest: '3.2.1', license: 'MIT', installScripts: [], provenance: false, holding: false,
+        unpublished: false, versionCount: 12, created: '2020-05-01T00:00:00.000Z',
+        repository: { url: 'git+https://github.com/acme/tinycode.git', web: 'https://github.com/acme/tinycode' },
+        entry: { type: 'module', types: './dist/index.d.ts', exports: { '.': { types: './dist/index.d.ts', import: './dist/index.js' } } },
+      },
+    },
+  }),
+})
+
 /** `tinydate` (genuine, documented at `docs`) and its lookalike `tinydaet`. */
 export const packageInspector = (docs: string): PackageInspector => {
   const facts = (name: string, extra: Partial<PackageFacts>): PackageFacts => ({
@@ -149,3 +169,23 @@ export const packageInspector = (docs: string): PackageInspector => {
     }),
   })
 }
+
+/**
+ * `@modelcontextprotocol/server` (shaped like 2.4.0): genuine and popular, no homepage and no repository —
+ * its registry readme is all the documentation read (`readme`: one teaching stdio alone, or one showing
+ * the HTTP handler), so whether it shows a need is the readme's code blocks' to say.
+ */
+export const mcpInspector = (readme: string): PackageInspector => createPackageInspector({
+  now: () => Date.parse('2026-11-12T12:00:00Z'),
+  registry: recordedRegistry({
+    '@modelcontextprotocol/server': {
+      downloads: 4_200_000,
+      facts: {
+        name: '@modelcontextprotocol/server', description: 'Model Context Protocol server SDK', latest: '2.4.0', license: 'MIT',
+        installScripts: [], provenance: true, holding: false, unpublished: false, versionCount: 40, maintainerCount: 4,
+        created: '2024-11-01T00:00:00.000Z', page: 'https://registry.example/package/@modelcontextprotocol/server', readme,
+        entry: { type: 'module', types: './dist/index.d.mts', exports: { '.': { types: './dist/index.d.mts', import: './dist/index.mjs' } } },
+      },
+    },
+  }),
+})

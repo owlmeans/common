@@ -5,7 +5,7 @@ import type { Connection } from '@owlmeans/socket'
 import { EARLY_POLL_LADDER, EARLY_POLL_MS, LONG_POLL_GRACE } from './consts.js'
 import { makePlanningClientLifecycle } from './lifecycle.js'
 import type { PlanningOperation } from './lifecycle/types.js'
-import type { RemoteCommitSource, RemoteCommitSourceOptions } from './types.js'
+import type { PlanningRequestDefaults, RemoteCommitSource, RemoteCommitSourceOptions } from './types.js'
 import type { CommitSocketOpening, Subscription } from './types.local.js'
 import { recordUtils } from './utils/record.js'
 
@@ -88,23 +88,25 @@ export const makeRemoteCommitSource = <C extends BasicConfig, T extends BasicCon
   }
 
   const endpoint = () => context.entrypoint(protocols.commit.get)
-  const status = async (transition: string, operation: PlanningOperation): Promise<CommitStatus> => {
+  const status = async (transition: string, operation: PlanningOperation, request: PlanningRequestDefaults = {}): Promise<CommitStatus> => {
     operation.check()
     return planningReplyHelper.hydrate<CommitStatus>(await operation.wait(endpoint().call({
-      params: { transition }, query: { wait: 0 }, timeout: opts?.timeout, signal: operation.signal,
+      params: { transition }, query: { wait: 0 }, timeout: opts?.timeout, signal: operation.signal, ...request,
     })))
   }
+  // The long poll owns its fallback, so neither the hold nor that status read is repeated by the
+  // transport: a transport retry of a hold would multiply the wait.
   const hold = async (transition: string, wait: number, signal: AbortSignal, operation: PlanningOperation): Promise<CommitStatus> => {
     operation.check()
     try {
       return planningReplyHelper.hydrate<CommitStatus>(await operation.wait(endpoint().call({
-        params: { transition }, query: { wait }, timeout: wait * 1000 + LONG_POLL_GRACE, signal,
+        params: { transition }, query: { wait }, timeout: wait * 1000 + LONG_POLL_GRACE, signal, retry: false,
       })))
     } catch (error) {
       operation.check()
       if (signal.aborted || error instanceof PlanningError) throw error
       // A dropped hold says nothing about the commit. Never retry it under another scope.
-      return await status(transition, operation)
+      return await status(transition, operation, { retry: false })
     }
   }
   const answer = async (transition: string, settled: CommitStatus, operation: PlanningOperation): Promise<Workcard | null> => {

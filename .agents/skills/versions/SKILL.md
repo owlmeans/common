@@ -18,6 +18,9 @@ allowed-tools: Bash(grep *), Bash(sed *), Bash(bun install)
   the depended-on package carries in its own `package.json` — `"@owlmeans/error": "^<version>"`.
   Read that version, never carry one over from another manifest
 - Release candidates use a prerelease suffix (`0.1.17-rc.0`); the caret range carries the suffix too, since a bare `^0.1.17` would not accept a prerelease. Once the final ships, the ranges must lose the suffix again — a downstream repo left on `^0.1.16-rc.0` keeps pulling prereleases
+- Every development change steps the prerelease (`--bump rc` below). Prereleases never go to npm:
+  development environments receive them from their own registry, filled by every dev deploy
+  (library-manager `dev-registry`); npm gets only the stable version a release assigns (`publishing`)
 
 ## Checking current version
 
@@ -29,8 +32,8 @@ grep '"version"' package.json
 
 ## Bumping every package at once (rare)
 
-Only for a deliberate whole-repo release — a normal release bumps a subset via the `publishing`
-harness (`release.ts --apply`), which also realigns dependent ranges for you. When every package
+Only for a deliberate whole-repo move — a normal release bumps a subset to its next stable versions
+via the `publishing` harness (`release.ts --apply`), which also realigns dependent ranges for you. When every package
 genuinely must move, the harness in the library-manager workspace owns it, in two forms that differ
 in exactly what they write:
 
@@ -49,8 +52,8 @@ bun run scripts/set-versions.ts --project common:0.2.0
 `--bump rc` derives the next version per package (`0.1.18-rc.7` → `0.1.18-rc.8`; a stable version
 falls back to a patch step), then rewrites every `@owlmeans/*` range that names a bumped package
 onto that package's new version, keeping whatever operator the range already carried. Realignment
-runs over every owned package, not only the ones a `--filter` selected. This is the form an rc train
-needs, and the only form that touches ranges at all.
+runs over every owned package, not only the ones a `--filter` selected. This is the form a
+development rc step needs, and the only form that touches ranges at all.
 
 The `<repo>:<version>` form assigns that version to every owned, non-`_tpl` package, skipping the
 ones already at it, and **leaves every intra-repo range untouched**. So it must be paired with the
@@ -105,12 +108,11 @@ which owns the release procedure and the harness that enforces it.
 
 Constraints the harness already handles, worth knowing when reading a version:
 
-- **Dist-tags are resolved per package.** A prerelease (`X.Y.Z-rc.N`) publishes under `next`, a
-  stable version under `latest`, so an rc train never takes over `latest`. Confirm what a package
-  actually carries with `npm view @owlmeans/<package> dist-tags --json`.
-- **A range resolves by version and ignores dist-tags.** That is what makes `next` safe: a consumer
-  pinning `^0.1.18-rc.0` receives rc.12 as soon as it is published, even while `latest` still points
-  somewhere older.
+- **npm holds stable versions only, under `latest`**; a prerelease (`X.Y.Z-rc.N`) lives only in
+  environment registries, which move `latest` and `next` to the environment's version. Confirm what
+  npm carries with `npm view @owlmeans/<package> dist-tags --json`.
+- **A range resolves by version and ignores dist-tags.** A consumer pinning `^0.1.18-rc.0` receives
+  rc.12 from its environment's registry as soon as a deploy publishes it, whatever a tag says.
 - Anything with `"private": true` (`_tpl`) is skipped.
 - A same-triple prerelease bump (`-rc.N` → `-rc.N+1`) satisfies existing `^X.Y.Z-rc.N` ranges, so no
   consumer manifest needs editing for one — in this monorepo or in a downstream repo (e.g. a
@@ -126,7 +128,7 @@ Constraints the harness already handles, worth knowing when reading a version:
 
 A `@owlmeans/*` dependency that resolves through a **dist-tag** or nothing at all is a defect, and
 it is checked, not merely conventional. `bun add @owlmeans/x` writes `^<latest>` — the version
-before the release, on an rc train. `"next"`, `"latest"`, `"*"` and `""` resolve a tag on every
+before the release, on an rc line. `"next"`, `"latest"`, `"*"` and `""` resolve a tag on every
 install. All four ship a release nobody receives, in a tree that builds and tests green against the
 previous API, and none of them fails loudly.
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { z } from 'zod'
+import { TransitionAction } from '@owlmeans/planning'
 import {
   ConnectFeedKind, ConnectHarness, ConnectInquiryKind, ConnectLlm, ConnectTarget, ConnectWaitReason, ConversionStatus,
   WorkcardBatchKind, WorkcardBatchOrderSource, WorkcardBatchOutcome, WorkcardBatchStatus, ViableWorkcardTransition, WORKCARD_BATCH_STALLED,
@@ -369,7 +370,9 @@ describe('viable-sdk — the work-domain presentation of a listing profile', () 
     const gate = await suite.story(project.id!, 'As a cook, I pick what is in my pantry.', {
       order: 1, fields: { landing: true, primary: true },
     })
-    await suite.story(project.id!, 'As a cook, I save a recipe.', { order: 2, moves: [ViableWorkcardTransition.Start] })
+    await suite.story(project.id!, 'As a cook, I save a recipe.', {
+      order: 2, moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop],
+    })
     await suite.story(project.id!, 'As a cook, I share a recipe.', { order: 3 })
     const deps = workcardConnector(suite, project.id!)
 
@@ -411,7 +414,7 @@ describe('viable-sdk — the work-domain presentation of a listing profile', () 
     const gate = await suite.story(project.id!, 'As a cook, I pick what is in my pantry.', { fields: { landing: true } })
     const failed = await suite.story(project.id!, 'As a cook, I save a recipe.', {
       fields: { warning: 'viable-agent-common:content-refused:abuse-tooling' },
-      moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Fail],
+      moves: [ViableWorkcardTransition.Start, ViableWorkcardTransition.Develop, ViableWorkcardTransition.Fail],
     })
     const run = {
       runId: 'r3', pipeline: 'vib:story:develop', status: 'waiting', step: 'design', completed: [], pending: ['design'],
@@ -429,7 +432,11 @@ describe('viable-sdk — the work-domain presentation of a listing profile', () 
     })
 
     const developed = presented('develop_story', await structuredOf('develop_story', { storyId: gate.code }, deps))
-    expect(developed.story).toMatchObject({ status: 'in-progress', landing: true })
+    // A planned story's start designs it first; its design run then goes on into development (`develop`).
+    expect(developed.story).toMatchObject({ status: 'in-design', landing: true })
+    await suite.planning.execute({
+      card: gate.id!, action: TransitionAction.Transit, transition: ViableWorkcardTransition.Develop,
+    }, { wait: true })
     expect(presented('complete_story', await structuredOf('complete_story', { storyId: gate.code }, deps)).story)
       .toMatchObject({ status: 'completed' })
     const reset = presented('reset_story', await structuredOf('reset_story', { storyId: failed.code }, deps))

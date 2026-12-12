@@ -1,12 +1,12 @@
 import { useCallback, useId, useMemo, useState, type FC, type FormEvent } from 'react'
 import { useI18nLib, useLanguage } from '@owlmeans/client-i18n'
 import { BOT_CREDENTIAL_MAX, BOT_LABEL_MAX, type BotConnectionInput, type BotCredentialField } from '@owlmeans/bot'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@owlmeans/web-panel/dialog'
 import { ExternalLink, Loader2 } from 'lucide-react'
 import { Badge } from '../../@/components/ui/badge.js'
 import { Button } from '../../@/components/ui/button.js'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '../../@/components/ui/dialog.js'
 import { Input } from '../../@/components/ui/input.js'
 import { Label } from '../../@/components/ui/label.js'
 import {
@@ -85,7 +85,7 @@ export const ConnectionForm: FC<ConnectionFormProps> = ({ open, editing, platfor
   }, [valid, saving, values, fields, editing, chosen, label, onSave, onClose])
 
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose() }}>
-    <DialogContent closeLabel={t('common.close')} className="max-h-[calc(100dvh-2rem)] overflow-y-auto" data-bot-connection-form>
+    <DialogContent closeLabel={t('common.close')} data-bot-connection-form>
       <form className="flex flex-col gap-4" onSubmit={event => { void submit(event) }} noValidate>
         <DialogHeader>
           <DialogTitle>

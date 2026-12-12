@@ -59,7 +59,8 @@ describe('viable-common — materials vocabulary', () => {
     ])
     expect(Object.values(MaterialStatus)).toEqual(['received', 'catalogued', 'removed', 'rejected', 'placed'])
     expect(Object.values(MaterialRemoval)).toEqual([
-      'type-mismatch', 'dangerous', 'executable', 'prompt-injection', 'limit', 'archive-invalid', 'path-invalid',
+      'type-mismatch', 'dangerous', 'executable', 'prompt-injection', 'limit', 'archive-invalid', 'path-invalid', 'used',
+      'moderation',
     ])
     expect(Object.values(MaterialUseBy)).toEqual(['name', 'reference', 'analysis'])
     expect(MATERIAL_USABLE_STATUSES).toEqual([MaterialStatus.Received, MaterialStatus.Catalogued, MaterialStatus.Placed])

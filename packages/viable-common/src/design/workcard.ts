@@ -163,7 +163,8 @@ export const createWorkcardDesignHelper = (): WorkcardDesignHelper => {
     for (const api of design.api) {
       lines.push(
         `- api ${api.path} (${api.entity})`
-        + `${api.endpoints.length > 0 ? `: ${api.endpoints.map(e => e.alias).join(', ')}` : ''}`,
+        + `${api.endpoints.length > 0 ? `: ${api.endpoints.map(e => e.alias).join(', ')}` : ''}`
+        + `${(api.actions ?? []).length > 0 ? ` actions ${(api.actions ?? []).map(action => action.name).join(', ')}` : ''}`,
       )
     }
     for (const store of design.stores) {

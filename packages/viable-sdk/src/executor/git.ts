@@ -2,11 +2,16 @@ import { execFile } from 'node:child_process'
 import fsp from 'node:fs/promises'
 import p from 'node:path'
 
-import { SlotGitCommand, type SlotGitCommitInfo, type SlotGitFileChange, type SlotGitStatus } from '@owlmeans/viable-common'
+import {
+  SlotGitCommand, type SlotGitChanges, type SlotGitCommitInfo, type SlotGitFileChange, type SlotGitStatus,
+} from '@owlmeans/viable-common'
 
 import { GitDirtyTree, LocalGitError } from './errors.js'
 import { MAX_OUTPUT_BUFFER, CLONE_REFUSAL, IGNORE_BASELINE, REMOTE_REFUSAL } from './consts.js'
-import { DEFAULT_BRANCH, DEFAULT_GIT_USER_EMAIL, DEFAULT_GIT_USER_NAME, LOG_FORMAT, LOG_LIMIT, STATUS_FILES_CAP } from './consts.local.js'
+import {
+  CHANGES_LIMIT, COMMIT_HASH_RE, DEFAULT_BRANCH, DEFAULT_GIT_USER_EMAIL, DEFAULT_GIT_USER_NAME, LOG_FORMAT,
+  LOG_LIMIT, STATUS_FILES_CAP,
+} from './consts.local.js'
 import type { GitResult } from './types.local.js'
 import type { LocalGitHelper } from './git/types.js'
 
@@ -105,11 +110,12 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
    *
    * `core.quotePath=false` so a path with a non-ASCII character comes back as itself rather than as
    * an escaped C string nothing downstream un-escapes. `GIT_TERMINAL_PROMPT=0` so a command that
-   * wants credentials fails instead of blocking on a prompt no one can answer.
+   * wants credentials fails instead of blocking on a prompt no one can answer. `input`, when given,
+   * is written to git's stdin (`hash-object --stdin-paths` reads its paths there).
    */
-  const git = async (args: string[]): Promise<GitResult> =>
+  const git = async (args: string[], input?: string): Promise<GitResult> =>
     await new Promise<GitResult>(resolve => {
-      execFile(
+      const child = execFile(
         'git',
         ['-c', 'core.quotePath=false', ...args],
         {
@@ -119,6 +125,11 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
         },
         (error, stdout, stderr) => resolve({ ok: error == null, out: stdout, err: stderr })
       )
+      if (input != null) {
+        // A git that exits before reading everything closes the pipe; its exit status says why.
+        child.stdin?.on('error', () => {})
+        child.stdin?.end(input)
+      }
     })
 
   const headInfo = async (): Promise<SlotGitCommitInfo | null> => {
@@ -232,6 +243,109 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
     }
   }
 
+  /** The full hash of the commit `rev` names, or `null` when it names none. */
+  const resolveCommit = async (rev: string): Promise<string | null> => {
+    const result = await git(['rev-parse', '--verify', '--quiet', `${rev}^{commit}`])
+    const hash = result.out.trim()
+
+    return result.ok && hash !== '' ? hash : null
+  }
+
+  /**
+   * Every path that differs between `base` and the working tree, sorted and unique: tracked files
+   * whose content differs (staged or not, deletions included, a rename as its two paths) and
+   * untracked files no ignore rule covers. NUL-separated, so no path comes back quoted.
+   */
+  const changedPaths = async (base: string): Promise<string[]> => {
+    const tracked = await git(['diff', '--name-only', '--no-renames', '-z', base, '--'])
+    if (!tracked.ok) {
+      throw new LocalGitError(`git diff failed: ${tracked.err.trim()}`)
+    }
+    const untracked = await git(['ls-files', '--others', '--exclude-standard', '-z'])
+    if (!untracked.ok) {
+      throw new LocalGitError(`git ls-files failed: ${untracked.err.trim()}`)
+    }
+    const split = (out: string): string[] => out.split('\0').filter(file => file !== '')
+
+    return [...new Set([...split(tracked.out), ...split(untracked.out)])].sort()
+  }
+
+  /**
+   * The blob oid of each path's working-tree content, in order — the publisher's answer. Regular
+   * files go through ONE `hash-object --stdin-paths` (a path holding a newline, which that line
+   * protocol cannot carry, is hashed alone); a symlink is hashed from its target text, as git stores
+   * it; a deleted path or a non-file (a nested repository's directory) is `null`. A batch that fails
+   * — a file vanished under it — falls back to one call per file.
+   */
+  const hashWorkingFiles = async (paths: string[]): Promise<(string | null)[]> => {
+    const oids: (string | null)[] = paths.map(() => null)
+    const hashOne = async (file: string): Promise<string | null> => {
+      const result = await git(['hash-object', '--', file])
+
+      return result.ok && result.out.trim() !== '' ? result.out.trim() : null
+    }
+
+    const batch: number[] = []
+    for (const [index, file] of paths.entries()) {
+      const stat = await fsp.lstat(p.join(dir, file)).catch(() => null)
+      if (stat == null) continue
+      if (stat.isSymbolicLink()) {
+        const target = await fsp.readlink(p.join(dir, file)).catch(() => null)
+        const result = target == null ? null : await git(['hash-object', '--stdin'], target)
+        oids[index] = result?.ok === true ? result.out.trim() : null
+      } else if (stat.isFile()) {
+        if (file.includes('\n')) {
+          oids[index] = await hashOne(file)
+        } else {
+          batch.push(index)
+        }
+      }
+    }
+
+    if (batch.length > 0) {
+      const result = await git(['hash-object', '--stdin-paths'], batch.map(index => paths[index]).join('\n') + '\n')
+      const lines = result.out.split('\n').filter(line => line !== '')
+      if (result.ok && lines.length === batch.length) {
+        batch.forEach((index, at) => { oids[index] = lines[at] })
+      } else {
+        for (const index of batch) {
+          oids[index] = await hashOne(paths[index])
+        }
+      }
+    }
+
+    return oids
+  }
+
+  /**
+   * Which files differ between `since` (HEAD when absent) and the working tree, each with its
+   * working-tree blob oid. Read-only. `files: null` when there is no commit yet or the base does not
+   * resolve — the caller then treats everything as possibly changed.
+   */
+  const changes = async (since: string | null): Promise<SlotGitChanges> => {
+    const head = await resolveCommit('HEAD')
+    if (head == null) {
+      return { head: null, since, files: null }
+    }
+    const base = since == null
+      ? head
+      : COMMIT_HASH_RE.test(since) ? await resolveCommit(since) : null
+    if (base == null) {
+      return { head, since, files: null }
+    }
+
+    const paths = await changedPaths(base)
+    const kept = paths.slice(0, CHANGES_LIMIT)
+    const oids = await hashWorkingFiles(kept)
+
+    return {
+      head,
+      since: base,
+      files: kept.map((file, index) => ({ path: file, oid: oids[index] })),
+      ...(paths.length > kept.length ? { truncated: true } : {}),
+    }
+  }
+
   const _dispatch = async (
     command: SlotGitCommand, args?: Record<string, any>
   ): Promise<Record<string, unknown>> => {
@@ -245,6 +359,13 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
         await ensure()
 
         return await status() as unknown as Record<string, unknown>
+
+      case SlotGitCommand.Changes:
+        await ensure()
+
+        return await changes(
+          typeof args?.since === 'string' && args.since !== '' ? args.since : null
+        ) as unknown as Record<string, unknown>
 
       case SlotGitCommand.Commit: {
         await ensure()

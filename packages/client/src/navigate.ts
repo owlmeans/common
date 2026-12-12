@@ -15,7 +15,13 @@ export const useNavigate = (): Navigator => {
         const url = await entrypoint.url(request)
 
         if (url.startsWith('http')) {
-          globalThis.location.href = url
+          // An address outside this router (another service's screen) is a page load; `replace`
+          // swaps the history entry there too, so Back never returns to the page that sent it.
+          if (request?.replace === true) {
+            globalThis.location.replace(url)
+          } else {
+            globalThis.location.href = url
+          }
         } else {
           navigate(url, {
             state: {

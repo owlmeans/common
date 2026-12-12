@@ -1,4 +1,5 @@
-import type { MaterialGeneratedDoc, MaterialIndexEntry, ReferencesLedger } from '../../materials/types.js'
+import type { MaterialsBatchKind } from '../../materials/consts.js'
+import type { MaterialGeneratedDoc, MaterialIndexEntry, MaterialsBatchView, ReferencesLedger } from '../../materials/types.js'
 import type { ConnectMaterialTextSource } from '../consts.js'
 import type { ConnectCreateBody } from '../project/types.js'
 
@@ -86,4 +87,47 @@ export interface ConnectMaterialText {
   length: number
   /** The text was cut at `CONNECT_MATERIAL_TEXT_MAX` characters. */
   truncated?: boolean
+}
+
+/**
+ * `connect.project.batches.open`: a batch for files a person attaches after the initialization. A
+ * `card` batch names its card (`card`) and is created or re-opened — one per card; a `request` or
+ * `steer` batch is a new one each time. `readReferences` sets whether the owner's text is read for
+ * links, "search online" requests and packages when it starts.
+ */
+export interface ConnectBatchOpenBody {
+  kind: MaterialsBatchKind
+  /** The card's id — required for a `card` batch, refused otherwise. */
+  card?: string
+  readReferences?: boolean
+}
+
+/**
+ * A card's batch — what `connect.cards.materials.get` and `connect.cards.references` answer; `null`
+ * for a card no file, link or references switch was ever attached to.
+ */
+export interface ConnectCardMaterials {
+  batch: MaterialsBatchView | null
+}
+
+/** `connect.cards.references`: read the card's text for references at its Start, or stop reading it. */
+export interface ConnectCardReferencesBody {
+  readReferences: boolean
+}
+
+/**
+ * `connect.project.requestWithMaterials`: `request`'s prompt, and the request batch whose files
+ * travel with it (absent: none — the released `request`'s behaviour).
+ */
+export interface ConnectRequestWithMaterialsBody {
+  prompt: string
+  /** The id of a `request` batch `connect.project.batches.open` opened. */
+  batch?: string
+}
+
+/** `connect.project.steerWithMaterials`: a steering message and the steer batch whose files travel with it. */
+export interface ConnectSteerWithMaterialsBody {
+  prompt: string
+  /** The id of a `steer` batch `connect.project.batches.open` opened. */
+  batch: string
 }

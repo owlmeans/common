@@ -8,7 +8,10 @@ import { textUtils } from '../utils/text.js'
 import { packageEntryUtils } from '../utils/entry.js'
 import { ENTRY_ROOT_NOTE } from '../utils/entry/consts.js'
 import type { PackagesState } from './packages/types.js'
-import { REPAIR_INSTRUCTION, SKILL_DRAFT_FILE, SKILL_INSTRUCTION, skillSpec } from './skill/consts.js'
+import { NEED_DECLARATIONS_HEADING } from './packages/consts.js'
+import {
+  REPAIR_INSTRUCTION, SKILL_DRAFT_FILE, SKILL_INSTRUCTION, SKILL_NEED_CODE_INSTRUCTION, SKILL_NEED_INSTRUCTION, skillSpec,
+} from './skill/consts.js'
 import type { SkillNotesPatch, SkillStepImpl as Step } from './skill/types.local.js'
 import type { SkillInput, SkillNotes, SkillOutput, SkillState } from './skill/types.js'
 import type { SkillExpectation } from '../skill/types.js'
@@ -33,6 +36,7 @@ export const makeSkillPipeline = (
       input: {
         packages: [{ name: parent.input.name, ...(parent.input.intent != null ? { intent: parent.input.intent } : {}) }],
         ...(parent.input.context != null ? { context: parent.input.context } : {}),
+        ...(parent.input.need != null ? { need: parent.input.need } : {}),
         outputs: { doc: notesPath(parent.input) },
       },
     }),
@@ -75,15 +79,20 @@ export const makeSkillPipeline = (
         await area.saveStep(SkillStep.Write, { drafted: 0 })
         return { writeAt: stamp(), drafted: 0 }
       }
+      const need = input.need != null && input.need.trim() !== '' ? textUtils.line(input.need, limits.instructionChars) : null
       const content = [
         `# Package: ${input.name}`,
         ...(input.intent != null ? [`Wanted for: ${textUtils.line(input.intent, 200)}`] : []),
+        ...(need != null ? [`Needed for: ${need}`] : []),
         ...(input.audience != null ? [`Read by: ${textUtils.line(input.audience, 300)}`] : []),
         ...(input.context != null && input.context.trim() !== '' ? [`## Product context\n\n${textUtils.cap(input.context.trim(), limits.contextChars)}`] : []),
         `# Usage notes\n\n${textUtils.cap(text.trim(), limits.notesChars)}`,
       ].join('\n\n')
+      const instruction = SKILL_INSTRUCTION.replace('{skillName}', input.skillName).replace('{maxChars}', String(limits.skillChars))
+      // Notes carrying the need's declarations: the need recipe is written from them.
+      const declared = need != null && text.includes(NEED_DECLARATIONS_HEADING)
       const answer = await wiring.models.text(ResearchRole.Writer, {
-        instruction: SKILL_INSTRUCTION.replace('{skillName}', input.skillName).replace('{maxChars}', String(limits.skillChars)), content,
+        instruction: need != null ? [instruction, SKILL_NEED_INSTRUCTION, ...(declared ? [SKILL_NEED_CODE_INSTRUCTION] : [])].join('\n\n') : instruction, content,
       }, { action: 'research-skill-write' })
       const draft = validator.normalize(answer, input.skillName)
       await wiring.store.sources.put(area.path(SKILL_DRAFT_FILE), draft)

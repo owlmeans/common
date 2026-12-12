@@ -3,7 +3,7 @@ import type { AIMessage, BaseMessage, HumanMessage } from '@langchain/core/messa
 import type { StructuredToolInterface } from '@langchain/core/tools'
 import type { BasicConfig, BasicContext, InitializedService } from '@owlmeans/context'
 import type { FlowModel, FlowProvider, ShallowFlow } from '@owlmeans/flow'
-import type { Execution, LlmPlugin, ModelInputItem, PromptService } from '@owlmeans/llm'
+import type { Execution, LlmPlugin, MediaPart, ModelInputItem, PromptService } from '@owlmeans/llm'
 import type { AgentRunStatus, ConversationEvent, ConversationRef, PipelineSpec, PipelineState } from '@owlmeans/agent-common'
 import type { BaseCheckpointSaver } from '@langchain/langgraph'
 import type { AgentTransport } from './runtime/types.js'
@@ -73,20 +73,66 @@ export interface AgentOptions {
    */
   autoFinish?: boolean
   plugins?: AgentPlugin[]
+  /**
+   * A read-only run: one that must change nothing — an answer given beside another run that holds the subject.
+   *
+   * The allowlist applies to the MERGED tool set: of the caller's `tools` and of every plugin's, the run keeps only
+   * a tool whose own name (`tool.name`) `readOnly.tools` lists, or — of a plugin's — one its plugin declares
+   * (`AgentPlugin.readOnly.tools`); a plugin tool nobody declared is taken to write and is withheld. No plugin's
+   * `onFinish` runs unless its plugin declares it records nothing (`AgentPlugin.readOnly.finish`). Absent: every
+   * tool and every finish hook, exactly as before.
+   */
+  readOnly?: AgentReadOnlyOptions
+}
+
+/** What a read-only run (`AgentOptions.readOnly`) keeps of the tools, beside what each plugin declares itself. */
+export interface AgentReadOnlyOptions {
+  /** The names (`tool.name`) of the tools that only read — the caller's own and any plugin's. */
+  tools?: readonly string[]
+}
+
+/**
+ * What of a plugin a read-only run (`AgentOptions.readOnly`) keeps. Absent: none of its tools and no finish hook —
+ * a plugin is taken to write unless it says otherwise.
+ */
+export interface AgentPluginReadOnly {
+  /** The names (`tool.name`) of the plugin's tools that only read; every other tool it contributes is withheld. */
+  tools?: readonly string[]
+  /** `true` when `onFinish` records nothing; absent, a read-only run never calls it. */
+  finish?: boolean
+}
+
+/** An image or PDF a person's message carries into a running loop, with the words that stand in for it. */
+export interface AgentInboxMedia {
+  /** A neutral part built by `mediaHelper.image` / `mediaHelper.document` of `@owlmeans/llm`. */
+  part: MediaPart
+  /**
+   * What the turn carries instead of the part when the run's model may not be handed it: the rung
+   * the run was opened on does not accept its kind, it is over `MEDIA_LIMITS`, or it would take the
+   * round over the provider's request limits.
+   */
+  fallback: string
+}
+
+/** A person's message with the images or PDFs it carries. */
+export interface AgentInboxEntry {
+  text: string
+  media?: AgentInboxMedia[]
 }
 
 /**
  * Where a person's messages wait while an agent works. The loop reads it; whoever holds it fills it.
+ * A message is a plain string, or an {@link AgentInboxEntry} when it carries media.
  */
 export interface AgentInbox {
   /** Whatever is waiting, emptied out — `[]` when nothing is. Called before every model call after the first. */
-  drain: () => Promise<string[]>
+  drain: () => Promise<Array<string | AgentInboxEntry>>
   /**
    * ONE atomic call where the loop would end on an answer without tool calls: the waiting messages
    * come back and the inbox stays open — the loop goes on with them — or, none waiting, the inbox
    * is CLOSED and `[]` comes back, so nothing sent from then on is taken for this run.
    */
-  drainOrClose: () => Promise<string[]>
+  drainOrClose: () => Promise<Array<string | AgentInboxEntry>>
 }
 
 export interface AgentInvokeArgs {
@@ -156,6 +202,11 @@ export interface AgentPlugin {
   tools?: (run: AgentRun) => AgentToolSet
   onTurn?: (run: AgentRun, messages: readonly BaseMessage[]) => Promise<void>
   onFinish?: (run: AgentRun, result: AgentResult, outcome: AgentRunOutcome) => Promise<void>
+  /**
+   * What a read-only run keeps of this plugin: the tools that only read, and whether `onFinish` records nothing.
+   * Absent: the plugin writes — a read-only run offers none of its tools and skips its finish hook.
+   */
+  readOnly?: AgentPluginReadOnly
   /**
    * Where pipeline runs of a given scope are recorded. The FIRST plugin that answers wins.
    *

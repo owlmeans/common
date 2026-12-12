@@ -1,14 +1,16 @@
 ---
 name: materials
-description: A new project's files through the connector — create_project_with_files (stdio hosts only, never fully local), its disk read and precheck against MATERIALS_UPLOAD_POLICY, the create-attach-send-seal flow and the 45-second answer, list_materials and read_material on every host, ConnectorApi.materials and the listing presentations.
+description: Files through the connector — a new project's (create_project_with_files, stdio hosts only, never fully local; its disk read and precheck against MATERIALS_UPLOAD_POLICY, the create-attach-send-seal flow and the 45-second answer; list_materials and read_material on every host, ConnectorApi.materials) and a batch's — a work card's (attach_card_files, card_materials, remove_card_file), a request's (modify_project_with_files) and a steering message's (steer_agent_with_files), ConnectorApi.batches — and the listing presentations.
 metadata:
   purposes: agent, client-api, data
-  mentions: create_project_with_files, list_materials, read_material, materialsToolHelper, MaterialOutcome, MaterialsUploadOptions, uploadsMaterials, readsDisk, MATERIALS_ANSWER_MS
+  mentions: create_project_with_files, list_materials, read_material, materialsToolHelper, MaterialOutcome, MaterialsUploadOptions, uploadsMaterials, readsDisk, MATERIALS_ANSWER_MS, attach_card_files, card_materials, remove_card_file, modify_project_with_files, steer_agent_with_files, batchesToolHelper, BATCH_LOCKED_REFUSALS
 ---
 
-# @owlmeans/viable-sdk — A new project's files
+# @owlmeans/viable-sdk — Files
 
-Uploading exists only at creation. `create_project_with_files { prompt, paths }` is offered where
+## A new project's files
+
+`create_project_with_files { prompt, paths }` is offered where
 `toolHostHelper.uploadsMaterials` — `readsDisk` (a stdio host, either target) and NOT target `local` AND
 llm `local` (a project the parent agent develops with its own models: its files are already the
 parent's). `list_materials { projectId? }` and `read_material { projectId?, path }` are `anyHost`.
@@ -47,3 +49,35 @@ parent's). `list_materials { projectId? }` and `read_material { projectId?, path
   Listings present all three (`platformPresentation`: `PROJECT_WITH_FILES_OUTPUT`, `MATERIALS_OUTPUT` —
   with the optional compact `references { links, research, packages }` and `generated` —,
   `MATERIAL_TEXT_OUTPUT`); the hosted ones never offer the upload, the local plugin does.
+
+## A batch: a work card's, a request's, a steering message's files
+
+`ConnectorApi.batches` (`open`/`state`/`upload`/`remove`/`seal`/`view` over `connect.project.batches.*`) and
+`cards.materials` (`get`/`read`) / `cards.references` are OPTIONAL members: an implementation written before
+them, or a platform answering a bare 404, makes every batch tool answer `BATCHES_UNSUPPORTED` (a write adds
+"Nothing was sent", the request/steer pair names `modify_project` / `steer_agent` for the words alone).
+`batchesToolHelper.prepare(paths, dir, kind)` reads the disk and prechecks against
+`MATERIALS_BATCH_POLICIES[kind]` before any call; `send` uploads `MATERIALS_UPLOAD_CONCURRENCY` at a time,
+then SEALS whatever arrived (a refused seal is reported, never retried).
+
+| Tool | Host | What it does |
+|---|---|---|
+| `attach_card_files { projectId?, card, paths }` | `uploadsMaterials` | resolves the card (code or id, any work type), opens its batch (`kind: card`; `readReferences: true` when the card's own text scans a link or a research cue — never switched off here), sends, seals, answers the outcomes + `renderBatch`; past `MATERIALS_ANSWER_MS` it answers `pending: true` and the upload goes on in this process. `WRITE`; ≤ 50 files |
+| `card_materials { projectId?, card }` | every host | `cards.materials.get` → `renderBatch`: each file (path, purpose, status, phrased reason, where kept, description), the state (`BATCH_STATE_PHRASES`), whether its text is read, fetched-link counts, the ledger and generated documents; `null` batch → "carries no files". `READ_ONLY` |
+| `remove_card_file { projectId?, card, path, confirm }` | every host | `confirm: true` required; reads the card's batch first (a path it does not carry → nothing opened), re-opens the batch, removes the upload by its session file, seals again in `finally`. `DESTRUCTIVE`, idempotent |
+| `modify_project_with_files { prompt, projectId?, paths }` | `uploadsMaterials` | prechecks (≤ 10), opens a `request` batch, sends, seals, then `project.requestWithMaterials { prompt, batch }` — triaged like `modify_project`, an ATTENDED call (an identical repeat joins it, never uploads twice); nothing asked when no file arrived or the seal failed. Spends credits; `WRITE` |
+| `steer_agent_with_files { prompt, projectId?, paths }` | `uploadsMaterials` | prechecks (≤ 5), opens a `steer` batch, sends, seals, then `project.steerWithMaterials { prompt, batch }`; links in the message are not followed; past the answer window the message follows its last file and a failure is `notify`'d. `WRITE` |
+
+- **When files are read** is said in every description: `CARD_FILES_READ` (at the card's START, disposed of once
+  it completes, only its web assets and Markdown documents kept), `REQUEST_FILES_READ` (with the words, screenshots
+  shown to the coding agent, disposed of when the change finishes or with the filed cards), `STEER_FILES_READ`.
+- **Refusals**: `materials-batch:locked:<status|state>` is phrased by `BATCH_LOCKED_REFUSALS` (a running card or a
+  member of a running container; a completed card — Reset first; a request/steer batch already sent); any other
+  locked reason reads as "only a planned or failed card takes files".
+- The in-process `/mcp` bridge serves every batch member but `upload` — the hosted editions offer
+  `card_materials` and `remove_card_file`, never the uploads. Listings present them (`platformPresentation`:
+  `CARD_MATERIALS_OUTPUT` — a compact batch: state, references switch, counts, entries, ledger, generated, never
+  ids, owner or scope —, `CARD_FILES_OUTPUT`, `CARD_FILE_REMOVED_OUTPUT`, `REQUEST_WITH_FILES_OUTPUT` (the request
+  status + outcomes), `STEER_WITH_FILES_OUTPUT`); `LISTING_TOOLS`
+  marks `attach_card_files` / `steer_agent_with_files` adding, `remove_card_file` replacing,
+  `modify_project_with_files` rewriting.

@@ -87,6 +87,9 @@ export const makeApiCallHelper = <T, R extends AbstractRequest = AbstractRequest
       path: ep.path(),
       timeout: req?.timeout,
       signal: req?.signal,
+      // In-process transport controls (never on the wire): how the HTTP client may repeat the call.
+      ...(req?.retry != null ? { retry: req.retry } : {}),
+      ...(req?.poll != null ? { poll: req.poll } : {}),
       ...(req?.onUploadProgress != null ? { onUploadProgress: req.onUploadProgress } : {}),
       ...(req?.onDownloadProgress != null ? { onDownloadProgress: req.onDownloadProgress } : {}),
     }

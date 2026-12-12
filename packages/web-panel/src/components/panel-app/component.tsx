@@ -5,6 +5,8 @@ import { App } from '@owlmeans/client'
 import { I18nContext } from '@owlmeans/client-i18n'
 import { cn } from '../../@/lib/utils.js'
 import { SocketReloadDialog } from '../socket/reload-dialog.js'
+import { NetworkStatusNotice } from '../network/notice.js'
+import { NetworkReloadDialog } from '../network/reload-dialog.js'
 
 export const PanelApp: FC<PanelAppProps> = ({ context, provide, children, rootClassName }) => {
   return <div className={cn('min-h-screen bg-background text-foreground', rootClassName)}>
@@ -18,6 +20,9 @@ export const PanelApp: FC<PanelAppProps> = ({ context, provide, children, rootCl
           itself stays inert (renders nothing) whenever the flag is off or nothing is `'lost'`.
         */}
         {context.cfg.socket?.reloadDialog === true && <SocketReloadDialog />}
+        {/* The same place and the same opt-in shape: `cfg.http.notice`, `cfg.http.reloadDialog`. */}
+        {context.cfg.http?.notice === true && <NetworkStatusNotice />}
+        {context.cfg.http?.reloadDialog === true && <NetworkReloadDialog />}
       </App>
     </I18nContext>
   </div>

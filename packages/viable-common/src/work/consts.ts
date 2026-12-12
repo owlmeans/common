@@ -1,7 +1,7 @@
 /**
  * The work-card documents and the shapes the engine and the platform exchange about a work card
- * (Uroboros D): a run's plan, a task's operations, the proposals a review files, and the answers
- * of the grouping, assignment, triage and type-fit steps.
+ * (Uroboros D): a run's plan, a task's operations, the proposals a review files, a container's summary,
+ * and the answers of the grouping, assignment, triage and type-fit steps.
  */
 
 /** The `plan` document's body version (`WorkPlanSchema`). A stored plan of another version reads as absent. */
@@ -12,6 +12,15 @@ export const TASK_OPERATIONS_VERSION = 1
 
 /** The `proposals` document's body version (`WorkProposalsSchema`). */
 export const WORK_PROPOSALS_VERSION = 1
+
+/** The `summary` document's body version (`ContainerSummarySchema`). A stored summary of another version reads as absent. */
+export const CONTAINER_SUMMARY_VERSION = 1
+
+/** The most children or integration requirements one container summary carries. */
+export const CONTAINER_SUMMARY_LIST_MAX = 64
+
+/** The longest integration-requirement id (`i-1`, `i-2`, …). */
+export const CONTAINER_INTEGRATION_ID_MAX = 64
 
 /** The longest step or helper key a plan names (a key of the engine's step catalogue). */
 export const WORK_STEP_KEY_MAX = 64
@@ -45,6 +54,14 @@ export enum WorkOutcome {
   Dropped = 'dropped',
   /** Not reached: the run stopped before it. */
   Skipped = 'skipped',
+}
+
+/** How the design of one member of a planned run ended (`WorkPlanDesignOutcome.outcome`). */
+export enum WorkDesignOutcome {
+  /** Designed: its development builds it. */
+  Designed = 'designed',
+  /** Dropped by the design (a failure of its own) — the others went on. */
+  Dropped = 'dropped',
 }
 
 /**

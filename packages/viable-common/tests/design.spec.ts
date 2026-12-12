@@ -3,7 +3,10 @@ import Ajv from 'ajv'
 import { ProjectArea } from '../src/areas/consts.js'
 import { RequirementKind, RequirementSource, SpecCategory } from '../src/ba/consts.js'
 import { BotKitAction } from '../src/stack/index.js'
-import { DesignStaleness, NO_RUNTIME, WORKCARD_DESIGN_VERSION, WorkcardDesignSchema, workcardDesignHelper, workcardRuntimeHelper } from '../src/design/index.js'
+import {
+  DesignStaleness, NO_RUNTIME, WORKCARD_DESIGN_VERSION, WORKCARD_LEARNED_MAX, WorkcardDesignSchema, WorkcardLearnedKind, workcardDesignHelper,
+  workcardRuntimeHelper,
+} from '../src/design/index.js'
 import type { WorkcardDesign } from '../src/design/index.js'
 
 const design = (extra: Partial<WorkcardDesign> = {}): WorkcardDesign => workcardDesignHelper.emptyWorkcardDesign({
@@ -133,6 +136,28 @@ describe('viable-common - the design schema', () => {
 
     expect('requirements' in empty).toBe(false)
     expect('requirementsHash' in empty.provenance).toBe(false)
+  })
+
+  test('accepts what a development learned, optional and additive, and refuses an unknown kind', () => {
+    expect(Object.values(WorkcardLearnedKind))
+      .toEqual(['deferred', 'retried', 'undelivered', 'smoke', 'conformance', 'package', 'deviation'] as WorkcardLearnedKind[])
+    expect(WORKCARD_DESIGN_VERSION).toBe(1)
+    expect('learned' in design()).toBe(false)
+
+    const value = withScreens()
+    value.learned = [
+      { kind: WorkcardLearnedKind.Deferred, text: 'The export waits for the reports card.', piece: 'screen:booking-overview', at: '2026-11-29T10:00:00.000Z' },
+      { kind: WorkcardLearnedKind.Smoke, text: 'The list answered 500 once.' },
+    ]
+    expect(validate(value)).toBe(true)
+
+    for (const rogue of [
+      [{ kind: 'guess', text: 'x' }], [{ kind: WorkcardLearnedKind.Smoke, text: '' }], [{ kind: WorkcardLearnedKind.Smoke }],
+      [{ kind: WorkcardLearnedKind.Smoke, text: 'x', extra: true }],
+      Array.from({ length: WORKCARD_LEARNED_MAX + 1 }, () => ({ kind: WorkcardLearnedKind.Retried, text: 'again' })),
+    ]) {
+      expect(validate({ ...withScreens(), learned: rogue })).toBe(false)
+    }
   })
 
   test('accepts stated requirements and their hash, and refuses an unknown part', () => {

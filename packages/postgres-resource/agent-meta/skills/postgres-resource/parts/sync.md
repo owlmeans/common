@@ -3,7 +3,7 @@ name: sync
 description: Authoritative structure reconciliation (PgAutoSync modes, canonical definition comparison, drops and retypes) and the code migrations that bracket it.
 metadata:
   purposes: migration, data, ops
-  mentions: PgAutoSync, autoSync, planSync, introspectTable, canonicalDefinition, PostgresCastRequired, MigrationStage, MigrationConflict, MigrationError, unmanaged
+  mentions: PgAutoSync, autoSync, planSync, introspectTable, canonicalDefinition, PostgresCastRequired, PostgresNotNullRequired, MigrationStage, MigrationConflict, MigrationError, unmanaged
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -51,6 +51,17 @@ column it is trying to fix. The plan therefore emits `DROP DEFAULT` → `ALTER �
 `SET DEFAULT`, restoring the default from the spec rather than from what the column was carrying.
 The `id` column is where this shows up in practice: it is created with a `gen_random_uuid()::text`
 default, so any change to its declared type takes this path.
+
+**A column that becomes `NOT NULL` is filled only with a neutral value its type has.** Making an
+existing column required (or adding a required one without a `default`) plans a backfill and then
+`SET NOT NULL`. The backfill uses the declared `default`, else `0`, `FALSE`, `now()`, `'{}'` or `''`
+for text-like types (`text`, `varchar(n)`, `char(n)`, `citext`, `bytea`). Other types (`uuid`,
+`time`, `inet`, …) have no neutral value, so no backfill is planned: `SET NOT NULL` succeeds when no
+row lacks a value. When rows do lack one it raises `PostgresNotNullRequired`
+(`resource:postgres:sync:not-null-required:…`). Postgres folds a literal cast while planning, so
+`''::uuid` failed every boot even on an empty table. The remedy is to keep the column nullable,
+declare a `default`, or fill it and `SET NOT NULL` in a `Pre` migration. `pg.using` converts a type
+and never reaches a backfill, so the error never suggests it for this case.
 
 ## Migrations bracket the sync
 

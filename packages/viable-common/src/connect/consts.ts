@@ -1,3 +1,5 @@
+import { TRIAGE_CARDS_MAX } from '../work/consts.js'
+
 /**
  * The connector contract — how an external coding agent drives the platform.
  *
@@ -740,11 +742,14 @@ export const connect = Object.freeze({
      * api, web, worker) with their areas, purposes and edges: read (the preliminary record while the
      * creation or the conversion is at its structure step, the project card's after), and submitted
      * from the structure step — an edit that asks for advice is an advice round billed as part of
-     * the initialization (`confirm: true` asked first); one without advice continues.
+     * the initialization (`confirm: true` asked first); one without advice continues. `accept` is the
+     * person's own decision: the blueprint and case they chose and their agreement to the structure
+     * (`agreed: true`) — the one way a record that requires the agreement goes on to the specification.
      */
     structure: Object.freeze({
       get: 'viable:manager-api:connect:project:structure:get',
       submit: 'viable:manager-api:connect:project:structure:submit',
+      accept: 'viable:manager-api:connect:project:structure:accept',
     }),
     /**
      * A NEW project's files ("materials"): the upload tree whose session IS the project (`state`, the
@@ -763,6 +768,32 @@ export const connect = Object.freeze({
       catalogue: 'viable:manager-api:connect:project:materials:catalogue',
       read: 'viable:manager-api:connect:project:materials:read',
     }),
+    /**
+     * The files of a work card, a free-flight request or a steering message — a BATCH, analysed only
+     * when its owner starts: `open` creates (or, for a card, re-opens) one; the upload tree whose
+     * session IS the batch (`state`, the streamed `file`, `remove`, `seal` — no `open`, no `abort`:
+     * `open` above opens it, and a connector seals with what arrived); `view` reads it. The aliases of
+     * the four upload members are `makeUploadProtocols`' own (`<base>:<member>`).
+     */
+    batches: Object.freeze({
+      base: 'viable:manager-api:connect:project:batches',
+      open: 'viable:manager-api:connect:project:batches:open',
+      state: 'viable:manager-api:connect:project:batches:state',
+      file: 'viable:manager-api:connect:project:batches:file',
+      remove: 'viable:manager-api:connect:project:batches:remove',
+      seal: 'viable:manager-api:connect:project:batches:seal',
+      view: 'viable:manager-api:connect:project:batches:view',
+    }),
+    /**
+     * A person's request triaged first (`request`'s answer) with the files of a request batch beside
+     * the prompt — analysed when the run starts. A route of its own: `request`'s body is closed.
+     */
+    requestWithMaterials: 'viable:manager-api:connect:project:request-with-materials',
+    /**
+     * A steering message with the files of a steer batch — amended and screened when the running
+     * change reads it. A route of its own: `steer`'s body is closed.
+     */
+    steerWithMaterials: 'viable:manager-api:connect:project:steer-with-materials',
     confirm: 'viable:manager-api:connect:project:confirm',
     list: 'viable:manager-api:connect:project:list',
     status: 'viable:manager-api:connect:project:status',
@@ -776,6 +807,16 @@ export const connect = Object.freeze({
      * cards client sends `modify_project` to; the legacy `modify` keeps its exact behaviour.
      */
     request: 'viable:manager-api:connect:project:request',
+    /**
+     * Cards PROPOSED by a request read beside a running card run (an advisory request: read-only, it files
+     * nothing): `list` the open proposals, `accept` all or some of a proposal's cards — created as the
+     * person's own, never started — or `dismiss` it. Proposals are filed only on the person's decision.
+     */
+    proposals: Object.freeze({
+      list: 'viable:manager-api:connect:project:proposals:list',
+      accept: 'viable:manager-api:connect:project:proposals:accept',
+      dismiss: 'viable:manager-api:connect:project:proposals:dismiss',
+    }),
     /**
      * Rename a project — its name, brief and what its code says it is called; never its address.
      * A new name is an agent run paid like free flight.
@@ -871,7 +912,9 @@ export const connect = Object.freeze({
    * (its members, plan, proposals, a task's inputs and its run), Run together (a new spec of the
    * selected cards, started on request), and Run all as a proposal first (`plan`, nothing written) and
    * the accepted assignment applied (`runAll`, one batch); `rerun` starts a container for exactly its
-   * failed or unfinished members (the person's Start, the container's gate).
+   * failed or unfinished members (the person's Start, the container's gate); `repair` fixes the project's
+   * code a card's design was blocked by (a design-repair contradiction) in a free-flight run, then starts
+   * the card's last assignment again (the web's Repair project).
    */
   cards: Object.freeze({
     status: 'viable:manager-api:connect:cards:status',
@@ -879,6 +922,17 @@ export const connect = Object.freeze({
     plan: 'viable:manager-api:connect:cards:plan',
     runAll: 'viable:manager-api:connect:cards:run-all',
     rerun: 'viable:manager-api:connect:cards:rerun',
+    repair: 'viable:manager-api:connect:cards:repair',
+    /**
+     * A card's batch: read (`get` — the batch or `null`) and one of its files' text (`read`, the
+     * materials read's answer). Its files are uploaded through `project.batches`.
+     */
+    materials: Object.freeze({
+      get: 'viable:manager-api:connect:cards:materials:get',
+      read: 'viable:manager-api:connect:cards:materials:read',
+    }),
+    /** Whether the card's text is read for links, "search online" requests and packages at its Start. */
+    references: 'viable:manager-api:connect:cards:references',
   }),
   convert: Object.freeze({
     create: 'viable:manager-api:connect:convert:create',
@@ -1085,3 +1139,18 @@ export const CONNECT_CARDS_TOGETHER_MAX = 24
 
 /** The longest idempotency key a Run together request names. */
 export const CONNECT_CARDS_KEY_MAX = 128
+
+/**
+ * The most cards one proposal holds — what a request read beside a running card proposes: one triage answer's cards
+ * ({@link TRIAGE_CARDS_MAX}, the platform's `AGENT_CONSOLE_PROPOSALS_MAX`); an accept names its items by index below it.
+ */
+export const CONNECT_PROPOSAL_ITEMS_MAX = TRIAGE_CARDS_MAX
+
+/** The most open proposals one `connect.project.proposals.list` answers, newest first. */
+export const CONNECT_PROPOSALS_LIST_MAX = 20
+
+/**
+ * Where a proposal stands: `open` (the person may accept all or some of its cards, or dismiss it), `accepted` (its
+ * cards were created — accepting again answers the same cards) or `dismissed` (nothing was created).
+ */
+export const CONNECT_PROPOSAL_STATES = Object.freeze(['open', 'accepted', 'dismissed'] as const)

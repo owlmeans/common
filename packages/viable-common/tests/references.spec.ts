@@ -73,8 +73,8 @@ const ledger = (): ReferencesLedger => referencesLedgerHelper.merge(referencesLe
 
 describe('viable-common — references vocabulary', () => {
   test('intents, origins and statuses keep their wire values', () => {
-    expect(Object.values(MaterialLinkIntent)).toEqual(['design', 'function', 'content', 'asset', 'package'])
-    expect(Object.values(ReferenceOrigin)).toEqual(['prompt', 'specification', 'link', 'ideas'])
+    expect(Object.values(MaterialLinkIntent)).toEqual(['design', 'function', 'content', 'asset', 'package', 'mention'])
+    expect(Object.values(ReferenceOrigin)).toEqual(['prompt', 'specification', 'link', 'ideas', 'card', 'request'])
     expect(Object.values(ReferenceLinkStatus)).toEqual(['pending', 'fetched', 'researched', 'skipped', 'refused', 'failed'])
     expect(Object.values(ReferenceResearchStatus)).toEqual(['pending', 'researched', 'skipped', 'failed'])
     expect(Object.values(ReferencePackageVerdict)).toEqual(['genuine', 'suspicious', 'unknown'])

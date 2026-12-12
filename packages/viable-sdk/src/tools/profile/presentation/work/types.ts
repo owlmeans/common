@@ -111,12 +111,21 @@ export interface WorkPresenters {
   card: Presenter
   /** A card's composed status (`{ card: status, together? }`) — `card_status`, `run_card`, `run_cards_together`. */
   cardStatus: Presenter
+  /** `card_design`: the card, its design digest, what was learned, a container's overview. */
+  cardDesign: Presenter
   /** `run_all_cards`: the placement, and the batch once confirmed. */
   cardsRunAll: Presenter
   /** `delete_card`. */
   cardDeleted: Presenter
-  /** `modify_project`: the project status and, where the platform triaged it, what the request became. */
+  /**
+   * `modify_project`: the project status and, where the platform triaged it, what the request became — with the
+   * project's open card proposals after a question answered beside a running card.
+   */
   requestStatus: Presenter
+  /** `card_proposals`: the open proposals, each card by index. */
+  proposals: Presenter
+  /** `accept_card_proposals` and `dismiss_card_proposals`: the proposal's state and the cards it created. */
+  proposalResult: Presenter
 }
 
 /** The structured output and presenter of every work-domain tool, keyed by tool name. */

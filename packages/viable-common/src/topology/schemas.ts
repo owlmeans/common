@@ -25,6 +25,7 @@ export const AreaDescriptorSchema = {
     segment: { type: 'string', maxLength: 31, pattern: AREA_SEGMENT_PATTERN.source },
     label: { type: 'string', minLength: 1, maxLength: AREA_LABEL_MAX, nullable: true },
     marker: { type: 'string', minLength: 1, maxLength: AREA_KEY_MAX + 9, nullable: true },
+    tenanted: { type: 'boolean', nullable: true },
   },
   required: ['key', 'kind', 'segment'],
   additionalProperties: false,

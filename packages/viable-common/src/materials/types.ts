@@ -1,12 +1,13 @@
 import type {
   MATERIAL_PLATFORM_KEYS, MaterialGeneratedKind, MaterialLinkIntent, MaterialPurpose, MaterialRemoval, MaterialStatus,
-  MaterialUseBy, ReferenceLinkStatus, ReferenceOrigin, ReferencePackageStatus, ReferencePackageVerdict,
-  ReferenceResearchStatus,
+  MaterialUseBy, MaterialsBatchKind, MaterialsBatchState, ReferenceLinkStatus, ReferenceOrigin, ReferencePackageStatus,
+  ReferencePackageVerdict, ReferenceResearchStatus,
 } from './consts.js'
 
 // Kept as a type: a subset of an enum.
 /** The origins a link or a research request may have (`REFERENCE_ASKED_ORIGINS`) — never a fetched link. */
 export type ReferenceAskedOrigin = ReferenceOrigin.Prompt | ReferenceOrigin.Specification | ReferenceOrigin.Ideas
+  | ReferenceOrigin.Card | ReferenceOrigin.Request
 
 /** The upload limits — see `MATERIALS_LIMITS`. */
 export interface MaterialsLimits {
@@ -234,6 +235,12 @@ export interface ProjectMaterialRecord {
   transcript?: string
   /** The workload path it was placed at. */
   placedAt?: string
+  /**
+   * The batch the row belongs to — a work card's, a free-flight request's or a steering message's;
+   * its `path` is then `<prefix>/<ownerId>/<path in the batch>`. Absent: the project's own
+   * new-project files.
+   */
+  batch?: MaterialsBatchRef
   createdAt: Date
   updatedAt?: Date
 }
@@ -261,4 +268,127 @@ export interface MaterialRelevanceQuery {
   purposes?: MaterialPurpose[]
   /** Texts (a message, a prompt) — an entry whose name or path occurs in one of them is wanted. */
   mentions?: string[]
+}
+
+/** The batch a `project-material` row belongs to — `ProjectMaterialRecord.batch`. */
+export interface MaterialsBatchRef {
+  kind: MaterialsBatchKind
+  /** The batch record's id. */
+  id: string
+}
+
+/**
+ * The files fetched for a batch's links, counted apart from its uploaded files — the same four
+ * counts as a new project's (`slot.materials.links` on the platform).
+ */
+export interface MaterialsBatchLinks {
+  /** Links whose files were ingested (each link once). */
+  links: number
+  /** Fetched files kept (not rejected, not removed). */
+  files: number
+  /** Their raw bytes. */
+  bytes: number
+  /** Fetched files the intake refused. */
+  rejected: number
+}
+
+/**
+ * One batch as the platform's `project-material-batch` resource stores it — unique per
+ * `{ projectId, kind, ownerId }`; its files are `project-material` rows carrying `batch`.
+ *
+ * Platform ids are plain strings and dates are `Date`, like every platform record.
+ */
+export interface MaterialsBatchRecord {
+  id?: string
+  projectId: string
+  /** The organization's record id — never on the wire. */
+  entityId: string
+  slotId: string
+  kind: MaterialsBatchKind
+  /** The card's id for a card batch; the batch's own id for a request or a steering message. */
+  ownerId: string
+  /**
+   * The storage scope `<entitySlug>/<slotId>/<purpose>` (`materialsBatchHelper.purposeOf`). Claimed
+   * once, stored here and on every row, read back — never recomputed.
+   */
+  scope: string
+  /** The transient research scope (`materialsBatchHelper.researchPurposeOf`) — claimed and kept like `scope`. */
+  researchScope: string
+  state: MaterialsBatchState
+  /** The owner's text is read for links, "search online" requests and packages at its start. */
+  readReferences: boolean
+  /** Uploaded files received and kept (not rejected, not removed) — fetched ones count in `links`. */
+  files: number
+  /** Their raw bytes. */
+  bytes: number
+  /** Files the upload refused. */
+  rejected: number
+  links: MaterialsBatchLinks
+  /** One more for every admitted change (a file, a removal, the references switch). */
+  generation: number
+  /** The `generation` the last analysis read; equal to it means nothing changed since. */
+  analysedGeneration?: number
+  analysedAt?: Date
+  /** A digest of what the last analysis read. */
+  analysedDigest?: string
+  /** When the keepers were placed into the workload. */
+  placedAt?: Date
+  /** When the disposable files were deleted (bucket and agent tmp). */
+  disposedAt?: Date
+  /** Why the batch `failed`, short and safe to show. */
+  lastError?: string
+  createdAt: Date
+  updatedAt?: Date
+}
+
+/**
+ * A batch as the browser and a connector read it — no platform ids, no scopes; dates as ISO strings.
+ * `entries` are the batch's rows as index entries, their paths relative to the batch.
+ */
+export interface MaterialsBatchView {
+  id: string
+  kind: MaterialsBatchKind
+  ownerId: string
+  state: MaterialsBatchState
+  readReferences: boolean
+  files: number
+  bytes: number
+  rejected: number
+  links?: MaterialsBatchLinks
+  analysedAt?: string
+  disposedAt?: string
+  lastError?: string
+  /** Every row of the batch — accepted, rejected and removed alike — by path relative to the batch. */
+  entries: MaterialIndexEntry[]
+  /** The batch's own references ledger; absent before its links were read. */
+  ledger?: ReferencesLedger
+  /** The documents generated from the batch's references; absent when none. */
+  generated?: MaterialGeneratedDoc[]
+}
+
+/** One owner's batch on the card board — the paperclip's read. */
+export interface MaterialsBatchSummary {
+  ownerId: string
+  kind: MaterialsBatchKind
+  state: MaterialsBatchState
+  /** Uploaded files kept. */
+  files: number
+  /** Links whose files were ingested (`MaterialsBatchRecord.links.links`). */
+  links: number
+}
+
+/** One card of `docs/materials/cards.json`. */
+export interface MaterialsCardsMapEntry {
+  /** The card's planning id. */
+  id: string
+  /** The card's code (`US-ABCDE`). */
+  code: string
+  /** Its documents folder — `docs/materials/cards/<CODE>` (`materialsBatchHelper.cardDirOf`). */
+  dir: string
+}
+
+/** `docs/materials/cards.json` — where each card's kept documents live, written at placement. */
+export interface MaterialsCardsMap {
+  version: number
+  cards: MaterialsCardsMapEntry[]
 }

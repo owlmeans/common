@@ -27,14 +27,17 @@ import type {
   ConnectAreaBindBody,
 } from '../apps/types.js'
 import type {
-  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
-  ConnectMaterialsState, ConnectMaterialText,
+  ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectCreateWithMaterialsBody,
+  ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody, ConnectMaterialsState, ConnectMaterialText,
+  ConnectRequestWithMaterialsBody, ConnectSteerWithMaterialsBody,
 } from '../materials/types.js'
+import type { MaterialsBatchView } from '../../materials/types.js'
 import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
-  ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
+  ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from '../cards/types.js'
 import type { BinaryBody } from '@owlmeans/entrypoint'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from '../feed/types.js'
@@ -44,6 +47,7 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from '../project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -112,6 +116,7 @@ export interface ConnectReferences {
     structure: {
       get: ConnectReference<{ params: { id: string } }, ConnectProjectStructure>
       submit: ConnectReference<{ params: { id: string }, body: ConnectStructureSubmitBody }, ConnectProjectStructure>
+      accept: ConnectReference<{ params: { id: string }, body: ConnectStructureAcceptBody }, ConnectProjectStructure>
     }
     confirmWithReferences: ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
     confirmImplementation: ConnectReference<{ params: { id: string }, body: ConnectConfirmImplementationBody }, ConnectProjectStatus>
@@ -124,6 +129,16 @@ export interface ConnectReferences {
       catalogue: ConnectReference<{ params: { id: string } }, ConnectMaterialCatalogue>
       read: ConnectReference<{ params: { id: string }, query: ConnectMaterialQuery }, ConnectMaterialText>
     }
+    batches: {
+      open: ConnectReference<{ params: { id: string }, body: ConnectBatchOpenBody }, MaterialsBatchView>
+      state: ConnectReference<{ params: { id: string } }, UploadSession>
+      file: ConnectReference<{ params: { id: string }, query: UploadFileQuery, body: BinaryBody }, UploadFileResult>
+      remove: ConnectReference<{ params: { id: string, file: string } }, UploadSession>
+      seal: ConnectReference<{ params: { id: string } }, UploadSession>
+      view: ConnectReference<{ params: { id: string } }, MaterialsBatchView>
+    }
+    requestWithMaterials: ConnectReference<{ params: { id: string }, body: ConnectRequestWithMaterialsBody }, ConnectRequestView>
+    steerWithMaterials: ConnectReference<{ params: { id: string }, body: ConnectSteerWithMaterialsBody }, AgentSteerResult>
     confirm:ConnectReference<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>
     list: ConnectReference<{}, ConnectProjectSummary[]>
     status: ConnectReference<{ params: { id: string } }, ConnectProjectStatus>
@@ -131,6 +146,11 @@ export interface ConnectReferences {
     reinit: ConnectReference<{ params: { id: string } }, ConnectProjectStatus>
     modify: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>
     request: ConnectReference<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>
+    proposals: {
+      list: ConnectReference<{ params: { id: string } }, ConnectProposalsView>
+      accept: ConnectReference<{ params: ConnectProposalParams, body: ConnectProposalsAcceptBody }, ConnectProposalResult>
+      dismiss: ConnectReference<{ params: ConnectProposalParams }, ConnectProposalResult>
+    }
     rename: ConnectReference<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>
     destroy: ConnectReference<{ params: { id: string } }, ConnectProjectSummary>
     stop: ConnectReference<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>
@@ -177,6 +197,12 @@ export interface ConnectReferences {
     plan: ConnectReference<{ params: { id: string } }, ConnectCardsPlanView>
     runAll: ConnectReference<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>
     rerun: ConnectReference<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>
+    repair: ConnectReference<{ params: { id: string }, body: ConnectCardsRepairBody }, ConnectCardsRepairView>
+    materials: {
+      get: ConnectReference<{ params: ConnectCardParams }, ConnectCardMaterials>
+      read: ConnectReference<{ params: ConnectCardParams, query: ConnectMaterialQuery }, ConnectMaterialText>
+    }
+    references: ConnectReference<{ params: ConnectCardParams, body: ConnectCardReferencesBody }, ConnectCardMaterials>
   }
   files: {
     list: ConnectReference<{ params: { id: string } }, string[]>

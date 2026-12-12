@@ -14,7 +14,7 @@ import { toast } from 'sonner'
 import type { PanelNavConfig, PanelNavLink } from '../../src/index.js'
 import {
   makeContext, useContext, entrypoints as baseEntrypoints, NavLayout, PanelApp, Toaster,
-  lazyHandler, lazyComponent,
+  lazyHandler, lazyComponent, PanelLoading, RequireAuth, DAUTH_GUARD,
 } from '../../src/index.js'
 import { LoginScreen } from '../../src/components/login/index.js'
 import {
@@ -23,8 +23,14 @@ import {
 } from '../../src/consent/index.js'
 import { LoginOutcome, ensureLoginService } from '@owlmeans/client-auth/login'
 import type { LoginMethod } from '@owlmeans/client-auth/login'
+import { FLOW_STATE, RESUME_FLOW } from '@owlmeans/client-flow'
+import type { ClientResource } from '@owlmeans/client-resource'
+import type { ResourceRecord } from '@owlmeans/resource'
+import { makeEnvelopeModel } from '@owlmeans/basic-envelope'
 import { EditorHarness } from './editor.js'
 import { PickerScreen, TranslatedPickerScreen } from './picker.js'
+import { DialogScreen } from './dialog.js'
+import { NetworkStatusScreen } from './network.js'
 
 // A real app: a context, a layout entrypoint rendering NavLayout, and screens under it.
 // The nav model resolves the active screen from the router, so nothing here may be faked.
@@ -41,9 +47,16 @@ const alias = {
   prefs: `${SERVICE}:web:prefs`,
   login: `${SERVICE}:web:login`,
   socket: `${SERVICE}:web:socket`,
+  network: `${SERVICE}:web:network`,
   lazy: `${SERVICE}:web:lazy`,
   lazyEntry: `${SERVICE}:web:lazy-entry`,
   picker: `${SERVICE}:web:picker`,
+  dialog: `${SERVICE}:web:dialog`,
+  loading: `${SERVICE}:web:loading`,
+  guarded: `${SERVICE}:web:guarded`,
+  guardedHome: `${SERVICE}:web:guarded-home`,
+  guardedOther: `${SERVICE}:web:guarded-other`,
+  bareGuarded: `${SERVICE}:web:bare-guarded`,
 }
 
 /** A harness id for the ONE tracked connection this screen simulates — a real `ws()`/`useWs()`
@@ -181,8 +194,11 @@ const FooterBlock: FC = () => <div id="footer-block" className="flex flex-wrap j
 const pickerPage = window.location.pathname.startsWith('/picker')
 // `/picker?bare=1` is mounted with no `PanelApp` and no i18n instance at all — the parts must render.
 const pickerBare = pickerPage && new URLSearchParams(window.location.search).get('bare') === '1'
+// `/dialog` is a page of its own too; `/dialog?bare=1` renders the dialogs with no `PanelApp`.
+const dialogPage = window.location.pathname.startsWith('/dialog')
+const dialogBare = dialogPage && new URLSearchParams(window.location.search).get('bare') === '1'
 
-const Layout: FC<PropsWithChildren> = ({ children }) => pickerPage ? <>{children}</> : <>
+const Layout: FC<PropsWithChildren> = ({ children }) => pickerPage || dialogPage ? <>{children}</> : <>
   <NavLayout
     nav={navConfig}
     navTestId="harness-nav"
@@ -296,6 +312,41 @@ const LazyEntry: FC = () => {
   </div>
 }
 
+/**
+ * A signed-in area: a layout of its own, outside the shell, wrapped whole in `RequireAuth` — the
+ * shape an application gives its signed-in layout. Nothing inside it may ever reach the page for
+ * a signed-out visitor, which is what the spec watches for from the first byte of the document.
+ */
+const GuardedLayout: FC<PropsWithChildren> = ({ children }) =>
+  <RequireAuth target={alias.guardedHome}>
+    <div id="guarded-shell">guarded-shell{children}</div>
+  </RequireAuth>
+
+const GuardedHome: FC = () => {
+  const nav = useNavigate()
+
+  return <div id="guarded-secret">
+    guarded-secret
+    <button id="to-guarded-other" onClick={nav.press(alias.guardedOther)}>other</button>
+  </div>
+}
+
+/**
+ * A session the auth service accepts: a decodable token in its store, exactly what an adopted
+ * sign-in leaves there. Nothing verifies its signature on the client, so none is needed here.
+ */
+;(globalThis as unknown as { __signIn: () => Promise<void> }).__signIn = async () => {
+  const envelope = makeEnvelopeModel<object>('harness-auth').send({ userId: 'harness', type: 'harness' })
+  await context.auth().update(`Bearer ${envelope.tokenize()}`)
+}
+/** The landing a `RequireAuth` parked for after sign-in — read, never consumed. */
+;(globalThis as unknown as { __parked: () => Promise<string | null> }).__parked = async () => {
+  const record = await context.resource<ClientResource<ResourceRecord & { entrypoint?: string }>>(FLOW_STATE)
+    .load(RESUME_FLOW)
+
+  return record?.entrypoint ?? null
+}
+
 // The panel context registers the api-config middleware, which resolves the advertise
 // entrypoint during init — that entrypoint needs a declared backend service route, so both
 // sides are declared here exactly as a real app declares them.
@@ -347,6 +398,12 @@ if (providerPlacement != null) {
 // test that needs the OFF case loads `?reloadDialog=0` — one harness process, both branches.
 const reloadDialogEnabled = new URLSearchParams(window.location.search).get('reloadDialog') !== '0'
 ;(base as { socket?: { reloadDialog?: boolean } }).socket = { reloadDialog: reloadDialogEnabled }
+// The network notice and dialog, on the same terms: inert until something reports into the network
+// status service, so on by default; `?http=0` loads the OFF case.
+const httpVisuals = new URLSearchParams(window.location.search).get('http') !== '0'
+;(base as { http?: { notice?: boolean, reloadDialog?: boolean } }).http = {
+  notice: httpVisuals, reloadDialog: httpVisuals,
+}
 if (consentCfg === 'window' || consentCfg === 'bar') {
   ;(base as { cookieConsent?: { mode: 'window' | 'bar' } }).cookieConsent = { mode: consentCfg }
 }
@@ -412,9 +469,19 @@ const protocols = {
   prefs: openProtocol(route(alias.prefs, '/prefs', frontend({ parent: BASE }))),
   login: openProtocol(route(alias.login, '/login', frontend({ parent: BASE }))),
   socket: openProtocol(route(alias.socket, '/socket', frontend({ parent: BASE }))),
+  network: openProtocol(route(alias.network, '/network', frontend({ parent: BASE }))),
   lazy: openProtocol(route(alias.lazy, '/lazy', frontend({ parent: BASE }))),
   lazyEntry: openProtocol(route(alias.lazyEntry, '/lazy-entry', frontend({ parent: BASE }))),
   picker: openProtocol(route(alias.picker, '/picker', frontend({ parent: BASE }))),
+  dialog: openProtocol(route(alias.dialog, '/dialog', frontend({ parent: BASE }))),
+  loading: openProtocol(route(alias.loading, '/loading', frontend({ parent: BASE }))),
+  // Declared guarded, as a signed-in area is: the route renderer refuses a signed-out visitor too,
+  // and stands down because `RequireAuth` inside claims the refusal.
+  guarded: openProtocol(route(alias.guarded, '/guarded', frontend()), { guards: DAUTH_GUARD }),
+  // Guarded with no `RequireAuth` inside: the renderer's refusal is the only answer.
+  bareGuarded: openProtocol(route(alias.bareGuarded, '/bare-guarded', frontend()), { guards: DAUTH_GUARD }),
+  guardedHome: openProtocol(route(alias.guardedHome, '/', frontend({ default: true, parent: alias.guarded }))),
+  guardedOther: openProtocol(route(alias.guardedOther, '/other', frontend({ parent: alias.guarded }))),
 }
 
 const entrypoints = [
@@ -434,9 +501,16 @@ const entrypoints = [
   bindScreen(protocols.prefs, handler(PrefsScreen)),
   bindScreen(protocols.login, handler(LoginHarness)),
   bindScreen(protocols.socket, handler(SocketStatusScreen)),
+  bindScreen(protocols.network, handler(NetworkStatusScreen)),
   bindScreen(protocols.lazy, lazyScreen),
   bindScreen(protocols.lazyEntry, handler(LazyEntry)),
   bindScreen(protocols.picker, handler(TranslatedPickerScreen)),
+  bindScreen(protocols.dialog, handler(() => <DialogScreen />)),
+  bindScreen(protocols.loading, handler(() => <PanelLoading />)),
+  bindScreen(protocols.guarded, handler(GuardedLayout)),
+  bindScreen(protocols.guardedHome, handler(GuardedHome)),
+  bindScreen(protocols.guardedOther, handler(screen('guarded-other', 'guarded-other-screen'))),
+  bindScreen(protocols.bareGuarded, handler(screen('bare-guarded', 'bare-guarded-screen'))),
 ]
 
 context.registerEntrypoints(entrypoints)
@@ -445,6 +519,8 @@ context.registerEntrypoints(entrypoints)
 // branches, since its first-visit overlay covers the page every other test clicks through.
 createRoot(document.getElementById('root')!).render(new URLSearchParams(location.search).has('editor') ? <EditorHarness /> : pickerBare
   ? <div className="min-h-screen bg-background text-foreground"><PickerScreen /></div>
+  : dialogBare
+  ? <div className="min-h-screen bg-background text-foreground"><DialogScreen bare /></div>
   : <PanelApp context={context as never}>
   {consentMode != null && <PanelCookieConsent
     policyHref="/cookies"

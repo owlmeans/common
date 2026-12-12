@@ -6,7 +6,9 @@ import type { RecordInteractionPlan } from '../interaction/types.js'
 import type { AccessList } from '../dev/types.js'
 import type { UXTransition } from '../ux/types.js'
 
-import { WorkcardActor, WorkcardAgentKind } from './consts.js'
+import { WorkcardActor, WorkcardAgentKind, type WorkcardLearnedKind } from './consts.js'
+import type { JobTriggerOn } from './trigger/consts.js'
+import type { WorkcardDesignCapabilities } from './capabilities/types.js'
 
 /**
  * One screen, as the design decided it.
@@ -159,14 +161,41 @@ export interface WorkcardDesignEndpoint {
   purpose: string
 }
 
+/**
+ * One group of endpoints over one subject — its CRUDL operations, its ACTIONS, or both.
+ *
+ * An ACTION-ONLY group (actions, and no operation — writers record `operations: []`) needs no resource,
+ * no persisted type and no CRUDL endpoint: it answers questions, builds reports or exports over records
+ * the application keeps (its own, mount-served or adopted) or over none at all. Its `entity`, `type` and
+ * `model` keep their meaning: the subject when there is one, the view it answers otherwise.
+ */
 export interface WorkcardDesignApi {
   path: string
+  /**
+   * The entity the group serves. An action-only group's: the SUBJECT entity its actions read when there
+   * is one (`Account` for an export of accounts), else the entity of the view type they answer (`CrmAnswer`).
+   */
   entity: string
+  /**
+   * The path of the type the group serves. An action-only group's: the subject type's when there is one
+   * (persisted, mount-served or adopted), else the answered view type's.
+   */
   type: string
+  /**
+   * The domain model module its handlers call — an action-only group's: the module its actions live in.
+   * `''` until the implementation writes it back, for every group alike.
+   */
   model: string
   endpoints: WorkcardDesignEndpoint[]
   /** Required operations; a read dependency does not acquire an unrelated management workflow. */
   operations?: WorkcardRecordOperation[]
+  /**
+   * The operations no CRUDL covers — asking a question over the records, a report, an export, a send.
+   * Absent on every group designed before actions existed and on every CRUDL-only group, which read
+   * exactly as before. Each action is one endpoint of the group, written back into `endpoints` like
+   * any other. Read through `workcardActionHelper` (`actionsOf`, `isActionOnly`).
+   */
+  actions?: WorkcardDesignAction[]
   /** The app whose api package serves this group — one copy per touched app; absent is `main`. */
   app?: string
   /**
@@ -177,6 +206,42 @@ export interface WorkcardDesignApi {
 }
 
 export type WorkcardRecordOperation = 'list' | 'get' | 'create' | 'update' | 'remove'
+
+/**
+ * One ACTION of an endpoint group: an operation no CRUDL covers, served by one endpoint whose protocol
+ * key is its `name` under the group (`appProtocols.api.crmAnswer.ask` — group `crmAnswer`, action `ask`).
+ */
+export interface WorkcardDesignAction {
+  /** The action's key under its group's protocol, lowerCamelCase — `ask`, `export`, `buildReport`. English, ASCII. */
+  name: string
+  /** What it does, in one sentence, for the coder that writes its domain function and its handler. */
+  purpose: string
+  /** How it is called; absent is `POST`. */
+  method?: WorkcardActionMethod
+  /** The type name of what it takes — its body, a `GET`'s query; absent: nothing beyond the route's params. */
+  input?: string
+  /** The type name it answers with; absent: the group's `type`. */
+  output?: string
+  /**
+   * Whether it reaches a model, and how: `call` — one bounded call on the request path through the
+   * target's `lib/llm.ts` (`capabilities.model`); `job` — enqueued, the worker calls the model. Absent: no model.
+   */
+  model?: WorkcardActionModel
+  /**
+   * The capability need (`WorkcardCapabilityNeed.key`) whose INTERFACE this action serves to a client or
+   * another system — an MCP endpoint, a webhook receiver, a feed. Its packages are read from that need's
+   * grant when the action is implemented (the name may still be unknown at design time). Absent: an
+   * action no such need asked for.
+   */
+  need?: string
+}
+
+// Kept as types: closed string unions.
+/** How an action is called. */
+export type WorkcardActionMethod = 'POST' | 'GET'
+
+/** How an action reaches a model — see {@link WorkcardDesignAction.model}. */
+export type WorkcardActionModel = 'call' | 'job'
 
 export interface WorkcardDesignStore {
   path: string
@@ -264,6 +329,14 @@ export interface WorkcardDesign {
    */
   runtime?: WorkcardDesignRuntime
   /**
+   * What the card needs beyond its blueprint — read from its own words — and how each need is met: a
+   * granted capability, an OwlMeans package or a vetted npm package, or a refusal.
+   *
+   * Optional, and read through `workcardCapabilitiesHelper.capabilitiesOf` everywhere: a design written
+   * before the step carries none, which reads as "nothing beyond the blueprint".
+   */
+  capabilities?: WorkcardDesignCapabilities
+  /**
    * The stated requirements this story must honour — its slice of the project's, plus the ones
    * quoted from a person's own story. Optional: a story without any carries none, and a design
    * written before requirements existed reads as "none".
@@ -277,7 +350,24 @@ export interface WorkcardDesign {
    * every design a one-story run writes, and every member's own slice.
    */
   units?: WorkcardDesignUnit[]
+  /**
+   * What the development learned that the design did not say — deferred and retried pieces, undelivered
+   * labels, smoke failures, type repairs, refused packages, deviations — appended by its alignment, oldest
+   * first. Optional: a design never developed, or written before alignment existed, carries none.
+   */
+  learned?: WorkcardLearnedFact[]
   provenance: WorkcardDesignProvenance
+}
+
+/** One fact a development learned about the card (`WorkcardDesign.learned`). */
+export interface WorkcardLearnedFact {
+  kind: WorkcardLearnedKind
+  /** The fact, in plain words. */
+  text: string
+  /** The piece it concerns — a registry identity (`screen:orders-list`) or a path — when it concerns one. */
+  piece?: string
+  /** When it was learned (ISO 8601). */
+  at?: string
 }
 
 /**
@@ -365,6 +455,16 @@ export interface WorkcardDesignJob {
    */
   schedule?: WorkcardDesignJobSchedule
   /**
+   * The committed RECORD write that starts it — where no endpoint of the application writes the record and
+   * none can enqueue: a planning card, container or document the planning mount stores, or the target's own
+   * record whose every write the job follows. Its producer is the target's producer chain for that
+   * representation (`sources/backend/src/planning/producers.ts` for a planning record,
+   * `sources/backend/src/lib/record-producers.ts` for an own record), which enqueues the job with the
+   * written record's id. Optional: a job an endpoint enqueues or a schedule produces carries none. Read
+   * through `jobTriggerHelper.triggerOf`, which answers only a valid one.
+   */
+  trigger?: WorkcardDesignJobTrigger
+  /**
    * The structure's extra worker consuming the job's queue, by part name — derived from the queue
    * (the worker listing it), never asked. Absent: the stock `worker`, where every job of a project
    * without extra workers runs.
@@ -391,6 +491,25 @@ export interface WorkcardDesignJobSchedule {
   tz?: string
   /** Run once as soon as the schedule is created or changed, then follow the pattern. With `cron` only. */
   immediately?: boolean
+}
+
+/**
+ * The record write that produces a job (`WorkcardDesignJob.trigger`): a record of `type` is created, moves
+ * INTO `status`, or (a planning document) gets a new revision. Never a plain field update — a processor
+ * writing its result back onto the record would start its own job again. It carries no representation: the
+ * engine reads that from the type catalogue whenever it writes the producer, so a later rebind of the type
+ * never leaves it stale.
+ */
+export interface WorkcardDesignJobTrigger {
+  /**
+   * The record type whose committed write starts it — a planning record's schema `app:<entity>`, as the
+   * planning plugin declares it, or an own record's resource alias `<entity>`.
+   */
+  type: string
+  /** Which write starts it. */
+  on: JobTriggerOn
+  /** The status key the record moves into — with `on: 'status'` only. */
+  status?: string
 }
 
 /** An LLM agent or pipeline generated INTO the target. */

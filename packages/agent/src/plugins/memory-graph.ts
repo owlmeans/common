@@ -5,6 +5,7 @@ import { composeRollingSummary } from '../helpers/rolling.js'
 import type { MemoryGraphStore } from '../stores/types.js'
 import type { AgentPlugin, AgentRun, AgentToolSet } from '../types.js'
 import { DEFAULT_FOLLOW, MEMORY_GRAPH_PLUGIN } from './consts.js'
+import { MEMORY_GRAPH_READ_TOOLS } from './consts.local.js'
 import type { MemoryGraphApi, MemoryGraphOptions } from './types.js'
 
 /**
@@ -101,6 +102,8 @@ export const memoryGraphPlugin = (options: MemoryGraphOptions = {}): AgentPlugin
   return {
     alias: MEMORY_GRAPH_PLUGIN,
     order: 30,
+    // A read-only run may read the notes, never write one.
+    readOnly: { tools: MEMORY_GRAPH_READ_TOOLS },
 
     context: async run => {
       const graph = api(run)

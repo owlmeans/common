@@ -111,6 +111,29 @@ export enum BotKit {
 }
 
 /**
+ * A capability a project may be GRANTED beyond its blueprint — keys only, carried on
+ * `StackRef.grants` and the project card's `fields.capabilities`.
+ *
+ * The blueprint SPECIALIZES a product; it never limits what one may do. A requirement the blueprint
+ * does not cover (a work-management product answering a question with a model, a report sent every
+ * night) is recognised per card and granted one of these. What a key turns on — flags, dependencies,
+ * skills — is the library's grant table (`@owlmeans/viable`), unioned into the resolved stack and
+ * never replacing what the blueprint set. A wire value: a key is never renamed or removed.
+ */
+export enum CapabilityGrantKey {
+  /** One bounded model call through the target's `lib/llm.ts` — a question answered, a draft, a report. */
+  Model = 'model',
+  /** Model-driven tool loops and pipelines, always run from a job — implies `model`, the queue and the worker. */
+  Agents = 'agents',
+  /** A broker and its worker: work off the request path. */
+  Queue = 'queue',
+  /** Work the broker produces on its own, on a schedule — rides on the queue. */
+  Schedule = 'schedule',
+  /** The pod-local key/value store: TTL, locks, counters, fan-out. */
+  Kv = 'kv',
+}
+
+/**
  * What a bot kit's handler does with a message — the product vocabulary of a bot, not a platform's:
  * `delete`, `mute`, `ban` and `reply` are the platform actions of the same name, `warn` is a reply to
  * the sender, `record` writes the product's request record, `agent` asks the product's agent.

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useI18nLib, useLanguage } from '@owlmeans/client-i18n'
 import { type AmountCheckoutPolicy, type CheckoutLimitView, checkoutPricingHelper, amountNarrowingHelper } from '@owlmeans/payment'
-import { Button } from '@/components/ui/button'
 import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
+  Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@owlmeans/web-panel/dialog'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -71,13 +71,11 @@ export const AmountCheckoutDialog = ({
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent
+      // The standard dialog: `md` for the single column, `lg` with the `details` side column. The
+      // header and the footer stay pinned while the body scrolls — the tier details, the estimate and
+      // the legal note can outgrow a short screen, and the confirm button must stay reachable.
+      size={details != null ? 'lg' : 'md'}
       closeLabel={t('close')} data-amount-checkout="" data-blocked={blocked ? 'true' : 'false'}
-      // With `details` the dialog is sized by the window, not by its content: 90% of it, half from `lg`
-      // (a landscape tablet and wider). Every class replaces its base twin (`w-full`,
-      // `max-w-[calc(100%-2rem)]`, `sm:max-w-lg`), so no base cap is left to narrow it. Its body
-      // scrolls in any case: the tier details, the estimate and the legal note can outgrow a short
-      // screen, and the confirm button must stay reachable.
-      className={cn('max-h-[90vh] overflow-y-auto', details != null && 'w-[90vw] max-w-none sm:max-w-none lg:w-[50vw]')}
     >
       <DialogHeader>
         <DialogTitle>{t('title')}</DialogTitle>
@@ -88,7 +86,7 @@ export const AmountCheckoutDialog = ({
           padding — and the WHOLE side column drops under the purchase block once the dialog cannot hold
           both minimums. Both edges therefore meet the footer's: the confirm button ends where the side
           column does, or the purchase block once it is alone on its row. */}
-      <div className={details != null ? 'flex flex-wrap gap-x-6 gap-y-5' : 'grid gap-5'}>
+      <DialogBody className={details != null ? 'flex flex-wrap gap-x-6 gap-y-5' : 'grid gap-5'}>
         <div className={cn('grid content-start gap-5', details != null && 'min-w-60 flex-3')}>
           {details == null && limitNote}
           {policy.presetsMinor.length > 0 && <div className="@container">
@@ -124,7 +122,7 @@ export const AmountCheckoutDialog = ({
         </div>
         {details != null && <aside data-amount-details="" className="grid min-w-44 flex-2 gap-5 self-start">{limitNote}{details}</aside>}
         {legalNote != null && <div className={cn('text-muted-foreground text-xs', details != null && 'basis-full')} data-legal-note="">{legalNote}</div>}
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>{t('cancel')}</Button>
         <Button type="button" data-amount-confirm="" disabled={!valid || locked} onClick={() => void submit()}>

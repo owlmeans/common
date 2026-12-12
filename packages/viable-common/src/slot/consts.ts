@@ -104,6 +104,13 @@ export enum SlotGitCommand {
    */
   Clone = 'clone',
   Status = 'status',
+  /**
+   * Which files differ between a commit (`since`, HEAD when absent) and the working tree, each
+   * with the blob oid of its working-tree content (`null` for a deleted file). Read-only: tracked
+   * changes, staged or not, plus untracked files that are not ignored. `files` is `null` when the
+   * base commit cannot be resolved — the caller then treats everything as possibly changed.
+   */
+  Changes = 'changes',
   Commit = 'commit',
   Log = 'log',
   Discard = 'discard',
@@ -271,11 +278,17 @@ export enum SlotRuntimeCapability {
    * A tree whose record names a part beyond its pairs is served only by a runtime listing it.
    */
   Structure = 'structure',
+  /**
+   * It serves a structure's static home SITE at the host's root — `main` under its recorded mount,
+   * `/__reload` and `/robots.txt` answered by the root (the site's) server, a missing `/assets/*`
+   * answered from main's build. A tree whose record holds a site is served only by a runtime listing it.
+   */
+  Site = 'site',
 }
 
 /** Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}. */
 export const SLOT_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([
-  SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure,
+  SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure, SlotRuntimeCapability.Site,
 ])
 
 /**

@@ -13,6 +13,8 @@ export interface SkillInput {
   notes?: string
   /** The product the skill is for — a brief excerpt. */
   context?: string
+  /** What the package is needed for right now (a work card's need): the first recipe does exactly that. */
+  need?: string
   /** Who reads the skill — "coding agents writing a React + Bun app". */
   audience?: string
   outputs: {

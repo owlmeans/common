@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-panel",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.716Z",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-11T13:40:19.571Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -28,6 +28,31 @@
             "appendConsentGeoPlugin",
             "cookieConsent",
             "@owlmeans/web-panel/consent"
+          ]
+        },
+        {
+          "name": "dialog",
+          "file": "skills/web-panel/parts/dialog.md",
+          "description": "The ./dialog subpath — the standard dialogs every OwlMeans web app shares — a record taken from a list (RecordDialog, useRecordDialog), the confirmation in front of an action (ConfirmDialog), the tuned shadcn Dialog/AlertDialog primitives, ModalHost for ctx.modal() requests, sizes, strings and DOM hooks.",
+          "purposes": [
+            "dialog",
+            "detail",
+            "form",
+            "list"
+          ],
+          "mentions": [
+            "RecordDialog",
+            "useRecordDialog",
+            "ConfirmDialog",
+            "ModalHost",
+            "DialogContent",
+            "DialogHeader",
+            "DialogBody",
+            "DialogFooter",
+            "DialogTitle",
+            "DialogDescription",
+            "AlertDialog",
+            "@owlmeans/web-panel/dialog"
           ]
         },
         {
@@ -118,17 +143,41 @@
         {
           "name": "reload",
           "file": "skills/web-panel/parts/reload.md",
-          "description": "The global connection-lost prompt — SocketReloadDialog, the cfg.socket.reloadDialog opt-in, and its Try again and Reload page actions.",
+          "description": "The global connection prompts — SocketReloadDialog (cfg.socket.reloadDialog) for sockets, and for HTTP calls the NetworkStatusNotice toast (cfg.http.notice) and the NetworkReloadDialog (cfg.http.reloadDialog), with their Try again and Reload page actions.",
           "purposes": [
             "feedback",
             "config"
           ],
           "mentions": [
             "SocketReloadDialog",
+            "NetworkStatusNotice",
+            "NetworkReloadDialog",
             "reloadDialog",
+            "notice",
+            "PanelHttpSettings",
             "useSocketStatus",
             "useSocketRetry",
-            "appendSocketStatus"
+            "appendSocketStatus",
+            "useNetworkStatus",
+            "useNetworkRetry"
+          ]
+        },
+        {
+          "name": "require-auth",
+          "file": "skills/web-panel/parts/require-auth.md",
+          "description": "Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing), where it goes and never goes, and the PanelLoading status region.",
+          "purposes": [
+            "auth",
+            "feedback"
+          ],
+          "mentions": [
+            "RequireAuth",
+            "PanelLoading",
+            "requireAuthOf",
+            "data-require-auth",
+            "data-panel-loading",
+            "DISPATCHER",
+            "suspendLanding"
           ]
         },
         {

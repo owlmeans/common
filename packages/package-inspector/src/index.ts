@@ -1,10 +1,17 @@
 export type * from './types.js'
 export type * from './names/types.js'
+export type * from './http/types.js'
+export type * from './license/types.js'
+export type * from './versions/types.js'
 
 export * from './consts.js'
 export * from './names/consts.js'
+export * from './http/consts.js'
 export * from './errors.js'
 
 export * from './names.js'
+export * from './http.js'
+export * from './license.js'
+export * from './versions.js'
 export * from './inspector.js'
 export * from './service.js'

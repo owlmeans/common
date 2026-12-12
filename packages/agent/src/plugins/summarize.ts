@@ -30,6 +30,8 @@ export const summarizePlugin = (options: SummarizeOptions = {}): AgentPlugin => 
     onEvent,
   } = options
 
+  // No `readOnly`: the finish hook writes — the conversation, and whatever `onEvent` records from it — so a read-only
+  // run skips it, while its context (a read) still reaches the run.
   return {
     alias: SUMMARIZE_PLUGIN,
     order: 20,

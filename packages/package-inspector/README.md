@@ -8,7 +8,7 @@ itself comes from an adapter — for npm, `@owlmeans/package-registry-npm` from 
 ## Installation
 
 ```sh
-bun add @owlmeans/package-inspector@^0.2.4-rc.0
+bun add @owlmeans/package-inspector@^0.2.8-rc.0
 ```
 
 ## Concepts
@@ -60,6 +60,18 @@ import { packageNameHelper } from '@owlmeans/package-inspector'
 packageNameHelper.distance('loadsh', 'lodash')            // 1 — an adjacent transposition
 packageNameHelper.variants('loadsh', { limit: 512 })       // ['lodash', …] most likely first
 ```
+
+## Install policy
+
+`createPackageInspector({ registry, advisories, insights, policy: 'install', minReleaseAgeDays: 7 })`
+chooses the release an agent may install (`verdict.chosen`): the newest stable, non-deprecated release
+at least seven days old; malicious packages and releases with moderate+ advisories refused (an older
+clean release tried); young and hardly used packages, unlisted install hooks, licenses outside
+MIT/ISC/BSD/Apache-2.0/MPL-2.0 and names nothing vouches for (no independent cited source, nor
+downloads + a verified repository + age) blocked. A source that cannot be asked makes the verdict
+`unknown`. `auditLock(entries)` audits a lockfile diff. The default `drafting` policy is unchanged.
+Adapters: `@owlmeans/package-advisories-osv` (OSV.dev advisories) and `@owlmeans/package-insights-depsdev`
+(deps.dev insights) live in OwlMeans connect and are not yet published to npm.
 
 ## The rules
 
@@ -152,7 +164,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.8-rc.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -290,9 +290,36 @@ describe('connections panel — a connection in the list', () => {
 
       await item.locator('[data-bot-action="remove"]').click()
       expect(calls.some(call => call.method === 'DELETE')).toBe(false)
-      await page.locator('[data-bot-action="confirm-remove"]').click()
+      await page.locator('[data-confirm-dialog] [data-testid="confirm-submit"]').click()
       await untilCall(calls, call => call.method === 'DELETE' && call.path === 'connections/c1')
       await page.locator('[data-bot-connection="c1"]').waitFor({ state: 'detached' })
+    } finally {
+      await close()
+    }
+  }, TIMEOUT)
+
+  test('a refused removal stays in the confirmation with its refusal; Cancel closes it and keeps the connection', async () => {
+    const server: Server = call => {
+      if (call.method === 'GET' && call.path === 'connections') return { json: [connectionOf()] }
+      if (call.method === 'DELETE' && call.path === 'connections/c1') {
+        return refusal('BotErrorConnectionDisabled', 'bot:connection-disabled:c1', 409)
+      }
+
+      return undefined
+    }
+    const { page, calls, close } = await open({ panel: 'connections' }, server)
+    try {
+      await page.locator('[data-bot-connection="c1"] [data-bot-action="remove"]').click()
+      const confirm = page.locator('[data-confirm-dialog]')
+      expect(await confirm.getAttribute('role')).toBe('alertdialog')
+      await confirm.locator('[data-testid="confirm-submit"]').click()
+      await untilCall(calls, call => call.method === 'DELETE' && call.path === 'connections/c1')
+      await confirm.locator('[data-bot-error="connection-disabled"]').waitFor()
+      expect(await confirm.count()).toBe(1)
+
+      await confirm.locator('[data-testid="confirm-cancel"]').click()
+      await confirm.waitFor({ state: 'detached' })
+      expect(await page.locator('[data-bot-connection="c1"]').count()).toBe(1)
     } finally {
       await close()
     }

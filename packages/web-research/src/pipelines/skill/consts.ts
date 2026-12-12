@@ -62,3 +62,16 @@ The SKILL.md below failed validation. Return the corrected, complete SKILL.md â€
 every listed fault fixed and nothing else changed. Keep the frontmatter name "{skillName}". At most
 {maxChars} characters.
 `.trim()
+
+/** Added to `SKILL_INSTRUCTION` when the input names a need. */
+export const SKILL_NEED_INSTRUCTION = `
+A need is given ("Needed for"). The first recipe in ## Recipes does exactly that, complete.
+`.trim()
+
+/** Added after `SKILL_NEED_INSTRUCTION` when the notes hold the package's declarations for the need. */
+export const SKILL_NEED_CODE_INSTRUCTION = `
+The notes hold the package's own declarations for the need ("Declarations for the need"), verbatim with
+their JSDoc examples. The first recipe calls exactly those exports, imported as their header says, with the
+options they declare; Core API gives their signatures exactly as declared. Never build the need another way
+the notes show for something else (another transport, another runtime).
+`.trim()

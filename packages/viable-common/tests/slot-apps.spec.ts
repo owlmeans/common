@@ -73,7 +73,7 @@ describe('viable-common - the two runtime commands', () => {
   })
 
   test('the capabilities a runtime of this version reports', () => {
-    expect([...SLOT_RUNTIME_CAPABILITIES]).toEqual(['apps', 'restart-app', 'structure'])
+    expect([...SLOT_RUNTIME_CAPABILITIES]).toEqual(['apps', 'restart-app', 'structure', 'site'])
     expect(Object.values(SlotRuntimeCapability)).toEqual([...SLOT_RUNTIME_CAPABILITIES])
   })
 

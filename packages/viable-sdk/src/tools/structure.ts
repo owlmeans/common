@@ -56,10 +56,36 @@ export const createStructureToolHelper = (): StructureToolHelper => {
     }
   }
 
+  const acceptOf: StructureToolHelper['acceptOf'] = args => {
+    const choice = choiceFrom(args)
+    const structure = args.structure as ProjectStructure | undefined
+
+    return {
+      revision: args.revision as number,
+      blueprint: choice.blueprint ?? '',
+      case: choice.case ?? null,
+      ...(choice.botPlatforms != null ? { botPlatforms: choice.botPlatforms } : {}),
+      ...(choice.tenancy != null ? { tenancy: choice.tenancy } : {}),
+      ...(structure != null ? { structure } : {}),
+      agreed: true,
+    }
+  }
+
+  const releasedOf: StructureToolHelper['releasedOf'] = body => ({
+    revision: body.revision,
+    choice: {
+      blueprint: body.blueprint,
+      ...(body.case != null ? { case: body.case } : {}),
+      ...(body.botPlatforms != null ? { botPlatforms: body.botPlatforms } : {}),
+      ...(body.tenancy != null ? { tenancy: body.tenancy } : {}),
+    },
+    ...(body.structure != null ? { structure: body.structure } : {}),
+  })
+
   const isAdvice: StructureToolHelper['isAdvice'] = body =>
     body.advise === true || (typeof body.ideas === 'string' && body.ideas.trim() !== '')
 
-  /** A choice in the tool's words — the blueprint is the wire's case, the case its category; the one stack unsaid. */
+  /** A choice in the wire's words (`CatalogueChoice`) — the blueprint and its case; the one stack unsaid. */
   const choiceLine = (choice: CatalogueChoice): string => [
     `blueprint: ${choice.blueprint ?? 'auto'}`,
     ...(choice.case != null ? [`case: ${choice.case}`] : []),
@@ -83,6 +109,10 @@ export const createStructureToolHelper = (): StructureToolHelper => {
   const nextOf: StructureToolHelper['nextOf'] = view => {
     const project = `"projectId": "${view.projectId}"`
     const conversion = view.origin === ConnectStructureOrigin.Conversion
+    // A bot's platforms are part of the person's decision: the accept names them whenever the step records any.
+    const platforms = (view.choice.botPlatforms?.length ?? 0) > 0 || (view.suggestion?.choice.botPlatforms?.length ?? 0) > 0
+      ? ' "bot_platforms": …,'
+      : ''
     if (STRUCTURE_WORKING.includes(view.status)) {
       return `project_structure { ${project} } again shortly — the platform is working on the structure`
     }
@@ -95,8 +125,11 @@ export const createStructureToolHelper = (): StructureToolHelper => {
         return conversion
           ? `update_project_structure { ${project}, "revision": ${view.revision}, "structure": … } keeps an edited`
             + ` structure; proceed_conversion { ${project}, "decision": "${ConversionDecision.Analyze}" } continues the conversion`
-          : `update_project_structure { ${project}, "revision": ${view.revision} } continues to the specification with`
-            + ' this structure — add structure or the choice to change it first, advise: true or ideas to ask for advice'
+          : `the person decides — show them the blueprint, case and structure above (the platform's suggestion) and`
+            + ` describe_blueprints' options, ask them to choose`
+            + ` the blueprint and case and to agree to the structure (it cannot be changed later), then`
+            + ` accept_project_structure { ${project}, "revision": ${view.revision}, "blueprint": …, "case": …,${platforms} "agreed": true };`
+            + ` update_project_structure { ${project}, "revision": ${view.revision}, "advise": true } or ideas asks for advice first`
       case ConnectStructureStatus.Specifying:
         return `project_status { ${project} } until the specification is in, then confirm_project`
       case ConnectStructureStatus.Specified:
@@ -119,7 +152,8 @@ export const createStructureToolHelper = (): StructureToolHelper => {
     if (view.suggestion != null) {
       lines.push(`suggested instead: ${choiceLine(view.suggestion.choice)} — ${view.suggestion.rationale}`)
     }
-    lines.push(`areas: ${view.structure.areas.map(area => `${area.key} (${area.kind}${area.segment !== '' ? `, /${area.segment}` : ''})`).join(', ')}`)
+    lines.push(`areas: ${view.structure.areas.map(area => `${area.key} (${area.kind}${area.segment !== '' ? `, /${area.segment}` : ''}`
+      + `${area.tenanted === false ? ', no organizations' : ''})`).join(', ')}`)
     lines.push('parts:', ...partLines(view.structure))
     if (view.issues.length > 0) {
       lines.push('issues:', ...view.issues.map(issue => `  - ${issue.message}`))
@@ -140,7 +174,7 @@ export const createStructureToolHelper = (): StructureToolHelper => {
     if (view.refusal != null && view.refusal !== '') lines.push(`refused: ${refusalHelper.refusalPhrase(view.refusal)}`)
     if (view.lastError != null && view.lastError !== '') lines.push(`error: ${refusalHelper.refusalPhrase(view.lastError)}`)
     if (view.status === ConnectStructureStatus.Awaiting && view.readonly !== true) {
-      lines.push(`structure (edit it and send it back as update_project_structure's structure): ${JSON.stringify(view.structure)}`)
+      lines.push(`structure (edit it and send it back as ${view.origin === ConnectStructureOrigin.Conversion ? 'update_project_structure' : 'accept_project_structure'}'s structure): ${JSON.stringify(view.structure)}`)
     }
     lines.push(`next: ${nextOf(view)}`)
 
@@ -151,7 +185,7 @@ export const createStructureToolHelper = (): StructureToolHelper => {
     && apiStatusHelper.httpStatusOf(error) === NOT_FOUND
     && apiStatusHelper.incidentIdOf(error) == null
 
-  return { choiceOf, submitOf, isAdvice, renderStructure, nextOf, routeMissing }
+  return { choiceOf, submitOf, acceptOf, releasedOf, isAdvice, renderStructure, nextOf, routeMissing }
 }
 
 export const structureToolHelper = createStructureToolHelper()

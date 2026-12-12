@@ -19,6 +19,7 @@ export interface PgSyncHelper {
    * the table is either fully converged or untouched, never half migrated.
    *
    * @throws {PostgresCastRequired} Postgres refused an automatic cast.
+   * @throws {PostgresNotNullRequired} a column becoming `NOT NULL` still has rows without a value.
    * @throws {PostgresSyncError} any other statement failed — the message names the statement.
    */
   applyPlan: (spec: TableSpec, plan: DdlPlan) => Promise<DdlPlan>

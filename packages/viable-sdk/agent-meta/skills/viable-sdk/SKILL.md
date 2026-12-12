@@ -1,6 +1,6 @@
 ---
 name: viable-sdk
-description: How to use @owlmeans/viable-sdk — the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context, the two host kinds and their tool catalogue (the story tools, the `cards` group, the triaged `modify_project`, `confirm_project`'s `implement`, the person's blueprint/case choice and the structure step — `project_structure` / `update_project_structure` —, the app-change tools `add_app` / `add_area` / `bind_area`), the client header every request names its edition with, the session operation loop and its model-task seam, the local slot executor and local run, the model-task envelope, the extension seam a host adds its own tools through, and the profile seam that presents the catalogue for a store listing or a plugin (the listing profiles). Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands on a developer's machine.
+description: How to use @owlmeans/viable-sdk — the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context, the two host kinds and their tool catalogue (the story tools, the `cards` group with the design stage's `design_card` / `card_design`, the triaged `modify_project` with the card proposals of a request beside a running card run — `card_proposals` / `accept_card_proposals` / `dismiss_card_proposals`, filed only on the person's confirmation —, `confirm_project`'s `implement`, the person's blueprint/case choice and the structure step every creation stops at — `project_structure` / `update_project_structure` (advice) / `accept_project_structure` (the person's decision) —, the app-change tools `add_app` / `add_area` / `bind_area`), the client header every request names its edition with, the session operation loop and its model-task seam, the local slot executor and local run, the model-task envelope, the extension seam a host adds its own tools through, and the profile seam that presents the catalogue for a store listing or a plugin (the listing profiles). Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands on a developer's machine.
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/viable-sdk
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
-**Install:** `"@owlmeans/viable-sdk": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/viable-sdk": "^0.2.8-rc.3"` in `dependencies`
 **Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
@@ -42,6 +42,7 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `PLATFORM_CATALOGUE` (`pipelines`, `features`, `capabilities`) · `renderPlatform(catalogue, host)` · `GENERATED_SUMMARY` | What `describe_platform` renders, and the one-sentence product summary `describe_capabilities` ends with |
 | `ToolHostKind` (`Stdio`/`Http`) · `ToolHost` (`client?`, `profile?` beside `extensions?`) · `ToolDeps` (`detach?`, `release?`, `inflight?` beside `attach`) · `ToolAnnotations` · `toolHostHelper` (`anyHost`/`localTarget`/`cloudTarget`/`withExecutor`/`delegatedLlm`/`sessionCapable`/`performsModelTasks`/`readsDisk`/`uploadsMaterials`) | The host description and the availability predicates |
 | `materialsToolHelper` (`inputsOf`/`precheck`/`send`/`renderOutcomes`/`renderCatalogue`/`renderText`/`reasonPhrase`) · `MaterialOutcome` · `MaterialsUploadOptions` | A new project's files: the disk read, the precheck against `MATERIALS_UPLOAD_POLICY`, the send-and-seal, the words |
+| `batchesToolHelper` (`prepare`/`send`/`renderOutcomes`/`renderBatch`/`pathOf`/`fileOf`) | The files of a work card, a request or a steering message (a batch): the precheck against the kind's policy, send then seal, the card batch's rendering — part [materials](parts/materials.md) |
 | `./executor`: `makeLocalSlotExecutor(dir, opts?)`, `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper`, `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir)` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` | The publisher's workload, on somebody's laptop |
 | `./run`: `makeLocalRunHelper(dir)` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir)` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
 | `makeMarkerHelper(dir)` (`readMarker`/`writeMarker`/`discoverProject`/`isViableTree`) · `makeProjectEnvHelper(dir)` (`readEnv`/`writeEnv`/`envStatus`) · `dotenvHelper.replaceManagedBlock` | The `.viable/connect.json` marker and the managed `.env` block |
@@ -82,7 +83,14 @@ mode — and drops any other spelling of the header first, so the platform reads
 The edition is `SdkContextOptions.client`; a host built on the SDK names itself
 (`viable-mcp/<version>`), and a context that names nothing says `sdk`. It is formatted once per
 context. A body field would be refused by an older platform (the session open body is closed) and
-an older platform ignores an unknown header, so the header is what crosses the version skew.
+an older platform ignores an unknown header, so the header is what crosses the version skew. The
+version is what the platform's floors read: a client below its edition's design floor (a bare `sdk`
+with no version included) is answered in the released work vocabulary — `in-design` as `in-progress`,
+`design-failed` as `failed`, `designed` as `planned`, its status filters widened — with nothing added
+to any answer. A host names its version so that `design_card` and `card_design` read the statuses they
+move a card into. The platform's agreement floor reads the same header: a create from a client at or above it
+(npm editions and the SDK from `0.2.8-rc.2`, the hosted editions from `1.1.0`) waits for the person's
+`accept_project_structure`; below it the released go-ahead stays.
 
 **The `/mcp` URL is a value the SDK resolves, never one it derives:** `resolveMcpUrl(values)` returns
 `values[ENV_MCP_URL]` (`VIABLE_MCP_URL`, empty = unset) else `DEFAULT_MCP_URL`
@@ -148,7 +156,8 @@ path)`; the tree has no `open` and no `abort`), files
 `client()` (how the platform sees this connection, `ConnectClientView`; `null` when an older platform
 answers the route 404 — any other failure throws), the triaged request (`project.request(id, prompt)` →
 `ConnectRequestView`), work cards (`cards.status(id, cardId)`, `cards.together(id, body)` — only the named
-fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
+fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`, `cards.rerun(id, { card, scope })`, `cards.repair?(id, { card })` —
+optional, absent on an implementation written before it), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
 — the bodies are the route's, `confirm` included —, `status`, `purge`) and inquiry answers. There is
 no capability view, no session read or heartbeat, no conversion cancel, no token create and no
 consent grant. A member is added together with the route in `connectProtocols` and its
@@ -248,11 +257,14 @@ under `transportAlias('http')`, which every client entrypoint asks for before th
 of the context's API client — the connector routes and the planning client both go through it, with no
 per-method code:
 
-- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode, the always-collected
-  writes (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}` — a
-  short run with its rebuild — and `connect.project.request` — the triage may wait for the preview to
-  wake) — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
-  one keeps it, so a retry of that request is the same call to the platform;
+- every NON-GET request of the delegated mode (`llm=local`) — and, in EVERY mode and whatever its method,
+  an always-collected call (`ALWAYS_COLLECTED_ALIASES`, `api/consts.local.ts`: `connect.apps.{add,addArea,bindArea}`
+  — a short run with its rebuild —, `connect.project.request` — the triage may wait for the preview to
+  wake —, `connect.cards.plan`, Run all's proposal: a GET holding one model call of up to three minutes, and
+  `connect.project.proposals.accept` — up to eight planning Creates, each a format call)
+  — carries `x-viable-call: <randomUUID()>` (`CONNECT_CALL_HEADER`); a request that already names
+  one keeps it, so a retry of that request is the same call to the platform; a platform that does not
+  defer the route ignores the header and answers held open, as before;
 - an answer `{ pending: <that id> }` (202, after the platform's `CONNECT_CALL_ACCEPT_MS` hold) becomes
   `connect.call.collect` long polls (`wait` = `CONNECT_CALL_COLLECT_WAIT_SEC`, HTTP deadline wait +
   10 s), repeated while `pending` (an unheld one — under 1 s — rests 1 s first) until `settled`: its
@@ -262,8 +274,8 @@ per-method code:
   status tool before repeating);
 - a hop the LINE dropped (a transient transport error, axios's own timeout, an edge 502/503/504) is
   asked again, up to `COLLECT_DROPPED_HOPS` in a row; any other answer — a direct value, a `pending`
-  of another id, a refusal, every GET, a cloud-mode write outside the always-collected set — passes
-  through untouched.
+  of another id, a refusal, every GET outside the always-collected set, a cloud-mode write outside it —
+  passes through untouched.
 
 `collect` is the transport's route, not a `ConnectorApi` member. Every request and collect hop stays
 under `TOOL_DEADLINE_MS` (a change of the apps: its first request `APPS_CHANGE_TIMEOUT_MS`, a bound for a
@@ -301,11 +313,11 @@ platform's in-process host. The scope a call answers for is the CREDENTIAL's; a 
 | `create_story` | `execute({ action: create, card: { kind: card, type: VIABLE_USER_STORY_TYPE, parent, title, fields: { primary: false, area? } } }, { wait: true, timeout: COMMIT_WAIT_MS })` — `area` only when the person named one, by KEY (`AREA_KEY_PATTERN`, ≤ `AREA_KEY_MAX`; a custom area's slug from `project_apps` included); the platform checks it against the project's map and keeps it over the formatted area |
 | `update_story` | `storyHelper.resolveStory` → `execute({ card, action: update, changes: { title }, expectSeq: head ?? seq }, { wait: true, … })` |
 | `delete_story` | `storyHelper.resolveStory` → `execute({ card, action: delete }, { wait: true, … })` → the project-lock poll |
-| `develop_story` | `storyHelper.transit(deps, project, storyId, start, 'connector:develop-story')` |
-| `reset_story` | `storyHelper.transit(…, reset, 'connector:reset-story')` — any status back to planned |
+| `develop_story` | `storyHelper.transit(deps, project, storyId, start, 'connector:develop-story')` — a planned story lands `in-design` (designed, then developed in the same go), a designed one `in-progress` |
+| `reset_story` | `storyHelper.transit(…, reset, 'connector:reset-story')` — failed, design-failed or completed back to planned; in progress back to designed (its design kept); a designed story and one in design are refused |
 | `complete_story` | `storyHelper.transit(…, complete, 'connector:complete-story')` — in progress only |
-| `story_status` | `storyHelper.resolveStory` → the card, its development run, pending inquiry, warning and landing mark |
-| `start_story_batch` | `ensureSession` → each `storyIds` ref `storyHelper.resolveStory`d to its card id (deduplicated; none = every planned story, `{}`) → `api.project.batch.start` → `statusTextHelper.renderBatchStatus` |
+| `story_status` | `storyHelper.resolveStory` → the card, its run (the design row `card-design:<id>` while it is in design, else its development), pending inquiry, warning and landing mark |
+| `start_story_batch` | `ensureSession` → each `storyIds` ref `storyHelper.resolveStory`d to its card id (deduplicated; none = `{}`, every planned or designed story) → `api.project.batch.start` → `statusTextHelper.renderBatchStatus` |
 | `story_batch_status` | `api.project.batch.get` → the batch in implementation order (code, state, ordering reason), progress, halt reason phrased, `next:`; `null` → "No story batch has run" |
 | `cancel_story_batch` | `confirm: true` → `api.project.batch.cancel` FIRST, then — when `current` has no outcome — `api.project.stop({ scope: story, storyId: current, confirm: true })`; `AgentNotRunning` there means the batch was between stories |
 
@@ -321,10 +333,12 @@ Rules the table rests on:
 - **A story moves through its flow by ONE helper.** `storyHelper.transit(deps, projectId, ref,
   transition, cause)` resolves the story, executes the transition awaited to its commit and answers
   `{ card, status }` from `story.status`. Development is the story's `start`, not a call of its own:
-  the platform begins the run once that move COMMITS, and refuses it there too (the flow, one story
-  in progress, the balance). `reset_story` (`* → planned`, the manual recovery — the code generated
-  for it stays) and `complete_story` (`in-progress → completed`, nothing generated or stopped) are
-  the browser's two manual moves. The wait is `COMMIT_WAIT_MS`, well inside the tool deadline; a late
+  the platform begins the run once that move COMMITS — the design run for a planned story, which goes on
+  into development by itself; the development for a designed one — and refuses it there too (the flow,
+  one run per project, the balance). `reset_story` (the manual recovery: `failed`, `design-failed` and
+  `completed` → `planned`, `in-progress` → `designed`; never from `designed` or `in-design`; the code
+  generated for it stays) and `complete_story` (`in-progress → completed`, nothing generated or stopped)
+  are the browser's two manual moves. The wait is `COMMIT_WAIT_MS`, well inside the tool deadline; a late
   commit is not a failure — the transition is durable — so the tool answers from `story_status`
   rather than outliving the host's ceiling. A refusal is thrown, and no status is read to hide it.
 - **A story a person writes goes as written, with no area.** Re-formatting the narrative and deciding
@@ -357,12 +371,13 @@ Rules the table rests on:
   the next call signs in). Each ends with "call this tool again".
 
 - **Run all, Stop and Steer are the browser's own controls.** `start_story_batch`'s batch is the
-  PROJECT's (no story route), started over planned user stories only, ordered by the platform before
+  PROJECT's (no story route), started over planned and designed user stories only, ordered by the platform before
   its first story, and each of its stories runs exactly as `develop_story`'s would (`run_all_cards` is
   the cards group's Run all over every type); `start_story_batch` is never a near-twin
   of `develop_story` in its description. `stop_agent { scope?: run | story | batch, storyId?, confirm? }`
-  sends only what it was given (a `storyId` resolved to its card): a `story` stop rolls the card in
-  progress (any work type) back to where that run started and returns it to planned, `batch` also cancels the batch, `run` (an open-ended
+  sends only what it was given (a `storyId` resolved to its card): a `story` stop rolls the running card
+  (any work type) back to where that run started — a design run leaves it `design-failed`, a development
+  returns it to `designed` —, `batch` also cancels the batch, `run` (an open-ended
   change) stops once the model's current answer arrives and keeps its edits — so every scope but `run`
   (an omitted scope included) needs `confirm: true`. A stop opens no session; `steer_agent { prompt }`
   does (`ensureSession`: its content check is a model call) and answers the queued message id.
@@ -377,28 +392,57 @@ Every work type is a planning card too, so the `cards` group works through `Conn
 story tools, plus `ConnectorApi.cards` for what planning cannot answer alone (`connect.cards.*`). It is ONE
 capability group (`PLATFORM_CATALOGUE.capabilities` `cards`), offered on every host and target; helpers
 `cardsToolHelper` (`tools/cards.ts`: type words, the query, `resolveCard` by code or id of ANY work type,
-the renderers, `routeMissing`) and `cardsPlanMemoOf(api)`.
+the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) and `cardsPlanMemoOf(api)`.
 
 | Tool | What it does | Annotation |
 |---|---|---|
-| `list_cards { projectId?, type?, status?, container?, page? }` | every work type (`container` → `within`), each line `code · type · status[ · in <container code>]` | read-only |
+| `list_cards { projectId?, type?, status?, container?, page? }` | every work type (`container` → `within`), `status` one of the work flow's seven (`planned`, `in-design`, `design-failed`, `designed`, `in-progress`, `completed`, `failed`), each line `code · type · status[ · in <container code>]` | read-only |
 | `create_card { projectId?, type: auto\|user-story\|spec\|feature\|improvement\|task, title, description?, cards?, inputs? }` | a named type is filed `typeBy: person`; `auto` files a user story with the marker `typeBy: auto` (`ViableTypeBy.Auto`), which asks the platform's type check on `connect`; `cards` (spec/feature only) moves existing cards in on the person's scope; `inputs [{ name, secret, note? }]` (a task only — with `auto` they make it a task) are written into the description under `CARD_INPUTS_HEADING`, NEVER a value | write |
 | `update_card { projectId?, cardId, title?, description?, proposals? }` | title/description with `expectSeq`; `proposals [{ id, decision: accept\|dismiss }]` rewrite only those items' `status` on the `proposals` document | idempotent write |
 | `retype_card { projectId?, cardId, type }` | `TransitionAction.Retype` with the fields fitted (`viableWorkHelper.fieldsFor` / `unsetFor`) and `typeBy: person`; a cards client only (`retype:client` otherwise) | idempotent write |
-| `run_card { projectId?, cardId }` | the person's `transit start` (late commit → answered from status), then `card_status` | write |
-| `run_cards_together { projectId?, cards[], title? }` | `cards.together { cards: ids, start: true }`, then the spec's status | write |
+| `run_card { projectId?, cardId }` | the person's `transit start` (cause `connector:run-card`; late commit → answered from status), then `card_status` — Start = design, then develop: a planned card is designed and developed in the same go, a designed one developed from its design as it stands (stale text is built as is, with a warning) | write |
+| `design_card { projectId?, cardId }` | `ensureSession`, then the person's `transit design` (cause `connector:design-card`, `COMMIT_WAIT_MS`; late commit → answered from status), then `card_status` — designs only and stops at `designed`; on a card holding a design it realigns that design; spends like `run_card` (Design then Start count as one run) | write |
+| `run_cards_together { projectId?, cards[], title? }` | `cards.together { cards: ids, start: true }` over cards that are not running (planned, design-failed, designed or failed, in no spec), then the spec's status | write |
 | `run_all_cards { projectId?, confirm? }` | without `confirm`: `cards.plan` rendered, remembered for 30 min, nothing run; with `confirm: true`: the remembered proposal (else a fresh one) → `cards.runAll` | write |
-| `rerun_card { projectId?, cardId, scope: failed\|unfinished }` | `cards.rerun { card, scope }` (`CARD_RERUN_SCOPES` = the wire values of `WorkRerunScope`): a spec or a feature started as the person's Start for exactly its failed or its unfinished cards (a feature: its user stories) — spends credits like `run_card` for a spec or a feature, no `confirm` (as `run_card`); answered `renderRerun` + the card's status | write |
+| `rerun_card { projectId?, cardId, scope: failed\|unfinished }` | `cards.rerun { card, scope }` (`CARD_RERUN_SCOPES` = the wire values of `WorkRerunScope`): a spec or a feature started as the person's Start for exactly its failed cards (their design or their development — `failed`, `design-failed`) or its unfinished ones (planned, designed, design-failed, failed; a feature: its user stories) — spends credits like `run_card` for a spec or a feature, no `confirm` (as `run_card`); answered `renderRerun` + the card's status | write |
+| `repair_card { projectId?, cardId }` | `cards.repair { card }` (an absent member → `CARDS_UNSUPPORTED`): a failed card whose design a design-repair contradiction blocked — the platform's free flight fixes the code that contradicts the type catalogue, then starts the card's last assignment (Design or Start) again; spends credits (the free-flight floor, then the card's own gate), no `confirm`; answered `renderRepair` (accepted: followed through `project_activity`, never repeated — `CARD_REPAIR_FOLLOW`) + the card's status | write |
 | `card_status { projectId?, cardId }` | `cards.status`: members, plan, open proposals, a task's inputs `set`/`missing` with `inputsUrl` (where the USER types a secret), run, question, `next:` | read-only |
+| `card_design { projectId?, cardId }` | `cardsToolHelper.designOf` → `renderDesign`: the card's current design digested, what its development learned, a container's overview, `next:` | read-only |
 | `delete_card { projectId?, cardId }` | the delete, then the two unlocked observations `delete_story` waits for | destructive |
 
 - **Story tools are untouched**: their names, inputs, bodies and answers stay as they were; `create_story`
   never sends the marker, so a story stays a story.
+- **`next:` follows intrinsic state** (`nextOf`, `renderStatus`): a question, a waiting run or missing task
+  inputs first; then intrinsic planned → `run_card` — a `designed` card (intrinsically planned on purpose)
+  `run_card` develops its design or `design_card` realigns it first, a failed one (`viableWorkHelper.isFailed`:
+  `failed`, `design-failed`) `run_card` runs it again (only the members still open) — unless its warning carries a
+  design-repair lead (`DESIGN_REPAIR_LEADS`, `tools/consts.local.ts`, matched anywhere in the wrapped warning): then
+  `repair_card` (`CARD_REPAIR_NEXT`; `card_design`'s `designNextOf` says the same); intrinsic in progress
+  (`in-design`, `in-progress`) → `card_status` or `project_activity`; closed → settled.
+- **`card_design` reads documents, never a route of its own.** `cardsToolHelper.currentDocument` lists the
+  card's specifications of one category over the planning card list (`kind: specification`, `parent`,
+  `category`, `CARD_DOCUMENT_PAGE` = 16) and takes `specificationHelper.currentSpecification`; `designOf`
+  reads `design` (and a container's `summary`): a design at `WORKCARD_DESIGN_VERSION` becomes the digest
+  (`CardDesignDigest`: revision, screen / component / entity names, endpoint aliases, a container run
+  design's `units`, `learned` facts), another shape version only `outdated`, a summary at
+  `CONTAINER_SUMMARY_VERSION` the overview (children, integration requirements met / unmet / not checked);
+  a body that does not parse reads as absent. `renderDesign` caps each name list at `CARD_DESIGN_NAMES_MAX`
+  (12, then `+n more`) and ends with its own `next:` by status (`designNextOf`: in design → wait,
+  designed → `run_card` or `design_card`, planned → `design_card` or `run_card`).
+- **`create_card` and `update_card` mark the card's references** (`cardsToolHelper.markReferences`): when
+  `referenceScanHelper.scan(title + description)` finds a link or a research cue, `cards.references { readReferences:
+  true }` after the write, so the platform reads them at the card's Start (`CARD_REFERENCES_READ` in the
+  descriptions); never switched off; a bare 404 is ignored (the card is written all the same), another refusal
+  is one appended line. A card no switch was set for is never read.
+- **A card's files** (`attach_card_files`, `card_materials`, `remove_card_file`) and a request's or a steering
+  message's (`modify_project_with_files`, `steer_agent_with_files`): part [materials](parts/materials.md).
 - **A platform older than the cards routes** answers a bare 404: `card_status`, `run_cards_together`,
-  `run_all_cards` and `rerun_card` answer `CARDS_UNSUPPORTED`; `run_card` keeps its lead line.
-- **`modify_project` asks `connect.project.request` first** (`requestToolOf(api)`, `tools/request.ts`): a
-  bare 404 falls back to `project.modify` with the same prompt, remembered per API, and answers exactly the
-  released `{ project }`. Its answer is `renderRequest(view)` (question / fix / the cards filed and the
+  `run_all_cards`, `rerun_card` and `repair_card` answer `CARDS_UNSUPPORTED`; `run_card` keeps its lead line.
+- **`modify_project` asks `connect.project.requestWithMaterials` (no batch) first** (`requestToolOf(api)`,
+  `tools/request.ts`) — the platform then also reads the request's links, "search online" requests and npm
+  packages when its run starts (`REQUEST_REFERENCES_READ` in the descriptions) —, then `connect.project.request`,
+  then the released `project.modify`: each bare 404 moves to the next route with the same prompt, remembered per
+  API (`withMaterials()`, `supported()`), the last answering exactly the released `{ project }`. Its answer is `renderRequest(view)` (question / fix / the cards filed and the
   start — a refused start's `refusal` is the marshalled error, rebuilt with `ResilientError.ensure` and
   phrased like a thrown one) over the project status, structured `{ project, request }`. The request is an
   ATTENDED call (`attendedCallHelper`, `tools/attended.ts`): joined in `deps.inflight` by tool + arguments
@@ -408,7 +452,29 @@ the renderers, `routeMissing`) and `cardsPlanMemoOf(api)`.
   (once, within `ATTEND_REJOIN_MS`, 15 min — later the same words are a new request). In the delegated
   mode the handover attends it instead. `renderRequest` reads `apps` (the platform answers a change of the
   app structure as `fix` on this wire) and any unknown kind as the fix line. The description carries the
-  triage sentence.
+  triage sentence and `PROPOSALS_BESIDE_RUN` (a request beside a running card run is read-only: answered,
+  its work PROPOSED, never filed). After a `question` answer — what such a request answers — it (and
+  `modify_project_with_files`) reads the open proposals (`proposalsToolHelper.open`) and, when there are
+  some, appends `renderOpen` and adds structured `proposals`; any other kind, none open, no member or a bare
+  404 ⇒ the answer byte for byte as without them (`openAfter`, `catalogue.ts`).
+- **Card proposals — what a request beside a running card run proposed** (`tools/proposals.ts`,
+  `proposalsToolHelper`; `ConnectorApi.project.proposals?` = `connect.project.proposals.{list,accept,dismiss}`,
+  OPTIONAL — a host's own API without it and a bare 404 (`cardsToolHelper.routeMissing`) both answer
+  `PROPOSALS_UNSUPPORTED`). Three tools in the `free-flight` group, offered on every host; the person decides,
+  never the model — every text says SHOW the proposal and file only what the user confirmed:
+
+  | Tool | What it does | Annotation |
+  |---|---|---|
+  | `card_proposals { projectId? }` | `proposals.list` → each proposal `Proposal <messageId> · <date time> UTC · n card(s)`, each card `index · type word — title` (no type: `type decided when created`) and its gist (`PROPOSAL_GIST_MAX` 240), then `PROPOSALS_DECIDE`; structured = the view | read-only |
+  | `accept_card_proposals { projectId?, messageId, items?: int[0..7] (1..8), confirm: boolean }` | without `confirm: true` ⇒ `ACCEPT_UNCONFIRMED`, no call and no session; else `ensureSession` (the format calls may be the delegating parent's), `proposals.accept` with `items` only when given (none = every card) → `Created n card(s) as the user's own — none started` + `next: card_status … run_card … once the user agrees`; a dismissed one ⇒ nothing created; still `open` without cards ⇒ another accept is filing it; structured `{ projectId, messageId, state, cards }` | idempotent write (accepting again answers the same cards) |
+  | `dismiss_card_proposals { projectId?, messageId, confirm: boolean }` | without `confirm: true` ⇒ `DISMISS_UNCONFIRMED`; else `proposals.dismiss`; an accepted proposal stays accepted (its cards listed) | destructive, idempotent |
+
+  The remote member sends only `items` (a closed body); the accept is always collected. `STATUS_TOOL_OF`
+  maps `accept_card_proposals` → `list_cards`. Listings: `card_proposals` READ, `accept_card_proposals`
+  ENSURES (in the credit set: each card is a format call), `dismiss_card_proposals` REPLACES (destructive
+  set); presented as `ProposalsOutput` / `ProposalResultOutput` (`at` never crosses), and
+  `RequestStatusOutput` carries an optional `proposals`. `instructionsHelper.compose` adds one sentence to
+  the work-cards paragraph when `card_proposals` is offered. Spec: `tests/proposals-tools.spec.ts`.
 - **Gate refusals are phrased per gate** (`refusalHelper.personRefusalPhrase` over `ConnectOutOfCredits`):
   balance below zero → the organization is in debt, nothing new starts until a top-up settles it; gate
   `spec` → the 100,000-credit floor (`SPEC_FLOOR_CREDITS`) or the Pro plan's free spec of the month; gate
@@ -416,22 +482,36 @@ the renderers, `routeMissing`) and `cardsPlanMemoOf(api)`.
   `RETYPE_REFUSALS`), `artifact-locked:` and `card-type-not-allowed:` have their own sentences, and so do a
   re-run's (listed BEFORE the generic occupied and batch-empty entries, first match wins):
   `occupied:rerun:running` / `occupied:rerun:member` (the card or one of its cards runs) and
-  `story-batch-empty:rerun:failed` / `:unfinished` (nothing to build).
+  `story-batch-empty:rerun:failed` / `:unfinished` (nothing to build), and a repair's
+  `story-batch-empty:repair:not-blocked` (no design-repair lead: `run_card`, the web's Retry). A card's
+  `design-repair:blocked:` / `design-repair:unresolved:` warning (or run error) reads as the block with its
+  reasons and names `repair_card`. The repair's other refusals are its siblings' (`locked:`, `occupied:`,
+  `story-batch-active:`, the balance).
 - **Feeds**: `FEED_TOAST_WORDS` phrases `credits-finishing` (the run finishes, settled from the next
   top-up) and `credits-stopping` (the step finishes, then the run stops).
-- **Listings** name every card tool in `LISTING_TOOLS` (credits, repeats; `rerun_card` REWRITES, in the
-  destructive, credit and repeating sets) and present them (`rerun_card` as `CardStatusOutput`)
-  (`CardPageOutput`, `CardOutput`, `CardStatusOutput`, `CardsRunAllOutput`, `CardDeletedOutput`;
+- **Listings** name every card tool in `LISTING_TOOLS` (credits, repeats; `rerun_card`, `repair_card` and `design_card`
+  REWRITES, in the destructive, credit and repeating sets; `card_design` READ) and present them
+  (`rerun_card`, `repair_card` and `design_card` as `CardStatusOutput`, `card_design` as `CardDesignOutput` through
+  `cardDesign`) (`CardPageOutput`, `CardOutput`, `CardStatusOutput`, `CardsRunAllOutput`, `CardDeletedOutput`;
   `modify_project` → `RequestStatusOutput` = the project status + an optional `request`).
-- Spec: `tests/cards-tools.spec.ts` (the group, the marker, inputs without values, members, the start and
-  its status, the per-gate phrases, Run together, Run all's proposal and its confirm, a container's re-run
-  and its refusals, the status rendering,
+- **The words carry the two stages.** `run_card` / `develop_story` say a planned card is designed, then
+  developed, a designed one developed as it stands; `design_card` says it stops at designed and realigns an
+  existing design; `run_cards_together` and `rerun_card` name the statuses they take; the server
+  instructions (`instructionsHelper.compose`) give the story flow (planned → in-design → designed →
+  in-progress → completed | failed, design-failed) and `run_card` / `design_card` / `card_design`, and
+  `PLATFORM_CATALOGUE.capabilities` `stories` and `cards` say the same.
+- Spec: `tests/cards-tools.spec.ts` (the group of thirteen, the marker, inputs without values, members, the start and
+  its status, `design_card`'s move and its refusals, a designed card's next action, `card_design`'s digest,
+  overview, absent and outdated design, the per-gate phrases, Run together, Run all's proposal and its
+  confirm, a container's re-run and its refusals, a blocked card's repair (its route, the member-less connector, its
+  refusals, the warning and `next:` of a blocked card), the status rendering,
   proposals, the older platform, the triaged `modify_project` and its fallback, the routes over HTTP).
 
 ## An irreversible tool asks for `confirm: true`, and every tool declares its annotations
 
 `delete_project`, `delete_file`, `purge_origin`, `git_discard`, `git_revert`,
-`disconnect_github`, `revoke_access_token`, `publish_production` and `cancel_story_batch` take `confirm` (`z.boolean()`,
+`disconnect_github`, `revoke_access_token`, `publish_production`, `cancel_story_batch`, `accept_card_proposals` and
+`dismiss_card_proposals` take `confirm` (`z.boolean()`,
 described, NO default), and `manage_app_user`'s `remove`, `manage_app_group`'s `delete` and every
 `stop_agent` scope but `run` take it as an optional field the action requires; each answers "Not done … ask the user" without a single platform
 call unless it is `true` — the confirmation is the TOOL's, a person agreed before the route is reached.
@@ -453,7 +533,8 @@ or a host builds on the same four): `READ_ONLY` (reads, statuses, descriptions),
 `cancel_story_batch` and `stop_agent` (both idempotent — a story stop rolls code back),
 `publish_production` (it replaces the live site), and — also idempotent —
 `write_file` (it replaces a file whole), `delete_file`, `git_discard`, `disconnect_github`,
-`revoke_access_token` and `production_control` (it takes the live site down or restarts it); `preview_control` and
+`revoke_access_token`, `dismiss_card_proposals` and `production_control` (it takes the live site down or restarts it);
+`accept_card_proposals` (it only adds cards, and answers the same ones again), `preview_control` and
 `link_github_origin` are `IDEMPOTENT_WRITE`); `openWorldHint` is `false` everywhere except
 `convert_project`, which may clone a repository from the internet. A new tool picks one; a read is
 never destructive (`catalogue.spec.ts` pins the destructive set).
@@ -501,11 +582,12 @@ the references itself); without it the tool is exactly the references confirm ab
 - Spec: `tests/confirm-implementation.spec.ts` (the member's route and body, the new route with the choice
   and the released one without it, the 404 and the member-less host, the decided refusal, the descriptions).
 
-## A new project's files: sent from this machine, read on every host
+## Files: sent from this machine, read on every host
 
-`create_project_with_files` (only where `toolHostHelper.uploadsMaterials`: a stdio host, never target
-`local` AND llm `local`), `list_materials` and `read_material` (every host) — the precheck, the send and
-seal, the 45-second answer and the words: part [materials](parts/materials.md).
+`create_project_with_files`, `attach_card_files`, `modify_project_with_files` and `steer_agent_with_files`
+(only where `toolHostHelper.uploadsMaterials`: a stdio host, never target `local` AND llm `local`);
+`list_materials`, `read_material`, `card_materials` and `remove_card_file` (every host) — the precheck, the
+send and seal, the 45-second answer and the words: part [materials](parts/materials.md).
 
 ## A cloud target's files and preview are the web editor's and sandbox card's own calls
 
@@ -530,7 +612,7 @@ process are on the user's machine, read and run directly.
 - **`list_slots`** (any host, any target) — every workload of the organization, one line each plus
   its warnings. `viable-slot:not-found:` is phrased as a project with no workload yet.
 
-## The person's choice and the structure step: `project_structure` and `update_project_structure`
+## The person's choice and the structure step: `project_structure`, `update_project_structure` and `accept_project_structure`
 
 - **The person's vocabulary is the wire's.** A tool's **`blueprint`** is the kind of product (web, scalable,
   ai-pipeline, ai-agent, game, work-management, work-management-tenanted, bot, ai-bot) — `CatalogueChoice.blueprint`;
@@ -545,44 +627,76 @@ process are on the user's machine, read and run directly.
 - **The choice** (`tools/structure.ts` `structureToolHelper`, inputs `structure/consts.local.ts`):
   `create_project`, `create_project_with_files`, `convert_project` and `update_project_structure` take the
   optional `CHOICE_INPUT` (`blueprint`, `case`, `bot_platforms`, `tenancy { users, operators }` — every one
-  absent = Auto; no `category`, no stack) and the creates `review_structure` (`REVIEW_INPUT`).
-  `choiceOf(args)` → `{ choice, review, asked }` (the choice in the wire's words): nothing asked → the released route, byte for byte
-  (`referencesToolOf(...).create`, `materials.create`, `convert.create`); asked → the OPTIONAL
-  `api.project.createWithChoice` / `api.convert.createWithChoice` (`connect.{project,convert}.createWithChoice`;
-  the bridge's member absent, or a bare 404 — `routeMissing` — ⇒ `CHOICE_UNSUPPORTED`: nothing is created,
-  the choice is never dropped in silence). `convert_project` naming a filed project with a choice refuses
+  absent = Auto; no `category`, no stack); the creates' `review_structure` (`REVIEW_INPUT`) is still accepted
+  and always on — `false` changes nothing.
+- **Every creation stops.** `create_project` and `create_project_with_files` ALWAYS create through the OPTIONAL
+  `api.project.createWithChoice` (`connect.project.createWithChoice`) with `reviewStructure: true`, so every new
+  project waits at its structure step for the person (the platform files `agreementRequired` for a client at or
+  above its agreement floor). `choiceOf(args)` → `{ choice, review, asked }` decides only what happens without the
+  route: the bridge's member absent, or a bare 404 (`routeMissing`), with a choice or an explicit review asked ⇒
+  `CHOICE_UNSUPPORTED` (nothing is created, the choice is never dropped in silence); a bare prompt ⇒ the released
+  create (`referencesToolOf(...).create`, `materials.create`). `convert_project` keeps the released convert when
+  nothing is asked and `api.convert.createWithChoice` otherwise; naming a filed project with a choice refuses
   (its case was settled when it was filed).
+- **The person decides** (`STRUCTURE_DECISION`, shared by the create tools' `CHOICE_SAID`, the accept tool, the
+  awaiting `next:` and the instructions): show the platform's suggestion and `describe_blueprints`' options, ask the
+  person to choose the blueprint and case and to agree to the structure — it cannot be changed later —, then
+  `accept_project_structure` with their choice and `agreed: true`; never choose or agree on their behalf.
 - **`project_structure { projectId? }`** (`projects` group, READ) → `api.project.structure` →
   `renderStructure(view)`: status · revision, the choice (`blueprint: <wire case|auto> · case: <wire category>`,
-  the stack unsaid) and the classifier's `suggestion` in the same words, areas, one line
+  the stack unsaid) and the classifier's `suggestion` in the same words, areas (an area the person kept out of
+  organizations — `tenanted: false` — says `no organizations`), one line
   per part (kind, mount, areas, queues, depends on, purpose), issues, the latest advice with its changes,
   the ideas count with the latest one capped, the kinds this platform takes (or the read-only line of a
-  repair), refusal / error, then — awaiting — the structure as JSON to edit, and `next:` (`nextOf`:
-  working → read again; awaiting → `update_project_structure` with the revision (a conversion:
-  `proceed_conversion` analyze); specifying → `project_status` then `confirm_project`; failed → the web
-  application or a new project). Member absent or `routeMissing` ⇒ `STRUCTURE_UNSUPPORTED`.
+  repair), refusal / error, then — awaiting — the structure as JSON to edit (sent back as
+  `accept_project_structure`'s structure; a conversion's as `update_project_structure`'s), and `next:` (`nextOf`:
+  working → read again; awaiting → the person's decision through `accept_project_structure` with the revision —
+  `"bot_platforms": …` named too whenever the choice or the suggestion records a bot's platforms —, or
+  an advice round first (a conversion: `update_project_structure` keeps an edit, `proceed_conversion` analyze);
+  specifying → `project_status` then `confirm_project`; failed → the web application or a new project). Member
+  absent or `routeMissing` ⇒ `STRUCTURE_UNSUPPORTED`.
+- **A printed structure round-trips.** Both tools that take a `structure` parse it through `STRUCTURE_INPUT`, whose
+  `AREA_INPUT` names every area field the platform prints — `key`, `kind`, `segment`, `label`, `marker`, `tenanted` —
+  because the MCP layer strips an unknown key and this SDK is at the agreement floor, where the platform restores no
+  missing switch: a field absent here is a person's choice lost (an area kept out of organizations re-tenanted). The
+  structured output's `STRUCTURE_AREA` and its presenter carry `tenanted` too (never `marker`: the platform derives it
+  from the key); a new area field joins all three.
 - **`update_project_structure { projectId?, revision, blueprint?…, structure?, advise?, ideas?, confirm? }`**
   (`projects` group, WRITE; listing `REWRITES`) → `api.project.submitStructure(id, submitOf(args))`: the
   choice arguments given replace the whole choice; `advise: true` or non-blank `ideas` is an ADVICE round
   (`isAdvice`) — billed as part of the initialization (the plan's project allowance first, then credits), so a
   `ConnectConfirmationRequired` (action `structure-advise`, `STRUCTURE_ADVICE_COST`) or a bare 428 answers
-  the cost and the exact call to repeat with `confirm: true` (`confirmedCall`), pushed through `notify`;
-  without advice the structure is taken and the creation goes on to its specification (a conversion keeps
-  it for its analysis). An advice round's content check runs on the project's own session
-  (`ensureSession`) in the delegated mode.
+  the cost and the exact call to repeat with `confirm: true` (`confirmedCall`), pushed through `notify`.
+  Without advice it takes only a CONVERSION's edited structure (kept for its analysis): on a creation (the record's
+  origin read first through `api.project.structure`) it answers `ADVICE_ONLY` (isError) and sends nothing — a new
+  project's structure is taken by `accept_project_structure` alone. An advice round's content check runs on the
+  project's own session (`ensureSession`) in the delegated mode.
+- **`accept_project_structure { projectId?, revision, blueprint, case, bot_platforms?, tenancy?, structure?, agreed }`**
+  (`projects` group, WRITE, `IDEMPOTENT_WRITE`; listing `REPLACES`; inputs `ACCEPT_INPUT` — `blueprint` and `case`
+  required, `case` null for a blueprint without cases, `agreed` only `z.literal(true)`) → `acceptOf(args)` →
+  `ConnectStructureAcceptBody` → the OPTIONAL `api.project.acceptStructure` (`connect.project.structure.accept`).
+  `agreed` not true or no blueprint ⇒ `AGREEMENT_MISSING`, nothing sent. The member absent or a bare 404 ⇒ the
+  released `submitStructure(id, releasedOf(body))` without advice (the same decision on an older platform); neither
+  member ⇒ `STRUCTURE_UNSUPPORTED`. Answer: "The person's decision is taken: the specification is written with this
+  structure." + `renderStructure`. Delegated, the specification's model calls run on the project's session
+  (`ensureSession`).
 - **Status**: `statusTextHelper.atStructureStep(status)` — `waitingFor: person`, no pending inquiry, a
   `draft` project, no `waiting` run — makes `project_status` say "waiting for the person: the project
   structure" and name `project_structure` as `next:`; the released wire carries nothing else.
-- **Refusals** (`refusal.ts`, the platform's `preliminary:*` markers): `structure-invalid` (the issues),
+- **Refusals** (`refusal.ts`, the platform's `preliminary:*` markers): `agreement-required` (`StructureAgreementRequired`,
+  said through `STRUCTURE_AGREEMENT_REQUIRED[decision|rounds]` — a decision is missing; the free advice rounds are
+  used up — each followed by `STRUCTURE_DECISION`), `structure-invalid` (the issues),
   `case-choice` (the settle's issue codes, each said in the tool's words — `CHOICE_ISSUE_WORDS`:
   `stack-unknown` no such stack, `blueprint-unknown` no such blueprint, `case-unknown` no such case of it, …), `not-found` (no structure step: decided while drafting),
   `stale` (re-read, the new revision), `closed` (the step takes no change in its status), `unsupported`
   (`STRUCTURE_UNSUPPORTED_SUBMISSION`).
-- **Instructions**: while `update_project_structure` is listed the server instructions add the structure
-  workflow line (`describe_blueprints` → `create_project` with `blueprint` (a listed case), `case` (one of its
-  categories) and `review_structure` → `project_structure` → `update_project_structure` → `project_status` →
-  `confirm_project`). Presenters `presentation/platform/structure.ts` (`STRUCTURE_OUTPUT`, both tools: the
-  choice and the suggestion as `blueprint` / `case`, no stack, no `category`). Specs:
+- **Instructions**: while `accept_project_structure` is listed the server instructions add the structure line:
+  every new project stops at its structure step (`create_project` → `project_structure` →
+  `accept_project_structure`), the person chooses and agrees, advice rounds through `update_project_structure`.
+  Presenters `presentation/platform/structure.ts` (`STRUCTURE_OUTPUT`, all three tools: the choice and the
+  suggestion as the wire's own `CatalogueChoice.blueprint` / `.case`, no stack — a listing profile's structured
+  view is what a client reads first, so it must name the blueprint in force the person agrees to; each area with
+  its `tenanted` switch). Specs:
   `tests/structure-tools.spec.ts`, `tests/profile-presentation-platform.spec.ts`; the closed stdio specs pin
   the input properties of the built editions.
 
@@ -1226,6 +1340,12 @@ Rules for the local executor:
 - **`Discard` passes `git clean -fd -e .viable`.** `.viable/connect.json` is untracked until someone
   commits it, and a discard that swept it leaves a tree no later session can recognise as a platform
   project at all.
+- **`Changes { since? }` answers the publisher's `SlotGitChanges`, path for path and oid for oid.**
+  `diff --name-only --no-renames -z <base>` ∪ untracked non-ignored, sorted, each hashed by ONE
+  `hash-object --stdin-paths` (`null` = deleted), capped at `CHANGES_LIMIT` (`@owlmeans/git`'s
+  `GIT_CHANGES_LIMIT`, 2000) with `truncated`; `files: null` when there is no commit yet — this
+  executor makes no baseline commit, so a fresh directory answers that — or `since` is not a
+  resolvable object id (`COMMIT_HASH_RE`).
 - **The always-keep list must not leave empty parent shells.** A wipe keeps `.viable`, `.env`, the
   web package's `.env` and `.git` whatever the caller asked, so a directory holding a kept path is
   walked and pruned rather than removed — and a keep that was not there (the web `.env` every
@@ -1353,8 +1473,10 @@ start and stage phrasing, the repeat call naming a freshly filed project, the st
 bare 428 either side of `confirm`, the confirmed call's balance and consent refusals and the MCP
 boundary — in `conversion-confirmation.spec.ts`; the batch, stop and steer tools — attach order, codes
 resolved to card ids, the batch rendering and each final status's `next:`, cancel-then-stop, no call
-without `confirm`, only the named stop fields, the stopping/steerable status lines and the three
-refusals at the MCP boundary — in `run-control.spec.ts`), the executor's files/git/layout rules, and the marker + managed-`.env`
+without `confirm`, only the named stop fields, the stopping/steerable status lines, the three
+refusals at the MCP boundary and the two stages in the batch and stop descriptions — planned and designed
+stories batched, a stopped design ending design-failed and a stopped development designed — in
+`run-control.spec.ts`), the executor's files/git/layout rules, and the marker + managed-`.env`
 block. The story tools run over a REAL `@owlmeans/server-planning` service (memory store, the Viable
 types and flows, one plugin standing in for the platform's format seam) built in `tests/context.ts`,
 the landing mark included; the settings, configuration, credit, organization (`configuration.spec.ts`:
@@ -1372,13 +1494,17 @@ upload's availability per host kind and mode (and that instructions and `describ
 there), and drives `create_project_with_files` over the REAL remote `ConnectorApi` through a captured
 transport playing the platform: refusals reported before anything is sent, the announcement, each file's
 bytes streamed, the seal, a refused seal drafting with what arrived, the delegated attach before the first
-file; plus `list_materials` / `read_material` and the members' routes. `call-collect.spec.ts` drives the
+file; plus `list_materials` / `read_material` and the members' routes; the batch tools — a card's files
+attached, read and removed (confirm, absent path, the locked refusals), a request and a steering message with
+files, the older platform's 404 — and their routes. `call-collect.spec.ts` drives the
 transport through the same captured client (`captureTransport` replaces the context's API CLIENT, so
-the SDK's transport stays in front): the header only in the delegated mode and only on writes, a
-reused id, pending → collect → settled for a connector call and a planning execute, a settled error
+the SDK's transport stays in front): the header only in the delegated mode and only on writes (the
+always-collected calls in every mode, Run all's proposal the one GET), a reused id, pending → collect → settled for a connector call and a planning execute, a settled error
 rethrown as its class, `lost` → `ConnectCallLost`, a dropped hop retried, ordinary answers untouched,
-and the handover over a call that went pending. `catalogue.spec.ts` also pins the manual story moves
-over the real planning service (order, the refusal, a late commit), `delete_project`
+and the handover over a call that went pending. `catalogue.spec.ts` also pins the story moves
+over the real planning service (order, the refusal, a late commit; `develop_story` landing a planned story
+in design and a designed one in progress; `reset_story` returning one in progress to designed and refusing a
+designed one), `delete_project`
 (no call without `confirm`, the required `projectId`, release → detach → destroy only for the attached
 project), the annotations (declared everywhere, the destructive set, passed through `registerCatalogue`)
 and the plan and integration phrasings, the cloud-only file and preview tools on both hosts with
@@ -1455,4 +1581,4 @@ is authoritative for installed custom registries. Read it before proposing a pro
 
 | Part | Load it when |
 |---|---|
-| [materials](parts/materials.md) | creating a project with files from a connector, or reading a project's materials (`create_project_with_files`, `list_materials`, `read_material`, `ConnectorApi.materials`) |
+| [materials](parts/materials.md) | creating a project with files from a connector, reading a project's materials, or a work card's, a request's or a steering message's files (`create_project_with_files`, `list_materials`, `read_material`, `attach_card_files`, `card_materials`, `remove_card_file`, `modify_project_with_files`, `steer_agent_with_files`, `ConnectorApi.materials` / `.batches`) |

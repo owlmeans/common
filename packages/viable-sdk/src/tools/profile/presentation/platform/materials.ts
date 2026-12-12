@@ -53,30 +53,89 @@ export const createMaterialsPresentHelper = (): MaterialsPresentHelper => {
     }
   }
 
+  const entry = (value: Record<string, unknown>) => read.compact({
+    path: read.text(value.path),
+    name: read.text(value.name),
+    size: read.count(value.size),
+    status: read.text(value.status, 'unknown'),
+    kind: read.maybeText(value.kind),
+    purpose: read.maybeText(value.purpose),
+    description: read.maybeText(value.description),
+    reason: read.maybeText(value.reason),
+    placedAt: read.maybeText(value.placedAt),
+    from: read.maybeText(value.from),
+  })
+
+  const generated = (value: unknown) => Array.isArray(value)
+    ? read.records(value).map(doc => ({
+      path: read.text(doc.path), title: read.text(doc.title), kind: read.text(doc.kind, 'unknown'),
+    }))
+    : undefined
+
   const catalogue = read.total((structured, args) => read.compact({
     projectId: read.project(structured, args),
     state: read.textOrNull(structured.state),
     files: read.count(structured.files),
     rejected: read.count(structured.rejected),
     lastError: read.warning(structured.lastError),
-    entries: read.records(structured.entries).map(entry => read.compact({
-      path: read.text(entry.path),
-      name: read.text(entry.name),
-      size: read.count(entry.size),
-      status: read.text(entry.status, 'unknown'),
-      kind: read.maybeText(entry.kind),
-      purpose: read.maybeText(entry.purpose),
-      description: read.maybeText(entry.description),
-      reason: read.maybeText(entry.reason),
-      placedAt: read.maybeText(entry.placedAt),
-      from: read.maybeText(entry.from),
-    })),
+    entries: read.records(structured.entries).map(entry),
     references: references(structured.references),
-    generated: Array.isArray(structured.generated)
-      ? read.records(structured.generated).map(doc => ({
-        path: read.text(doc.path), title: read.text(doc.title), kind: read.text(doc.kind, 'unknown'),
-      }))
-      : undefined,
+    generated: generated(structured.generated),
+  }))
+
+  /** A card's batch: where it stands and what it holds — never its ids, owner or scope. */
+  const batch = (value: unknown): Record<string, unknown> | null => {
+    const view = read.recordOrNull(value)
+    if (view == null) return null
+
+    return read.compact({
+      state: read.text(view.state, 'unknown'),
+      readReferences: read.flag(view.readReferences),
+      files: read.count(view.files),
+      rejected: read.count(view.rejected),
+      analysedAt: read.maybeText(view.analysedAt),
+      disposedAt: read.maybeText(view.disposedAt),
+      lastError: read.warning(view.lastError),
+      entries: read.records(view.entries).map(entry),
+      references: references(view.ledger),
+      generated: generated(view.generated),
+    })
+  }
+
+  const cardOf = (value: unknown) => {
+    const card = read.record(value)
+
+    return read.compact({ id: read.text(card.id), code: read.maybeText(card.code) })
+  }
+
+  const cardMaterials = read.total((structured, args) => ({
+    projectId: read.project(structured, args),
+    card: cardOf(structured.card),
+    batch: batch(structured.batch),
+  }))
+
+  const cardFiles = read.total((structured, args) => ({
+    ...cardMaterials(structured, args),
+    files: read.records(structured.files).map(outcome),
+    pending: read.flag(structured.pending),
+    sealed: read.flag(structured.sealed),
+  }))
+
+  const cardFileRemoved = read.total((structured, args) => ({
+    ...cardMaterials(structured, args),
+    removed: read.text(structured.removed),
+  }))
+
+  // A request always answers its project status: the status presenter's own refusal is a defect.
+  const requestWithFiles: MaterialsPresentHelper['requestWithFiles'] = (structured, args) => ({
+    ...workPresenters.requestStatus(structured, args),
+    files: read.records(read.record(structured).files).map(outcome),
+  })
+
+  const steerWithFiles = read.total((structured, args) => ({
+    ...workPresenters.steer(structured, args),
+    files: read.records(structured.files).map(outcome),
+    pending: read.flag(structured.pending),
   }))
 
   const text = read.total((structured, args) => ({
@@ -87,7 +146,7 @@ export const createMaterialsPresentHelper = (): MaterialsPresentHelper => {
     truncated: read.flag(structured.truncated),
   }))
 
-  return { created, catalogue, text }
+  return { created, catalogue, text, cardMaterials, cardFiles, cardFileRemoved, requestWithFiles, steerWithFiles }
 }
 
 export const materialsPresentHelper = createMaterialsPresentHelper()

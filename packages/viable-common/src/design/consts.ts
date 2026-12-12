@@ -6,7 +6,7 @@
  * the fields it is missing were absent because they had not been designed and which because the
  * shape did not have them yet. Those are different questions with different answers.
  */
-import type { WorkcardDesignBotTrigger, WorkcardDesignRuntime } from './types.js'
+import type { WorkcardActionMethod, WorkcardActionModel, WorkcardDesignBotTrigger, WorkcardDesignRuntime } from './types.js'
 
 export const WORKCARD_DESIGN_VERSION = 1
 
@@ -23,6 +23,33 @@ export enum DesignStaleness {
   /** The generated tree moved under it. Re-run the stages that read the tree. */
   Tree = 'tree',
 }
+
+/**
+ * What a development learned about a card that its design did not say — the kind of one
+ * `WorkcardDesign.learned` fact, appended by the development's alignment. A wire value: never renamed.
+ */
+export enum WorkcardLearnedKind {
+  /** A piece the run deferred to a later card or run. */
+  Deferred = 'deferred',
+  /** A piece that needed retries before it held. */
+  Retried = 'retried',
+  /** Something the card asks for that was not delivered (an undelivered label). */
+  Undelivered = 'undelivered',
+  /** A smoke check that failed. */
+  Smoke = 'smoke',
+  /** A conformance or type repair the run had to make. */
+  Conformance = 'conformance',
+  /** A package the run refused or could not install. */
+  Package = 'package',
+  /** Where what was built deviates from the design. */
+  Deviation = 'deviation',
+}
+
+/** The most facts one design's `learned` list keeps. */
+export const WORKCARD_LEARNED_MAX = 64
+
+/** The longest text one learned fact carries. */
+export const WORKCARD_LEARNED_TEXT_MAX = 2000
 
 /** Who acts in a story. */
 export enum WorkcardActor {
@@ -72,3 +99,12 @@ export const NO_RUNTIME: WorkcardDesignRuntime = {
 
 /** Every {@link WorkcardDesignBotTrigger}, for a schema's `enum`. */
 export const WORKCARD_BOT_TRIGGERS: WorkcardDesignBotTrigger[] = ['keywords', 'all', 'command', 'addressed']
+
+/** Every {@link WorkcardActionMethod}, for a schema's `enum`. */
+export const WORKCARD_ACTION_METHODS: readonly WorkcardActionMethod[] = Object.freeze(['POST', 'GET'])
+
+/** The method of an action that names none. */
+export const WORKCARD_ACTION_DEFAULT_METHOD: WorkcardActionMethod = 'POST'
+
+/** Every {@link WorkcardActionModel}, for a schema's `enum`. */
+export const WORKCARD_ACTION_MODELS: readonly WorkcardActionModel[] = Object.freeze(['call', 'job'])

@@ -4,7 +4,7 @@ import fse from 'fs-extra'
 import os from 'node:os'
 import path from 'node:path'
 
-import { SlotGitCommand, type SlotGitCommitInfo, type SlotGitStatus } from '@owlmeans/viable-common'
+import { SlotGitCommand, type SlotGitChanges, type SlotGitCommitInfo, type SlotGitStatus } from '@owlmeans/viable-common'
 
 import { GitDirtyTree } from '../src/executor/errors.js'
 import { makeLocalGitHelper } from '../src/executor/git.js'
@@ -369,6 +369,57 @@ describe.skipIf(!HAS_GIT)('viable-sdk — local git', () => {
       expect(answer.result as string).toContain('nothing to clone')
       expect(await fse.readFile(path.join(root, 'a.txt'), 'utf-8')).toBe('one')
       expect((await status(root)).remoteUrl).toBeNull()
+    })
+  })
+
+  describe('changes', () => {
+    const changes = async (dir: string, since?: string | null): Promise<SlotGitChanges> =>
+      await run(dir, SlotGitCommand.Changes, since === undefined ? undefined : { since }) as unknown as SlotGitChanges
+
+    const blobOf = (dir: string, file: string): string =>
+      execFileSync('git', ['hash-object', '--', file], { cwd: dir }).toString().trim()
+
+    test('changed, staged, untracked and deleted files against a commit, each with its oid', async () => {
+      const root = await sandbox({ 'a.ts': 'one', 'src/b.ts': 'two' })
+      const base = (await commit(root, 'chore: initial'))!.hash
+
+      await fse.writeFile(path.join(root, 'a.ts'), 'changed')
+      await fse.writeFile(path.join(root, 'staged.ts'), 'staged')
+      execFileSync('git', ['add', '--', 'staged.ts'], { cwd: root })
+      await fse.writeFile(path.join(root, 'untracked.ts'), 'new')
+      await fse.remove(path.join(root, 'src/b.ts'))
+      await fse.outputFile(path.join(root, 'dist/app.js'), 'ignored')
+
+      const answer = await changes(root, base)
+
+      expect(answer).toEqual({
+        head: base,
+        since: base,
+        files: [
+          { path: 'a.ts', oid: blobOf(root, 'a.ts') },
+          { path: 'src/b.ts', oid: null },
+          { path: 'staged.ts', oid: blobOf(root, 'staged.ts') },
+          { path: 'untracked.ts', oid: blobOf(root, 'untracked.ts') },
+        ],
+      })
+    })
+
+    test('since omitted compares with HEAD; an unknown base answers files: null', async () => {
+      const root = await sandbox({ 'a.ts': 'one' })
+      const first = (await commit(root, 'chore: initial'))!.hash
+      await fse.writeFile(path.join(root, 'a.ts'), 'two')
+      const second = (await commit(root, 'feat: two'))!.hash
+
+      expect(await changes(root)).toEqual({ head: second, since: second, files: [] })
+      expect((await changes(root, first.slice(0, 10))).files?.map(file => file.path)).toEqual(['a.ts'])
+      expect(await changes(root, 'deadbeefdeadbeef')).toEqual({ head: second, since: 'deadbeefdeadbeef', files: null })
+      expect((await changes(root, 'HEAD~1')).files).toBeNull()
+    })
+
+    test('a repository without commits answers head: null and files: null', async () => {
+      const root = await sandbox({ 'a.ts': 'one' })
+
+      expect(await changes(root)).toEqual({ head: null, since: null, files: null })
     })
   })
 

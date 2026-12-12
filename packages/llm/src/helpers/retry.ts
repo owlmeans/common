@@ -1,7 +1,9 @@
 import { logger } from '@owlmeans/log'
 import { LlmMediaError, LlmMissconfiguredError, LlmRetryExceededError } from '../errors.js'
 import { llmPluginRegistry } from '../plugins/registry.js'
-import type { FatalErrorResolver, RetryHelper, RetryOptions } from './retry/types.js'
+import { rateLimitHelper } from './rate-limit.js'
+import { RATE_LIMIT_WAIT_BUDGET_MS } from './rate-limit/consts.js'
+import type { FatalErrorResolver, RetryHelper, RetryHelperDeps, RetryOptions } from './retry/types.js'
 
 const log = logger('llm')
 
@@ -17,7 +19,15 @@ const resolvers: FatalErrorResolver[] = [
   e => e instanceof LlmMediaError ? e : null,
 ]
 
-export const createRetryHelper = (): RetryHelper => {
+/** The first line of what an error says — the log formatter drops the error object itself. */
+const reasonOf = (e: unknown): string => ((e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '').slice(0, 300)
+
+const pause = async (ms: number): Promise<void> => await new Promise(resolve => setTimeout(resolve, ms))
+
+export const createRetryHelper = (deps: RetryHelperDeps = {}): RetryHelper => {
+  const sleep = deps.sleep ?? pause
+  const rateLimit = deps.rateLimit ?? rateLimitHelper
+
   const registerFatalError = (resolver: FatalErrorResolver): void => {
     resolvers.push(resolver)
   }
@@ -45,6 +55,8 @@ export const createRetryHelper = (): RetryHelper => {
   ): Promise<T> => {
     const exceeded = new LlmRetryExceededError('max-retries')
     let i = 0
+    // What this loop has waited on rate limits so far — past the budget a 429 counts as an attempt again.
+    let waited = 0
     while (i < retries) {
       try {
         return await fn(i)
@@ -53,8 +65,19 @@ export const createRetryHelper = (): RetryHelper => {
         if (abort != null) throw abort
         exceeded.cause = e
         exceeded.attempt = i
+        if (rateLimit.isRateLimited(e) && waited < RATE_LIMIT_WAIT_BUDGET_MS) {
+          // A busy provider is not a bad answer: wait a random 2–10 s, so callers refused together do not
+          // come back together, and ask the SAME attempt again — no attempt spent, no rung climbed.
+          const delayMs = rateLimit.delayMs()
+          waited += delayMs
+          const fields = { attempt: i, delayMs, waitedMs: waited, reason: reasonOf(e) }
+          if (outputErrors) log.warn('Rate limited, the same attempt is asked again after a wait', fields)
+          else log.debug('Rate limited, the same attempt is asked again after a wait', fields)
+          await sleep(delayMs)
+          continue
+        }
         if (outputErrors) {
-          log.warn('Retry error on attempt', { attempt: i, error: e })
+          log.warn('Retry error on attempt', { attempt: i, error: e, reason: reasonOf(e) })
         }
         // Never backwards: a callee may skip attempts, never repeat one.
         i = Math.max(i + 1, next?.(i, e) ?? i + 1)

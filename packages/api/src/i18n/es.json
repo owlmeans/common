@@ -1,0 +1,4 @@
+{
+  "ApiNetworkError": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+  "ApiClientErrorStatusUnavailable": "El servicio no está disponible temporalmente. Inténtalo de nuevo en un momento."
+}

@@ -5,7 +5,8 @@ import {
   KitsOutput, LocalStatusOutput, NotificationsOutput, PipelineOutput, ProjectDeletedOutput, ProjectListOutput,
   ProjectStatusOutput, QuestionOutput, RunLocalOutput, SetupReportOutput, SlotListOutput, SteerOutput, StopOutput,
   WorkcardBatchCancelOutput, WorkcardBatchOutput, WorkcardOutput, WorkcardPageOutput, WorkcardStatusOutput,
-  CardDeletedOutput, CardOutput, CardPageOutput, CardStatusOutput, CardsRunAllOutput, RequestStatusOutput,
+  CardDeletedOutput, CardDesignOutput, CardOutput, CardPageOutput, CardStatusOutput, CardsRunAllOutput, RequestStatusOutput,
+  ProposalResultOutput, ProposalsOutput,
 } from './work/schemas.js'
 import type { WorkPresentation } from './work/types.js'
 
@@ -39,6 +40,9 @@ export const createWorkPresentation = (): WorkPresentation => {
     attach_project: projectStatus,
     reinitialize_project: projectStatus,
     modify_project: { output: RequestStatusOutput, present: p.requestStatus },
+    card_proposals: { output: ProposalsOutput, present: p.proposals },
+    accept_card_proposals: { output: ProposalResultOutput, present: p.proposalResult },
+    dismiss_card_proposals: { output: ProposalResultOutput, present: p.proposalResult },
     rename_project: projectStatus,
     list_projects: { output: ProjectListOutput, present: p.projectList },
     delete_project: { output: ProjectDeletedOutput, present: p.projectDeleted },
@@ -60,10 +64,13 @@ export const createWorkPresentation = (): WorkPresentation => {
     update_card: card,
     retype_card: card,
     run_card: cardStatus,
+    design_card: cardStatus,
     run_cards_together: cardStatus,
     run_all_cards: { output: CardsRunAllOutput, present: p.cardsRunAll },
     rerun_card: cardStatus,
+    repair_card: cardStatus,
     card_status: cardStatus,
+    card_design: { output: CardDesignOutput, present: p.cardDesign },
     delete_card: { output: CardDeletedOutput, present: p.cardDeleted },
 
     start_story_batch: workcardBatch,

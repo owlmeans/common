@@ -34,6 +34,18 @@ export interface ResearchLimits {
   instructionChars: number
   /** Characters of a registry readme kept as a source. */
   readmeChars: number
+  /** Repository documentation index pages read per package, at most (`repositoryDocs`). */
+  maxRepoDocs: number
+  /** Below this many characters of readme and documentation a package's docs are thin: its code is studied (`code`). */
+  thinDocsChars: number
+  /** Code files read per package, at most. */
+  maxCodeFiles: number
+  /** Characters of one code file kept (a cap with a marker). */
+  codeFileChars: number
+  /** Characters of code read per package, at most. */
+  codeChars: number
+  /** Characters of the need's declarations (code files with `matches`) the notes render as their own section. */
+  needCodeChars: number
   /** Characters of package notes a skill writer reads. */
   notesChars: number
   /** The largest SKILL.md accepted. */

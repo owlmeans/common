@@ -282,14 +282,15 @@ describe('@owlmeans/llm — web search failures', () => {
     expect(await service().webSearch('gpt').search('q').catch(e => e)).toBeInstanceOf(LlmSearchError)
     expect(calls).toHaveLength(1)
 
+    // A rate-limit 429 waits a random 2–10 s in `withRetry` (never the provider's `retry-after`) and spends no attempt.
     calls = stubFetch(
       { status: 429, body: { error: { type: 'rate_limit_error', message: 'slow down' } }, headers: { 'retry-after-ms': '5' } },
       { body: anthropicResumed },
     )
-    const result = await service().webSearch('claude').search('q')
+    const result = await service().webSearch('claude').search('q', { retries: 1 })
     expect(calls).toHaveLength(2)
     expect(result.citations).toHaveLength(1)
-  })
+  }, 15_000)
 
   test('an error detail never carries the key', async () => {
     stubFetch({ status: 401, body: { error: { type: 'authentication_error', message: 'bad key sk-ant-official' } } })

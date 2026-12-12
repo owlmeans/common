@@ -60,7 +60,10 @@ export interface RequirementPackage {
  * is split into {@link RequirementPart parts}, so a stage reads only the parts it is responsible for.
  */
 export interface StatedRequirement {
-  /** `R1`, `R2`, … quoted from the prompt; `S1`, `S2`, … quoted from a person's story. */
+  /**
+   * `R1`, `R2`, … quoted from the prompt; `S1`, `S2`, … quoted from a person's story; `M1`, `M2`, …
+   * quoted from a work card's attached files.
+   */
   id: string
   /** The requester's words, verified verbatim upstream. */
   quote: string

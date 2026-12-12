@@ -188,7 +188,7 @@ describe('viable-sdk — run all: a story batch', () => {
       outcomes: { c2: WorkcardBatchOutcome.Completed, c1: WorkcardBatchOutcome.Failed, c3: WorkcardBatchOutcome.Stopped },
     }))
     expect(done).toContain('progress: 3 of 3 finished (1 completed, 1 failed, 1 stopped)')
-    expect(done).toContain('rolled back and it is planned again')
+    expect(done).toContain('rolled back to where its run started: designed again when it was being developed, design-failed when it was being designed')
     expect(done).toContain('next: nothing — every story of this batch has an outcome')
 
     const cancelled = statusTextHelper.renderBatchStatus(batchView({ status: WorkcardBatchStatus.Cancelled }))
@@ -228,7 +228,7 @@ describe('viable-sdk — run all: a story batch', () => {
       `stop:p1:${JSON.stringify({ scope: AgentStopScope.Workcard, storyId: 'c1', confirm: true })}`,
     ])
     expect(result.isError).not.toBe(true)
-    expect(result.text).toContain('The batch is cancelled: no further story starts, and the story in progress stops')
+    expect(result.text).toContain('The batch is cancelled: no further story starts, and the running story stops')
     expect(result.text).toContain('story batch b1 · stories · cancelled')
     expect(result.structured).toEqual(expect.objectContaining({ stopped: 'c1' }))
   })
@@ -248,6 +248,22 @@ describe('viable-sdk — run all: a story batch', () => {
     // Any other refusal of the stop is not swallowed.
     const broken = connector(null, { stop: async () => { throw new Error('platform down') } })
     await expect(tool('cancel_story_batch').run({ confirm: true }, broken.deps)).rejects.toThrow('platform down')
+  })
+
+  test('the batch and stop tools speak the two stages: planned and designed stories run, a stop rolls back per stage', () => {
+    const batch = tool('start_story_batch')
+    expect(batch.description).toContain('Hand several planned or designed stories')
+    expect(batch.description).toContain('Leave storyIds out for every planned or designed story')
+    expect(JSON.stringify(z.toJSONSchema(z.object(batch.input)))).toContain('planned or designed ones only')
+
+    for (const name of ['stop_agent', 'cancel_story_batch']) {
+      const { description } = tool(name)
+      expect([name, description]).toEqual([name, expect.stringContaining('design-failed')])
+      expect([name, description]).toEqual([name, expect.stringContaining('designed')])
+      expect([name, description.includes('returns to planned')]).toEqual([name, false])
+    }
+    expect(tool('stop_agent').description).toContain('a design ends design-failed ("Stopped by the person")')
+    expect(tool('stop_agent').description).toContain('a development returns the story to designed')
   })
 })
 
@@ -293,7 +309,8 @@ describe('viable-sdk — stopping and steering the agent', () => {
     expect(order).toEqual([
       `stop:${project.id}:${JSON.stringify({ scope: AgentStopScope.Workcard, storyId: workcard.id, confirm: true })}`,
     ])
-    expect(result.text).toContain('Stop requested: the story in progress stops at its next step')
+    expect(result.text).toContain('Stop requested: the running story stops at its next step and goes back to where that run started')
+    expect(result.text).toContain('one being designed ends design-failed ("Stopped by the person")')
     // A stop opens no session: nothing it does is a model call the connector performs.
     expect(order.some(entry => entry.startsWith('session:'))).toBe(false)
   })
@@ -362,7 +379,7 @@ describe('viable-sdk — the refusals of the agent controls, phrased for the mod
     expect(busy.content[0]!.text).toContain('A story batch is already running on this project (b0)')
     expect(busy.content[0]!.text).toContain('story_batch_status')
 
-    expect(refusalHelper.refusalPhrase(new WorkcardBatchEmpty())).toContain('the selection holds no planned story')
+    expect(refusalHelper.refusalPhrase(new WorkcardBatchEmpty())).toContain('the selection holds no planned or designed story')
     // A marshalled refusal reads the same as the class.
     expect(refusalHelper.refusalPhrase(new AgentNotRunning('steer').marshal()))
       .toContain('Nothing is running on this project right now that this reaches (steer)')

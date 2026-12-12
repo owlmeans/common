@@ -1,6 +1,7 @@
 import { workcardDesignHelper } from '../design/workcard.js'
 import {
-  REQUESTED_USER_STORY_CAP, REQUIREMENT_PARTS, REQUIREMENT_PROMPT_PREFIX, REQUIREMENT_USER_STORY_PREFIX,
+  REQUESTED_USER_STORY_CAP, REQUIREMENT_MATERIAL_PREFIX, REQUIREMENT_PARTS, REQUIREMENT_PROMPT_PREFIX,
+  REQUIREMENT_USER_STORY_PREFIX,
   REQUIREMENTS_SECTION_CAPABILITIES, REQUIREMENTS_SECTION_EXPERIENCE, REQUIREMENTS_SECTION_PLATFORM,
   REQUIREMENTS_SECTION_RULES, REQUIREMENTS_SECTION_TECHNICAL, RequirementKind, RequirementPart, UserStoryKind,
 } from './consts.js'
@@ -24,7 +25,9 @@ export const createRequirementsHelper = (): RequirementsHelper => {
   const canonical = (userStory: string): string => userStory.trim().replace(/\s+/g, ' ').toLowerCase()
 
   const prefixRank = (prefix: string): number =>
-    prefix === REQUIREMENT_PROMPT_PREFIX ? 0 : prefix === REQUIREMENT_USER_STORY_PREFIX ? 1 : 2
+    prefix === REQUIREMENT_PROMPT_PREFIX ? 0
+      : prefix === REQUIREMENT_USER_STORY_PREFIX ? 1
+        : prefix === REQUIREMENT_MATERIAL_PREFIX ? 2 : 3
 
   const compareIds = (a: string, b: string): number => {
     const left = /^([A-Za-z]*)(\d*)$/.exec(a)
@@ -124,7 +127,7 @@ export const createRequirementsHelper = (): RequirementsHelper => {
   }
 
   const idsInSpecification = (spec: string): Set<string> =>
-    new Set([...spec.matchAll(/\*\*([RS]\d+)\*\*/g)].map(match => match[1]!))
+    new Set([...spec.matchAll(/\*\*([RSM]\d+)\*\*/g)].map(match => match[1]!))
 
   const retained = (items: readonly StatedRequirement[], spec: string): StatedRequirement[] => {
     const marked = idsInSpecification(spec)
@@ -277,16 +280,27 @@ export const createRequirementsHelper = (): RequirementsHelper => {
     const result = [...kept]
     const same = (a: StatedRequirement, b: StatedRequirement): boolean =>
       a.source === b.source && canonical(a.quote) === canonical(b.quote)
-    const numberOf = (id: string): number => {
-      const match = new RegExp(`^${REQUIREMENT_USER_STORY_PREFIX}(\\d+)$`).exec(id)
+    // A card's own ids (a story's `S`, its files' `M`) are renumbered past the highest of their prefix;
+    // a prompt's `R` ids are the project's, one item each, and never renumbered.
+    const numberOf = (prefix: string, id: string): number => {
+      const match = new RegExp(`^${prefix}(\\d+)$`).exec(id)
       return match != null ? Number(match[1]) : 0
     }
-    let next = Math.max(0, ...result.map(item => numberOf(item.id)), ...incoming.map(item => numberOf(item.id)))
+    const next = new Map([REQUIREMENT_USER_STORY_PREFIX, REQUIREMENT_MATERIAL_PREFIX].map(prefix => [prefix, Math.max(
+      0, ...result.map(item => numberOf(prefix, item.id)), ...incoming.map(item => numberOf(prefix, item.id)),
+    )]))
     for (const item of incoming) {
       if (result.some(entry => same(entry, item))) continue
       const taken = result.some(entry => entry.id === item.id)
-      if (taken && !item.id.startsWith(REQUIREMENT_USER_STORY_PREFIX)) continue
-      result.push(taken ? { ...item, id: `${REQUIREMENT_USER_STORY_PREFIX}${++next}` } : item)
+      const prefix = [...next.keys()].find(own => item.id.startsWith(own))
+      if (taken && prefix == null) continue
+      if (!taken) {
+        result.push(item)
+        continue
+      }
+      const number = next.get(prefix!)! + 1
+      next.set(prefix!, number)
+      result.push({ ...item, id: `${prefix}${number}` })
     }
 
     return sorted(result)

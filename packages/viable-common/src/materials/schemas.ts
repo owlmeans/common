@@ -2,13 +2,14 @@ import type { JSONSchemaType } from 'ajv'
 import { DateSchema, IdValueSchema } from '@owlmeans/auth'
 import {
   MATERIAL_DESCRIPTION_MAX, MATERIAL_LINK_URL_MAX, MATERIAL_NAME_MAX, MATERIAL_NOTE_MAX, MATERIAL_PATH_MAX,
-  MATERIAL_SKILL_NAME_MAX, MATERIAL_USES_MAX, MaterialGeneratedKind, MaterialLinkIntent, MaterialPurpose, MaterialRemoval,
-  MaterialStatus, MaterialUseBy, REFERENCE_ASKED_ORIGINS, REFERENCE_LINKS_MAX, REFERENCE_PACKAGE_NAME_MAX,
-  REFERENCE_PACKAGES_MAX, REFERENCE_RESEARCH_MAX, ReferenceLinkStatus, ReferenceOrigin, ReferencePackageStatus,
-  ReferencePackageVerdict, ReferenceResearchStatus,
+  MATERIAL_SKILL_NAME_MAX, MATERIAL_USES_MAX, MATERIALS_BATCH_OWNER_MAX, MaterialGeneratedKind, MaterialLinkIntent,
+  MaterialPurpose, MaterialRemoval, MaterialStatus, MaterialUseBy, MaterialsBatchKind, MaterialsBatchState,
+  REFERENCE_ASKED_ORIGINS, REFERENCE_LINKS_MAX, REFERENCE_PACKAGE_NAME_MAX, REFERENCE_PACKAGES_MAX, REFERENCE_RESEARCH_MAX,
+  ReferenceLinkStatus, ReferenceOrigin, ReferencePackageStatus, ReferencePackageVerdict, ReferenceResearchStatus,
 } from './consts.js'
 import type {
-  MaterialGeneratedDoc, MaterialIndexEntry, MaterialLinkDetails, MaterialUse, ProjectMaterialRecord, ReferenceLink,
+  MaterialGeneratedDoc, MaterialIndexEntry, MaterialLinkDetails, MaterialUse, MaterialsBatchLinks, MaterialsBatchRecord,
+  MaterialsBatchRef, MaterialsBatchSummary, MaterialsBatchView, MaterialsCardsMap, ProjectMaterialRecord, ReferenceLink,
   ReferencePackage, ReferenceResearch, ReferencesLedger,
 } from './types.js'
 
@@ -56,6 +57,17 @@ const entryProperties = {
   placedAt: { ...pathValue, nullable: true },
 } as const
 
+/** `ProjectMaterialRecord.batch` — the batch a row belongs to, a record element like the row. */
+export const MaterialsBatchRefSchema = {
+  type: 'object',
+  properties: {
+    kind: { type: 'string', enum: Object.values(MaterialsBatchKind) },
+    id: IdValueSchema,
+  },
+  required: ['kind', 'id'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsBatchRef>
+
 /** The `project-material` row as the platform's collection validates it. */
 export const ProjectMaterialRecordSchema = {
   type: 'object',
@@ -66,6 +78,7 @@ export const ProjectMaterialRecordSchema = {
     slotId: IdValueSchema,
     scope: pathValue,
     ...entryProperties,
+    batch: { ...MaterialsBatchRefSchema, nullable: true },
     createdAt: { ...DateSchema },
     updatedAt: { ...DateSchema, nullable: true },
   },
@@ -190,3 +203,114 @@ export const MaterialGeneratedDocSchema = {
   required: ['path', 'title', 'kind'],
   additionalProperties: false,
 } as unknown as JSONSchemaType<MaterialGeneratedDoc>
+
+const amount = { type: 'number', minimum: 0 } as const
+const ownerValue = { type: 'string', minLength: 1, maxLength: MATERIALS_BATCH_OWNER_MAX } as const
+const isoValue = { type: 'string', minLength: 1, maxLength: 64, nullable: true } as const
+
+/** A batch's fetched-file counts — all four written by every count update. */
+export const MaterialsBatchLinksSchema = {
+  type: 'object',
+  properties: { links: amount, files: amount, bytes: amount, rejected: amount },
+  required: ['links', 'files', 'bytes', 'rejected'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsBatchLinks>
+
+/**
+ * The `project-material-batch` row as the platform's collection validates it — a record schema like
+ * the row's: numbers, never `integer`; `DateSchema` dates; every optional nullable with its type.
+ */
+export const MaterialsBatchRecordSchema = {
+  type: 'object',
+  properties: {
+    id: { ...IdValueSchema, nullable: true },
+    projectId: IdValueSchema,
+    entityId: IdValueSchema,
+    slotId: IdValueSchema,
+    kind: { type: 'string', enum: Object.values(MaterialsBatchKind) },
+    ownerId: ownerValue,
+    scope: pathValue,
+    researchScope: pathValue,
+    state: { type: 'string', enum: Object.values(MaterialsBatchState) },
+    readReferences: { type: 'boolean' },
+    files: amount,
+    bytes: amount,
+    rejected: amount,
+    links: MaterialsBatchLinksSchema,
+    generation: amount,
+    analysedGeneration: { ...amount, nullable: true },
+    analysedAt: { ...DateSchema, nullable: true },
+    analysedDigest: { type: 'string', maxLength: 128, nullable: true },
+    placedAt: { ...DateSchema, nullable: true },
+    disposedAt: { ...DateSchema, nullable: true },
+    lastError: noteValue,
+    createdAt: { ...DateSchema },
+    updatedAt: { ...DateSchema, nullable: true },
+  },
+  required: [
+    'projectId', 'entityId', 'slotId', 'kind', 'ownerId', 'scope', 'researchScope', 'state', 'readReferences', 'files',
+    'bytes', 'rejected', 'links', 'generation', 'createdAt',
+  ],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsBatchRecord>
+
+/** A batch as the browser and a connector read it — a closed wire view, dates as ISO strings. */
+export const MaterialsBatchViewSchema = {
+  type: 'object',
+  properties: {
+    id: IdValueSchema,
+    kind: { type: 'string', enum: Object.values(MaterialsBatchKind) },
+    ownerId: ownerValue,
+    state: { type: 'string', enum: Object.values(MaterialsBatchState) },
+    readReferences: { type: 'boolean' },
+    files: amount,
+    bytes: amount,
+    rejected: amount,
+    links: { ...MaterialsBatchLinksSchema, nullable: true },
+    analysedAt: isoValue,
+    disposedAt: isoValue,
+    lastError: noteValue,
+    entries: { type: 'array', items: MaterialIndexEntrySchema },
+    ledger: { ...ReferencesLedgerSchema, nullable: true },
+    generated: { type: 'array', items: MaterialGeneratedDocSchema, nullable: true },
+  },
+  required: ['id', 'kind', 'ownerId', 'state', 'readReferences', 'files', 'bytes', 'rejected', 'entries'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsBatchView>
+
+/** One owner's batch on the card board. */
+export const MaterialsBatchSummarySchema = {
+  type: 'object',
+  properties: {
+    ownerId: ownerValue,
+    kind: { type: 'string', enum: Object.values(MaterialsBatchKind) },
+    state: { type: 'string', enum: Object.values(MaterialsBatchState) },
+    files: amount,
+    links: amount,
+  },
+  required: ['ownerId', 'kind', 'state', 'files', 'links'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsBatchSummary>
+
+/** `docs/materials/cards.json`. */
+export const MaterialsCardsMapSchema = {
+  type: 'object',
+  properties: {
+    version: { type: 'number', minimum: 1 },
+    cards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: IdValueSchema,
+          code: { type: 'string', minLength: 1, maxLength: 64 },
+          dir: pathValue,
+        },
+        required: ['id', 'code', 'dir'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['version', 'cards'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<MaterialsCardsMap>

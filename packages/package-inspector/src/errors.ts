@@ -22,5 +22,19 @@ export class PackageRegistryError extends PackageInspectorError {
   }
 }
 
+/**
+ * An advisory or insights source that could not be asked. An adapter throws it with
+ * `<source>:<what>:<subject>:<cause>`; an unknown package or release is `null`, never an error.
+ */
+export class PackageSourceError extends PackageInspectorError {
+  public static override typeName: string = `${PackageInspectorError.typeName}Source`
+
+  constructor(message: string = 'error') {
+    super(`source:${message}`)
+    this.type = PackageSourceError.typeName
+  }
+}
+
 ResilientError.registerErrorClass(PackageInspectorError)
 ResilientError.registerErrorClass(PackageRegistryError)
+ResilientError.registerErrorClass(PackageSourceError)

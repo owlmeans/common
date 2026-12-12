@@ -4,19 +4,20 @@ import { AREA_KEY_MAX, AREA_KEY_PATTERN, ORIGIN_TENANCY_LIST_MAX, ORIGIN_TENANCY
 import { TARGET_AREA_MAX } from '../topology/apps/consts.js'
 import { ViableAppsDecisionSchema } from '../topology/schemas.js'
 import { ViableStructureDecisionSchema } from '../topology/structure/schemas.js'
-import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX, BotKit, CASE_QUOTE_MAX, WorkKind } from '../stack/consts.js'
+import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX, BotKit, CapabilityGrantKey, CASE_QUOTE_MAX, WorkKind } from '../stack/consts.js'
+import { WORKCARD_UNDELIVERED_LABEL_MAX, WORKCARD_UNDELIVERED_MAX } from './rerun/consts.js'
 import { REQUIREMENTS_VERSION, UserStoryKind } from '../ba/consts.js'
 import { RequirementsDocumentSchema } from '../ba/schemas.js'
 import { ConnectLlm, ConnectTarget } from '../connect/consts.js'
 import { WorkMode } from '../execution/consts.js'
 import { ProjectOriginSchema } from '../convert/schemas.js'
 import { WorkcardActor, WORKCARD_DESIGN_VERSION } from '../design/consts.js'
-import type { ViableFeatureFields, ViableImprovementFields, ViableProjectFields, ViableSpecCardFields, ViableTaskFields, ViableWorkcardFields } from './types.js'
+import type { ViableBugfixFields, ViableFeatureFields, ViableImprovementFields, ViableProjectFields, ViableSpecCardFields, ViableTaskFields, ViableWorkcardFields } from './types.js'
 import { WorkcardDesignSchema } from '../design/schemas.js'
 import { ScaffoldPlanSchema } from '../scaffold/schemas.js'
-import { TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
-import { TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
-import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES } from './consts.js'
+import { CONTAINER_SUMMARY_VERSION, TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
+import { ContainerSummarySchema, TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
+import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX } from './consts.js'
 
 /**
  * The `fields` schema of a `viable:project` card.
@@ -32,6 +33,7 @@ export const ViableProjectFieldsSchema = {
       type: 'array', items: { type: 'string', minLength: 1, maxLength: CODE_MAX }, nullable: true,
     },
     language: { type: 'string', minLength: 2, maxLength: 16, nullable: true },
+    summary: { type: 'string', minLength: 1, maxLength: VIABLE_PROJECT_SUMMARY_MAX, nullable: true },
     blueprint: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
     blueprintCase: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
     gameKind: { type: 'string', minLength: 1, maxLength: 64, nullable: true },
@@ -116,6 +118,19 @@ export const ViableProjectFieldsSchema = {
     caseBy: { type: 'string', enum: [...VIABLE_BLUEPRINT_SOURCES, null], nullable: true },
     // The confirm's choice — absent (or `null`) is the preview.
     initScope: { type: 'string', enum: [...Object.values(ViableInitScope), null], nullable: true },
+    // An absent `capabilities` is none — the project builds on exactly its blueprint. The keys are this
+    // package's own (`CapabilityGrantKey`), unique; `at` carries no `format` (see `landing`).
+    capabilities: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        grants: { type: 'array', items: { type: 'string', enum: Object.values(CapabilityGrantKey) }, uniqueItems: true },
+        at: { type: 'string', minLength: 1, maxLength: 32, nullable: true },
+        by: { type: 'string', enum: [...VIABLE_CAPABILITY_SOURCES, null], nullable: true },
+      },
+      required: ['grants'],
+      additionalProperties: false,
+    },
   },
   required: [],
   additionalProperties: false,
@@ -130,6 +145,18 @@ const formerCodesProperty = () => ({
 })
 
 const warningProperty = () => ({ type: 'string', maxLength: 1024, nullable: true })
+
+/**
+ * The undelivered labels the last run left (`WorkcardUndeliveredLabel`) — plain strings, not an enum: the
+ * engine may name a label this record does not redeploy with. `[]` is a run that delivered everything.
+ */
+const undeliveredProperty = () => ({
+  type: 'array',
+  items: { type: 'string', minLength: 1, maxLength: WORKCARD_UNDELIVERED_LABEL_MAX },
+  maxItems: WORKCARD_UNDELIVERED_MAX,
+  uniqueItems: true,
+  nullable: true,
+})
 
 /** Why the type check retyped the card (`typeBy: model`) — cleared by a person's retype. */
 const typeReasonProperty = () => ({ type: 'string', maxLength: VIABLE_TYPE_REASON_MAX, nullable: true })
@@ -160,6 +187,7 @@ export const ViableWorkcardFieldsSchema = {
     primary: { type: 'boolean' },
     actor: { type: 'string', enum: [...Object.values(WorkcardActor), null], nullable: true },
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     landing: { type: 'boolean', nullable: true },
     areas: areasProperty(),
@@ -176,6 +204,7 @@ export const ViableSpecCardFieldsSchema = {
   type: 'object',
   properties: {
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     origin: { type: 'string', enum: [...Object.values(ViableSpecOrigin), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -195,6 +224,7 @@ export const ViableFeatureFieldsSchema = {
     area: { ...areaProperty(), nullable: true },
     actor: { type: 'string', enum: [...Object.values(WorkcardActor), null], nullable: true },
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -211,6 +241,7 @@ export const ViableImprovementFieldsSchema = {
     area: { ...areaProperty(), nullable: true },
     areas: areasProperty(),
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     kind: { type: 'string', enum: [...Object.values(UserStoryKind), null], nullable: true },
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
@@ -220,11 +251,15 @@ export const ViableImprovementFieldsSchema = {
   additionalProperties: false,
 } as unknown as JSONSchemaType<ViableImprovementFields>
 
+/** The `fields` schema of a `viable:bugfix` — an improvement's. */
+export const ViableBugfixFieldsSchema = ViableImprovementFieldsSchema as unknown as JSONSchemaType<ViableBugfixFields>
+
 /** The `fields` schema of a `viable:task` — names and states live in its `operations` document, values nowhere on the card. */
 export const ViableTaskFieldsSchema = {
   type: 'object',
   properties: {
     warning: warningProperty(),
+    undelivered: undeliveredProperty(),
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
@@ -250,17 +285,28 @@ export const ViableSpecFieldsSchema = {
 } as unknown as JSONSchemaType<Record<string, never>>
 
 /**
- * The story flow.
+ * The work flow — every work card runs it.
  *
- * `failed` maps to PLANNED: a failed story is work still to do, so "done" is the closed count and
- * a retry is simply `start` again. `reset` from anywhere is the manual recovery — the one move a
- * completed story still accepts.
+ * A card is DESIGNED, then DEVELOPED: `start` carries a planned card through `in-design` and on into
+ * `in-progress` (`develop`), while the person's Design stops at `designed` (`finish-design`). A name may
+ * carry several rules and the one naming the current status wins (`statusHelper.ruleOf`), so `start`
+ * means "go on" from planned, design-failed (design), designed and failed (develop). `start-design` is the
+ * design-first "go on" from failed (substituted by the rules when the card holds no current design) and from
+ * designed (a person's Realign first).
+ *
+ * `designed`, `design-failed` and `failed` map to PLANNED: work still to start, so "done" is the closed
+ * count. `reset` has no `'*'` rule: a designed card never goes back to planned through it, and a card in
+ * design cannot be reset at all — only `replan` (reinitialization; refused on a person's channel by the
+ * rules) moves any status back to planned. `reset` from planned stays the legacy no-op.
  */
 export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
   id: VIABLE_WORKCARD_FLOW,
   version: 1,
   statuses: [
     { key: ViableWorkcardStatus.Planned, intrinsic: IntrinsicStatus.Planned, initial: true, tone: ViableTone.Blue },
+    { key: ViableWorkcardStatus.InDesign, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Violet },
+    { key: ViableWorkcardStatus.DesignFailed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Red },
+    { key: ViableWorkcardStatus.Designed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Cyan },
     { key: ViableWorkcardStatus.InProgress, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Yellow },
     { key: ViableWorkcardStatus.Completed, intrinsic: IntrinsicStatus.Closed, tone: ViableTone.Green },
     { key: ViableWorkcardStatus.Failed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Red },
@@ -268,9 +314,44 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
   transitions: [
     {
       name: ViableWorkcardTransition.Start,
-      from: [ViableWorkcardStatus.Planned, ViableWorkcardStatus.Failed],
+      from: [ViableWorkcardStatus.Planned, ViableWorkcardStatus.DesignFailed],
+      to: ViableWorkcardStatus.InDesign,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.Start,
+      from: [ViableWorkcardStatus.Designed, ViableWorkcardStatus.Failed],
       to: ViableWorkcardStatus.InProgress,
       explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.StartDesign,
+      from: [ViableWorkcardStatus.Failed, ViableWorkcardStatus.Designed],
+      to: ViableWorkcardStatus.InDesign,
+    },
+    {
+      name: ViableWorkcardTransition.Design,
+      from: [
+        ViableWorkcardStatus.Planned, ViableWorkcardStatus.DesignFailed, ViableWorkcardStatus.Designed,
+        ViableWorkcardStatus.Failed,
+      ],
+      to: ViableWorkcardStatus.InDesign,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.FinishDesign,
+      from: [ViableWorkcardStatus.InDesign],
+      to: ViableWorkcardStatus.Designed,
+    },
+    {
+      name: ViableWorkcardTransition.Develop,
+      from: [ViableWorkcardStatus.InDesign],
+      to: ViableWorkcardStatus.InProgress,
+    },
+    {
+      name: ViableWorkcardTransition.FailDesign,
+      from: [ViableWorkcardStatus.InDesign],
+      to: ViableWorkcardStatus.DesignFailed,
     },
     {
       name: ViableWorkcardTransition.Complete,
@@ -283,7 +364,26 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
       from: [ViableWorkcardStatus.InProgress],
       to: ViableWorkcardStatus.Failed,
     },
-    { name: ViableWorkcardTransition.Reset, from: '*', to: ViableWorkcardStatus.Planned, explicit: true },
+    {
+      name: ViableWorkcardTransition.Rebuild,
+      from: [ViableWorkcardStatus.Completed],
+      to: ViableWorkcardStatus.InProgress,
+    },
+    {
+      name: ViableWorkcardTransition.Reset,
+      from: [ViableWorkcardStatus.DesignFailed, ViableWorkcardStatus.Failed, ViableWorkcardStatus.Completed],
+      to: ViableWorkcardStatus.Planned,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.Reset,
+      from: [ViableWorkcardStatus.InProgress],
+      to: ViableWorkcardStatus.Designed,
+      explicit: true,
+    },
+    // The legacy no-op a released `reset_story` on a planned story still sends.
+    { name: ViableWorkcardTransition.Reset, from: [ViableWorkcardStatus.Planned], to: ViableWorkcardStatus.Planned },
+    { name: ViableWorkcardTransition.Replan, from: '*', to: ViableWorkcardStatus.Planned },
   ],
 }
 
@@ -364,8 +464,10 @@ const revisionedJson = (category: ViableSpecCategory, schema: object, version: n
 /**
  * Every work card's documents — ONE set for all five work types, so a retype never orphans one:
  * `design` (the payload the implementation consumes; a container's holds the run design), the stated
- * `requirements`, the run's `plan` (`WorkPlan`), a task's `operations` (`TaskOperations`) and the
- * review's `proposals` (`WorkProposals`).
+ * `requirements`, the run's `plan` (`WorkPlan`), a task's `operations` (`TaskOperations`), the
+ * review's `proposals` (`WorkProposals`), a container's `summary` (`ContainerSummary`) and the
+ * platform-only `run-design` — the working copy of a design a run writes and publishes to `design`
+ * only on success.
  */
 export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Design, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
@@ -373,6 +475,8 @@ export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Plan, WorkPlanSchema, WORK_PLAN_VERSION),
   revisionedJson(ViableSpecCategory.Operations, TaskOperationsSchema, TASK_OPERATIONS_VERSION),
   revisionedJson(ViableSpecCategory.Proposals, WorkProposalsSchema, WORK_PROPOSALS_VERSION),
+  revisionedJson(ViableSpecCategory.Summary, ContainerSummarySchema, CONTAINER_SUMMARY_VERSION),
+  revisionedJson(ViableSpecCategory.RunDesign, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
 ]
 
 /** A user story's documents — the work set. */
@@ -445,6 +549,11 @@ export const VIABLE_TASK_TYPE_SCHEMA: WorkcardTypeSchema = workType(
   VIABLE_TASK_TYPE, ViableTaskFieldsSchema, VIABLE_TASK_CODE, { parents: { types: LEAF_PARENTS } },
 )
 
+/** A bugfix: improvement-shaped — the same fields, parents and slots, its own `FIX-` code. */
+export const VIABLE_BUGFIX_TYPE_SCHEMA: WorkcardTypeSchema = workType(
+  VIABLE_BUGFIX_TYPE, ViableBugfixFieldsSchema, VIABLE_BUGFIX_CODE, { parents: { types: LEAF_PARENTS } },
+)
+
 export const VIABLE_SPEC_TYPE_SCHEMA: WorkcardTypeSchema = {
   type: VIABLE_SPEC_TYPE,
   kind: WorkcardKind.Specification,
@@ -471,13 +580,14 @@ export const VIABLE_RESERVED_TYPE_SCHEMAS: WorkcardTypeSchema[] = [
   reserved(VIABLE_REQUIREMENT_TYPE, VIABLE_REQUIREMENT_CODE),
 ]
 
-/** The five work types, in {@link VIABLE_WORK_TYPES} order. */
+/** The six work types, in {@link VIABLE_WORK_TYPES} order. */
 export const VIABLE_WORK_TYPE_SCHEMAS: WorkcardTypeSchema[] = [
   VIABLE_USER_STORY_TYPE_SCHEMA,
   VIABLE_SPEC_CARD_TYPE_SCHEMA,
   VIABLE_FEATURE_TYPE_SCHEMA,
   VIABLE_IMPROVEMENT_TYPE_SCHEMA,
   VIABLE_TASK_TYPE_SCHEMA,
+  VIABLE_BUGFIX_TYPE_SCHEMA,
 ]
 
 /** Every Viable type — what a planning plugin registers. */

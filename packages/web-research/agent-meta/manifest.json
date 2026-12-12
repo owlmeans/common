@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-research",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.711Z",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-06T18:18:54.591Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -82,14 +82,18 @@
             "WEB_RESEARCH_LIVE",
             "entry.spec.ts",
             "screen.spec.ts",
+            "study.spec.ts",
             "ANTHROPIC_SECRET",
             "OPENAI_SECRET",
             "scriptedResearch",
             "fixtureSearch",
             "packageInspector",
+            "thinInspector",
+            "mcpInspector",
             "startArticles",
             "startProductSite",
             "startDocsSite",
+            "startRepositorySite",
             "startDesignSite",
             "startCdn",
             "live.spec.ts"

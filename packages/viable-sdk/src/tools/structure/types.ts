@@ -1,4 +1,6 @@
-import type { CatalogueChoice, ConnectProjectStructure, ConnectStructureSubmitBody } from '@owlmeans/viable-common'
+import type {
+  CatalogueChoice, ConnectProjectStructure, ConnectStructureAcceptBody, ConnectStructureSubmitBody,
+} from '@owlmeans/viable-common'
 
 /** What a create or a convert tool was asked to choose: the person's choice and the stop at the structure step. */
 export interface StructureChoiceArgs {
@@ -11,7 +13,7 @@ export interface StructureChoiceArgs {
 }
 
 /**
- * The structure step's tools (`project_structure`, `update_project_structure`) and the choice the create
+ * The structure step's tools (`project_structure`, `accept_project_structure`, `update_project_structure`) and the choice the create
  * and convert tools take — one helper for the arguments, the words and the refusal of an older platform.
  */
 export interface StructureToolHelper {
@@ -22,11 +24,21 @@ export interface StructureToolHelper {
   choiceOf: (args: Record<string, unknown>) => StructureChoiceArgs
   /** `update_project_structure`'s body: only what its arguments name, `confirm` only when `true`. */
   submitOf: (args: Record<string, unknown>) => ConnectStructureSubmitBody
+  /**
+   * `accept_project_structure`'s body: the person's blueprint and case (`case` `null` when none was named), a
+   * bot's platforms and the tenancy when given, the structure when given, and `agreed: true`.
+   */
+  acceptOf: (args: Record<string, unknown>) => ConnectStructureAcceptBody
+  /**
+   * The released submit an accept falls back to on a platform without the accept route: the same revision,
+   * choice and structure, never an advice round.
+   */
+  releasedOf: (body: ConnectStructureAcceptBody) => ConnectStructureSubmitBody
   /** Whether a submission is an advice round — `advise`, or a written ideas text. */
   isAdvice: (body: Pick<ConnectStructureSubmitBody, 'advise' | 'ideas'>) => boolean
   /**
-   * A project's structure as lines: the step and its revision, the choice and the suggestion (in the tool's words:
-   * `blueprint` the choice's case, `case` its category, the one stack unsaid), the areas, every
+   * A project's structure as lines: the step and its revision, the choice and the suggestion (in the wire's words:
+   * the choice's `blueprint` and its `case`, the one stack unsaid), the areas, every
    * part with its keys and purpose, the issues, the latest advice and its changes, the ideas, the structure as
    * JSON to edit, and the `next:` line its status leads to.
    */

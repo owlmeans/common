@@ -5,7 +5,16 @@ import { RecordInteractionPlanSchema } from '../interaction/schemas.js'
 import { AREA_KEY_MAX, AREA_KEY_PATTERN } from '../areas/consts.js'
 import { ENGLISH_NAME_NOTE } from '../dev/consts.js'
 import { StatedRequirementSchema } from '../ba/schemas.js'
-import { WORKCARD_BOT_TRIGGERS, WorkcardActor, WorkcardAgentKind } from './consts.js'
+import { CapabilityGrantKey } from '../stack/consts.js'
+import {
+  WORKCARD_ACTION_METHODS, WORKCARD_ACTION_MODELS, WORKCARD_BOT_TRIGGERS, WORKCARD_LEARNED_MAX, WORKCARD_LEARNED_TEXT_MAX, WorkcardActor,
+  WorkcardAgentKind, WorkcardLearnedKind,
+} from './consts.js'
+import { JOB_TRIGGER_TYPE, JobTriggerOn } from './trigger/consts.js'
+import {
+  WORKCARD_CAPABILITY_KINDS, WORKCARD_CAPABILITY_SIDES, WORKCARD_CAPABILITY_SOURCES, WORKCARD_CAPABILITY_STATUSES,
+} from './capabilities/consts.js'
+import type { WorkcardDesignCapabilities } from './capabilities/types.js'
 import { CRON_SHAPE } from './schedule/consts.js'
 import type { WorkcardDesign, RuntimeDecision } from './types.js'
 
@@ -44,6 +53,67 @@ const transition = {
   required: ['from', 'to', 'initiator', 'action', 'type'],
   additionalProperties: false,
 } as const
+
+const capabilitySide = { type: 'string', enum: [...WORKCARD_CAPABILITY_SIDES] } as const
+
+/**
+ * A design's `capabilities` block — what the card needs beyond its blueprint and how each need is met.
+ * A record-element schema: no count bound (`WORKCARD_CAPABILITY_NEEDS_MAX` is clamped by code), every
+ * optional key nullable with its type, every nullable enum listing `null`.
+ */
+export const WorkcardDesignCapabilitiesSchema: JSONSchemaType<WorkcardDesignCapabilities> = {
+  type: 'object',
+  properties: {
+    needs: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          key: { type: 'string', minLength: 1 },
+          kind: { type: 'string', enum: [...WORKCARD_CAPABILITY_KINDS] },
+          quote: { type: 'string' },
+          purpose: { type: 'string' },
+          side: capabilitySide,
+          units: { type: 'array', items: { type: 'string' }, nullable: true },
+        },
+        required: ['key', 'kind', 'quote', 'purpose', 'side'],
+        additionalProperties: false,
+      },
+    },
+    grants: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          need: { type: 'string', minLength: 1 },
+          source: { type: 'string', enum: [...WORKCARD_CAPABILITY_SOURCES] },
+          capability: { type: 'string', enum: [...Object.values(CapabilityGrantKey), null], nullable: true },
+          packages: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', minLength: 1 },
+                version: { type: 'string', nullable: true },
+                range: { type: 'string', nullable: true },
+                side: capabilitySide,
+                skill: { type: 'string', nullable: true },
+              },
+              required: ['name', 'side'],
+              additionalProperties: false,
+            },
+          },
+          status: { type: 'string', enum: [...WORKCARD_CAPABILITY_STATUSES] },
+          reason: { type: 'string', nullable: true },
+        },
+        required: ['need', 'source', 'packages', 'status'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['needs', 'grants'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<WorkcardDesignCapabilities>
 
 export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
   type: 'object',
@@ -225,6 +295,25 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
           },
           app: { type: 'string', nullable: true },
           units: { type: 'array', items: { type: 'string' }, nullable: true },
+          // Optional: every group designed before actions existed, and every CRUDL-only group, carries none.
+          actions: {
+            type: 'array',
+            nullable: true,
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', minLength: 1 },
+                purpose: { type: 'string' },
+                method: { type: 'string', enum: [...WORKCARD_ACTION_METHODS, null], nullable: true },
+                input: { type: 'string', nullable: true },
+                output: { type: 'string', nullable: true },
+                model: { type: 'string', enum: [...WORKCARD_ACTION_MODELS, null], nullable: true },
+                need: { type: 'string', nullable: true },
+              },
+              required: ['name', 'purpose'],
+              additionalProperties: false,
+            },
+          },
         },
         required: ['path', 'entity', 'type', 'model', 'endpoints'],
         additionalProperties: false,
@@ -301,6 +390,18 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
                   ],
                 },
               },
+              // Optional: a job a committed record write starts carries one (`jobTriggerHelper.triggerOf` checks the values).
+              trigger: {
+                type: 'object',
+                nullable: true,
+                properties: {
+                  type: { type: 'string', pattern: JOB_TRIGGER_TYPE.source },
+                  on: { type: 'string', enum: Object.values(JobTriggerOn) },
+                  status: { type: 'string', nullable: true, minLength: 1 },
+                },
+                required: ['type', 'on'],
+                additionalProperties: false,
+              },
               worker: { type: 'string', nullable: true },
               units: { type: 'array', items: { type: 'string' }, nullable: true },
             },
@@ -354,6 +455,8 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
       required: ['actor', 'worker', 'kv', 'jobs', 'agents'],
       additionalProperties: false,
     },
+    // Optional: a design written before the capability step carries none — nothing beyond the blueprint.
+    capabilities: { ...WorkcardDesignCapabilitiesSchema, nullable: true },
     // Optional: a story without stated requirements carries none.
     requirements: { type: 'array', items: StatedRequirementSchema, nullable: true },
     // Optional: only a run design that builds several user stories together carries its units.
@@ -384,6 +487,23 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
           dropped: { type: 'string', nullable: true },
         },
         required: ['code', 'cardId', 'narrative', 'area', 'reserved'],
+        additionalProperties: false,
+      },
+    },
+    // Optional: a design never developed (or written before alignment) carries none. `at` carries no `format`.
+    learned: {
+      type: 'array',
+      nullable: true,
+      maxItems: WORKCARD_LEARNED_MAX,
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: Object.values(WorkcardLearnedKind) },
+          text: { type: 'string', minLength: 1, maxLength: WORKCARD_LEARNED_TEXT_MAX },
+          piece: { type: 'string', nullable: true, maxLength: 1024 },
+          at: { type: 'string', nullable: true, maxLength: 32 },
+        },
+        required: ['kind', 'text'],
         additionalProperties: false,
       },
     },

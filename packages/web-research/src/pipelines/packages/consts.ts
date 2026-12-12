@@ -46,3 +46,41 @@ the package at its top in the canonical form — never takes the package, its de
 factory as a function parameter. Do not add a title, an entry-points section or a Sources section:
 all three are added for you.
 `.trim()
+
+/** Added to `NOTES_INSTRUCTION` when the input names a need. */
+export const NEED_INSTRUCTION = `
+A need is given below. End with one more section, ## For this need — how to do exactly that with
+this package: a complete TypeScript example importing the package as Imports says, then the steps
+around it. Only what the sources show; when they do not show how, say so in one sentence.
+`.trim()
+
+/** Added to `NOTES_INSTRUCTION` when some sources are the package's own code. */
+export const CODE_INSTRUCTION = `
+Some sources are the package's own files (its package.json, type declarations, entry source) — its
+documentation is thin. Derive the imports from package.json's exports, main, module and types, and the
+Core API signatures from the declarations; cite those files by number like any source.
+`.trim()
+
+/** Added to `NOTES_INSTRUCTION` when some sources are the package's declarations matching the need. */
+export const NEED_CODE_INSTRUCTION = `
+Some code sources are the package's own declarations matching the need ("declarations for the need"),
+verbatim with their JSDoc examples. The "For this need" example calls exactly those exports, imported from
+the package as their header says, with the options their declarations name — never another way the
+documentation shows for something else (another transport, another runtime). Core API lists their
+signatures as declared.
+`.trim()
+
+/** The role of a source that is one of the package's own files. */
+export const CODE_ROLE = 'code'
+
+/** The role of a source that holds the package's declarations matching the need (a code file with `matches`). */
+export const NEED_CODE_ROLE = 'code-need'
+
+/**
+ * The section the notes render the need's declarations under — the package's words, never the model's —
+ * so the skill writer reads the real API of the need.
+ */
+export const NEED_DECLARATIONS_HEADING = 'Declarations for the need (the package\'s own code)'
+
+/** The role of a source that is a repository documentation index page. */
+export const REPO_DOCS_ROLE = 'repo-docs'

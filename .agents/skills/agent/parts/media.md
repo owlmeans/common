@@ -1,6 +1,6 @@
 ---
 name: media
-description: Images and PDFs in an agent run — the opening that carries mediaHelper parts, the rung that answers it (a blind primary hands the run to a seeing fallback), refusal before any request, per-round rendering ahead of the cache marks, redacted traces, and why a tool result is always text.
+description: Images and PDFs in an agent run — the opening that carries mediaHelper parts, inbox entries admitted on the run's rung or replaced by their fallback, the rung that answers it (a blind primary hands the run to a seeing fallback), refusal before any request, per-round rendering ahead of the cache marks, redacted traces, and why a tool result is always text.
 metadata:
   purposes: agent
   mentions: mediaHelper, LlmMediaUnsupportedError, LlmMediaLimitError, capabilityHelper, vision, documents
@@ -10,10 +10,17 @@ metadata:
 
 ## The opening carries them
 
-Media enters a run through the opening only: `invoke(new HumanMessage({ content: [mediaHelper.text('…'),
+Media enters a run through the opening: `invoke(new HumanMessage({ content: [mediaHelper.text('…'),
 mediaHelper.image(bytes, 'image/png'), mediaHelper.document(pdf, { name })] }))`. The parts are
-`@owlmeans/llm`'s checked, provider-neutral blocks ([[llm]], `media` part); context, inbox turns,
-the stop instruction and tool results are text. `AgentRun.prompt` is the opening's text parts.
+`@owlmeans/llm`'s checked, provider-neutral blocks ([[llm]], `media` part); context, the stop
+instruction and tool results are text. `AgentRun.prompt` is the opening's text parts.
+
+The one other way in is an inbox entry (`AgentInboxEntry { text, media: [{ part, fallback }] }`): the
+opening already chose the rung, so `loopMediaUtils.admit(parts, rung, carried)` keeps each part only
+where that rung accepts its kind, it is an accepted type within `MEDIA_LIMITS`, and the round stays
+within the provider's request limits beside the media already carried (text never measured); any other
+part is replaced by its `fallback` text. A mid-run image never moves the run to a seeing rung — a caller
+that needs vision puts the media on the opening.
 
 ## The rung that answers it
 

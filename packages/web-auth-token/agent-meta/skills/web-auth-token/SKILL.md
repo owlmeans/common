@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/web-auth-token
 
 **Layer:** Web (React, shadcn + Tailwind v4)
-**Install:** `"@owlmeans/web-auth-token": "^0.2.4-rc.1"` in `dependencies`
+**Install:** `"@owlmeans/web-auth-token": "^0.2.8-rc.0"` in `dependencies`
 **Contracts:** `@owlmeans/auth-token` — records, `CreateAccessToken`, `authToken` aliases,
 `makeAuthTokenEntrypoints`
 
@@ -39,6 +39,9 @@ Two rules keep that split honest:
   (`ResilientError.ensure`) instead of throwing. A panel that cannot list its tokens must still
   render, with the failure on it — an error boundary swallowing the screen leaves a user who cannot
   see that revoking is still possible.
+- **The alert says a sentence, never a marker.** `accessTokenViewHelper.errorText` reads the shared
+  `errors` phrase of the failure's type (a lost connection: `ApiNetworkError`, from `@owlmeans/api`),
+  else the message's first line — a stack or `api:network:<code>` never reaches the panel.
 - **The issued plaintext is state, not a return value.** `create` stores the `IssuedAccessToken`
   so the panel can show it once; `dismissIssued` clears it. It is never persisted — a page reload
   is the same as pressing Done, and that is what makes showing it safe. While `issued` is set the
@@ -48,9 +51,10 @@ Two rules keep that split honest:
 
 ```tsx
 import { makeAuthTokenEntrypoints } from '@owlmeans/auth-token'
+import { bindAll } from '@owlmeans/client-entrypoint'
 import { ConnectedAccessTokensPanel } from '@owlmeans/web-auth-token'
 
-context.registerEntrypoints(makeAuthTokenEntrypoints({ parent: account.base }))
+context.registerEntrypoints(bindAll(makeAuthTokenEntrypoints({ parent: account.base })))
 
 <ConnectedAccessTokensPanel usageHint={t('tokens.usage')} />
 ```
@@ -70,17 +74,27 @@ class used only inside this package never reaches the app's stylesheet and the p
 unstyled with nothing in the app's own sources to blame. Every consuming app adds:
 
 ```css
+@source "../../../node_modules/@owlmeans/web-panel/src";
 @source "../../../node_modules/@owlmeans/web-auth-token/src";
 ```
 
 Point at the shipped `src`, not `build`, so the scanner sees source in both an installed tarball and
-a linked workspace.
+a linked workspace. The web-panel line brings the dialogs' classes (sizes, the pinned close button,
+the touch-sized footer).
 
-The package owns its private shadcn primitives under `src/@/` and imports them only through
-relative specifiers; the consuming application's `@` alias is never part of this package's runtime.
-Do not vendor `alert`, `badge`, `button`, `card`, `dialog`, `input`, `label`, `select` or `table`.
-Provide the documented Radix peers instead: `@radix-ui/react-dialog`, `@radix-ui/react-label`,
-`@radix-ui/react-select` and `@radix-ui/react-slot`.
+The package owns its private shadcn primitives under `src/@/` (`alert`, `badge`, `button`, `card`,
+`input`, `label`, `select`, `table`) and imports them only through relative specifiers; the
+consuming application's `@` alias is never part of this package's runtime. It has **no dialog of
+its own**: the create / shown-once dialog is `Dialog` + `DialogContent` (default `md`) and the
+revoke confirmation is `ConfirmDialog`, both from `@owlmeans/web-panel/dialog` (a dependency;
+`tests/package-boundary.spec.ts` refuses a private `dialog.tsx` / `alert-dialog.tsx` or an import
+of one). Do not vendor any of these. Provide the Radix peers instead: `@radix-ui/react-dialog`,
+`@radix-ui/react-alert-dialog`, `@radix-ui/react-label`, `@radix-ui/react-select` and
+`@radix-ui/react-slot`.
+
+**Revoking asks first.** The row's revoke button opens web-panel's `ConfirmDialog` (destructive,
+the package's `revoke-confirm.*` strings): Confirm shows a spinner while `onRevoke` runs and is
+never disabled; the dialog closes when it resolves and stays open when it throws.
 
 ## Translations
 
@@ -112,6 +126,7 @@ change to every suite that used it.
 | `account-token-submit` | Submits the create form |
 | `account-token-value` | The read-only input holding the plaintext, shown once |
 | `account-token-copy` | Copies that plaintext to the clipboard |
+| `confirm-dialog` / `confirm-submit` / `confirm-cancel` | The revoke confirmation and its buttons — web-panel's `ConfirmDialog` (`[data-confirm-dialog]`, `role="alertdialog"`) |
 
 A refused or missing clipboard (an insecure origin, a denied permission) is not an error the panel
 reports: the value is on screen and selectable, and the button simply does not claim a copy it did
@@ -121,5 +136,6 @@ not make.
 
 - `[[shadcn-web]]` — the `@` contract, the package skeleton, how a primitive is vendored
 - `[[localization]]` — the tiered namespace model and the seven-language rule
-- `[[web-panel]]` — the reference shadcn package this one is shaped after
+- `[[web-panel]]` — the reference shadcn package this one is shaped after, and the source of its
+  dialogs (`./dialog`)
 - `[[auth-protocol]]` — where long-lived tokens sit among the other authentication paths

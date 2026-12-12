@@ -1,5 +1,5 @@
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
-import { mentionHelper, PLANNING_SERVICE, type PlanningRecord } from '@owlmeans/planning'
+import { mentionHelper, PLANNING_SERVICE, type PlanningFacade, type PlanningRecord } from '@owlmeans/planning'
 import type { ListResult } from '@owlmeans/resource'
 import { planningContextOf } from './helper.js'
 import type { PlanningClientService, PlanningFeed, PlanningFeedState, PlanningResourceFeedOptions } from './types.js'
@@ -15,11 +15,13 @@ export const makePlanningResourceFeed = <C extends BasicConfig, T extends BasicC
   const operation = lifecycle.capture()
   const active = () => !stopped && operation.active()
   const facade = service.for(opts.scope)
+  // The interval's refreshes are a poll: one attempt each, never stacked on transport retries.
+  const polling = service.for(opts.scope, { poll: true })
   const state: PlanningFeedState = { connected: false, seeded: false, error: null }
   let stopped = false
   let pending: Promise<void> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
-  const refresh = async (): Promise<void> => {
+  const refresh = async (source: PlanningFacade = facade): Promise<void> => {
     if (!active()) return
     if (pending != null) return await pending
     pending = (async () => {
@@ -38,7 +40,7 @@ export const makePlanningResourceFeed = <C extends BasicConfig, T extends BasicC
           // the seed is in flight must survive an older snapshot's absence.
           const snapshot = (await operation.wait<ListResult<PlanningRecord>>(store.list(matches as never, { size: 0 }))).items
           operation.check()
-          const rows = await operation.wait<ListResult<PlanningRecord>>(facade[name].list(query as never))
+          const rows = await operation.wait<ListResult<PlanningRecord>>(source[name].list(query as never))
           if (!active()) return
           const named = new Set(rows.items.map(row => row.id))
           await lifecycle.mutate(operation, async () => {
@@ -61,12 +63,12 @@ export const makePlanningResourceFeed = <C extends BasicConfig, T extends BasicC
     try { await pending } finally { pending = undefined }
   }
   const ready = refresh().then(() => {
-    if (active() && (opts.refresh ?? 5000) > 0) timer = setInterval(() => { void refresh() }, opts.refresh ?? 5000)
+    if (active() && (opts.refresh ?? 5000) > 0) timer = setInterval(() => { void refresh(polling) }, opts.refresh ?? 5000)
   })
   let unregister: (() => void) | undefined
   const feed: PlanningFeed = {
     get connected() { return state.connected }, get seeded() { return state.seeded }, get error() { return state.error },
-    ready, refresh,
+    ready, refresh: async () => await refresh(),
     stop: async () => {
       stopped = true; operation.cancel(); unregister?.()
       if (timer != null) clearInterval(timer)

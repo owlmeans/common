@@ -1,9 +1,15 @@
 import type { JSONSchemaType } from 'ajv'
+import { CODE_MAX } from '@owlmeans/planning'
+import { REQUIREMENT_ID_PATTERN } from '../ba/consts.js'
 import {
-  TASK_OPERATIONS_MAX, TaskOperationKind, TaskOperationStatus, WORK_NAME_MAX, WORK_PLAN_LIST_MAX, WORK_PROPOSALS_MAX,
-  WORK_STEP_KEY_MAX, WORK_TEXT_MAX, WorkBatchKind, WorkOutcome, WorkProposalKind, WorkProposalStatus,
+  CONTAINER_INTEGRATION_ID_MAX, CONTAINER_SUMMARY_LIST_MAX, TASK_OPERATIONS_MAX, TaskOperationKind, TaskOperationStatus,
+  WORK_NAME_MAX, WORK_PLAN_LIST_MAX, WORK_PROPOSALS_MAX, WORK_STEP_KEY_MAX, WORK_TEXT_MAX, WorkBatchKind, WorkDesignOutcome,
+  WorkOutcome, WorkProposalKind, WorkProposalStatus,
 } from './consts.js'
-import type { TaskOperation, TaskOperations, WorkPlan, WorkProposal, WorkProposals } from './types.js'
+import type {
+  ContainerIntegration, ContainerSummary, ContainerSummaryChild, TaskOperation, TaskOperations, WorkPlan, WorkProposal,
+  WorkProposals,
+} from './types.js'
 
 const text = (max: number = WORK_TEXT_MAX) => ({ type: 'string', maxLength: max }) as const
 const name = { type: 'string', minLength: 1, maxLength: WORK_NAME_MAX } as const
@@ -78,6 +84,7 @@ export const WorkPlanSchema = {
         members: { type: 'array', items: member, maxItems: WORK_PLAN_LIST_MAX },
         own: { type: 'boolean', nullable: true },
         reason: { ...text(), nullable: true },
+        units: list(name),
       },
       required: ['kind', 'members'],
       additionalProperties: false,
@@ -95,6 +102,25 @@ export const WorkPlanSchema = {
       additionalProperties: false,
     },
     halted: { type: 'integer', minimum: 0, nullable: true },
+    // The design decisions development reads (`vib:work:design`) — each optional.
+    batching: { type: 'boolean', nullable: true },
+    ownScope: { type: 'boolean', nullable: true },
+    covered: list({ type: 'string', minLength: 1, maxLength: WORK_NAME_MAX }),
+    noOwn: { type: 'boolean', nullable: true },
+    combined: { type: 'boolean', nullable: true },
+    passUnits: list(name),
+    designs: list({
+      type: 'object',
+      properties: {
+        card: name,
+        code: { ...name, nullable: true },
+        outcome: { type: 'string', enum: Object.values(WorkDesignOutcome) },
+        reason: { ...text(), nullable: true },
+        built: { type: 'boolean', nullable: true },
+      },
+      required: ['card', 'outcome'],
+      additionalProperties: false,
+    }),
   },
   required: ['version', 'steps'],
   additionalProperties: false,
@@ -125,6 +151,13 @@ export const TaskOperationsSchema = {
   properties: {
     version: { type: 'integer', minimum: 1 },
     operations: { type: 'array', items: TaskOperationSchema, maxItems: TASK_OPERATIONS_MAX },
+    // The design's answers by confirmation id — yes or no, never a value.
+    answers: {
+      type: 'object', nullable: true, required: [],
+      propertyNames: { type: 'string', minLength: 1, maxLength: WORK_NAME_MAX },
+      additionalProperties: { type: 'boolean' },
+      maxProperties: TASK_OPERATIONS_MAX,
+    },
   },
   required: ['version', 'operations'],
   additionalProperties: false,
@@ -140,7 +173,7 @@ export const WorkProposalSchema = {
     summary: { ...text(), nullable: true },
     type: { ...name, nullable: true },
     cards: list(name),
-    requirements: list({ type: 'string', pattern: '^[RS][0-9]+$' }),
+    requirements: list({ type: 'string', pattern: REQUIREMENT_ID_PATTERN }),
     status: { type: 'string', enum: Object.values(WorkProposalStatus) },
     reason: { ...text(), nullable: true },
   },
@@ -160,3 +193,53 @@ export const WorkProposalsSchema = {
   required: ['version', 'items'],
   additionalProperties: false,
 } as unknown as JSONSchemaType<WorkProposals>
+
+const memberCode = { type: 'string', minLength: 1, maxLength: CODE_MAX } as const
+
+/** One member of a container's overview. */
+export const ContainerSummaryChildSchema = {
+  type: 'object',
+  title: 'ContainerSummaryChild',
+  properties: {
+    code: memberCode,
+    type: name,
+    title: { ...text(), minLength: 1 },
+    summary: text(),
+  },
+  required: ['code', 'type', 'title', 'summary'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ContainerSummaryChild>
+
+/** One integration requirement of a container. */
+export const ContainerIntegrationSchema = {
+  type: 'object',
+  title: 'ContainerIntegration',
+  properties: {
+    id: { type: 'string', minLength: 1, maxLength: CONTAINER_INTEGRATION_ID_MAX },
+    text: { ...text(), minLength: 1 },
+    codes: { type: 'array', items: memberCode, maxItems: CONTAINER_SUMMARY_LIST_MAX },
+    met: { type: 'boolean', nullable: true },
+    note: { ...text(), nullable: true },
+  },
+  required: ['id', 'text', 'codes'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ContainerIntegration>
+
+/**
+ * The `summary` slot's body of a container (`CONTAINER_SUMMARY_VERSION`). Validated by the planning store
+ * before every write; `revisedAt` carries no `format` — the browser's planning validator compiles without
+ * ajv-formats.
+ */
+export const ContainerSummarySchema = {
+  type: 'object',
+  title: 'ContainerSummary',
+  description: 'A container\'s overview: what each member is, and what the members must do together',
+  properties: {
+    version: { type: 'integer', minimum: 1 },
+    children: { type: 'array', items: ContainerSummaryChildSchema, maxItems: CONTAINER_SUMMARY_LIST_MAX },
+    integration: { type: 'array', items: ContainerIntegrationSchema, maxItems: CONTAINER_SUMMARY_LIST_MAX },
+    revisedAt: { type: 'string', minLength: 1, maxLength: 32, nullable: true },
+  },
+  required: ['version', 'children', 'integration'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ContainerSummary>

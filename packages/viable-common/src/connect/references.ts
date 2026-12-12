@@ -29,9 +29,11 @@ import type {
   ConnectAreaBindBody,
 } from './apps/types.js'
 import type {
-  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
-  ConnectMaterialsState, ConnectMaterialText,
+  ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectCreateWithMaterialsBody,
+  ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody, ConnectMaterialsState, ConnectMaterialText,
+  ConnectRequestWithMaterialsBody, ConnectSteerWithMaterialsBody,
 } from './materials/types.js'
+import type { MaterialsBatchView } from '../materials/types.js'
 import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
 import type { BinaryBody } from '@owlmeans/entrypoint'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from './feed/types.js'
@@ -41,12 +43,14 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from './project/types.js'
 import type { ConnectReferences } from './references/types.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
-  ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
+  ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from './cards/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
@@ -123,6 +127,9 @@ export const connectRef: ConnectReferences = {
       submit: entrypointRef<{
         params: { id: string }, body: ConnectStructureSubmitBody
       }, ConnectProjectStructure>(connect.project.structure.submit),
+      accept: entrypointRef<{
+        params: { id: string }, body: ConnectStructureAcceptBody
+      }, ConnectProjectStructure>(connect.project.structure.accept),
     },
     confirmWithReferences: entrypointRef<{
       params: { id: string }, body: ConnectConfirmBody
@@ -145,6 +152,24 @@ export const connectRef: ConnectReferences = {
         params: { id: string }, query: ConnectMaterialQuery
       }, ConnectMaterialText>(connect.project.materials.read),
     },
+    batches: {
+      open: entrypointRef<{
+        params: { id: string }, body: ConnectBatchOpenBody
+      }, MaterialsBatchView>(connect.project.batches.open),
+      state: entrypointRef<{ params: { id: string } }, UploadSession>(connect.project.batches.state),
+      file: entrypointRef<{
+        params: { id: string }, query: UploadFileQuery, body: BinaryBody
+      }, UploadFileResult>(connect.project.batches.file),
+      remove: entrypointRef<{ params: { id: string, file: string } }, UploadSession>(connect.project.batches.remove),
+      seal: entrypointRef<{ params: { id: string } }, UploadSession>(connect.project.batches.seal),
+      view: entrypointRef<{ params: { id: string } }, MaterialsBatchView>(connect.project.batches.view),
+    },
+    requestWithMaterials: entrypointRef<{
+      params: { id: string }, body: ConnectRequestWithMaterialsBody
+    }, ConnectRequestView>(connect.project.requestWithMaterials),
+    steerWithMaterials: entrypointRef<{
+      params: { id: string }, body: ConnectSteerWithMaterialsBody
+    }, AgentSteerResult>(connect.project.steerWithMaterials),
     confirm: entrypointRef<{ params: { id: string }, body: ConnectConfirmBody }, ConnectProjectStatus>(connect.project.confirm),
     list: entrypointRef<{}, ConnectProjectSummary[]>(connect.project.list),
     status: entrypointRef<{ params: { id: string } }, ConnectProjectStatus>(connect.project.status),
@@ -152,6 +177,13 @@ export const connectRef: ConnectReferences = {
     reinit: entrypointRef<{ params: { id: string } }, ConnectProjectStatus>(connect.project.reinit),
     modify: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectProjectStatus>(connect.project.modify),
     request: entrypointRef<{ params: { id: string }, body: ConnectModifyBody }, ConnectRequestView>(connect.project.request),
+    proposals: {
+      list: entrypointRef<{ params: { id: string } }, ConnectProposalsView>(connect.project.proposals.list),
+      accept: entrypointRef<{
+        params: ConnectProposalParams, body: ConnectProposalsAcceptBody
+      }, ConnectProposalResult>(connect.project.proposals.accept),
+      dismiss: entrypointRef<{ params: ConnectProposalParams }, ConnectProposalResult>(connect.project.proposals.dismiss),
+    },
     rename: entrypointRef<{ params: { id: string }, body: ConnectRenameBody }, ConnectProjectStatus>(connect.project.rename),
     destroy: entrypointRef<{ params: { id: string } }, ConnectProjectSummary>(connect.project.destroy),
     stop: entrypointRef<{ params: { id: string }, body: AgentStopArgs }, ConnectAgentLock>(connect.project.stop),
@@ -214,6 +246,16 @@ export const connectRef: ConnectReferences = {
     plan: entrypointRef<{ params: { id: string } }, ConnectCardsPlanView>(connect.cards.plan),
     runAll: entrypointRef<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>(connect.cards.runAll),
     rerun: entrypointRef<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>(connect.cards.rerun),
+    repair: entrypointRef<{ params: { id: string }, body: ConnectCardsRepairBody }, ConnectCardsRepairView>(connect.cards.repair),
+    materials: {
+      get: entrypointRef<{ params: ConnectCardParams }, ConnectCardMaterials>(connect.cards.materials.get),
+      read: entrypointRef<{
+        params: ConnectCardParams, query: ConnectMaterialQuery
+      }, ConnectMaterialText>(connect.cards.materials.read),
+    },
+    references: entrypointRef<{
+      params: ConnectCardParams, body: ConnectCardReferencesBody
+    }, ConnectCardMaterials>(connect.cards.references),
   },
   convert: {
     create: entrypointRef<{ body: ConnectConvertCreateBody }, ConversionStatusView>(connect.convert.create),

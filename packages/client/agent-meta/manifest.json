@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client",
-  "version": "0.2.4-rc.1",
-  "generatedAt": "2026-11-25T14:32:53.681Z",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-11T11:13:49.161Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -36,7 +36,7 @@
         {
           "name": "modals",
           "file": "skills/client/parts/modals.md",
-          "description": "The modal service stack — the surface an app mounts once, ModalBodyProps bodies, request with response, cancel and error, and why the stack stays one deep.",
+          "description": "The modal service stack — the surface an app mounts once, ModalBodyProps bodies, request with response, cancel and error, the toggle signal, and stacked requests.",
           "purposes": [
             "dialog"
           ],
@@ -48,7 +48,9 @@
             "createModalService",
             "ModalService",
             "ModalStackLayer",
-            "useToggle"
+            "Toggleable",
+            "useToggle",
+            "ModalHost"
           ]
         },
         {
@@ -70,6 +72,31 @@
             "EntrypointContextParams",
             "getGuards",
             "frontend-guard"
+          ]
+        },
+        {
+          "name": "network-status",
+          "file": "skills/client/parts/network-status.md",
+          "description": "The network status of an app's HTTP calls — the online/unstable/lost state the API client reports into, retry() and its pollers, the poll thresholds, the browser events, and the hooks a notice or a reload prompt reads.",
+          "purposes": [
+            "feedback",
+            "state",
+            "client-api",
+            "dialog"
+          ],
+          "mentions": [
+            "appendNetworkStatus",
+            "createNetworkStatusService",
+            "NetworkStatusService",
+            "useNetworkStatus",
+            "useNetworkCause",
+            "NetworkCause",
+            "useNetworkRetry",
+            "useNetworkRetryEffect",
+            "NetworkState",
+            "NetworkStatusSettings",
+            "API_NETWORK_STATUS",
+            "networkStatus"
           ]
         }
       ]

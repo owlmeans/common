@@ -2,9 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { ProjectArea } from '../src/areas/consts.js'
 import {
-  REQUESTED_USER_STORY_CAP, REQUIREMENT_PARTS, REQUIREMENTS_SECTIONS, RequirementKind, RequirementPart,
-  RequirementSource, UserStoryKind,
+  REQUESTED_USER_STORY_CAP, REQUIREMENT_ID_PATTERN, REQUIREMENT_MATERIAL_PREFIX, REQUIREMENT_PARTS, REQUIREMENTS_SECTIONS,
+  RequirementKind, RequirementPart, RequirementSource, UserStoryKind,
 } from '../src/ba/consts.js'
+import { WorkProposalSchema } from '../src/work/schemas.js'
+import { WorkProposalKind, WorkProposalStatus } from '../src/work/consts.js'
 import { requirementsHelper } from '../src/ba/requirements.js'
 import { RequirementsDocumentSchema } from '../src/ba/schemas.js'
 import type { MergedUserStoryDraft, RequirementsDocument, StatedRequirement } from '../src/ba/types.js'
@@ -16,7 +18,8 @@ const requirement = (id: string, extra: Partial<StatedRequirement> = {}): Stated
   statement: `Statement of ${id}.`,
   kind: RequirementKind.Rule,
   parts: {},
-  source: id.startsWith('S') ? RequirementSource.UserStory : RequirementSource.Prompt,
+  source: id.startsWith('S') ? RequirementSource.UserStory
+    : id.startsWith('M') ? RequirementSource.Material : RequirementSource.Prompt,
   ...extra,
 })
 
@@ -55,6 +58,43 @@ describe('viable-common - requirement ids', () => {
       .toEqual(['R2', 'R10'])
     expect(requirementsHelper.partsOf(items(), [RequirementPart.Ui]).map(item => item.id)).toEqual(['R2'])
     expect(requirementsHelper.partsOf([requirement('S1', { parts: { ux: ' ' } })], REQUIREMENT_PARTS)).toEqual([])
+  })
+})
+
+describe('viable-common - requirements a card\'s files state', () => {
+  test('a third source with its own prefix, after R and S', () => {
+    expect(Object.values(RequirementSource)).toEqual(['prompt', 'story', 'material'])
+    expect(REQUIREMENT_MATERIAL_PREFIX).toBe('M')
+    expect(REQUIREMENT_ID_PATTERN).toBe('^[RSM][0-9]+$')
+    expect(['M2', 'S1', 'M10', 'R3', 'M1'].sort(requirementsHelper.compareIds)).toEqual(['R3', 'S1', 'M1', 'M2', 'M10'])
+    expect(requirementsHelper.compareIds('M1', 'S40')).toBeGreaterThan(0)
+  })
+
+  test('a file\'s requirement is stored, marked and read back like the others', () => {
+    const validate = new Ajv({ allErrors: true, strict: false }).compile(RequirementsDocumentSchema)
+    expect(validate({ version: 1, items: [requirement('M1'), requirement('R1'), requirement('S2')] })).toBe(true)
+    expect(validate({ version: 1, items: [{ ...requirement('M1'), source: 'screenshot' }] })).toBe(false)
+    expect(validate({ version: 1, items: [requirement('M')] })).toBe(false)
+    expect([...requirementsHelper.idsInSpecification('- **R1** — a\n- **M3** — b\n- **X2** — c')].sort()).toEqual(['M3', 'R1'])
+    const proposal = new Ajv({ strict: false }).compile(WorkProposalSchema)
+    const item = { id: 'p-1', kind: WorkProposalKind.Focus, title: 'Login screen', status: WorkProposalStatus.Open }
+    expect(proposal({ ...item, requirements: ['M1', 'R2', 'S3'] })).toBe(true)
+    expect(proposal({ ...item, requirements: ['Q1'] })).toBe(false)
+  })
+
+  test('a taken file id is renumbered past the highest M — the story ids untouched', () => {
+    const kept = [requirement('S1'), requirement('M1', { quote: 'login has two fields' }), requirement('M2')]
+    const incoming = [
+      requirement('M1', { quote: '  LOGIN has two   fields' }),
+      requirement('M1', { quote: 'the logo sits top left' }),
+      requirement('M5'),
+      requirement('S1', { quote: 'a story of its own' }),
+    ]
+
+    expect(requirementsHelper.mergeItems(kept, incoming).map(item => [item.id, item.quote])).toEqual([
+      ['S1', 'quote of S1'], ['S2', 'a story of its own'],
+      ['M1', 'login has two fields'], ['M2', 'quote of M2'], ['M5', 'quote of M5'], ['M6', 'the logo sits top left'],
+    ])
   })
 })
 

@@ -24,7 +24,8 @@ export const ProjectScreen: RoutedComponent = ({ params }) => {
 
   // `go` navigates; `press` returns the handler for an onClick. `params` fills the path
   // parameters of the target entrypoint, `query` the query string, `replace` swaps the
-  // history entry instead of pushing one.
+  // history entry instead of pushing one — for an address outside the router (another service's
+  // screen, a full page load) too.
   void nav.go(PROJECT_ITEM, { params: { id: params.id }, query: { tab: 'files' } })
 
   return <a onClick={nav.press(PROJECT_LIST)}>Back to the list</a>
@@ -49,8 +50,16 @@ contributes **only its own segment** — its ancestors already carry theirs, so 
 by naming a `parent`.
 
 A screen's guards are its own plus every ancestor's, taken from `getGuards()`. An empty list is an
-open screen; when the list is non-empty and no guard matches, the renderer throws
-`AuthorizationError('frontend-guard')`.
+open screen. A guarded one is judged, after it renders, by each guard's CLIENT half —
+`GuardService.authenticated()`, the session the guard holds; `match`/`handle` are the server half and
+read request headers a screen has none of. Any guard answering a session admits the screen (as any
+matching guard admits a request); a guard that throws answers none. None admitting it refuses it
+through `guardRefusalOf(ctx).refuse(alias)`: the page is REPLACED with the dispatcher at the
+application's base — unless a mounted component has claimed the refusals of its subtree
+(`guardRefusalOf(ctx).claim()` from its effect, which runs before the renderer's), in which case that
+component answers the visitor. web-panel's `RequireAuth` claims, so it can park its landing before it
+leaves. A context with no dispatcher entrypoint (or no browser location) logs the refusal and stays.
+The refusal comes after the first paint: keeping a guarded screen OFF the page is `RequireAuth`'s job.
 
 **A navigation never remounts a mounted route.** `handler(Component)` builds its component once,
 when the entrypoint is bound, and the route renderer (`utils/route.tsx`) memoizes it once per route

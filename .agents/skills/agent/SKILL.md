@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/agent
 
 **Layer:** Cross-cutting domain
-**Install:** `"@owlmeans/agent": "^0.2.4-rc.1"` in `dependencies`, plus the `@langchain/core` and
+**Install:** `"@owlmeans/agent": "^0.2.8-rc.0"` in `dependencies`, plus the `@langchain/core` and
 `@langchain/langgraph` **peers**
 
 The agent runtime. Contracts live in `@owlmeans/agent-common`.
@@ -16,8 +16,8 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 
 | Export | Description |
 |---|---|
-| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox })`, `use`, `conversation`. |
-| `AgentInbox` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose`) and the prefix of the turn that carries them. |
+| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below). |
+| `AgentInbox` · `AgentInboxEntry` · `AgentInboxMedia` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose` → `string \| AgentInboxEntry { text, media? }`, each medium `{ part, fallback }`) and the prefix of the turn that carries them. |
 | `AGENT_STOP_INSTRUCTION` · `AGENT_STOPPED_TOOL_RESULT` · `AGENT_STOP_SUMMARY_TIMEOUT_MS` · `AGENT_STOPPED_NOTE` | A stopped loop's summary turn, the answer to a tool call it did not run, the summary's deadline, the `autoFinish` note. |
 | `makePipeline(spec, options)` | A resumable state machine over a checkpointed LangGraph `StateGraph`: `invoke`, `resume`, `snapshot`, `asStep`. `options.plugins` seats `PipelinePlugin`s; `options.fatal` errors are written `Failed` and rethrown, and `options.expected` names those logged as a warn stop rather than an error; `stop` on `invoke`/`resume` is the cooperative stop (`PipelineResult.stopped`, `PipelineStopReason`). |
 | `cumulativeResultsPlugin(options)` · `CUMULATIVE_RESULTS_PLUGIN` · `DEFAULT_RESULT_SUMMARY_SCHEMA` | CUMULATIVE PIPELINE RESULTS — tells every step what its predecessors produced; see the `cumulative-results` part. |
@@ -27,7 +27,7 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 | `summarizePlugin(options?)` | Compacts each finished run into `summary` + `advice`; replays the last few. |
 | `memoryGraphPlugin(options?)` · `makeMemoryGraphApi(store, options?)` | Durable notes filed by subsystem, with links. Plugin **and** plain API. |
 | `memoryEventsPlugin(options?)` · `makeMemoryEventsApi(store, options?)` | A bounded, ordered record of what happened. |
-| `toolHelper.{safeInvokeTool, toErrorResponse, isToolError}` | The never-throwing tool contract. |
+| `toolHelper.{safeInvokeTool, toErrorResponse, isToolError, pick}` | The never-throwing tool contract; `pick(tools, names)` keeps the tools whose own name is listed. |
 | `compactionHelper.{composeCompaction, renderTranscript, messageText}`, `composeRollingSummary` | Summary primitives; both composers are total. |
 | `makeStaticFlowProvider(flows)` | The server-side `FlowProvider` `@owlmeans/flow` does not ship. |
 | `inProcessTransport()`, `AgentTransport` | The scaling seam; default carries messages by direct call. |
@@ -47,12 +47,23 @@ interface AgentPlugin {
   tools?: (run) => AgentToolSet                    // what it can do
   onTurn?: (run, messages) => Promise<void>        // watch it work
   onFinish?: (run, result, outcome) => Promise<void> // act when it stops
+  readOnly?: { tools?: string[], finish?: boolean } // what a read-only run keeps of it
 }
 ```
 
 Registered with `agent.use(plugin)` or `service.use(plugin)`; seated **by alias**, so re-registering
 replaces rather than duplicating. Everything memory- and summary-related is one of these; the loop
 itself does not know those features exist.
+
+**A read-only run changes nothing, plugins included.** `AgentOptions.readOnly = { tools }` is an allowlist the
+loop applies to the MERGED tool set: of the caller's `tools` and of every plugin's, it keeps only a tool whose own
+name (`tool.name`) `readOnly.tools` lists or — of a plugin's — one its plugin declares in `readOnly.tools`. A plugin
+is taken to write unless it says otherwise: an undeclared plugin tool is withheld, and no `onFinish` runs unless its
+plugin declares `readOnly.finish: true` (`summarizePlugin` declares nothing — its compaction, and whatever its
+`onEvent` records, is a write). The stock memory plugins declare their reads (`memory_index`, `memory_read`,
+`event_read`); `ask_user` and every bot action stay withheld. Filtering the caller's tools before
+`makeAgentModel` is not enough — the plugin tools merged after it are exactly what a read-only answer beside another
+run must not get. Without `readOnly` nothing is filtered or skipped, byte for byte (spec `read-only.spec.ts`).
 
 ## Rules
 
@@ -113,8 +124,12 @@ instruction is the only guard — which is why a summary's tool calls are droppe
 **`inbox` carries the person's messages into a running loop.** `drain()` runs before every model call
 after the first — not before the summary, since a stop supersedes whatever waits — and what it
 returns becomes ONE `HumanMessage` (`AGENT_INBOX_PREFIX`, then the messages) placed after the tool
-results: Anthropic's `mergeMessages` merges only consecutive tool results and its API combines
-consecutive user turns, so tool results first, then the person's text, is the order both providers
+results. A message is a string, or an `AgentInboxEntry { text, media? }` whose media (`{ part, fallback }`,
+`part` a `mediaHelper` image/PDF) follow its words where `loopMediaUtils.admit` lets the run's OWN rung take
+them — a kind it accepts, within `MEDIA_LIMITS` and the round's request limits beside the media already
+carried; the rung is never switched mid-run — and the `fallback` text otherwise (a turn of words only is
+plain text; an entry with neither words nor media is dropped). Order: Anthropic's `mergeMessages` merges
+only consecutive tool results and its API combines consecutive user turns, so tool results first, then the person's text, is the order both providers
 accept. Where the loop would end on an answer without tool calls it calls `drainOrClose()`, ONE
 atomic call: messages waiting are appended and the loop goes on, none waiting closes the inbox. A
 failing inbox call is logged and treated as empty. The human turns are in the transcript `onTurn`

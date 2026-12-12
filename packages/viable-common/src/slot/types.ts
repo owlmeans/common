@@ -247,6 +247,32 @@ export interface SlotGitCommitResult {
   commit: SlotGitCommitInfo | null
 }
 
+/** Arguments of {@link SlotGitCommand.Changes}: the commit to compare the working tree with. */
+export interface SlotGitChangesArgs {
+  /** The base commit; absent or `null` compares with HEAD. */
+  since?: string | null
+}
+
+/** One path that differs between the base commit and the working tree. */
+export interface SlotGitChangedFile {
+  /** Repository-relative, forward slashes. */
+  path: string
+  /** `git hash-object` of the working-tree file; `null` when the file is deleted. */
+  oid: string | null
+}
+
+/** What {@link SlotGitCommand.Changes} answers. */
+export interface SlotGitChanges {
+  /** The HEAD commit hash now; `null` before the first commit. */
+  head: string | null
+  /** The base actually compared — the given commit, or HEAD when none was given. */
+  since: string | null
+  /** Sorted by path; `null` when the base commit is unknown or unresolvable. */
+  files: SlotGitChangedFile[] | null
+  /** Set when more paths changed than the executor's cap; `files` then holds the first ones. */
+  truncated?: boolean
+}
+
 export interface SlotGitLogResult {
   commits: SlotGitCommitInfo[]
 }

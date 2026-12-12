@@ -8,7 +8,7 @@ import {
   CONNECT_CALL_HEADER, CONNECT_CALL_LOST_MS, CONNECT_CONFIG_SAVE_MAX, CONNECT_FILE_PATH_MAX, CONNECT_PRIVACY_KEYS_MAX,
   CONNECT_REDIRECTS_MAX, CONNECT_TOKEN_ID_MAX, ConnectCallState, ConnectPaidGate,
   CONNECT_FEED_LIMIT_MAX, CONNECT_FEED_START, CONNECT_FEED_WAIT_MAX_SEC, ConnectFeedDetail, ConnectFeedKind,
-  CONNECT_CARDS_TOGETHER_MAX,
+  CONNECT_CARDS_TOGETHER_MAX, CONNECT_PROPOSAL_ITEMS_MAX,
 } from '../src/connect/consts.js'
 import {
   ConnectAccessTokenParamsSchema, ConnectIntentPickupBodySchema, ConnectLlmBodySchema, ConnectPrivacyWithdrawBodySchema,
@@ -19,8 +19,9 @@ import {
   ConnectGithubLinkBodySchema, ConnectGithubPublishBodySchema, ConnectGithubRepoQuerySchema, ConnectKitApplyBodySchema,
   ConnectProductionDomainBodySchema, ConnectProductionRedirectsBodySchema, ConnectKitApplyResultSchema, ConnectKitDescribeSchema, ConnectProjectBrandingSaveSchema,
   PlanningKitViewSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema, ConnectAppParamsSchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
-  ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
-  ConnectCardsTogetherBodySchema,
+  ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema,
+  ConnectCardsRunAllBodySchema,
+  ConnectCardsTogetherBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
 } from '../src/connect/schemas.js'
 import { WorkRerunScope } from '../src/planning/consts.js'
 import { connectProtocols } from '../src/connect/entrypoints.js'
@@ -71,11 +72,23 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.cards.plan.alias).toBe(connect.cards.plan)
     expect(tree.cards.runAll.alias).toBe(connect.cards.runAll)
     expect(tree.cards.rerun.alias).toBe(connect.cards.rerun)
+    expect(tree.cards.repair.alias).toBe(connect.cards.repair)
+    expect(tree.project.proposals.list.alias).toBe(connect.project.proposals.list)
+    expect(tree.project.proposals.accept.alias).toBe(connect.project.proposals.accept)
+    expect(tree.project.proposals.dismiss.alias).toBe(connect.project.proposals.dismiss)
     expect(tree.project.createWithChoice.alias).toBe(connect.project.createWithChoice)
     expect(tree.project.structure.get.alias).toBe(connect.project.structure.get)
     expect(tree.project.structure.submit.alias).toBe(connect.project.structure.submit)
+    expect(tree.project.structure.accept.alias).toBe(connect.project.structure.accept)
     expect(tree.convert.createWithChoice.alias).toBe(connect.convert.createWithChoice)
-    expect(protocols(tree)).toHaveLength(140)
+    expect(tree.project.batches.open.alias).toBe(connect.project.batches.open)
+    expect(tree.project.batches.view.alias).toBe(connect.project.batches.view)
+    expect(tree.project.requestWithMaterials.alias).toBe(connect.project.requestWithMaterials)
+    expect(tree.project.steerWithMaterials.alias).toBe(connect.project.steerWithMaterials)
+    expect(tree.cards.materials.get.alias).toBe(connect.cards.materials.get)
+    expect(tree.cards.materials.read.alias).toBe(connect.cards.materials.read)
+    expect(tree.cards.references.alias).toBe(connect.cards.references)
+    expect(protocols(tree)).toHaveLength(157)
     expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
@@ -85,28 +98,30 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       .map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`).sort()
 
     expect(addresses).toEqual([
-      'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
-      'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
+      'DELETE /:id/file/:file', 'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
+      'GET /:id', 'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /:id/view', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
       'GET /iam/users', 'GET /llm', 'GET /notifications', 'GET /pipeline/:id/:runId',
       'GET /privacy', 'GET /project', 'GET /project/:id/activity', 'GET /project/:id/apps', 'GET /project/:id/batch',
-      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
+      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/materials', 'GET /project/:id/cards/:cardId/materials/content',
+      'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
       'GET /project/:id/files/content',
       'GET /project/:id/files/meta', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
       'GET /project/:id/github/repos', 'GET /project/:id/iam/grants', 'GET /project/:id/iam/organizations',
       'GET /project/:id/iam/organizations/:entitySlug/groups', 'GET /project/:id/iam/organizations/:entitySlug/groups/:group/members',
       'GET /project/:id/iam/organizations/:entitySlug/members', 'GET /project/:id/iam/permissions', 'GET /project/:id/iam/users',
       'GET /project/:id/kits', 'GET /project/:id/llm', 'GET /project/:id/production',
-      'GET /project/:id/production/auth', 'GET /project/:id/status',
+      'GET /project/:id/production/auth', 'GET /project/:id/proposals', 'GET /project/:id/status',
       'GET /project/:id/story/:storyId/status', 'GET /project/:id/structure', 'GET /session/:sessionId/ops', 'GET /slot',
-      'POST /:id/draft', 'POST /:id/seal',
+      'POST /:id/draft', 'POST /:id/seal', 'POST /:id/seal',
       'POST /access-tokens/:id/revoke', 'POST /branding', 'POST /branding/backfill',
       'POST /convert', 'POST /convert/:id/proceed', 'POST /convert/:id/purge', 'POST /convert/:id/start', 'POST /convert/with-choice',
       'POST /intent/pickup', 'POST /llm',
       'POST /pipeline/:id/:runId/resume', 'POST /privacy/withdraw', 'POST /project', 'POST /project/:id/apps/add',
       'POST /project/:id/apps/areas/add', 'POST /project/:id/apps/areas/bind', 'POST /project/:id/batch',
-      'POST /project/:id/batch/cancel', 'POST /project/:id/branding',
+      'POST /project/:id/batch/cancel', 'POST /project/:id/batches', 'POST /project/:id/branding',
       'POST /project/:id/branding/copy-defaults', 'POST /project/:id/branding/credit',
-      'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
+      'POST /project/:id/cards/:cardId/references',
+      'POST /project/:id/cards/repair', 'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
       'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/confirm-implementation',
       'POST /project/:id/confirm-with-references',
       'POST /project/:id/files/content',
@@ -129,19 +144,21 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/production/auth/redirects', 'POST /project/:id/production/domain/attach',
       'POST /project/:id/production/domain/detach', 'POST /project/:id/production/domain/verify',
       'POST /project/:id/production/publish', 'POST /project/:id/production/restart', 'POST /project/:id/production/stop',
-      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request',
+      'POST /project/:id/proposals/:messageId/accept', 'POST /project/:id/proposals/:messageId/dismiss',
+      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request', 'POST /project/:id/request-with-materials',
       'POST /project/:id/sandbox/apps/:app/restart', 'POST /project/:id/sandbox/rebuild', 'POST /project/:id/sandbox/restart', 'POST /project/:id/sandbox/run',
-      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/stop', 'POST /project/:id/structure',
+      'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/steer-with-materials', 'POST /project/:id/stop',
+      'POST /project/:id/structure', 'POST /project/:id/structure/accept',
       'POST /project/attach', 'POST /project/with-choice', 'POST /project/with-materials', 'POST /project/with-references', 'POST /session',
       'POST /session/:sessionId/close', 'POST /session/:sessionId/ops/:opId', 'POST /session/delegated',
-      'PUT /:id/file',
+      'PUT /:id/file', 'PUT /:id/file',
     ])
     expect(declared.every(protocol => protocol.route.route.protocol !== RouteProtocols.SOCKET)).toBe(true)
     // The alias table, the tree and the typed references name the same routes.
     const leaves = (value: object): string[] => Object.values(value).flatMap(entry =>
       typeof entry === 'string' ? [entry] : 'alias' in entry ? [entry.alias as string] : leaves(entry))
     expect(leaves(connect).sort()).toEqual(declared.map(protocol => protocol.alias).sort())
-    const bases = [connect.base, connect.account.base, connect.project.materials.base]
+    const bases = [connect.base, connect.account.base, connect.project.materials.base, connect.project.batches.base]
     expect(leaves(connectRef).sort()).toEqual(declared.map(protocol => protocol.alias).filter(alias => !bases.includes(alias)).sort())
   })
 
@@ -840,16 +857,20 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       gate: { alias: 'test-gate', params: ['owner'] },
       localLlm: { alias: 'test-paid-llm', params: ['cap'] },
     })
-    const routes = [owned.project.request, owned.cards.status, owned.cards.together, owned.cards.plan, owned.cards.runAll, owned.cards.rerun]
+    const routes = [
+      owned.project.request, owned.cards.status, owned.cards.together, owned.cards.plan, owned.cards.runAll, owned.cards.rerun,
+      owned.cards.repair,
+    ]
     expect(routes.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`)).toEqual([
       'POST /project/:id/request', 'GET /project/:id/cards/:cardId/status', 'POST /project/:id/cards/together',
       'GET /project/:id/cards/plan', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/rerun',
+      'POST /project/:id/cards/repair',
     ])
     // The legacy modify is untouched: same path, same body schema, answering the project status.
     expect(owned.project.modify.route.route.path).toBe('/project/:id/modify')
     expect(routes.every(protocol => protocol.route.route.parent === connect.base)).toBe(true)
-    expect([connectRef.project.request.alias, connectRef.cards.status.alias, connectRef.cards.together.alias, connectRef.cards.plan.alias, connectRef.cards.runAll.alias, connectRef.cards.rerun.alias])
-      .toEqual([connect.project.request, connect.cards.status, connect.cards.together, connect.cards.plan, connect.cards.runAll, connect.cards.rerun])
+    expect([connectRef.project.request.alias, connectRef.cards.status.alias, connectRef.cards.together.alias, connectRef.cards.plan.alias, connectRef.cards.runAll.alias, connectRef.cards.rerun.alias, connectRef.cards.repair.alias])
+      .toEqual([connect.project.request, connect.cards.status, connect.cards.together, connect.cards.plan, connect.cards.runAll, connect.cards.rerun, connect.cards.repair])
 
     const ajv = new Ajv({ strict: false })
     const together = ajv.compile(ConnectCardsTogetherBodySchema)
@@ -867,8 +888,43 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(rerun({ card: 'c', scope: 'all' })).toBe(false)
     expect(rerun({ card: 'c' })).toBe(false)
     expect(rerun({ card: 'c', scope: WorkRerunScope.Failed, members: ['m'] })).toBe(false)
+    // Repair project: the card alone — the web's own body, closed.
+    const repair = ajv.compile(ConnectCardsRepairBodySchema)
+    expect(repair({ card: 'c' })).toBe(true)
+    expect(repair({})).toBe(false)
+    expect(repair({ card: '' })).toBe(false)
+    expect(repair({ card: 'c', scope: WorkRerunScope.Failed })).toBe(false)
     const params = ajv.compile(ConnectCardParamsSchema)
     expect(params({ id: 'p', cardId: 'c' })).toBe(true)
     expect(params({ id: 'p' })).toBe(false)
+  })
+
+  test('the proposals of a request read beside a card run: their own routes under the owned base, no paid gate, a closed accept', () => {
+    const owned = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      localLlm: { alias: 'test-paid-llm', params: ['cap'] },
+    })
+    const routes = [owned.project.proposals.list, owned.project.proposals.accept, owned.project.proposals.dismiss]
+    expect(routes.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`)).toEqual([
+      'GET /project/:id/proposals', 'POST /project/:id/proposals/:messageId/accept', 'POST /project/:id/proposals/:messageId/dismiss',
+    ])
+    expect(routes.every(protocol => protocol.route.route.parent === connect.base)).toBe(true)
+    expect([connectRef.project.proposals.list.alias, connectRef.project.proposals.accept.alias, connectRef.project.proposals.dismiss.alias])
+      .toEqual([connect.project.proposals.list, connect.project.proposals.accept, connect.project.proposals.dismiss])
+    // The released request is untouched: same path, same closed body, the same answer.
+    expect(owned.project.request.route.route.path).toBe('/project/:id/request')
+
+    const ajv = new Ajv({ strict: false })
+    const params = ajv.compile(ConnectProposalParamsSchema)
+    expect(params({ id: 'p', messageId: 'm' })).toBe(true)
+    expect(params({ id: 'p' })).toBe(false)
+    const accept = ajv.compile(ConnectProposalsAcceptBodySchema)
+    expect(accept({})).toBe(true)
+    expect(accept({ items: [0, 2] })).toBe(true)
+    expect(accept({ items: [] })).toBe(false)
+    expect(accept({ items: [CONNECT_PROPOSAL_ITEMS_MAX] })).toBe(false)
+    expect(accept({ items: [-1] })).toBe(false)
+    expect(accept({ items: [0], confirm: true })).toBe(false)
   })
 })

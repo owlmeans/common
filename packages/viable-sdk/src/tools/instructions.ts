@@ -32,9 +32,15 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         'a new project\'s files',
         ...(toolHostHelper.uploadsMaterials(host) ? ['create_project_with_files'] : []), 'list_materials', 'read_material',
       ),
+      ...family(
+        'a work card\'s files, read when it starts',
+        ...(toolHostHelper.uploadsMaterials(host) ? ['attach_card_files'] : []), 'card_materials', 'remove_card_file',
+      ),
       ...family('stories', 'list_stories', 'create_story', 'develop_story', 'start_story_batch', 'story_batch_status'),
-      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'card_status'),
-      `open-ended changes (${list('modify_project', 'steer_agent')}), stopping the agent (${list('stop_agent')})`
+      ...family('work cards — specs, features, improvements and tasks', 'list_cards', 'create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card', 'card_status', 'card_design'),
+      `open-ended changes (${list('modify_project', 'steer_agent',
+        ...(toolHostHelper.uploadsMaterials(host) ? ['modify_project_with_files', 'steer_agent_with_files'] : []))}),`
+      + ` stopping the agent (${list('stop_agent')})`
       + ` and planning kits (${list('describe_planning_kits')})`,
       ...(cloud
         ? [
@@ -68,7 +74,7 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         'develop_story', 'story_status',
       )
       + '. develop_story implements one'
-      + ' story; start_story_batch implements several (every planned one by default) one after another, in'
+      + ' story; start_story_batch implements several (every planned or designed one by default) one after another, in'
       + ' the order the platform chooses for building them — follow it with story_batch_status. An application that already'
       + ' exists is brought onto the same rails instead: '
       + chain('convert_project', 'conversion_status', 'check_convertible', 'proceed_conversion')
@@ -76,24 +82,34 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' after the first stage rather than before it. A conversion step that would use the plan\'s'
       + ' conversion limit or spend credits answers with what it costs instead of starting: tell the'
       + ' user, and repeat the call with confirm: true only after they agree.',
-      ...(list('update_project_structure') === '' ? [] : ['', 'The project structure: to choose the kind of product'
-      + ` and review its composition before the specification, ${chain('describe_blueprints', 'create_project')} with`
-      + ' blueprint (one of the cases describe_blueprints lists under its stack entry), case (one of that case\'s'
-      + ' categories — a kind of work, a game kind or a bot kit; the stack itself is never chosen) and'
-      + ` review_structure: true → ${chain('project_structure', 'update_project_structure')} —`
-      + ' an advice round (advise or ideas) is model work that answers with its cost first where it would spend'
-      + ' credits, and an update without advice continues — then '
-      + `${chain('project_status', 'confirm_project')}. Without review_structure the platform applies its own proposal.`]),
+      ...(list('accept_project_structure') === '' ? [] : ['', 'The project structure: every new project stops at its'
+      + ` structure step before the specification — ${chain('create_project', 'project_structure', 'accept_project_structure')}`
+      + ` → ${chain('project_status', 'confirm_project')}. The platform suggests the blueprint (one of the cases`
+      + ' describe_blueprints lists under its stack entry), its case (one of that case\'s categories — a kind of work, a'
+      + ' game kind or a bot kit; the stack itself is never chosen) and the structure. Show the person that suggestion'
+      + ` and the options ${list('describe_blueprints')} lists, ask them to choose the blueprint and the case and to agree`
+      + ' to the structure — it cannot be changed later —, and only then accept it with their choice and agreed: true.'
+      + ' Never choose or agree on the person\'s behalf, and never accept a structure they have not seen.'
+      + (list('update_project_structure') === '' ? '' : ` ${list('update_project_structure')} asks for advice first`
+        + ' (advise or ideas) — model work that answers with its cost first where it would spend credits.')]),
       ...(list('run_card') === '' ? [] : ['', 'Work cards: '
       + chain('list_cards', 'create_card', 'run_card', 'card_status')
-      + ` — create_card with type auto lets the platform decide the type; ${list('run_cards_together')} builds several`
-      + ` planned cards together in one new spec; ${list('run_all_cards')} answers where every loose card would go and runs`
+      + ' — create_card with type auto lets the platform decide the type; run_card designs a planned card and then develops'
+      + ' it, and develops a designed one'
+      + (list('design_card') === '' ? '' : `; ${list('design_card')} designs a card only (it stops at designed)`
+        + `${list('card_design') === '' ? '' : ` and ${list('card_design')} reads that design`} — run_card then develops it`)
+      + `; ${list('run_cards_together')} builds several`
+      + ` cards together in one new spec; ${list('run_all_cards')} answers where every loose card would go and runs`
       + ' it only with confirm: true'
-      + `${list('rerun_card') === '' ? '' : `; ${list('rerun_card')} builds again only the cards of a spec or a feature that failed (scope failed) or are not completed (scope unfinished)`}.`
+      + `${list('rerun_card') === '' ? '' : `; ${list('rerun_card')} builds again only the cards of a spec or a feature that failed (scope failed) or are not completed (scope unfinished)`}`
+      + `${list('repair_card') === '' ? '' : `; ${list('repair_card')} fixes the project's code when a card's design is blocked by it (card_status shows the warning), then starts the card again`}.`
       + ' A spec or a feature start needs the 100,000-credit floor (a spec on the Pro plan may'
       + ' use its free spec of the month), an improvement or a task a positive balance. '
       + `${list('modify_project')} reads a request first: a question is answered without changes, a small fix is made at once,`
-      + ' and bigger work is filed as cards — started only when the request asks for it now.']),
+      + ' and bigger work is filed as cards — started only when the request asks for it now.'
+      + (list('card_proposals') === '' ? '' : ` While a card runs, a request is read beside it and changes nothing — its`
+        + ` work is proposed as cards: ${list('card_proposals')} lists them; show them to the user, and`
+        + ` ${list('accept_card_proposals')} files only the cards the user confirms (none starts), never on your own.`)]),
       '',
       'The stock blueprint is owlmeans-fullstack-ts. Cases: web (business web apps, portals and dashboards); scalable (queued services); ai-pipeline (staged AI workflows); ai-agent (tool-using assistants); game (casual, online-turn and online-live games); work-management and work-management-tenanted (project tracking, CRM, service desk, inventory, recruiting, field service and process workflows). The tenanted case supports multiple organization entities. Call describe_blueprints for the deployed registry, category ids and current capabilities before choosing.',
       '',
@@ -107,16 +123,19 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ' happens, pass each feed\'s cursor back as after (wait up to 20 s) instead of re-reading a status'
       + ' in a loop.',
       '',
-      'A story\'s status moves through the platform\'s story flow; develop_story (or a batch) is what starts'
-      + ' that move, reset_story and complete_story are the two manual moves, and update_story never changes'
-      + ' it. While the agent works, stop_agent stops it — a story run at its next step, rolled back to where'
-      + ' that run started; an open-ended change once the model\'s current answer arrives, its edits kept and'
-      + ' summarised — and steer_agent sends a running open-ended change a message it reads before its next'
-      + ' model call.',
+      'A story\'s status moves through the platform\'s story flow — planned → in-design → designed → in-progress →'
+      + ' completed | failed, design-failed when its design fails; develop_story (or a batch) is what starts that move'
+      + ' (a planned story is designed, then developed; a designed one is developed), reset_story and complete_story'
+      + ' are the two manual moves (reset_story returns a failed or completed story to planned and one in progress to'
+      + ' designed), and update_story never changes it. While the agent works, stop_agent stops it — a story run at'
+      + ' its next step, rolled back to where that run started (a design to design-failed, a development to designed);'
+      + ' an open-ended change once the model\'s current answer arrives, its edits kept and summarised — and'
+      + ' steer_agent sends a running open-ended change a message it reads before its next model call.',
       '',
       'A tool that changes what cannot be undone — deleting a project'
-      + (cloud ? ', a file' : '') + ', a converted origin, an application user or group, releasing an agent'
-      + ' lock, stopping a story run or cancelling a story batch (the story in progress is rolled back), running every'
+      + (cloud ? ', a file' : '') + (list('remove_card_file') === '' ? '' : ', a work card\'s file')
+      + ', a converted origin, an application user or group, releasing an agent'
+      + ' lock, stopping a story run or cancelling a story batch (the running story is rolled back), running every'
       + ' loose card, '
       + (cloud ? 'discarding or reverting git changes, disconnecting GitHub, publishing the'
         + ' production site, ' : '')

@@ -1,6 +1,6 @@
 import type { JSONSchemaType } from 'ajv'
 import { SubProject } from '../slot/consts.js'
-import { RequirementKind, RequirementSource } from './consts.js'
+import { REQUIREMENT_ID_PATTERN, RequirementKind, RequirementSource } from './consts.js'
 import type { RequirementsDocument, StatedRequirement } from './types.js'
 
 /**
@@ -15,7 +15,7 @@ export const StatedRequirementSchema = {
   type: 'object',
   title: 'StatedRequirement',
   properties: {
-    id: { type: 'string', pattern: '^[RS][0-9]+$' },
+    id: { type: 'string', pattern: REQUIREMENT_ID_PATTERN },
     quote: { type: 'string' },
     statement: { type: 'string' },
     kind: { type: 'string', enum: Object.values(RequirementKind) },

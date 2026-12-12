@@ -33,4 +33,12 @@ export interface ApiStatusHelper {
    * carries the `ResilientError` separator and is never one.
    */
   isIncidentBody: (data: unknown) => data is string
+  /**
+   * Whether a failed call failed for the connection rather than for the application: an
+   * `ApiNetworkError` (no answer at all) or an `ApiUnavailableError` (an infrastructure
+   * 408/502/503/504). Structural — the class, its type name or an `api:network:` marker — so a
+   * browser package classifies without importing axios. The application's own refusals, a crash
+   * and a caller's abort are never transient.
+   */
+  isTransient: (error: unknown) => boolean
 }

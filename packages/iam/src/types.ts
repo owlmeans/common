@@ -25,6 +25,12 @@ export interface IamClient {
   /** The entity realm this client belongs to — replaces the old (client as any)._realm hack */
   realm?: string
   config?: IamClientConfig
+  /**
+   * `false` while the record is only a reservation `claimClient` wrote — no capabilities, nowhere to
+   * return to — and `true` once `ensureClient` (or the adapter's own provisioning) completed it.
+   * Absent from a backend that has no reservations: every client it answers is provisioned.
+   */
+  provisioned?: boolean
 }
 
 /** A client as a reader that must never see its secret gets it. */
@@ -498,14 +504,26 @@ export interface IamService extends InitializedService {
 
   /**
    * Reserve a client id for the entity without provisioning it, so a caller can find a free name
-   * before committing to it. Returns false when the id is already taken — by this entity or any
-   * other — and true when the reservation is now held.
+   * before committing to it. True when the caller now holds the reservation, false when it does not.
    *
+   * With a `claimant` — an opaque name of what the id is minted FOR, e.g. one project of the entity —
+   * the id is exclusive to it: true for a NEW reservation, or for one the same entity already holds
+   * for the same claimant (a crash-safe re-run of one mint); false for a record of another entity,
+   * of another claimant, or of none (an id reserved without a claimant, or a client provisioned
+   * without a claim). Two consumers of one entity therefore never share an id. An empty claimant is
+   * refused (`IamClientError('claimant')`) rather than read as none.
+   *
+   * Without a claimant the reservation is idempotent per OWNER: true for a new one or for any record
+   * the entity already owns, false for another entity's. That suits an id that names the entity's
+   * own application, re-claimed at every start — never an id minted per consumer.
+   *
+   * A reservation another caller created between the read and the write is judged by the same rule.
    * This exists because the id is minted from a name that may later be released (a project alias
    * moves when its hostname is refused), so the naming index cannot answer whether an id is free.
-   * The registry is the only authority.
+   * The registry is the only authority. Backends whose clients are already per-tenant (a realm per
+   * entity) answer true whatever the claimant.
    */
-  claimClient: (entityId: string, clientId: string) => Promise<boolean>
+  claimClient: (entityId: string, clientId: string, claimant?: string) => Promise<boolean>
 
   /**
    * Release a client id and everything keyed by it — its subjects' rows, its groups and its

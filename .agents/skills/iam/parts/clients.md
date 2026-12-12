@@ -3,7 +3,7 @@ name: clients
 description: Provisioning OIDC clients — globally unique client ids, the realm field, issuer and redirect-URI rules — and selecting the IAM backend.
 metadata:
   purposes: auth, config
-  mentions: claimClient, deleteClient, getIssuerUrl, redirectUris, IamClientError, IAM_MODE_INTEGRATED, IAM_MODE_KEYCLOAK, iamMode, IamClient
+  mentions: claimClient, claimant, provisioned, deleteClient, getIssuerUrl, redirectUris, IamClientError, IAM_MODE_INTEGRATED, IAM_MODE_KEYCLOAK, iamMode, IamClient
 ---
 
 # @owlmeans/iam — Clients, issuers and backend selection
@@ -22,8 +22,22 @@ cannot namespace it on a consumer's behalf. Uniqueness has to be *in the id*.
 - Assign an id **once** and reserve it with `claimClient`. Whatever a consumer derives ids from
   (a project alias, a slug) may later be released and re-used by a sibling, so only the registry can
   say whether an id is free. `deleteClient` gives it back, or a deleted project's name is burned.
-- Backends whose clients are already per-tenant (keycloak realms) satisfy this by construction:
-  `claimClient` returns true and `deleteClient` may be `IamUnsupported`.
+- An id minted per consumer — one project of the entity — is claimed WITH a claimant (the consumer's
+  stable id): `claimClient(entityId, clientId, claimant)` is true only for a new reservation or one
+  the same entity already holds for the same claimant (a crash-safe re-run of one mint), false for a
+  record of another entity, another claimant or none (reserved without a claimant, provisioned
+  without a claim). A concurrent claim that created the record first is judged by the same rule. So
+  two consumers of one organization never share a secret, a callback list or a definition set; an
+  empty claimant is refused (`IamClientError('claimant')`), never read as none.
+- Without a claimant the claim is idempotent per OWNER — true for any record the entity owns. Use it
+  only for an id that names the entity's own application (re-claimed at every start), never for one
+  minted per consumer.
+- `IamClient.provisioned` tells a bare reservation (`false`: no capabilities, nowhere to return to)
+  from a client `ensureClient` completed (`true`). Release half of a two-id claim only while it is
+  still a reservation; a backend without reservations leaves the flag absent.
+- Backends whose clients are already per-tenant (keycloak realms) answer `claimClient` true whatever
+  the claimant — the realm boundary namespaces ids by entity, not by consumer — and `deleteClient`
+  may be `IamUnsupported`.
 
 ## `IamClient.realm` field
 

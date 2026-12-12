@@ -92,6 +92,19 @@ export interface AbstractRequest<T extends {} = {}> {
   // Abort signal forwarded to the transport (axios) so a caller can cancel/abort an
   // in-flight request (e.g. a timeout-driven AbortController).
   signal?: AbortSignal
+  /**
+   * How the transport may repeat this request after a transient failure (no answer, an
+   * infrastructure 408/429/502/503/504) — read in-process by the HTTP client, never sent on the wire.
+   * `false`: one attempt and nothing reported to the network status. `true`: the caller vouches the
+   * call is idempotent (a read sent as POST), so it is retried like a GET. An object sets the number
+   * of retries and/or vouches for idempotence. Omitted: the context's installed policy decides.
+   */
+  retry?: boolean | RequestRetryOptions
+  /**
+   * The request is one tick of a poll: one attempt, never retried; a transient failure is reported
+   * to the network status as a skipped poll and the error is marked `skipped`. In-process only.
+   */
+  poll?: boolean
   /** Called as the request body is sent, when the transport can report it (HTTP). */
   onUploadProgress?: TransferProgressListener
   /** Called as the response body is received, when the transport can report it (HTTP). */
@@ -127,6 +140,14 @@ export interface RequestDelivery {
    * queue's `envelopeTtl`). Absent: the transport sets no bound, and freshness is judged at delivery.
    */
   maxAge?: number
+}
+
+/** A caller's say over how the transport repeats one request (`AbstractRequest.retry`). */
+export interface RequestRetryOptions {
+  /** Retries after the first attempt; replaces the installed policy's count for this request. */
+  retries?: number
+  /** The call is idempotent whatever its method — a failure it may have been applied through is retried. */
+  idempotent?: boolean
 }
 
 /** How far one direction of a transfer has got, as the transport reports it. */
@@ -288,6 +309,10 @@ export interface CallOptions {
   unsecure?: boolean
   timeout?: number
   signal?: AbortSignal
+  /** See {@link AbstractRequest.retry}. */
+  retry?: boolean | RequestRetryOptions
+  /** See {@link AbstractRequest.poll}. */
+  poll?: boolean
   onUploadProgress?: TransferProgressListener
   onDownloadProgress?: TransferProgressListener
 }

@@ -26,8 +26,9 @@ interface IamService extends InitializedService {
   // The entity's client without its secret, or null. Never provisions.
   getClient: (entityId: string, clientId: string) => Promise<IamClientInfo | null>
 
-  // Reserve a free client id without provisioning it; false when anyone else holds it.
-  claimClient: (entityId: string, clientId: string) => Promise<boolean>
+  // Reserve a client id without provisioning it. With a claimant: true only for a new reservation or
+  // one held for the same claimant; without: idempotent per owner — see the clients part.
+  claimClient: (entityId: string, clientId: string, claimant?: string) => Promise<boolean>
 
   // Release a client id and everything keyed by it — its subjects' rows, its groups, its
   // definitions (called when a project/slot is deleted).

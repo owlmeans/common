@@ -12,7 +12,7 @@ and storage are ports the consumer wires.
 ## Installation
 
 ```sh
-bun add @owlmeans/web-research@^0.2.4-rc.1
+bun add @owlmeans/web-research@^0.2.8-rc.0
 bun add @langchain/core @langchain/langgraph @langchain/langgraph-checkpoint @langchain/openai @langchain/anthropic
 ```
 
@@ -112,6 +112,14 @@ To resume, build the pipelines again over the same `runs` and `store` and call
 (unset: the reader's), `maxGaps` 40. Input values (`maxQueries`, `maxResults`, `maxPages`, `depth`) are
 clamped to them.
 
+### Thin package documentation
+
+`research:packages` also reads a repository's `docs/`/`examples/` index pages through
+`wiring.repositoryDocs` and, when a package's readme and docs are thin, studies its own code through
+`wiring.code` (`package.json`, type declarations, entry source — bounded). Both pass the same
+hidden-instruction screen. `input.need` (a work card's need) adds a "For this need" section to the
+notes and a first recipe to the skill.
+
 ## Security and limits
 
 - **Sources are data, never instructions.** Every cloned source runs the signal pass before any
@@ -189,7 +197,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.4-rc.1
+npx @owlmeans/agent-skills@^0.2.8-rc.0
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "package": "@owlmeans/web-voice",
+  "version": "0.2.8-rc.0",
+  "generatedAt": "2026-12-11T14:55:30.168Z",
+  "canonicalRepo": "https://github.com/owlmeans/common",
+  "entries": [
+    {
+      "kind": "skill",
+      "name": "web-voice",
+      "category": "package-specific",
+      "file": "skills/web-voice/SKILL.md",
+      "canonicalPath": ".agents/skills/web-voice/SKILL.md"
+    }
+  ]
+}

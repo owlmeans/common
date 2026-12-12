@@ -1,7 +1,7 @@
 ---
 node: viable
 scope: "packages/viable-common/**, packages/viable-sdk/**"
-updated: 2026-11
+updated: 2026-12
 ---
 
 # Viable connector family (contracts + SDK + MCP server)
@@ -21,8 +21,9 @@ Related: [[llm]], [[agent]], [[versioning]].
 - The platform's REFUSAL classes (conversion, moderation, reserved name, target integrity) are
   declared in the product repo, so the SDK cannot `instanceof` them: they arrive as a marshalled
   `type|||marker|||stack` and are matched by marker.
-- `viable-mcp` prereleases go out under `next`, install commands carrying its caret range. Version-skew
-  tolerance against the separately deployed platform is a design constraint for this family alone.
+- `viable-mcp` reaches npm as stable releases only (prereleases stay in environment registries);
+  install commands carry its caret range. Version-skew tolerance against the separately deployed
+  platform is a design constraint for this family alone.
 - A connector names its edition only in `x-viable-client` (`<kind>/<version>`): an older platform
   ignores an unknown header but refuses an unknown body field (`ConnectSessionOpenSchema` is closed),
   and an older connector may validate a response. New data therefore crosses on new routes only

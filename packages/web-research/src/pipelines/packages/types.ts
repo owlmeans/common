@@ -13,6 +13,13 @@ export interface PackagesInput {
   packages: PackageRequest[]
   /** The product the packages are for — a brief excerpt. */
   context?: string
+  /**
+   * What the packages are needed for right now (a work card's need, a short text): the notes add a
+   * "For this need" section — how to do exactly that with the package; the package's code is studied
+   * for it when the documentation does not show it, and its declarations matching it are rendered into
+   * the notes.
+   */
+  need?: string
   /** Documentation pages read per package (≤ `maxDocsPages`). */
   maxPages?: number
   outputs: {
@@ -32,6 +39,8 @@ export interface PackageVerdictSummary {
   /** The first finding's sentence. */
   detail?: string
   latest?: string
+  /** The release the install policy chose — what the notes describe (absent under the drafting policy). */
+  chosen?: string
   downloads: number | null
 }
 
@@ -80,6 +89,16 @@ export interface PackageRead {
   pages: number
   /** Why its documentation could not be read. */
   docsError?: string
+  /** Repository documentation index pages read. */
+  repoDocs?: number
+  /** The readme and documentation were below `thinDocsChars`. */
+  thin?: boolean
+  /** The readme and documentation were long enough but no code block of them showed the need. */
+  uncovered?: boolean
+  /** Code files read for a thin package, or for a need the docs did not show. */
+  code?: number
+  /** Why its code could not be read. */
+  codeError?: string
 }
 
 /** One package's notes record — the unit guard of the notes loop. */
@@ -89,4 +108,10 @@ export interface PackageNotes {
   notes?: string
   cited: number
   sources: number
+  /** The notes of a need were checked for an API their sources lack (once; the guard of that second look). */
+  checked?: boolean
+  /** Code files read because the notes said their sources lack the need's API — the notes were written again. */
+  restudied?: number
+  /** Why the code could not be read for that second look. */
+  restudyError?: string
 }

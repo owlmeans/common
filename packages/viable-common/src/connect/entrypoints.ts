@@ -21,13 +21,19 @@ import {
   ConnectProductionRedirectsBodySchema, ConnectIamGroupParamsSchema, ConnectIamMemberParamsSchema,
   ConnectIamOrganizationParamsSchema, ConnectIamUserParamsSchema, ConnectActivityQuerySchema, ConnectFeedQuerySchema,
   ConnectCreateWithMaterialsBodySchema, ConnectMaterialQuerySchema, ConnectMaterialsDraftBodySchema,
+  ConnectBatchOpenBodySchema, ConnectCardReferencesBodySchema, ConnectRequestWithMaterialsBodySchema,
+  ConnectSteerWithMaterialsBodySchema,
   ConnectAppParamsSchema, ConnectAppRestartBodySchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
-  ConnectCardParamsSchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema, ConnectCardsTogetherBodySchema,
+  ConnectCardParamsSchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
+  ConnectCardsTogetherBodySchema,
   ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
+  ConnectStructureAcceptBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
 } from './schemas.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView,
-  ConnectCardsRunAllBody, ConnectCardsTogetherBody, ConnectCardsTogetherView, ConnectRequestView,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardsTogetherView, ConnectRequestView,
+  ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from './cards/types.js'
 import type {
   ConnectAppAddBody, ConnectAppParams, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody,
@@ -57,9 +63,11 @@ import type {
 } from './git/types.js'
 import type { ConnectKitApplyBody, ConnectKitApplyResult, ConnectKitDescribe } from './kit/types.js'
 import type {
-  ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody,
-  ConnectMaterialsState, ConnectMaterialText,
+  ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectCreateWithMaterialsBody,
+  ConnectMaterialCatalogue, ConnectMaterialQuery, ConnectMaterialsDraftBody, ConnectMaterialsState, ConnectMaterialText,
+  ConnectRequestWithMaterialsBody, ConnectSteerWithMaterialsBody,
 } from './materials/types.js'
+import type { MaterialsBatchView } from '../materials/types.js'
 import type { ConnectActivityQuery, ConnectFeedPage, ConnectFeedQuery, ConnectFileChanges } from './feed/types.js'
 import type { ConnectInquiryAnswerBody, ConnectOpResult } from './ops/types.js'
 import type { ConnectPipelineParams, ConnectPipelineResumeBody, ConnectPipelineState } from './pipeline/types.js'
@@ -67,6 +75,7 @@ import type {
   ConnectAgentLock, ConnectAttachBody, ConnectConfirmBody, ConnectConfirmImplementationBody, ConnectCreateBody, ConnectModifyBody, ConnectRenameBody,
   ConnectProjectStatus, ConnectProjectSummary, ConnectStoryStatus, ConnectCreateWithChoiceBody, ConnectProjectStructure,
   ConnectStructureSubmitBody,
+  ConnectStructureAcceptBody,
 } from './project/types.js'
 import type {
   ConnectProductionAuth, ConnectProductionDomain, ConnectProductionDomainBody, ConnectProductionRedirects,
@@ -97,8 +106,10 @@ import type {
  * poll, no socket), the operation relay, projects (their lifecycle and agent lock included, the
  * agent's stop and steering, and story batches — several stories implemented one after another), a
  * NEW project's files (a create that waits for them, their upload whose session is the project, the
- * drafting asked again, the catalogue and one material's text), a person's request triaged first,
- * work cards of every type (one card's status, Run together, Run all's proposal and its run), story
+ * drafting asked again, the catalogue and one material's text), the files of a work card, a request or
+ * a steering message (a batch opened, uploaded, read; a request and a steering message sent with one),
+ * a person's request triaged first, work cards of every type (one card's status, Run together, Run
+ * all's proposal and its run, its batch and its references switch), story
  * status, generated files (read, written, deleted, metadata listed), the project's applications (read,
  * and one of the preview's restarted), the preview workload's controls,
  * the organization's workloads, the project's git repository and GitHub connection, its production
@@ -157,6 +168,17 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
     maxFileBytes: MATERIALS_LIMITS.fileBytes,
   })
   const materialsBase = materialsUpload.base
+  // The files of a card, a request or a steering message: the same upload tree under `base`, whose
+  // session IS the batch — `/project/batches/:id`. Its `open` and `abort` are left out: the batch is
+  // opened by `project.batches.open` (POST `/project/:id/batches`), and a connector seals with what arrived.
+  const batchesUpload = makeUploadProtocols({
+    alias: connect.project.batches.base,
+    parent: base,
+    path: '/project/batches',
+    sessionParam: 'id',
+    maxFileBytes: MATERIALS_LIMITS.fileBytes,
+  })
+  const batchesBase = batchesUpload.base
 
   return {
     base,
@@ -329,6 +351,15 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           body: typed<ConnectStructureSubmitBody>(ConnectStructureSubmitBodySchema),
         }, typed<ConnectProjectStructure>())
       ),
+      // The person's decision: the blueprint and case they chose and their agreement to the structure —
+      // never an advice round; a creation goes on to the specification. The ownership gate alone.
+      accept: protocol(
+        route(connect.project.structure.accept, '/project/:id/structure/accept', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectStructureAcceptBody>(ConnectStructureAcceptBodySchema),
+        }, typed<ConnectProjectStructure>())
+      ),
     },
     // The project's files: the upload (only where a connector reads a disk), the drafting asked again,
     // and the catalogue and one material's text — read on every host. The ownership gate alone.
@@ -355,6 +386,27 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           params: typed<{ id: string }>(ConnectProjectIdSchema),
           query: typed<ConnectMaterialQuery>(ConnectMaterialQuerySchema),
         }, typed<ConnectMaterialText>())
+      ),
+    },
+    // A work card's, a request's or a steering message's files — a batch, analysed only when its owner
+    // starts: opened (a card's created or re-opened), uploaded through the tree whose session is the
+    // batch, and read. The ownership gate alone: saving or uploading spends nothing.
+    batches: {
+      base: batchesBase,
+      open: protocol(
+        route(connect.project.batches.open, '/project/:id/batches', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectBatchOpenBody>(ConnectBatchOpenBodySchema),
+        }, typed<MaterialsBatchView>())
+      ),
+      state: batchesUpload.state,
+      file: batchesUpload.file,
+      remove: batchesUpload.remove,
+      seal: batchesUpload.seal,
+      view: protocol(
+        route(connect.project.batches.view, '/:id/view', { parent: batchesBase, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<MaterialsBatchView>())
       ),
     },
     list: protocol(
@@ -416,6 +468,37 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
       }),
       contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema), body: typed<ConnectModifyBody>(ConnectModifyBodySchema) }, typed<ConnectRequestView>())
     ),
+    // `request` with the files of a request batch beside the prompt — analysed when the run starts.
+    // The same answer; a route of its own, so `request` keeps its exact body. No payment gate, like `request`.
+    requestWithMaterials: protocol(
+      route(connect.project.requestWithMaterials, '/project/:id/request-with-materials', {
+        parent: base, method: RouteMethod.POST
+      }),
+      contract.request({
+        params: typed<{ id: string }>(ConnectProjectIdSchema),
+        body: typed<ConnectRequestWithMaterialsBody>(ConnectRequestWithMaterialsBodySchema),
+      }, typed<ConnectRequestView>())
+    ),
+    // The cards a request read beside a running card run PROPOSED (it filed nothing): listed, accepted — all or the
+    // picked ones, created as the person's own and never started — or dismissed. The ownership gate alone: creating
+    // a card spends nothing, and a card's start is its own gated Start.
+    proposals: {
+      list: protocol(
+        route(connect.project.proposals.list, '/project/:id/proposals', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<{ id: string }>(ConnectProjectIdSchema) }, typed<ConnectProposalsView>())
+      ),
+      accept: protocol(
+        route(connect.project.proposals.accept, '/project/:id/proposals/:messageId/accept', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<ConnectProposalParams>(ConnectProposalParamsSchema),
+          body: typed<ConnectProposalsAcceptBody>(ConnectProposalsAcceptBodySchema),
+        }, typed<ConnectProposalResult>())
+      ),
+      dismiss: protocol(
+        route(connect.project.proposals.dismiss, '/project/:id/proposals/:messageId/dismiss', { parent: base, method: RouteMethod.POST }),
+        contract.request({ params: typed<ConnectProposalParams>(ConnectProposalParamsSchema) }, typed<ConnectProposalResult>())
+      ),
+    },
     rename: protocol(
       route(connect.project.rename, '/project/:id/rename', {
         parent: base, method: RouteMethod.POST
@@ -447,6 +530,16 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
       contract.request({
         params: typed<{ id: string }>(ConnectProjectIdSchema),
         body: typed<AgentSteerArgs>(AgentSteerArgsSchema),
+      }, typed<AgentSteerResult>())
+    ),
+    // `steer` with the files of a steer batch — the same answer; a route of its own, `steer`'s body is closed.
+    steerWithMaterials: protocol(
+      route(connect.project.steerWithMaterials, '/project/:id/steer-with-materials', {
+        parent: base, method: RouteMethod.POST
+      }),
+      contract.request({
+        params: typed<{ id: string }>(ConnectProjectIdSchema),
+        body: typed<ConnectSteerWithMaterialsBody>(ConnectSteerWithMaterialsBodySchema),
       }, typed<AgentSteerResult>())
     ),
     // The web's Run all, never under a story path. No payment gate on the route: each story's start
@@ -609,8 +702,8 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
     },
 
     // Work cards of every type: one card's composed status, Run together, Run all (the proposal
-    // first, then the accepted assignment) and a container's re-run. The ownership gate alone — no payment gate on a route, as
-    // on the web's twins: every start inside is admitted like a person's Start.
+    // first, then the accepted assignment), a container's re-run and a blocked card's repair. The ownership gate alone — no
+    // payment gate on a route, as on the web's twins: every start inside is admitted like a person's Start.
     cards: {
       status: protocol(
         route(connect.cards.status, '/project/:id/cards/:cardId/status', { parent: base, method: RouteMethod.GET }),
@@ -641,6 +734,39 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           params: typed<{ id: string }>(ConnectProjectIdSchema),
           body: typed<ConnectCardsRerunBody>(ConnectCardsRerunBodySchema),
         }, typed<ConnectCardsRerunView>())
+      ),
+      // A card whose design a design-repair contradiction blocked: a free-flight fix of the project's code, then the
+      // card's last assignment started again — the person's own (the free-flight floor, then the card's own gate).
+      repair: protocol(
+        route(connect.cards.repair, '/project/:id/cards/repair', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsRepairBody>(ConnectCardsRepairBodySchema),
+        }, typed<ConnectCardsRepairView>())
+      ),
+      // The card's batch and one of its files' text — reads; its files are uploaded through `project.batches`.
+      materials: {
+        get: protocol(
+          route(connect.cards.materials.get, '/project/:id/cards/:cardId/materials', { parent: base, method: RouteMethod.GET }),
+          contract.request({ params: typed<ConnectCardParams>(ConnectCardParamsSchema) }, typed<ConnectCardMaterials>())
+        ),
+        read: protocol(
+          route(connect.cards.materials.read, '/project/:id/cards/:cardId/materials/content', {
+            parent: base, method: RouteMethod.GET,
+          }),
+          contract.request({
+            params: typed<ConnectCardParams>(ConnectCardParamsSchema),
+            query: typed<ConnectMaterialQuery>(ConnectMaterialQuerySchema),
+          }, typed<ConnectMaterialText>())
+        ),
+      },
+      // The card's references switch — its batch created when it has none.
+      references: protocol(
+        route(connect.cards.references, '/project/:id/cards/:cardId/references', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<ConnectCardParams>(ConnectCardParamsSchema),
+          body: typed<ConnectCardReferencesBody>(ConnectCardReferencesBodySchema),
+        }, typed<ConnectCardMaterials>())
       ),
     },
 

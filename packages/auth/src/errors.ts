@@ -105,6 +105,23 @@ export class AuthenPayloadError extends AuthenFailed {
   }
 }
 
+/**
+ * A signed request whose signature this server cannot accept: a malformed signature header, a
+ * timestamp that is not an exact ISO instant, a missing or replayed nonce, or a signature outside its
+ * validity window. The request's credential is unusable for this call, so it answers 401
+ * (`httpStatus`, read by server-api), the same as a signature that fails to verify. It stays an
+ * `AuthenPayloadError`, so a caller that matches that family keeps working.
+ */
+export class AuthenSignatureError extends AuthenPayloadError {
+  public static override typeName: string = `${AuthenPayloadError.typeName}Signature`
+  public static httpStatus = 401
+
+  constructor(message: string = 'error') {
+    super(message)
+    this.type = AuthenSignatureError.typeName
+  }
+}
+
 export class AuthPluginError extends AuthManagerError {
   public static override typeName: string = `${AuthManagerError.typeName}Plugin`
 
@@ -168,6 +185,7 @@ ResilientError.registerErrorClass(AuthenFailed)
 ResilientError.registerErrorClass(AuthRefused)
 ResilientError.registerErrorClass(AuthenExists)
 ResilientError.registerErrorClass(AuthenPayloadError)
+ResilientError.registerErrorClass(AuthenSignatureError)
 ResilientError.registerErrorClass(AuthPluginError)
 ResilientError.registerErrorClass(TypeMissmatchError)
 ResilientError.registerErrorClass(AuthorizationError)

@@ -1,0 +1,14 @@
+{
+  "notice": {
+    "retrying": "Tu conexión parece inestable. Reintentando…",
+    "failed": "Tu conexión parece inestable: puede que tu última acción no se haya completado. Compruébalo antes de volver a intentarlo.",
+    "waiting": "Tu conexión parece inestable. Esperando a que se recupere…"
+  },
+  "reload": {
+    "title": "No se puede conectar con el servidor",
+    "description": "No pudimos conectar con el servidor tras varios intentos. Vuelve a intentarlo o recarga la página; normalmente eso lo soluciona.",
+    "action": "Recargar página",
+    "retry": "Reintentar",
+    "retrying": "Reintentando…"
+  }
+}

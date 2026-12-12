@@ -6,7 +6,7 @@ user-invocable: false
 
 # @owlmeans/client-entrypoint
 
-**Install:** `bun add @owlmeans/client-entrypoint@^0.2.4-rc.0`
+**Install:** `bun add @owlmeans/client-entrypoint@^0.2.8-rc.0`
 
 Bind a declaration from `@owlmeans/entrypoint`; never construct or replace a contextual
 entrypoint by alias.
@@ -42,8 +42,8 @@ not add an explicit result generic. `entrypointRef<Request, Response>(alias)` is
 dynamic remote declaration that cannot be imported.
 
 Client calls include only contract request sections plus `CallOptions` (`auth`, host/port/base,
-timeout, signal, `onUploadProgress`/`onDownloadProgress`). `url` accepts params/query plus the same
-address options. The route transport is chosen by the declaration; callers do not branch for HTTP,
+timeout, signal, `retry`, `poll`, `onUploadProgress`/`onDownloadProgress`); `apiInvoke` forwards each
+to the transport. `url` accepts params/query plus the same address options. The route transport is chosen by the declaration; callers do not branch for HTTP,
 socket, or queue.
 
 An upload goes to a streamed-body route (`streamBody()` of `@owlmeans/route`, served by

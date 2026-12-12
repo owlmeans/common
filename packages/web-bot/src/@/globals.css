@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 @source "../..";
+/* The dialogs are @owlmeans/web-panel/dialog's: its classes come from its own source (the sibling
+   workspace package here; a consuming app scans `node_modules/@owlmeans/web-panel/src`). */
+@source "../../../web-panel/src";
 
 @theme {
   --color-background:           oklch(1 0 0);
