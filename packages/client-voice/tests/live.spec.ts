@@ -90,7 +90,7 @@ describe('@owlmeans/client-voice — makeVoiceLiveClient against a real live soc
     expect(voiceFailureHelper.of(missing).kind).toBe(VoiceFailureKind.Failed)
   })
 
-  test('cancel drops the session: the result rejects and nothing under a second is settled', async () => {
+  test('cancel rejects the result and settles the quarter second already forwarded', async () => {
     const before = harness.settled.length
     const channel = await harness.live({ authenticate: authenticate() }).open({ onDelta: () => {} })
     channel.send(new Uint8Array(SECOND / 4))
@@ -98,7 +98,10 @@ describe('@owlmeans/client-voice — makeVoiceLiveClient against a real live soc
 
     expect(await failureOf(channel.result)).toBeInstanceOf(VoiceLiveError)
     await until(() => harness.provider.sessions.at(-1)?.cancelled === true)
-    expect(harness.settled.length).toBe(before)
+    await until(() => harness.settled.length > before)
+    expect(harness.settled.slice(before)).toEqual([expect.objectContaining({
+      seconds: 1, bytes: SECOND / 4, type: 'audio/pcm', empty: true,
+    })])
   })
 
   test('a session the service ends by itself at its ceiling settles the result without a stop', async () => {

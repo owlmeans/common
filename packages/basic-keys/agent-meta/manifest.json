@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/basic-keys",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.532Z",
+  "version": "0.2.8",
+  "generatedAt": "2026-12-12T19:15:35.747Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

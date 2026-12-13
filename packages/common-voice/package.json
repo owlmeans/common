@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/common-voice",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.8",
   "description": "Browser-safe voice-input contract: the accepted audio types and limits, the transcript and usage shapes, AJV schemas, the voice error family, a media-type helper and a mountable protocol tree (options, streamed transcribe).",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -33,15 +33,15 @@
     }
   },
   "dependencies": {
-    "@owlmeans/entrypoint": "^0.2.8-rc.0",
-    "@owlmeans/error": "^0.2.8-rc.0",
-    "@owlmeans/route": "^0.2.8-rc.0"
+    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/error": "^0.2.8",
+    "@owlmeans/route": "^0.2.8"
   },
   "peerDependencies": {
     "ajv": "*"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "^0.2.8-rc.0",
+    "@owlmeans/dep-config": "^0.2.8",
     "@types/bun": "^1.4.4",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
