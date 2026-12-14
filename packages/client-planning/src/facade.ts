@@ -12,6 +12,7 @@ import { makeRemoteResourceFacade } from './resources.js'
 import { planningMirrorOf } from './events.js'
 import { makePlanningClientLifecycle } from './lifecycle.js'
 import type { RemoteFacadeOptions } from './types.js'
+import type { RemoteCallControls } from './types.local.js'
 
 /**
  * A {@link PlanningFacade} over the remote protocol tree — every method is one entrypoint call.
@@ -34,8 +35,13 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
   const { commits } = opts
   const lifecycle = opts.lifecycle ?? makePlanningClientLifecycle({ scopeKey: opts.scopeKey })
 
-  const scopedCall = async <R>(run: (signal: AbortSignal) => Promise<PlanningReply<R>>): Promise<R> =>
-    lifecycle.run(async operation => planningReplyHelper.hydrate<R>(await operation.wait(run(operation.signal))))
+  const request = opts.request ?? {}
+  // The service's shared definitions, seen through this facade's request defaults.
+  const definitions = opts.definitions != null && opts.request != null ? opts.definitions.withRequest(opts.request) : opts.definitions
+  /** What every call of this facade carries: the deadline, the operation's signal, its request defaults. */
+  const controlsOf = (signal: AbortSignal): RemoteCallControls => ({ timeout, signal, ...request })
+  const scopedCall = async <R>(run: (controls: RemoteCallControls) => Promise<PlanningReply<R>>): Promise<R> =>
+    lifecycle.run(async operation => planningReplyHelper.hydrate<R>(await operation.wait(run(controlsOf(operation.signal)))))
 
   const receiptOf = (view: TransitionReceiptView, key: string): TransitionReceipt => {
     const id = view.transition.id
@@ -70,7 +76,7 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
     schemas: opts.schemas,
 
     cards: {
-      get: async id => await scopedCall<Workcard>(signal => context.entrypoint(protocols.card.get).call({ params: { id }, timeout, signal })),
+      get: async id => await scopedCall<Workcard>(controls => context.entrypoint(protocols.card.get).call({ params: { id }, ...controls })),
 
       load: async id => {
         try {
@@ -83,42 +89,42 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
         }
       },
 
-      list: async query => await scopedCall<ListResult<Workcard>>(signal => context.entrypoint(protocols.card.list).call({
-        query: wireHelper.encodeWorkcardQuery(query), timeout, signal,
+      list: async query => await scopedCall<ListResult<Workcard>>(controls => context.entrypoint(protocols.card.list).call({
+        query: wireHelper.encodeWorkcardQuery(query), ...controls,
       })),
 
       count: async query => {
         const { page: _page, size: _size, sort: _sort, ...where } = query ?? {}
-        const answer = await scopedCall<ListResult<Workcard>>(signal => context.entrypoint(protocols.card.list).call({
-          query: wireHelper.encodeWorkcardQuery({ ...where, page: 0, size: 1 }), timeout, signal,
+        const answer = await scopedCall<ListResult<Workcard>>(controls => context.entrypoint(protocols.card.list).call({
+          query: wireHelper.encodeWorkcardQuery({ ...where, page: 0, size: 1 }), ...controls,
         }))
 
         return answer.total
       },
 
-      summary: async (parents, query) => await scopedCall<SummaryView>(signal => context.entrypoint(protocols.card.summary).call({
-        query: wireHelper.encodeSummaryQuery({ ...query, parents }), timeout, signal,
+      summary: async (parents, query) => await scopedCall<SummaryView>(controls => context.entrypoint(protocols.card.summary).call({
+        query: wireHelper.encodeSummaryQuery({ ...query, parents }), ...controls,
       })),
     },
 
     specifications: {
       current: async (parent, category) => {
-        const answer = await scopedCall<ListResult<Specification>>(signal => context.entrypoint(protocols.card.specifications).call({
-          params: { id: parent }, query: wireHelper.encodeSpecificationQuery({ category }), timeout, signal,
+        const answer = await scopedCall<ListResult<Specification>>(controls => context.entrypoint(protocols.card.specifications).call({
+          params: { id: parent }, query: wireHelper.encodeSpecificationQuery({ category }), ...controls,
         }))
 
         return answer.items[0] ?? null
       },
 
-      list: async (parent, query) => await scopedCall<ListResult<Specification>>(signal => context.entrypoint(protocols.card.specifications).call({
-        params: { id: parent }, query: wireHelper.encodeSpecificationQuery(query), timeout, signal,
+      list: async (parent, query) => await scopedCall<ListResult<Specification>>(controls => context.entrypoint(protocols.card.specifications).call({
+        params: { id: parent }, query: wireHelper.encodeSpecificationQuery(query), ...controls,
       })),
 
-      get: async id => await scopedCall<Specification>(signal => context.entrypoint(protocols.spec.get).call({ params: { id }, timeout, signal })),
+      get: async id => await scopedCall<Specification>(controls => context.entrypoint(protocols.spec.get).call({ params: { id }, ...controls })),
 
       revisions: async (id, limit) => {
-        const answer = await scopedCall<SpecificationRevisionList>(signal => context.entrypoint(protocols.spec.revisions).call({
-          params: { id }, query: limit != null ? { limit } : {}, timeout, signal,
+        const answer = await scopedCall<SpecificationRevisionList>(controls => context.entrypoint(protocols.spec.revisions).call({
+          params: { id }, query: limit != null ? { limit } : {}, ...controls,
         }))
 
         return answer.items
@@ -126,14 +132,14 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
     },
 
     relationships: {
-      list: async query => await scopedCall<ListResult<Relationship>>(signal => context.entrypoint(protocols.link.list).call({
-        query: wireHelper.encodeRelationshipQuery(query), timeout, signal,
+      list: async query => await scopedCall<ListResult<Relationship>>(controls => context.entrypoint(protocols.link.list).call({
+        query: wireHelper.encodeRelationshipQuery(query), ...controls,
       })),
     },
 
     transitions: {
-      get: async id => await scopedCall<Transition>(signal => context.entrypoint(protocols.transition.get).call({
-        params: { transition: id }, timeout, signal,
+      get: async id => await scopedCall<Transition>(controls => context.entrypoint(protocols.transition.get).call({
+        params: { transition: id }, ...controls,
       })),
 
       list: async query => {
@@ -142,8 +148,8 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
           throw new PlanningUnsupported('client:transitions-without-card')
         }
 
-        return await scopedCall<ListResult<Transition>>(signal => context.entrypoint(protocols.card.transitions).call({
-          params: { id: query.card! }, query: wireHelper.encodeTransitionQuery(query), timeout, signal,
+        return await scopedCall<ListResult<Transition>>(controls => context.entrypoint(protocols.card.transitions).call({
+          params: { id: query.card! }, query: wireHelper.encodeTransitionQuery(query), ...controls,
         }))
       },
     },
@@ -153,7 +159,7 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
     execute: async (exec, executeOpts) => lifecycle.run(async operation => {
       // Neither the actor nor a hold travels: the server decides who wrote, and the wait is ours.
       const { actor: _actor, ...body } = exec
-      const view = planningReplyHelper.hydrate<TransitionReceiptView>(await operation.wait(context.entrypoint(protocols.execute).call({ body, timeout, signal: operation.signal })))
+      const view = planningReplyHelper.hydrate<TransitionReceiptView>(await operation.wait(context.entrypoint(protocols.execute).call({ body, ...controlsOf(operation.signal) })))
       const stores = opts.stores?.()
       if (stores != null) {
         await planningMirrorOf(stores).applyReceipt(view, { lifecycle, operation })
@@ -172,8 +178,8 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
       const record = typeof card === 'string' ? await operation.wait(facade.cards.get(card)) as R : card
       // A card of a project resolves its types in that project's layer; the organization's layer
       // is the service's own bundle, and a specification's type is always code's.
-      let project = opts.definitions == null ? undefined : record.kind === WorkcardKind.Project ? record.id : undefined
-      if (opts.definitions != null && record.kind === WorkcardKind.Card) {
+      let project = definitions == null ? undefined : record.kind === WorkcardKind.Project ? record.id : undefined
+      if (definitions != null && record.kind === WorkcardKind.Card) {
         let parent = record.parent
         const seen = new Set<string>(record.id != null ? [record.id] : [])
         while (parent != null) {
@@ -188,12 +194,12 @@ export const makeRemoteFacade = <C extends BasicConfig, T extends BasicContext<C
         return modelOf<R>(record, facade)
       }
 
-      return modelOf<R>(record, { ...facade, schemas: await operation.wait(opts.definitions!.registry(project)) })
+      return modelOf<R>(record, { ...facade, schemas: await operation.wait(definitions!.registry(project)) })
     }),
   }
 
-  if (opts.definitions != null) {
-    facade.definitions = opts.definitions
+  if (definitions != null) {
+    facade.definitions = definitions
   }
 
   return facade

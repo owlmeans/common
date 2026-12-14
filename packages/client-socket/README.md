@@ -12,7 +12,7 @@ React hook and factory for WebSocket connections via OwlMeans entrypoint routing
 ## Installation
 
 ```bash
-bun add @owlmeans/client-socket@^0.2.8-rc.0
+bun add @owlmeans/client-socket@^0.2.8
 ```
 
 ## Usage
@@ -51,11 +51,23 @@ const connection = await socketClientHelper.ws(wsEntrypoint, { params: { id: sto
 
 ## API
 
-### `socketClientHelper.ws(entrypoint, request?): Promise<Connection>`
+### `socketClientHelper.ws(entrypoint, request?, options?): Promise<Connection>`
 
 Builds the entrypoint's URL, opens a WebSocket, and returns a `Connection` once the socket opens.
+`options` (`WsOptions`): `reconnect` (`false` or a partial `ReconnectPolicy`), `beforeConnect`
+(runs before every attempt) and `track`.
 
-### `useWs(entrypoint, request?): Connection | null`
+Every connection reports its health into the shared socket status (`appendSocketStatus`) that
+`@owlmeans/web-panel`'s "connection lost" dialog reads. `track: false` opens a detached connection
+the status never sees — never `reconnecting` or `lost`, never the dialog, never revived by
+`retry()` — while authentication, messages, reconnection and `close` work the same:
+
+```typescript
+// A one-shot session socket: a refusal or its own end is not the page's lost connection.
+const session = await socketClientHelper.ws(wsEntrypoint, undefined, { reconnect: false, track: false })
+```
+
+### `useWs(entrypoint, request?, options?): Connection | null`
 
 React hook version of `ws()`. Returns `null` while connecting. Manages connection lifecycle (opens
 on mount, closes on unmount). Alias input is reserved for a dynamic external boundary; application
@@ -75,7 +87,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -5,7 +5,8 @@ import {
   ACCESS_DENIED_KIND, OK, SERVER_ERROR, UNAUTHORIZED_ERROR,
 } from '../consts.js'
 import { ResilientError } from '@owlmeans/error'
-import { ApiClientError, ApiStatusError, ServerAuthError, ServerCrashedError } from '../errors.js'
+import { ApiClientError, ApiStatusError, ApiUnavailableError, ServerAuthError, ServerCrashedError } from '../errors.js'
+import { UNAVAILABLE_STATUSES } from '../retry/consts.js'
 import { apiStatusHelper } from '../status/helper.js'
 import type { ResponseStatusCarrier } from '../status/types.js'
 import { logger } from '@owlmeans/log'
@@ -71,14 +72,16 @@ export const createResponseUtils = (): ResponseUtils => {
 
   /**
    * The typed error of a bare status: `ServerCrashedError` (500), `ServerAuthError` (401),
-   * `ApiClientError('forbidden[:<id>]')` (403), `ApiStatusError` (`api:client:status:<n>[:<id>]`)
+   * `ApiClientError('forbidden[:<id>]')` (403), `ApiUnavailableError` for a 408/502/503/504 with no
+   * incident id (the infrastructure's answer), `ApiStatusError` (`api:client:status:<n>[:<id>]`)
    * for every other one.
    */
   const statusError = (status: number, incidentId?: string): ApiClientError => {
     const error = status === SERVER_ERROR ? new ServerCrashedError(incidentId)
       : status === UNAUTHORIZED_ERROR ? new ServerAuthError(incidentId)
         : status === FORBIDDEN_ERROR ? new ApiClientError(incidentId != null ? `forbidden:${incidentId}` : 'forbidden')
-          : new ApiStatusError(status, incidentId)
+          : incidentId == null && UNAVAILABLE_STATUSES.includes(status) ? new ApiUnavailableError(status)
+            : new ApiStatusError(status, incidentId)
     if (incidentId != null) {
       error.incidentId = incidentId
     }
@@ -99,6 +102,11 @@ export const createResponseUtils = (): ResponseUtils => {
     return typeof first === 'string' && first.trim() !== '' ? first.trim() : undefined
   }
 
+  const isAppAnswer = (response: AxiosResponse): boolean =>
+    headerOf(response.headers, INCIDENT_ID_HEADER) != null
+    || (typeof response.data === 'string' && response.data.includes(ResilientError.separator))
+    || apiStatusHelper.isIncidentBody(response.data)
+
   const processEmptyResponse = (response: AxiosResponse, reply: AbstractResponse<any>, outcome: EntrypointOutcome): void => {
     if (response.data != null && response.data != '') {
       reply.resolve(response.data, outcome)
@@ -111,7 +119,7 @@ export const createResponseUtils = (): ResponseUtils => {
     reply.resolve(response.headers, outcome)
   }
 
-  return { processResponse, statusError }
+  return { processResponse, statusError, headerOf, isAppAnswer }
 }
 
 export const responseUtils = createResponseUtils()

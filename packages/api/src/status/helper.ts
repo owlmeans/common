@@ -1,7 +1,8 @@
 import { ResilientError } from '@owlmeans/error'
-import { ApiClientError } from '../errors.js'
+import { ApiClientError, ApiNetworkError, ApiUnavailableError } from '../errors.js'
 import { parseClientMarker } from './marker.js'
 import { ACCESS_DENIED_KIND } from '../consts.js'
+import { API_NETWORK_MARKER } from './consts.js'
 import { UUID } from './consts.local.js'
 import type { ApiStatusHelper, ClientMarker, ResponseStatusCarrier } from './types.js'
 
@@ -57,7 +58,20 @@ export const createApiStatusHelper = (): ApiStatusHelper => {
   const isIncidentBody = (data: unknown): data is string =>
     typeof data === 'string' && !data.includes(ResilientError.separator) && UUID.test(data.trim())
 
-  return { isAccessDenied, httpStatusOf, incidentIdOf, isIncidentBody }
+  const isTransient = (error: unknown): boolean => {
+    if (error == null || typeof error !== 'object') {
+      return false
+    }
+    if (error instanceof ApiNetworkError || error instanceof ApiUnavailableError) {
+      return true
+    }
+    const { type, message } = error as { type?: unknown, message?: unknown }
+
+    return type === ApiNetworkError.typeName || type === ApiUnavailableError.typeName
+      || (typeof message === 'string' && message.startsWith(API_NETWORK_MARKER))
+  }
+
+  return { isAccessDenied, httpStatusOf, incidentIdOf, isIncidentBody, isTransient }
 }
 
 export const apiStatusHelper = createApiStatusHelper()

@@ -1,0 +1,14 @@
+{
+  "notice": {
+    "retrying": "Połączenie wydaje się niestabilne. Ponawiamy próbę…",
+    "failed": "Połączenie wydaje się niestabilne — ostatnia czynność mogła nie dotrzeć. Sprawdź to, zanim spróbujesz ponownie.",
+    "waiting": "Połączenie wydaje się niestabilne. Czekamy, aż wróci…"
+  },
+  "reload": {
+    "title": "Brak połączenia z serwerem",
+    "description": "Nie udało się połączyć z serwerem mimo kilku prób. Spróbuj ponownie lub odśwież stronę — zwykle to pomaga.",
+    "action": "Odśwież stronę",
+    "retry": "Spróbuj ponownie",
+    "retrying": "Ponawianie…"
+  }
+}

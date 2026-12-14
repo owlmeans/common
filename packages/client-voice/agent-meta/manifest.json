@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "package": "@owlmeans/client-voice",
+  "version": "0.2.8",
+  "generatedAt": "2026-12-12T19:22:20.442Z",
+  "canonicalRepo": "https://github.com/owlmeans/common",
+  "entries": [
+    {
+      "kind": "skill",
+      "name": "client-voice",
+      "category": "package-specific",
+      "file": "skills/client-voice/SKILL.md",
+      "canonicalPath": ".agents/skills/client-voice/SKILL.md"
+    }
+  ]
+}

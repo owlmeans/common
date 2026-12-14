@@ -1,6 +1,6 @@
 import type { ClientConfig, ClientContext } from '@owlmeans/client-context'
 import type { LazyService } from '@owlmeans/context'
-import type { AbstractRequest, EntrypointProtocolDeclaration } from '@owlmeans/entrypoint'
+import type { AbstractRequest, EntrypointProtocolDeclaration, RequestRetryOptions } from '@owlmeans/entrypoint'
 import type {
   CommitFilter, CommitSource, CommitState, PlanningDefinitions, PlanningFacade, PlanningProtocols,
   PlanningSchemaRegistry, PlanningScope, PlanningService, Relationship, RelationshipQuery, TransitionAction,
@@ -56,8 +56,13 @@ export interface PlanningClientService extends PlanningService, LazyService {
   lifecycle: PlanningClientLifecycle
   scopeKey: () => string
   registerFeed: (feed: PlanningFeed) => import('@owlmeans/planning').Unsubscribe
-  /** A facade over the remote tree. The scope is advisory (see {@link PlanningClientOptions.scope}). */
-  for: (scope?: Partial<PlanningScope>) => PlanningFacade
+  /**
+   * A facade over the remote tree. The scope is advisory (see {@link PlanningClientOptions.scope});
+   * `request` is merged into every call the facade makes — `{ poll: true }` for a poll's tick (one
+   * attempt, a transient failure reported as a skipped poll), `{ retry: false }` for a call that owns
+   * its own fallback.
+   */
+  for: (scope?: Partial<PlanningScope>, request?: PlanningRequestDefaults) => PlanningFacade
   commits: RemoteCommitSource
   /** The registry, loaded from the server's bundle — once, unless `force`d. */
   loadSchemas: (opts?: { force?: boolean }) => Promise<PlanningSchemaRegistry>
@@ -67,10 +72,23 @@ export interface PlanningClientService extends PlanningService, LazyService {
   definitions?: RemoteDefinitions
 }
 
+/**
+ * Transport controls a facade merges into every call it makes — in-process request fields the HTTP
+ * client reads (`AbstractRequest.poll` / `.retry`), never sent on the wire.
+ */
+export interface PlanningRequestDefaults {
+  /** Each call is one tick of a poll: one attempt, a transient failure skipped rather than retried. */
+  poll?: boolean
+  /** How the transport may repeat each call (`false`: one attempt, nothing reported). */
+  retry?: boolean | RequestRetryOptions
+}
+
 /** The client half of `PlanningDefinitions`: layers cached per project, dropped on any write. */
 export interface RemoteDefinitions extends PlanningDefinitions {
   /** Forget every cached layer — the next read asks the server. */
   invalidate: () => void
+  /** The same layers, cache and writes, with `request` merged into every call this view makes. */
+  withRequest: (request: PlanningRequestDefaults) => RemoteDefinitions
 }
 
 export interface RemoteDefinitionsOptions {
@@ -78,6 +96,8 @@ export interface RemoteDefinitionsOptions {
   scopeKey?: () => string
   /** Milliseconds, for every definitions call. */
   timeout?: number
+  /** Merged into every definitions call. */
+  request?: PlanningRequestDefaults
   /** Called after every write (the service reloads its own bundle on the next `model()`). */
   onWrite?: () => void
 }
@@ -116,6 +136,8 @@ export interface RemoteFacadeOptions {
   stores?: () => PlanningStores | null
   /** The data-defined schema surface, shared by every facade of the service. */
   definitions?: RemoteDefinitions
+  /** Merged into every call the facade makes (`PlanningClientService.for`'s `request`). */
+  request?: PlanningRequestDefaults
 }
 
 /** One row per transition the client wrote or saw settle. */

@@ -38,7 +38,14 @@ export const createAccessTokenViewHelper = (): AccessTokenViewHelper => {
     }
   }
 
-  return { tokenStatus, formatMoment }
+  const errorText: AccessTokenViewHelper['errorText'] = (error, phraseOf) => {
+    const type = (error as { type?: unknown }).type
+    const phrased = typeof type === 'string' && type !== '' ? phraseOf(type) : ''
+
+    return phrased !== '' ? phrased : (error.message.split('\n')[0] ?? '')
+  }
+
+  return { tokenStatus, formatMoment, errorText }
 }
 
 export const accessTokenViewHelper = createAccessTokenViewHelper()

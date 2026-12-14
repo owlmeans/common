@@ -1,0 +1,14 @@
+{
+  "notice": {
+    "retrying": "Your connection looks unstable. Retrying…",
+    "failed": "Your connection looks unstable — your last action may not have gone through. Check it before trying again.",
+    "waiting": "Your connection looks unstable. Waiting for it to recover…"
+  },
+  "reload": {
+    "title": "Can't reach the server",
+    "description": "We couldn't reach the server after several attempts. Try again, or reload the page — that usually helps.",
+    "action": "Reload page",
+    "retry": "Try again",
+    "retrying": "Retrying…"
+  }
+}

@@ -2,7 +2,7 @@ import { appendAuthService, AUTH_CACHE } from '@owlmeans/server-auth'
 import { makeServerContext } from '@owlmeans/server-context'
 import type { AppConfig, AppContext } from './types.js'
 import { appendApiServer } from '@owlmeans/server-api'
-import { appendApiClient } from '@owlmeans/api'
+import { appendApiClient, appendApiRetry, SERVER_RETRY_POLICY } from '@owlmeans/api'
 import { appendStaticResource } from '@owlmeans/static-resource'
 import { appendSocketService, createSocketMiddleware } from '@owlmeans/server-socket'
 
@@ -11,6 +11,9 @@ export const makeContext = <C extends AppConfig, T extends AppContext<C>>(cfg: C
 
   appendApiServer<C, T>(context)
   appendApiClient<C, T>(context)
+  // Service-to-service calls repeat only what provably never left: refused connects, 408 and a
+  // short 429 Retry-After. A timeout or a 5xx is never repeated (`cfg.http.retry` overrides).
+  appendApiRetry<C, T>(context, SERVER_RETRY_POLICY)
   appendSocketService<C, T>(context)
 
   context.registerMiddleware(createSocketMiddleware())

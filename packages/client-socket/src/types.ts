@@ -54,6 +54,14 @@ export interface SocketClientSettings {
 
 export interface ConnectOptions {
   reconnect?: false | Partial<ReconnectPolicy>
+  /**
+   * `false` opens a DETACHED connection: the shared socket status (`appendSocketStatus`) never tracks
+   * it — never `'reconnecting'` or `'lost'`, never `SocketReloadDialog`, never revived by `retry()` —
+   * while authentication, messages, reconnection and `close` work exactly the same. For a one-shot
+   * session socket a refusal, a failed upgrade or its own end may drop at any moment without the
+   * page's feeds being lost. Default `true`.
+   */
+  track?: boolean
 }
 
 export interface WsOptions extends ConnectOptions {

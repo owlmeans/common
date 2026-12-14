@@ -18,4 +18,11 @@ export interface AccessTokenViewHelper {
    * `never-used` for one nothing has presented yet — because an empty cell says neither.
    */
   formatMoment: (value: Date | string | null | undefined, lng?: string) => string | null
+  /**
+   * What the panel's error alert says: the shared `errors` phrase of the failure's type when one is
+   * registered (a lost connection reads as one, never as its `api:network:<code>` marker), else the
+   * first line of its message — a stack never reaches the screen. `phraseOf` answers the phrase of
+   * an error type, or an empty string when none is registered.
+   */
+  errorText: (error: Error, phraseOf: (type: string) => string) => string
 }

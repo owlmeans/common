@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/basic-envelope",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.600Z",
+  "version": "0.2.8",
+  "generatedAt": "2026-12-12T19:15:35.879Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
