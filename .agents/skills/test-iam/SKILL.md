@@ -6,7 +6,7 @@ user-invocable: false
 
 # @owlmeans/test-iam
 
-**Install:** `bun add -d @owlmeans/test-iam@^0.2.8-rc.0` (dev dependency only)
+**Install:** `bun add -d @owlmeans/test-iam@^0.2.9-rc.0` (dev dependency only)
 
 A loopback IAM: the real `createOidcProviderService` of `@owlmeans/server-oidc-provider` over the
 mock's own in-memory records, with personas in place of people. A spec, a test host or an engine run

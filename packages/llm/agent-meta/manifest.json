@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/llm",
-  "version": "0.2.8",
-  "generatedAt": "2026-12-12T19:15:35.789Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-14T20:56:06.716Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -12,6 +12,30 @@
       "file": "skills/llm/SKILL.md",
       "canonicalPath": ".agents/skills/llm/SKILL.md",
       "parts": [
+        {
+          "name": "action-protocol",
+          "file": "skills/llm/parts/action-protocol.md",
+          "description": "The action protocol — tool calls for a performer that answers structured JSON but binds no tools of its own; actionProtocolHelper (toolsOf, schemaOf, render, read, protocolOf), the LlmPlugin.toolProtocol hook and ModelConfig.toolProtocol, the one-action-per-round rule with batching inside the args, and the four rejection kinds handed back to the performer.",
+          "purposes": [
+            "agent"
+          ],
+          "mentions": [
+            "actionProtocolHelper",
+            "createActionProtocolHelper",
+            "ToolProtocol",
+            "toolProtocol",
+            "ActionRejectionKind",
+            "ActionRejection",
+            "ActionReading",
+            "ActionTool",
+            "ActionToolInput",
+            "DEFAULT_TOOL_PROTOCOL",
+            "ACTION_TOOL_KEY",
+            "ACTION_ARGS_KEY",
+            "ACTION_REPLY_FORMAT",
+            "ACTION_MAX_ERRORS"
+          ]
+        },
         {
           "name": "execution",
           "file": "skills/llm/parts/execution.md",
@@ -109,6 +133,7 @@
             "llmTransportRegistry",
             "LlmTransport",
             "LlmFetch",
+            "searchFetchFor",
             "resolveFor",
             "patchPrompt",
             "loopCache",
@@ -262,7 +287,7 @@
         {
           "name": "web-search",
           "file": "skills/llm/parts/web-search.md",
-          "description": "Web search through LlmService.webSearch — the Anthropic, OpenAI Responses, OpenRouter and Chat-search dialects, the delegated performer's own search, the options each honours, the attempt deadline, why no transport or proxy ever sees it, the forced search and the enforced domain bound.",
+          "description": "Web search through LlmService.webSearch — the Anthropic, OpenAI Responses, OpenRouter and Chat-search dialects, the delegated performer's own search, the options each honours, the attempt deadline, the route (direct to the provider unless a transport was attached with search true), the forced search and the enforced domain bound.",
           "purposes": [
             "agent",
             "server-api"
@@ -270,6 +295,7 @@
           "mentions": [
             "webSearch",
             "makeWebSearch",
+            "searchFetchFor",
             "WebSearch",
             "WebSearchResult",
             "WebSearchOptions",

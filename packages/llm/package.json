@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/llm",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -76,7 +76,7 @@
     "@owlmeans/basic-ids": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/llm-common": "^0.2.8",
+    "@owlmeans/llm-common": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.8",
     "ajv": "^8.20.0",
     "@noble/hashes": "^2.4.0",

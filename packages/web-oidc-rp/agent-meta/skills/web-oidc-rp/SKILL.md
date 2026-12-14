@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/web-oidc-rp
 
 **Layer:** Web (React)
-**Install:** `"@owlmeans/web-oidc-rp": "^0.2.8"` in `dependencies`
+**Install:** `"@owlmeans/web-oidc-rp": "^0.2.9-rc.0"` in `dependencies`
 
 ## Key Exports
 

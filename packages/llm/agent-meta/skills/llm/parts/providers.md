@@ -3,7 +3,7 @@ name: providers
 description: The LlmPlugin seam that replaces provider ifs, the sampling parameters each family rejects, plugin registration order, the transport seam, OpenAI background mode on the direct route, and classifying a provider error by walking cause.
 metadata:
   purposes: agent, config
-  mentions: LlmPlugin, llmPluginRegistry, LlmRefineParams, LlmFetchObserver, LlmStreamResume, background, starting_after, mediaDialect, mediaLimits, llmTransportRegistry, LlmTransport, LlmFetch, resolveFor, patchPrompt, loopCache, cacheDialect, anthropicPlugin, openAiPlugin, compatiblePlugin, openAiFamily, NO_SAMPLING_PREFIXES, RESPONSES_API_PREFIXES, usesResponsesApi, rejectsSampling, isBadRequest, @owlmeans/llm/plugins
+  mentions: LlmPlugin, llmPluginRegistry, LlmRefineParams, LlmFetchObserver, LlmStreamResume, background, starting_after, mediaDialect, mediaLimits, llmTransportRegistry, LlmTransport, LlmFetch, searchFetchFor, resolveFor, patchPrompt, loopCache, cacheDialect, anthropicPlugin, openAiPlugin, compatiblePlugin, openAiFamily, NO_SAMPLING_PREFIXES, RESPONSES_API_PREFIXES, usesResponsesApi, rejectsSampling, isBadRequest, @owlmeans/llm/plugins
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -29,6 +29,7 @@ metadata:
 | `cacheKey` (via `ModelConfig.cacheKey`) | provider cache-routing hints such as OpenAI's `prompt_cache_key` |
 | `isFatal` | "this error can never be retried" |
 | `search` | the provider's web-search dialect (`webSearch`); declared per plugin, never in a family spread — see the `web-search` part |
+| `toolProtocol(config)` | `'native'` tool calling (absent: the default) or `'action'`, one `{ tool, args }` reply per round — the `action-protocol` part |
 | `suppressesThinking` | whether the plugin turns reasoning off on the wire FOR THIS CONFIG, which is what drops the `/no_think` prompt directive from the prepared messages |
 | `media` / `mediaDialect` / `mediaLimits` | the provider's spelling of a neutral image or PDF part, which spelling a config gets (a change between rungs re-prepares), and the per-request media limits — see the `media` part |
 
@@ -94,8 +95,9 @@ and `bindTools` rebuild from `lc_kwargs`, which keep both, so every retry rung k
   a key does it on the request it is handed, never in the config — `usesResponsesApi`, the effort
   table, the cache dialect and every consumer's price list key on the id the config names.
 - Keep the proxying itself out of this package: `@owlmeans/llm-proxy` (internal) is the one consumer.
-- A web search (`LlmService.webSearch`) never consults a transport: it is a direct request to the
-  provider, so a proxy attached here cannot reroute it (the `web-search` part).
+- A web search (`LlmService.webSearch`) uses a transport only when it was attached with
+  `search: true` (`searchFetchFor`, read per call) — opt in only for a route checked to serve
+  searches; otherwise it goes to the provider directly (the `web-search` part).
 - `refine` never replaces the transport: it wraps whatever fetch the built client carries with the
   attempt's observer (`LlmRefineParams.observe`), on the refined instance only.
 

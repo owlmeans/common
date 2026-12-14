@@ -1,12 +1,12 @@
 ---
 name: testing-ui
-description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages. Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages.
+description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages, and the @owlmeans/test-ui helpers they use — the shared chromium, mountComponent, the page helper's consent and sign-in drivers, and agent-driven browser sessions (browserSessionHelper — snapshot refs, role and label addressing, bounded actions with deadlines, the BrowserAct envelope). Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages or when importing @owlmeans/test-ui.
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
 # UI Acceptance Tests — Category D (bun test + Playwright as a library)
 
-**Install:** `"@owlmeans/test-ui": "^0.2.8"` in `devDependencies`
+**Install:** `"@owlmeans/test-ui": "^0.2.9-rc.0"` in `devDependencies`
 
 `@owlmeans/test-ui` depends on `playwright`, so the browser library arrives with it; add
 `playwright` to `devDependencies` as well when a spec imports a launcher itself. The Vite harness
@@ -52,7 +52,7 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 
 | Helper | Purpose |
 |---|---|
-| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. Every spec launches through it — never `chromium.launch` directly. It keeps chromium's own transport: never pass `--disable-quic` — over HTTP/2 the edge closes a connection after many cancelled streams and far more page loads come up blank. A live spec waits with a recovering wait that reloads such a page, never a bare `waitForSelector`. |
+| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. Every spec launches through it — never `chromium.launch` directly. It keeps chromium's own transport: never pass `--disable-quic` — over HTTP/2 the edge closes a connection after many cancelled streams and far more page loads come up blank. A live spec waits with a recovering wait that reloads such a page, never a bare `waitForSelector`. A shared browser that crashed or was closed elsewhere (disconnected) is never handed out again: the next call launches a fresh one. |
 | `browserHelper.closeBrowser()` | Tear it down. Call from `afterAll`. |
 | `browserHelper.withPage(fn)` | Lease a fresh context+page for the duration of `fn`, dispose context on completion. |
 | `mountComponent(opts)` | Open a fresh context, navigate to `opts.url`, return `Mounted` = `{ page, close }`. `component` and `props`, when given, are appended as `?component=` and `?props=`; omit them when the harness mounts a fixed root, which is what every harness here does. |
@@ -60,6 +60,7 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 | `makePageHelper(page).acceptConsent({ timeout? })` | Wait up to `timeout` (default 5s) for the consent store to SETTLE — `[data-consent-dialog]` up (bar or window), or `<html data-consent="decided">` — then accept all and wait for it to detach. Returns whether it answered one; a decision made without UI returns `false` at once. |
 | `consentGeoTestHelper.mockConsentGeo(pageOrContext, geo)` / `.traceCalls(page)` | Pin where the visitor is: an init script answering the same-origin `/cdn-cgi/trace` (`'US'`, or `{ country?, fail?: true \| 'hang', delayMs?, gpc? }`), installed for the NEXT navigation; counts the calls in the page. `mountComponent({ …, consentGeo })` installs it before the first one. |
 | `makePageHelper(page).saveScreenshot(dir, name)` | Full-page PNG to `<dir>/<name>.png`, creating `dir`. Returns the absolute path. |
+| `browserSessionHelper` / `createBrowserSessionHelper(opts?)` | Agent-driven browser sessions within `BROWSER_SESSION_LIMITS` (`@owlmeans/viable-common`): elements by snapshot ref, role and name, or label — never CSS — and every action answering with a bounded snapshot. The [session](parts/session.md) part. |
 | Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator` | Playwright types — no direct `playwright` import needed. |
 
 ### Authenticated specs
@@ -412,3 +413,9 @@ on purpose, so there is no fallback and no honest way to report success). Short 
 `[data-marketing-consent-skip]` after a save error on an optional-only screen (logged as a console
 warning, never thrown) — the step is "answered" either way, so a spec is never permanently blocked
 behind a flaky save.
+
+## Parts
+
+| Part | Load it when |
+|---|---|
+| [session](parts/session.md) | driving a page through a browser session — `browserSessionHelper`, snapshot refs, the `BrowserAct` envelope, tabs, captures |

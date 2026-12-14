@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent",
-  "version": "0.2.8",
-  "generatedAt": "2026-12-12T19:15:35.825Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-14T20:56:05.207Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -49,7 +49,7 @@
         {
           "name": "pipelines",
           "file": "skills/agent/parts/pipelines.md",
-          "description": "Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, step guards, state size, failures and retries.",
+          "description": "Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, claims (one holder per run, attempts counted before the first step, PipelineClaimLost), deadlines, composed children (finished-child reuse on a parent resume), the stop signal, step guards, state size, failures and retries.",
           "purposes": [
             "agent",
             "job",
@@ -64,6 +64,15 @@
             "nonIdempotent",
             "makeCheckpointSaver",
             "PipelineRunStore",
+            "PipelineRunClaim",
+            "PipelineClaimLost",
+            "claim",
+            "owner",
+            "deadlineAt",
+            "reuseChildrenSince",
+            "reuseDoneSince",
+            "pipelineStopHelper",
+            "isPipelineStop",
             "CheckpointStore",
             "maxStateChars",
             "ctx.mark",
@@ -72,6 +81,33 @@
             "PipelineOptions.fatal",
             "PipelineOptions.expected",
             "@owlmeans/agent/pipeline"
+          ]
+        },
+        {
+          "name": "run-control",
+          "file": "skills/agent/parts/run-control.md",
+          "description": "Bounding and steering an agent run and scheduling units of work — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, absolute deadlines handed down (deadlineHelper), and the ready queue that starts work by dependencies and write sets (readyQueueHelper).",
+          "purposes": [
+            "agent",
+            "job"
+          ],
+          "mentions": [
+            "deadlineAt",
+            "AgentResult.expired",
+            "AGENT_EXPIRED_NOTE",
+            "onIdle",
+            "AgentIdleHook",
+            "idleNudges",
+            "AGENT_IDLE_NUDGES",
+            "fallbacks",
+            "deadlineHelper",
+            "readyQueueHelper",
+            "ReadyItem",
+            "ReadyOutcome",
+            "ReadyQueueOptions",
+            "ReadyQueueError",
+            "READY_WRITES_ALL",
+            "DEFAULT_READY_CONCURRENCY"
           ]
         },
         {

@@ -1,6 +1,6 @@
 ---
 name: agent
-description: How to use @owlmeans/agent — context-aware LLM agents over the LangGraph functional API, and resumable PIPELINES over a checkpointed StateGraph, with the AgentPlugin and PipelinePlugin seams, CUMULATIVE PIPELINE RESULTS (cumulativeResultsPlugin), conversation-summarization and memory plugins, image and PDF parts in a run, and storage-independent ports. Auto-invoked when importing makeAgentModel, makePipeline, makeCheckpointSaver, appendAgentsService, an agent or pipeline plugin, cumulativeResultsPlugin, toolHelper, or an agent store.
+description: How to use @owlmeans/agent — context-aware LLM agents over the LangGraph functional API, and resumable PIPELINES over a checkpointed StateGraph, with the AgentPlugin and PipelinePlugin seams, CUMULATIVE PIPELINE RESULTS (cumulativeResultsPlugin), conversation-summarization and memory plugins, image and PDF parts in a run, and storage-independent ports. Auto-invoked when importing makeAgentModel, makePipeline, makeCheckpointSaver, appendAgentsService, an agent or pipeline plugin, cumulativeResultsPlugin, toolHelper, deadlineHelper, readyQueueHelper, pipelineStopHelper, or an agent store.
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/agent
 
 **Layer:** Cross-cutting domain
-**Install:** `"@owlmeans/agent": "^0.2.8"` in `dependencies`, plus the `@langchain/core` and
+**Install:** `"@owlmeans/agent": "^0.2.9-rc.0"` in `dependencies`, plus the `@langchain/core` and
 `@langchain/langgraph` **peers**
 
 The agent runtime. Contracts live in `@owlmeans/agent-common`.
@@ -17,9 +17,13 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 
 | Export | Description |
 |---|---|
-| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below). |
+| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox, deadlineAt })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below); `deadlineAt`, `onIdle` / `idleNudges` and `fallbacks` — the `run-control` part. |
 | `AgentInbox` · `AgentInboxEntry` · `AgentInboxMedia` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose` → `string \| AgentInboxEntry { text, media? }`, each medium `{ part, fallback }`) and the prefix of the turn that carries them. |
 | `AGENT_STOP_INSTRUCTION` · `AGENT_STOPPED_TOOL_RESULT` · `AGENT_STOP_SUMMARY_TIMEOUT_MS` · `AGENT_STOPPED_NOTE` | A stopped loop's summary turn, the answer to a tool call it did not run, the summary's deadline, the `autoFinish` note. |
+| `AgentIdleHook` · `AGENT_IDLE_NUDGES` (3) · `AGENT_EXPIRED_NOTE` | The hook asked where a run would end, its default re-ask bound, the `autoFinish` note of a run that met its deadline (`AgentResult.expired`). |
+| `deadlineHelper.{of, earliest, remaining, passed}` | Absolute deadlines (epoch ms) read off anything with `remainingMs()` — a step context — and handed down unchanged. |
+| `readyQueueHelper.{run, validate, overlaps}` · `ReadyQueueError` · `DEFAULT_READY_CONCURRENCY` (1) · `READY_WRITES_ALL` (`*`) | Ready-work scheduling by dependencies and write sets — the `run-control` part. |
+| `pipelineStopHelper.{is, reasonOf, signal, check}` · `isPipelineStop` · `PIPELINE_STOP_SIGNAL` · `PIPELINE_STOP_REASONS` | Recognize the runner's stop signal (by name, across package copies) and its reason; end a step at the cooperative stop between two pieces of its work, uncompleted (`check(ctx)`) — the `pipelines` part. |
 | `makePipeline(spec, options)` | A resumable state machine over a checkpointed LangGraph `StateGraph`: `invoke`, `resume`, `snapshot`, `asStep`. `options.plugins` seats `PipelinePlugin`s; `options.fatal` errors are written `Failed` and rethrown, and `options.expected` names those logged as a warn stop rather than an error; `stop` on `invoke`/`resume` is the cooperative stop (`PipelineResult.stopped`, `PipelineStopReason`). |
 | `cumulativeResultsPlugin(options)` · `CUMULATIVE_RESULTS_PLUGIN` · `DEFAULT_RESULT_SUMMARY_SCHEMA` | CUMULATIVE PIPELINE RESULTS — tells every step what its predecessors produced; see the `cumulative-results` part. |
 | `PipelinePlugin` and its events, `StepResults`, `PipelineParentRef` | The pipeline plugin seam (types, from `./pipeline`). |
@@ -33,7 +37,7 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 | `makeStaticFlowProvider(flows)` | The server-side `FlowProvider` `@owlmeans/flow` does not ship. |
 | `inProcessTransport()`, `AgentTransport` | The scaling seam; default carries messages by direct call. |
 | `createMemory*Store()` | In-memory reference implementations of every port, including `createMemoryPipelineRunStore`, `createMemoryCheckpointStore` and `createMemoryCumulativeResultStore`. |
-| `AgentError` · `AgentMissconfiguredError` · `AgentLoopExhaustedError` | The `ResilientError` family. `AgentMissconfiguredError` is a model or tool set the agent was built without; `AgentLoopExhaustedError` is the tool loop hitting its ceiling. |
+| `AgentError` · `AgentMissconfiguredError` · `AgentLoopExhaustedError` · `ReadyQueueError` | The `ResilientError` family. `AgentMissconfiguredError` is a model or tool set the agent was built without; `AgentLoopExhaustedError` is the tool loop hitting its ceiling; `ReadyQueueError` an item list the ready queue cannot run. |
 | `DEFAULT_MAX_TURNS` (64) · `DEFAULT_PLUGIN_ORDER` · `DEFAULT_ACTION` · `DEFAULT_ENTRYPOINT` | The loop and plugin defaults. |
 
 Subpath exports: `./plugins`, `./helpers`, `./stores`, `./pipeline`, `./checkpoint`.
@@ -48,6 +52,7 @@ interface AgentPlugin {
   tools?: (run) => AgentToolSet                    // what it can do
   onTurn?: (run, messages) => Promise<void>        // watch it work
   onFinish?: (run, result, outcome) => Promise<void> // act when it stops
+  onIdle?: (run, messages) => string | null         // re-ask where it would end (run-control part)
   readOnly?: { tools?: string[], finish?: boolean } // what a read-only run keeps of it
 }
 ```
@@ -216,7 +221,8 @@ would break every restore.
 
 | Part | Load it when |
 |---|---|
-| [pipelines](parts/pipelines.md) | declaring or running a pipeline, writing a pipeline plugin, or resuming a run |
+| [pipelines](parts/pipelines.md) | declaring or running a pipeline, writing a pipeline plugin, resuming a run, claiming a run row, or composing a child pipeline |
+| [run-control](parts/run-control.md) | giving a run a deadline, re-asking a run that would end (`onIdle`), model fallbacks inside a loop, or scheduling units of work by dependency and write set (`readyQueueHelper`) |
 | [cumulative-results](parts/cumulative-results.md) | telling a pipeline's later steps what earlier steps produced, or writing an extractor |
 | [media](parts/media.md) | sending images or PDFs into an agent run, choosing a model that sees them, or a tool that needs to see something |
 | [testing](parts/testing.md) | writing tests that drive an agent loop or a pipeline |

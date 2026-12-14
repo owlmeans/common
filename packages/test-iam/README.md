@@ -11,7 +11,7 @@ picker offers one labelled button per persona. Dev dependency only; it listens o
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-iam@^0.2.8-rc.0
+bun add -d @owlmeans/test-iam@^0.2.9-rc.0
 ```
 
 ## Usage
@@ -74,3 +74,19 @@ const env = iamMockSetupHelper.tenancyEnvOf(config)                      // { IA
   tokens), the events and the admin permission; a restore needs the port it was saved under, since
   tokens name the issuer.
 - **Not modelled** — groups and the staff sync (`IamUnsupported`), Keycloak credentials.
+
+<!-- owlmeans:agent-guidance:start -->
+## Agent guidance
+
+This package ships embedded agent skills under `agent-meta/`. After installing your
+`@owlmeans/*` packages, run the OwlMeans agent-skills installer to place them into
+your project's skill store (`.agents/skills/`):
+
+```sh
+npx @owlmeans/agent-skills@^0.2.9-rc.0
+```
+
+The embedded files are version-matched to this package release. Do not edit them
+directly — they are regenerated on each publish. To contribute guidance edits,
+open a PR against the source monorepo.
+<!-- owlmeans:agent-guidance:end -->

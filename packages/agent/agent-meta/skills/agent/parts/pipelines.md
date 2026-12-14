@@ -1,9 +1,9 @@
 ---
 name: pipelines
-description: Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, step guards, state size, failures and retries.
+description: Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, claims (one holder per run, attempts counted before the first step, PipelineClaimLost), deadlines, composed children (finished-child reuse on a parent resume), the stop signal, step guards, state size, failures and retries.
 metadata:
   purposes: agent, job, state
-  mentions: makePipeline, PipelineSpec, PipelinePlugin, asStep, skipWhen, nonIdempotent, makeCheckpointSaver, PipelineRunStore, CheckpointStore, maxStateChars, ctx.mark, ctx.stop, PipelineStopReason, PipelineOptions.fatal, PipelineOptions.expected, @owlmeans/agent/pipeline
+  mentions: makePipeline, PipelineSpec, PipelinePlugin, asStep, skipWhen, nonIdempotent, makeCheckpointSaver, PipelineRunStore, PipelineRunClaim, PipelineClaimLost, claim, owner, deadlineAt, reuseChildrenSince, reuseDoneSince, pipelineStopHelper, isPipelineStop, CheckpointStore, maxStateChars, ctx.mark, ctx.stop, PipelineStopReason, PipelineOptions.fatal, PipelineOptions.expected, @owlmeans/agent/pipeline
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -74,7 +74,10 @@ progress events recorded from the runner before the seam existed; it must stay g
 
 `asStep` passes the composing step to the child as `PipelineInvokeArgs.parent` (read-only:
 pipeline, run id, step, and the parent step's `results`); the child's plugins see it on `enter`.
-It also hands the child the parent's `signal`, `stop` and what is left of the budget.
+It also hands the child the parent's `signal`, `stop` and deadline — as an ABSOLUTE `deadlineAt`
+(`deadlineHelper.of(ctx)`), so the child ends when the parent must, not later by however long the
+hand-over took — and, when the composing step runs again in a continued run, `reuseDoneSince`
+(below).
 
 ## Rules
 
@@ -100,14 +103,19 @@ iterates nothing after a restart and reports success.
 returns, and only then stops the run on an expired budget or a stop (`Aborted`). A loop that returns
 early on `ctx.expired()` or `ctx.stop` with units left is therefore DONE on the resume, and the units
 are never done. Either finish the work or throw; a cursor (`ctx.mark`) makes a crashed loop
-resumable, not an early return.
+resumable, not an early return. A step that chains long pieces of work (agent episodes, dispute or
+gate rounds) ends ITSELF at the stop between them: mark what the finished pieces produced, then
+`pipelineStopHelper.check(ctx)` — it throws the runner's stop signal (reason `stop`) when `ctx.stop`
+is aborted and returns otherwise. The step is NOT committed, the run ends `Aborted`, `stopped: stop`,
+and a resume runs the step again from its marks (spec `pipeline.spec.ts`, cooperative stop). Without
+it a stage's stop waits for every piece of the running step.
 
 **Three ways to end a run short, and only one is a person's stop.** `PipelineResult.stopped` names
 which one ended it (`budget` | `signal` | `stop`, and `inquiry` for a `Waiting` run):
 
 | | What it is | Checked | Row |
 |---|---|---|---|
-| `budgetMs` | cooperative deadline | after each step commits (`ctx.expired()`) | `Aborted`, `stopped: budget` |
+| `budgetMs` / `deadlineAt` | cooperative deadline (relative, or absolute epoch ms; with both the earlier wins, on `invoke` and `resume`) | after each step commits (`ctx.expired()`) | `Aborted`, `stopped: budget` |
 | `signal` | HARD kill, also handed to LangGraph | LangGraph rejects at once | `Failed` (or `Aborted`, `stopped: signal`, when a commit sees it first) |
 | `stop` | the person's cooperative stop, never linked to LangGraph | at every node's entry, and after each step commits | `Aborted`, `stopped: stop` |
 
@@ -118,7 +126,8 @@ thrown — every remaining node returns empty and the run ends `Aborted` once th
 after a commit it is thrown, like the budget. A later `resume` (or `invoke` of the same run id)
 continues from the next step. Steps see it as `ctx.stop` — present only when the caller passed one —
 and hand it to the work they start (a nested agent loop, a composed child); a step never returns
-early on it.
+early on it, and may end itself on it, uncompleted, between two pieces of its work
+(`pipelineStopHelper.check(ctx)`, above).
 
 **A stop thrown after a commit lets LangGraph cancel the steps running beside it.** A parallel
 sibling still in its `run` is abandoned by the graph: its body carries on detached, its result is
@@ -131,6 +140,39 @@ child's reason, so the composing step is NOT committed and the parent ends `Abor
 `mapping.output` sees only a `Done` child (or a `Failed` one `tolerate` accepts). Broke when violated:
 a child out of budget had its partial state mapped, the composing step was committed complete, and
 the child's remaining steps never ran.
+
+**One invocation holds a run, and its attempt is counted before any step runs.** Every entry
+(`invoke` on an unfinished row, `resume`) writes the row BEFORE its first step: attempts counted, a
+fresh `heartbeatAt` (an old one would read as a dead run to a sweeper and be resumed beside it), the
+parked inquiry dropped. A `resume` with `counted: false` (`PipelineResumeArgs`) is the same run continuing —
+a run parked on a question, resumed with its answer — and leaves `attempts` as it was; it still claims (a new
+`owner`, the CAS on the stored `attempts`), so a crash budget read off `attempts` counts only real tries. A store with `PipelineRunStore.claim` gets ONE atomic compare-and-set
+(`PipelineRunClaim { run, expect: { attempts, owner? } | null }` — `null`: no row may exist yet):
+of two invocations that loaded the same row exactly one wins, and the other throws
+`PipelineClaimLost` having run nothing. The winner's `owner` (`PipelineInvokeArgs.owner`, else a
+random token) and `claimedAt` are on the row and on every later save; a claiming store refuses a save
+whose `owner` differs from the stored one (`PipelineClaimLost`), so a displaced invocation that wakes
+up writes nothing more — no step, no terminal, no plugin write — and its caller receives the error.
+A caller treats `PipelineClaimLost` as "record no terminal of my own": the row is the winner's. A
+store without `claim` gets a plain save of a CONTINUED row at once — durable, not atomic; a fresh
+run on it keeps its first write at its first step boundary. `createMemoryPipelineRunStore` claims by
+compare-and-set (spec `pipeline-claim.spec.ts`).
+
+**A composed child that finished is not run again when only the parent's commit was lost.** A
+step that runs again in a continued run (an `invoke` on an unfinished row, or a `resume` that did not
+choose that step with `from`) sees `ctx.reuseChildrenSince` = the row's `startedAt`; `asStep` passes
+it as the child's `reuseDoneSince`, and a child row under that id that is `Done`, of the same
+pipeline and version, and started strictly after that instant answers with its stored result — no
+step of it (non-idempotent ones included) runs again (`job.reuse`). `restart`, or a step chosen by
+`resume({ from })`, starts the child over. Absent, a `Done` row starts a fresh run as it always did.
+
+**The stop signal passes through every step.** `ctx.ask` throws the runner's stop when a question
+parks the run, a composing step throws it when its child stopped short, and a step throws it to end
+itself at the cooperative stop (`pipelineStopHelper.signal()`, or `check(ctx)`). A step that catches it
+and goes on is committed complete and a resume skips it. An adapter that must turn it into a value (a
+person port answering "parked") recognizes it with `pipelineStopHelper.is(e)` / `isPipelineStop`
+(by name, `PIPELINE_STOP_SIGNAL`, so a signal from another copy of the package counts too), reads
+`reasonOf(e)` (`PIPELINE_STOP_REASONS`), keeps it, and rethrows it once its step has ended.
 
 **A pipeline state is scalars and KEYS.** Ids, revisions, markers, lists of codes — never an
 artifact. The state is serialized into the row at every step boundary, so a field carrying a

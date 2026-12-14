@@ -33,7 +33,7 @@ of the `TEST_ENV_TABLE` (`@owlmeans/viable-common`). This package is what those 
 ## Installation
 
 ```bash
-bun add -d @owlmeans/viable-test-kit@^0.2.8-rc.3
+bun add -d @owlmeans/viable-test-kit@^0.2.9-rc.0
 ```
 
 ## Use
@@ -63,3 +63,19 @@ test(kit.criteria.name('a member lists their tasks', 'US-ABCDE', 'C1'), async ()
 `bun test ./tests` — offline; the reset spec runs only beside a local test Postgres and the jobs
 round trip beside a local test broker (`tmp/e2e/host.env`), the browser spec uses the locally
 installed Chromium.
+
+<!-- owlmeans:agent-guidance:start -->
+## Agent guidance
+
+This package ships embedded agent skills under `agent-meta/`. After installing your
+`@owlmeans/*` packages, run the OwlMeans agent-skills installer to place them into
+your project's skill store (`.agents/skills/`):
+
+```sh
+npx @owlmeans/agent-skills@^0.2.9-rc.0
+```
+
+The embedded files are version-matched to this package release. Do not edit them
+directly — they are regenerated on each publish. To contribute guidance edits,
+open a PR against the source monorepo.
+<!-- owlmeans:agent-guidance:end -->

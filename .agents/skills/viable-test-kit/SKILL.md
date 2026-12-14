@@ -6,7 +6,7 @@ user-invocable: false
 
 # @owlmeans/viable-test-kit
 
-**Install:** `bun add -d @owlmeans/viable-test-kit@^0.2.8-rc.3` (dev dependency only)
+**Install:** `bun add -d @owlmeans/viable-test-kit@^0.2.9-rc.0` (dev dependency only)
 
 A generated application keeps its tests in a root `tests/` folder, one folder per level (`unit`,
 `integration`, `e2e`). The executor runs each level as
@@ -130,7 +130,7 @@ each other app's tree with its app:
 ```ts
 // tests/kit/index.ts of a project split into apps (the platform writes the registrations)
 import { appProtocols } from 'task-board-common'
-import { appProtocols as checkinProtocols } from 'task-board-common/apps/checkin'
+// `checkinProtocols`: the `appProtocols` the shared package's branch of the `checkin` app exports
 
 kit.api.use(appProtocols)
 kit.api.use(appProtocols, 'main')
