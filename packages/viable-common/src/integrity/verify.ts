@@ -9,8 +9,8 @@ import { topologyHelper } from '../topology/resolve.js'
 import { projectStructureHelper } from '../topology/structure.js'
 import type { TopologyDescriptor } from '../topology/types.js'
 import {
-  IntegrityRule, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT, TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN,
-  TargetLayout, TargetPackage,
+  IntegrityRule, TARGET_DIAG_SCRIPT, TARGET_DIAG_SCRIPT_NAME, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT,
+  TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN, TargetLayout, TargetPackage,
 } from './consts.js'
 import { BUNDLE_PROTECTED, LIBRARY_PROTECTED, PART_LIBRARY_FILES } from './consts.local.js'
 import { TARGET_INTEGRITY_FILES, TARGET_PROTECTED_FILES } from './layout/consts.js'
@@ -258,8 +258,20 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
       }
 
       checkScripts('package.json', found)
+      checkDiagScript(found)
 
       return TARGET_SLUG_PATTERN.test(name) ? name : null
+    }
+
+    /** The diagnostics script is spawned by name: when the root declares it, it is the template's. */
+    function checkDiagScript(found: Record<string, unknown>): void {
+      const declared: unknown = asRecord(found.scripts)[TARGET_DIAG_SCRIPT_NAME]
+      if (declared == null || declared === TARGET_DIAG_SCRIPT) return
+
+      violations.push({
+        path: 'package.json', rule: IntegrityRule.DiagScript,
+        detail: `The root script "${TARGET_DIAG_SCRIPT_NAME}" must be exactly \`${TARGET_DIAG_SCRIPT}\`.`
+      })
     }
 
     /**

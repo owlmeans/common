@@ -1,6 +1,6 @@
 ---
 name: agent-common
-description: "How to use @owlmeans/agent-common — runtime-free contracts for OwlMeans agents: conversation identity, the run-lifecycle flow, the PIPELINE declaration (PipelineSpec, PipelineRun, validatePipelineSpec, orderPipelineSteps, pipelineAncestors), the CUMULATIVE PIPELINE RESULTS contracts (facts, entries, declarations, deterministic renderers) and the record shapes an application persists. Auto-invoked when importing agent record types, a pipeline spec or run type, a cumulative-results type or renderer, conversationFor, truncateAt, or the agent run flow."
+description: "How to use @owlmeans/agent-common — runtime-free contracts for OwlMeans agents: conversation identity, the run-lifecycle flow, the PIPELINE declaration (PipelineSpec, PipelineRun, validatePipelineSpec, orderPipelineSteps, pipelineAncestors), the CUMULATIVE PIPELINE RESULTS contracts (facts, entries, declarations, deterministic renderers) and the record shapes an application persists. Auto-invoked when importing agent record types, a pipeline spec or run type (its holder fields, PipelineClaimLost), a cumulative-results type or renderer, conversationFor, truncateAt, or the agent run flow."
 user-invocable: false
 ---
 
@@ -26,7 +26,7 @@ The runtime is `@owlmeans/agent`.
 | `MemoryNode`, `MemoryEvent` (+ `MemoryEventInput`) | Agent-authored memory records. |
 | `AgentRunMessage` | What a transport carries — a POINTER (`runId`, `conversationId`, optional `pipeline`/`step`), never state. |
 | `PipelineStepSpec`, `PipelineSpec` | The declaration: named steps, `after: string[]` edges, `optional`, `nonIdempotent`, `attempts`, `timeout`. |
-| `PipelineRun`, `PipelineRunStatus`, `PipelineProgress` | The persisted run row — `state` is JSON **text** plus `stateChars`; `completed`/`pending`/`warnings`; `heartbeatAt`. |
+| `PipelineRun`, `PipelineRunStatus`, `PipelineProgress` | The persisted run row — `state` is JSON **text** plus `stateChars`; `completed`/`pending`/`warnings`; `heartbeatAt`; `attempts` (resumes, counted before an entry's first step); `owner?` / `claimedAt?` (the invocation holding the run, written by a store's claim). |
 | `validatePipelineSpec`, `orderPipelineSteps`, `pipelineDescendants`, `pipelineAncestors`, `pipelineAncestry`, `pipelineStep` | Pure spec helpers — no runtime, no graph engine. |
 | `CumulativeResultFact`, `CumulativeResultEntry`, `CumulativeResultSource`, `CumulativeFactKind`, `ResultViewMode`, `ResultFactQuery` | CUMULATIVE PIPELINE RESULTS records: one authoritative fact, one step's entry in a ledger. |
 | `CumulativeResultsSpec`, `StepResultsSpec`, `ResultSummarySpec`, `mergeResultsSpecs`, `RESULTS_EVERY_STEP` | The JSON-safe declaration — per step: extractors by name, `full`/`omit` consumers, `window`, caps, `refresh`, an optional `summary`. |
@@ -34,7 +34,7 @@ The runtime is `@owlmeans/agent`.
 | `AGENTS_SERVICE` | The service alias — **`agents`**, plural. |
 | `AGENT_*_STORE` | Port names a consumer binds its storage under. |
 | `AgentRunStatus` | `ok` / `failed`, written on a conversation event. |
-| `AgentCommonError`, `AgentRunStateError`, `PipelineSpecError`, `PipelineVersionError`, `PipelineUnknownStepError`, `PipelineNotIdempotentError`, `PipelineStateTooLargeError` | The error family. |
+| `AgentCommonError`, `AgentRunStateError`, `PipelineSpecError`, `PipelineVersionError`, `PipelineUnknownStepError`, `PipelineNotIdempotentError`, `PipelineStateTooLargeError`, `PipelineNotResumableError`, `PipelineClaimLost` | The error family, all registered. `PipelineClaimLost` (`pipeline-claim-lost:`) = another invocation holds the run. |
 | `DEFAULT_SUMMARY_CHARS` (1200) · `DEFAULT_ADVICE_CHARS` (400) · `DEFAULT_EVENT_WINDOW` (3) · `DEFAULT_MEMORY_NODE_CHARS` (2000) · `DEFAULT_MEMORY_EVENTS_LIMIT` (50) | The caps the runtime's plugins default to. Override them per plugin; read them here rather than restating a number. |
 | `DEFAULT_MAX_STATE_CHARS` (256_000) · `DEFAULT_STEP_ATTEMPTS` (1) · `DEFAULT_STEP_TIMEOUT` (30 min) | Pipeline defaults. The state cap is a TRIPWIRE, not a budget. |
 | `DEFAULT_RESULTS_MAX_CHARS` (12_000) · `DEFAULT_RESULT_ENTRY_CHARS` (4_000) · `DEFAULT_RESULT_COMPACT_CHARS` (400) · `DEFAULT_RESULTS_WINDOW` (2) · `DEFAULT_RESULT_SUMMARY_CHARS` (600) · `AGENT_CUMULATIVE_RESULT_STORE` | Cumulative-results caps — they bound what a step is TOLD, never what it may produce — and the store's port name. |
@@ -61,6 +61,17 @@ the checkpointer and the stores all live in `@owlmeans/agent`; what is here is w
 a reconciler or an operator console must read to say where a run stands without importing LangGraph.
 That is also why `PipelineRun.state` is JSON **text** with a `stateChars` beside it rather than a
 subdocument: a run row crosses a `$jsonSchema`, and a state whose keys are dotted paths does not.
+
+**A run row names the ONE invocation that holds it.** `PipelineRun.owner` and `claimedAt` are
+written by a store's claim (`@owlmeans/agent`, `PipelineRunStore.claim` — the `pipelines` part)
+before any step runs, and carried on every save after it; a row no claim wrote has no `owner`.
+`attempts` is counted on the stored row BEFORE an entry's first step — by the claim, or by an
+immediate save — so a process killed before its first step boundary has still spent an attempt, and
+a resume budget cannot be evaded by crashing early. `PipelineClaimLost` is what the loser of a claim
+— and a displaced holder whose save a claiming store refuses — receives: it writes nothing more for
+the run, and its caller records no terminal of its own, or it would overwrite the winner's work. A
+store adapter matches the error by class or by its registered `type` (it may come from another copy
+of the package).
 
 **`validatePipelineSpec` names EVERY fault at once** — unknown `after` targets, cycles, duplicate
 step names, `attempts > 1` on a `nonIdempotent` step. A spec is authored once and fixed once, and
@@ -111,7 +122,8 @@ reads. `AGENT_CHECKPOINT_STORE` may be absent with no loss of correctness at all
 Category A (unit, no env, no network). This package's own `tests/flow.spec.ts` covers the flow
 round-trip — which is also the standing check that `@owlmeans/flow` still works server-side, since
 every other consumer of that package is client-side. `tests/results.spec.ts` pins the exact bytes an
-entry renders to; a change there changes what every consuming step is told.
+entry renders to; a change there changes what every consuming step is told. `tests/claim.spec.ts` pins
+`PipelineClaimLost` (its family, its marshalled form) and the optional holder fields.
 
 ## Related
 

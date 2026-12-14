@@ -33,6 +33,7 @@ import { storyHelper } from './workcards.js'
 import { cardsPlanMemoOf, cardsToolHelper } from './cards.js'
 import {
   CARD_INPUTS_MAX, CARD_INPUT_NOTE_MAX, CARD_PAGE_SIZE, CARD_REFERENCES_READ, REQUEST_REFERENCES_READ, CARD_RERUN_SCOPES, CARD_RETYPE_WORDS, CARD_TYPE_WORDS, CARDS_UNSUPPORTED, REQUEST_ANSWER_MS,
+  DEVELOP_ONLY_INPUT, DEVELOP_ONLY_UNSUPPORTED,
 } from './cards/consts.js'
 import type { CardInput } from './cards/types.js'
 import { requestToolOf } from './request.js'
@@ -2520,13 +2521,32 @@ export const catalogue: ToolDefinition[] = [
       + ' spec on the Pro plan may use its free spec of the month instead), an improvement, a bugfix or a task a'
       + ' positive balance; nothing new starts while the organization is in debt. A card already running is refused;'
       + ' calling it again after its run ended starts it again and spends again. Returns the card status.',
-    input: { projectId: z.string().optional(), cardId: z.string().min(1) },
+    input: {
+      projectId: z.string().optional(),
+      cardId: z.string().min(1),
+      develop_only: z.boolean().optional().describe(DEVELOP_ONLY_INPUT),
+    },
     availability: toolHostHelper.anyHost,
     annotations: WRITE,
     run: async (args, deps) => {
       const project = projectOf(args, deps)
       await ensureSession(deps, project)
       const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      // Develop only is the same Start without the browser tests, through a route of its own (`fields.e2e: false`
+      // never travels on the planning execute the start without it sends).
+      if (args.develop_only === true) {
+        const developOnly = deps.api.cards.developOnly
+        if (developOnly == null) return fail(DEVELOP_ONLY_UNSUPPORTED)
+        try {
+          await developOnly(project, { card: card.id! })
+        } catch (e) {
+          if (cardsToolHelper.routeMissing(e)) return fail(DEVELOP_ONLY_UNSUPPORTED)
+          throw e
+        }
+
+        return await cardStatusResult(deps, project, card.id!,
+          `Started the ${cardsToolHelper.wordOf(card.type)} ${card.code ?? card.id} without browser tests.`)
+      }
       // A card's run is its `start`: the platform begins it once the move COMMITS, and refuses it there (the
       // flow, one run per project, the balance of the card's type).
       try {
@@ -3282,7 +3302,9 @@ export const catalogue: ToolDefinition[] = [
           return fail(`No task ${args.taskId} is outstanding. Call next_task with no id.`)
         }
 
-        return ok(makeTaskEnvelopeModel(known).renderTaskEnvelope({ harness: deps.host.harness }), { taskId: known.id })
+        const envelope = makeTaskEnvelopeModel(known).renderTaskEnvelope({ harness: deps.host.harness })
+
+        return ok(envelope, { taskId: known.id, envelope })
       }
 
       const wait = Math.min(((args.maxWaitSec as number) ?? 30) * 1000, NEXT_TASK_WAIT_MS)
@@ -3312,7 +3334,10 @@ export const catalogue: ToolDefinition[] = [
         )
       }
 
-      return ok(makeTaskEnvelopeModel(task).renderTaskEnvelope({ harness: deps.host.harness }), { taskId: task.id })
+      // The envelope rides in the structured part as well: a client may show only that (F5b-17).
+      const envelope = makeTaskEnvelopeModel(task).renderTaskEnvelope({ harness: deps.host.harness })
+
+      return ok(envelope, { taskId: task.id, envelope })
     },
   },
 

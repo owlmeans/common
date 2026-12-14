@@ -18,7 +18,8 @@ The dependency direction is one-way: a domain contracts package extends these;
 
 | Export | Description |
 |--------|-------------|
-| `ModelProvider` | `OpenAI` · `Anthropic` · `Compatible`. Each value is an `LlmPlugin.type` in `@owlmeans/llm`. |
+| `ModelProvider` | `OpenAI` · `Anthropic` · `Compatible` · `Delegated`. Each value is an `LlmPlugin.type`; the first three are built into `@owlmeans/llm`, `Delegated` (no endpoint: the call is handed to a performer outside the process) is `@owlmeans/llm-delegate` in the `internal` monorepo. |
+| `DelegatedMode`, `DelegatedRole`, `DelegatedResultKind`, `DelegatedTask`, `DelegatedResult`, `DelegateTransport`, `DelegatedSearch*` | The serializable delegated-call contracts (task out, result back, the transport a host supplies); the runtime is `llm-delegate`. |
 | `ExecutionLevel` | `Project` → `Task` → `Helper`. Refinement is downward only. |
 | `ExecutionEffort` | `Economy` · `Standard` · `High` · `Max` — the single "how hard should this run" axis. |
 | `ModelEffort` · `MODEL_EFFORT_ORDER` | The PROVIDER's effort value (`none` … `max`) sent as OpenAI `reasoning.effort` / Anthropic `output_config.effort`; `ModelConfigPatch.effort`. Not `ExecutionEffort`, which only sizes budgets. Which levels a model accepts is the `llm` plugins' table. |
@@ -45,6 +46,7 @@ The dependency direction is one-way: a domain contracts package extends these;
 | `LlmFileProvider`, `FileProviderRef`, `resolveFileProvider` | The file contract prompt plugins work against — four members, every path relative to the host's project root. `FileProviderRef` accepts the provider or a thunk returning one; `resolveFileProvider` unwraps whichever form arrived, or `undefined`. |
 | `NullCapture`, `NullKind` | Full diagnostics of a call that returned nothing usable; `request.useCache` = the prepared request carried a breakpoint, `request.stable` = the caller's `stable` count. |
 | `SpectatorArgument`, `SpectatorEntry`, `SpectatorEntryLogged`, `SpectatorEntryMessage` | What an observability sink stores. `SpectatorArgument.model` is the model that ANSWERED (a fallback rung's own id); absent, a sink falls back to its own resolution. |
+| `AttributedSpectatorArgument`, `SpectatorAttribution`, `SpectatorMemoMessage` | What `spectate` hands the sink when called with options (`llm` skill): the base argument plus `attribution?` (`rootRun`, `attempt`, `step`, `slice`, `item`, `phase` — all optional, opaque to the LLM layer, for per-item cost attribution) and messages that may carry `fingerprint?` (sha-256 hex) and `ref?: true` (already emitted in full earlier in the conversation: empty `content`, no `raw`, resolved by fingerprint). Extending types on purpose: the base shapes stay byte-identical, so a sink persisting through a closed schema declares these fields before any caller sets them. |
 
 ## `LlmFileProvider` — what a host must supply
 
@@ -109,6 +111,11 @@ export interface MyTaskState
 
 `SpectatorEntry.kind` is an open `string` for the same reason: declare your own kind enum
 and narrow it on your own entry interface.
+
+A field added for some callers goes on a NEW extending interface (`AttributedSpectatorArgument`
+over `SpectatorArgument`, `SpectatorMemoMessage` over `SpectatorEntryMessage`), never as an optional
+field of the base: consumers derive closed persistence schemas from the base types (AJV
+`JSONSchemaType` demands a property per optional field), so widening the base breaks their compile.
 
 ## What must NOT go here
 

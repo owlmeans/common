@@ -1,15 +1,18 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
-import { AgentRunStateError, DEFAULT_MAX_STATE_CHARS, INQUIRY_ANSWERS_KEY, PipelineNotIdempotentError, PipelineNotResumableError, PipelineRunStatus, PipelineSpecError, PipelineStateTooLargeError, PipelineVersionError, type PipelineProgress, type PipelineRun, type PipelineRunInquiry, type PipelineSpec, type PipelineState, type PipelineStepSpec, makePipelineSpecModel } from '@owlmeans/agent-common'
+import { AgentRunStateError, DEFAULT_MAX_STATE_CHARS, INQUIRY_ANSWERS_KEY, PipelineClaimLost, PipelineNotIdempotentError, PipelineNotResumableError, PipelineRunStatus, PipelineSpecError, PipelineStateTooLargeError, PipelineVersionError, type PipelineProgress, type PipelineRun, type PipelineRunInquiry, type PipelineSpec, type PipelineState, type PipelineStepSpec, makePipelineSpecModel } from '@owlmeans/agent-common'
+import { createIdOfLength } from '@owlmeans/basic-ids'
 import { DEFAULT_INQUIRY_ANSWER_CHARS, type InquiryAnswer, inquiryHelper } from '@owlmeans/llm-common'
 import { logger } from '@owlmeans/log'
+import { deadlineHelper } from '../helpers/deadline.js'
 import type {
   PipelineEnterMode, PipelineInvokeArgs, PipelineModel, PipelineOptions, PipelineParentRef,
   PipelinePlugin, PipelineResult, PipelineRunContext, PipelineStep, PipelineStepContribution,
   PipelineStepMapping, PipelineStopReason,
 } from './runner/types.js'
 import type { StepResults } from './results/types.js'
-import { DEFAULT_PIPELINE_PLUGIN_ORDER, MAX_INQUIRY_ROUNDS } from './consts.local.js'
+import { DEFAULT_PIPELINE_PLUGIN_ORDER, MAX_INQUIRY_ROUNDS, OWNER_TOKEN_LENGTH } from './consts.local.js'
 import type { LooseGraph } from './runner/types.local.js'
+import { PipelineStopSignal } from './stop/signal.js'
 
 const log = logger('agent:pipeline')
 
@@ -32,21 +35,12 @@ const seatPlugins = <S extends PipelineState, C>(
     .map(seat => seat.plugin)
 }
 
-/**
- * Ends a run on purpose, with work left to do.
- *
- * Thrown after a step has completed and committed — or by a composing step whose child stopped short
- * — so it never reads as that step failing: it is how a budget or a cooperative stop ends the graph
- * without inventing a failure.
- */
-class PipelineStopSignal extends Error {
-  constructor(public readonly reason: PipelineStopReason) {
-    super(`pipeline-stop:${reason}`)
-    this.name = 'PipelineStopSignal'
-  }
-}
-
+/** The runner's stop signal — its own, a parked question's, a stopped child's, or a step's that ended itself at the stop. */
 const isStop = (e: unknown): e is PipelineStopSignal => e instanceof PipelineStopSignal
+
+/** A lost claim, by class or by its registered type — the error may come from another copy of the package. */
+const isLost = (e: unknown): e is PipelineClaimLost => e instanceof PipelineClaimLost
+  || (typeof e === 'object' && e != null && (e as { type?: unknown }).type === PipelineClaimLost.typeName)
 
 const asError = (e: unknown): Error => e instanceof Error ? e : new Error(String(e))
 
@@ -196,14 +190,17 @@ export const makePipeline = <S extends PipelineState, C>(
     args: {
       deps: C
       budgetMs?: number
+      deadlineAt?: number
       signal?: AbortSignal
       stop?: AbortSignal
       onProgress?: (progress: PipelineProgress) => void
     },
-    entry: { mode: PipelineEnterMode, parent?: PipelineParentRef },
+    entry: { mode: PipelineEnterMode, parent?: PipelineParentRef, rerun?: ReadonlySet<string> },
   ): Promise<PipelineResult<S>> => {
     const startedAt = Date.now()
-    const deadline = args.budgetMs != null ? Date.now() + args.budgetMs : undefined
+    const deadline = deadlineHelper.earliest(
+      args.budgetMs != null ? Date.now() + args.budgetMs : undefined, args.deadlineAt,
+    )
     const controller = new AbortController()
     const onAbort = (): void => controller.abort()
     args.signal?.addEventListener('abort', onAbort)
@@ -222,7 +219,9 @@ export const makePipeline = <S extends PipelineState, C>(
       fatal: unknown
       stopped: PipelineStopReason | null
       inquiry: PipelineRunInquiry | null
-    } = { failedAt: null, error: null, fatal: null, stopped: null, inquiry: null }
+      /** A save the store refused: a newer claim displaced this invocation, and it writes nothing more. */
+      lost: PipelineClaimLost | null
+    } = { failedAt: null, error: null, fatal: null, stopped: null, inquiry: null, lost: null }
 
     // A row entering the graph again is a row that is no longer waiting: whatever it asked has
     // either been answered into the state or is about to be asked afresh. Left standing, the
@@ -249,7 +248,16 @@ export const makePipeline = <S extends PipelineState, C>(
       }
       const next = saving.then(async () => { await runs?.save(snapshot) })
       saving = next.catch(() => {})
-      await next
+      try {
+        await next
+      } catch (e) {
+        if (isLost(e)) {
+          // Recorded where every branch below can see it: no step, terminal or plugin of this
+          // invocation may treat the refusal as its own failure and write again.
+          outcome.lost ??= e
+        }
+        throw e
+      }
     }
 
     const commit = async (patch: {
@@ -330,6 +338,8 @@ export const makePipeline = <S extends PipelineState, C>(
         scope: row.scope,
         entityId: row.entityId,
         completed: row.completed,
+        // A continued run whose step runs again lost that step's commit, unless a resume chose it.
+        ...(entry.mode === 'continue' && entry.rerun?.has(step) !== true ? { reuseChildrenSince: row.startedAt } : {}),
         signal: controller.signal,
         // Only when the caller passed one, exactly like `results`: a step of a run nobody can stop
         // never sees the key.
@@ -392,6 +402,9 @@ export const makePipeline = <S extends PipelineState, C>(
           try {
             await commit()
           } catch (e) {
+            if (outcome.lost != null) {
+              throw e
+            }
             // The terminal write freezes the state instead of re-serializing it, so the run still
             // parks with its question on the row.
             log.warn('Pipeline could not save the state it parked on', { alias: spec.alias, step, error: e })
@@ -437,8 +450,9 @@ export const makePipeline = <S extends PipelineState, C>(
           // every remaining node returns empty and the run ends `Aborted` once the graph drains.
           outcome.stopped = 'stop'
         }
-        if (outcome.stopped != null) {
-          // A sibling branch already ended the run; do not start more work.
+        if (outcome.stopped != null || outcome.lost != null) {
+          // A sibling branch already ended the run, or the run is no longer this invocation's: do not
+          // start more work.
           return {}
         }
 
@@ -526,9 +540,16 @@ export const makePipeline = <S extends PipelineState, C>(
 
           return { state: patch as Record<string, unknown>, completed: [step] }
         } catch (e) {
+          if (outcome.lost != null || isLost(e)) {
+            // The store refused this invocation's write, here or in a composed child: neither a step
+            // failure nor an optional warning — either would be written to a row it no longer holds.
+            outcome.lost ??= e as PipelineClaimLost
+            throw e
+          }
           if (isStop(e)) {
-            // Its own boundary check, a question parked, or a composed child that stopped short —
-            // the reason travels up so the row's note names it.
+            // Its own boundary check, a question parked, a composed child that stopped short, or the
+            // step ending itself at the cooperative stop (`pipelineStopHelper.check`) — uncommitted, so
+            // a resume runs it again. The reason travels up so the row's note names it.
             outcome.stopped ??= e.reason
             throw e
           }
@@ -630,6 +651,23 @@ export const makePipeline = <S extends PipelineState, C>(
       }, { event: 'job.stop' })
     }
 
+    /** A save the store refused is not this run's failure: everything but the refusal is rethrown. */
+    const keepLost = (e: unknown): void => {
+      if (!isLost(e)) {
+        throw e
+      }
+    }
+
+    /** The refusal the caller receives once a newer claim displaced this invocation — logged once. */
+    const lostOf = (lost: PipelineClaimLost): PipelineClaimLost => {
+      log.warn('Pipeline claim lost', {
+        alias: spec.alias, runId: row.runId, ms: Date.now() - startedAt, completed: row.completed.length,
+        steps: total, message: asError(lost).message,
+      })
+
+      return lost
+    }
+
     /**
      * `exit` of every plugin, with the result the caller is about to receive. On a run already
      * leaving with a fatal error nothing more may escape; otherwise a fatal plugin error takes the
@@ -650,7 +688,9 @@ export const makePipeline = <S extends PipelineState, C>(
           failedAt: row.completed[row.completed.length - 1] ?? order[0],
           error: asError(e).message,
           freezeState: true,
-        }).catch(saveError => log.error('Pipeline could not record a fatal outcome', saveError))
+        }).catch(saveError => {
+          if (!isLost(saveError)) log.error('Pipeline could not record a fatal outcome', saveError)
+        })
         throw e
       }
     }
@@ -686,6 +726,9 @@ export const makePipeline = <S extends PipelineState, C>(
           signal: controller.signal,
         },
       )
+      if (outcome.lost != null) {
+        throw outcome.lost
+      }
       if (outcome.stopped == null) {
         await commit({ status: PipelineRunStatus.Done })
         log.info('Pipeline completed', {
@@ -696,15 +739,23 @@ export const makePipeline = <S extends PipelineState, C>(
         await halt()
       }
     } catch (e) {
-      if (isStop(e) || outcome.stopped != null) {
-        await halt()
+      if (outcome.lost != null || isLost(e)) {
+        // Nothing more is written: the row is the winner's. Reported once, below.
+        outcome.lost ??= e as PipelineClaimLost
+      } else if (isStop(e) || outcome.stopped != null) {
+        await halt().catch(keepLost)
       } else if (outcome.fatal != null) {
         await commit({
           status: PipelineRunStatus.Failed,
           failedAt: outcome.failedAt ?? row.completed[row.completed.length - 1] ?? order[0],
           error: asError(outcome.fatal).message,
           freezeState: true,
-        }).catch(saveError => log.error('Pipeline could not record a fatal outcome', saveError))
+        }).catch(saveError => {
+          if (!isLost(saveError)) log.error('Pipeline could not record a fatal outcome', saveError)
+        })
+        if (outcome.lost != null) {
+          throw lostOf(outcome.lost)
+        }
         const reason = expectedOf(outcome.fatal)
         if (reason != null) {
           // An outcome a person resolves (`options.expected`), not a fault: no stack, and not `job.fail`.
@@ -729,7 +780,12 @@ export const makePipeline = <S extends PipelineState, C>(
           failedAt: outcome.failedAt ?? '',
           error: outcome.error.message,
           freezeState: true,
-        }).catch(saveError => log.error('Pipeline could not record a failure', saveError))
+        }).catch(saveError => {
+          if (!isLost(saveError)) log.error('Pipeline could not record a failure', saveError)
+        })
+        if (outcome.lost != null) {
+          throw lostOf(outcome.lost)
+        }
         log.warn('Pipeline failed', {
           alias: spec.alias, runId: row.runId, step: outcome.failedAt ?? '', ms: Date.now() - startedAt,
           completed: row.completed.length, message: outcome.error.message, error: outcome.error,
@@ -739,12 +795,60 @@ export const makePipeline = <S extends PipelineState, C>(
       args.signal?.removeEventListener('abort', onAbort)
     }
 
+    if (outcome.lost != null) {
+      throw lostOf(outcome.lost)
+    }
+
     const result = resultOf()
     if (hooked) {
       await exiting(result, false)
     }
 
     return result
+  }
+
+  /**
+   * Make the stored row this invocation's BEFORE any step runs, so the attempt it counts is durable
+   * even if the process dies before its first step boundary.
+   *
+   * A store with `claim` gets one compare-and-set against the row as it was loaded (`loaded`; `null`
+   * when none was): of two invocations that loaded the same row exactly one wins, and the other is
+   * refused with `PipelineClaimLost` having run nothing. A store without it gets a plain save of a
+   * CONTINUED row at once — durable, not atomic. A fresh run on such a store keeps its first write at
+   * its first step boundary, as it always had: there is no attempt to lose before it.
+   */
+  const hold = async (row: PipelineRun, loaded: PipelineRun | null, owner: string | undefined, continued: boolean): Promise<void> => {
+    if (runs == null) {
+      return
+    }
+    // Whatever the row parked on is answered or asked afresh by this entry; `execute` drops it too.
+    row.inquiry = undefined
+    // A continued row still carries the last holder's heartbeat: written as it is, a running row with
+    // an old heartbeat reads as a dead run to whatever sweeps for them, and would be resumed beside us.
+    row.heartbeatAt = nowIso()
+    row.updatedAt = row.heartbeatAt
+    if (runs.claim != null) {
+      row.owner = owner ?? createIdOfLength(OWNER_TOKEN_LENGTH)
+      row.claimedAt = nowIso()
+      const won = await runs.claim({
+        run: { ...row, completed: [...row.completed], pending: [...row.pending], warnings: [...row.warnings] },
+        expect: loaded != null
+          ? { attempts: loaded.attempts, ...(loaded.owner != null ? { owner: loaded.owner } : {}) }
+          : null,
+      })
+      if (!won) {
+        log.warn('Pipeline claim lost', {
+          alias: spec.alias, runId: row.runId, attempt: row.attempts, completed: row.completed.length, steps: total,
+        })
+        throw new PipelineClaimLost(`${row.runId}:claimed-elsewhere`)
+      }
+      log.debug('Pipeline claimed', { alias: spec.alias, runId: row.runId, attempt: row.attempts })
+
+      return
+    }
+    if (continued) {
+      await runs.save({ ...row, completed: [...row.completed], pending: [...row.pending], warnings: [...row.warnings] })
+    }
   }
 
   const freshRow = (args: PipelineInvokeArgs<C>): PipelineRun => ({
@@ -770,7 +874,29 @@ export const makePipeline = <S extends PipelineState, C>(
     spec: () => spec,
 
     invoke: async (seed, args) => {
-      const existing = args.restart === true ? null : (await runs?.load(args.runId)) ?? null
+      // A restart reads the stored row only for a claim to compare against; it continues nothing.
+      const stored = args.restart !== true || runs?.claim != null ? (await runs?.load(args.runId)) ?? null : null
+      const existing = args.restart === true ? null : stored
+
+      // A composed child whose parent lost its commit of the composing step: the child's finished
+      // row answers, and nothing of it runs again.
+      if (
+        existing != null && existing.status === PipelineRunStatus.Done && args.reuseDoneSince != null
+        && existing.pipeline === spec.alias && existing.version === spec.version && existing.startedAt > args.reuseDoneSince
+      ) {
+        trace(`[pipe:${spec.alias}:${existing.runId}] reuse · finished=${existing.completed.length}/${total}`)
+        log.info('Pipeline reused', { alias: spec.alias, runId: existing.runId, steps: total }, { event: 'job.reuse' })
+
+        return {
+          runId: existing.runId,
+          status: existing.status,
+          state: JSON.parse(existing.state === '' ? '{}' : existing.state) as S,
+          completed: [...existing.completed],
+          pending: [...existing.pending],
+          warnings: [...existing.warnings],
+          ...(existing.note != null ? { note: existing.note } : {}),
+        }
+      }
 
       // An unfinished row under the same id CONTINUES. That is what makes a handler simply being
       // called again pick up where it stopped instead of paying for the work twice; a caller that
@@ -811,6 +937,8 @@ export const makePipeline = <S extends PipelineState, C>(
         alias: spec.alias, runId: row.runId, steps: total, inherited: seeded.size, attempt: row.attempts,
       }, { event: resuming ? 'job.continue' : 'job.start' })
 
+      await hold(row, stored, args.owner, resuming)
+
       return await execute(row, live, seeded, args, {
         mode: args.restart === true ? 'restart' : resuming ? 'continue' : 'fresh',
         ...(args.parent != null ? { parent: args.parent } : {}),
@@ -834,8 +962,10 @@ export const makePipeline = <S extends PipelineState, C>(
       }
 
       let completed = [...existing.completed]
+      let chosen: ReadonlySet<string> | undefined
       if (args.from != null) {
         const rerun = specModel.descendants(args.from)
+        chosen = new Set(rerun)
         const blocked = rerun.filter(step =>
           completed.includes(step) && specModel.stepOf(step)?.nonIdempotent === true)
         if (blocked.length > 0 && args.force !== true) {
@@ -848,7 +978,8 @@ export const makePipeline = <S extends PipelineState, C>(
         ...existing,
         status: PipelineRunStatus.Running,
         completed,
-        attempts: existing.attempts + 1,
+        // An uncounted entry (`counted: false`) is the same run continuing: its attempts stay.
+        attempts: existing.attempts + (args.counted === false ? 0 : 1),
         failedAt: undefined,
         error: undefined,
       }
@@ -873,7 +1004,9 @@ export const makePipeline = <S extends PipelineState, C>(
         ...(args.from != null ? { from: args.from } : {}),
       }, { event: 'job.resume' })
 
-      return await execute(row, live, new Set(completed), args, { mode: 'continue' })
+      await hold(row, existing, args.owner, true)
+
+      return await execute(row, live, new Set(completed), args, { mode: 'continue', ...(chosen != null ? { rerun: chosen } : {}) })
     },
 
     snapshot: async runId => (await runs?.load(runId)) ?? null,
@@ -899,12 +1032,15 @@ export const makePipeline = <S extends PipelineState, C>(
             deps: ctx.deps,
             scope: ctx.scope,
             ...(ctx.entityId != null ? { entityId: ctx.entityId } : {}),
+            // The parent's deadline as an absolute instant, so the child ends when the parent must —
+            // not later by however long the hand-over took.
             ...(() => {
-              const remaining = ctx.remainingMs()
-              return remaining != null ? { budgetMs: remaining } : {}
+              const deadlineAt = deadlineHelper.of(ctx)
+              return deadlineAt != null ? { deadlineAt } : {}
             })(),
             signal: ctx.signal,
             ...(ctx.stop != null ? { stop: ctx.stop } : {}),
+            ...(ctx.reuseChildrenSince != null ? { reuseDoneSince: ctx.reuseChildrenSince } : {}),
             // Where the child sits, for its plugins: a results ledger shared with the parent, and
             // the parent's view for this step as what the child's first step starts from.
             parent: {

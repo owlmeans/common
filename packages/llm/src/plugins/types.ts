@@ -4,7 +4,7 @@ import type { AIMessage, AIMessageChunk, MessageFieldWithRole, ToolCall } from '
 import type {
   CacheTtl, CacheTtlPolicy, MediaRequestLimits, ModelEffort, PromptBlock, PromptRegion, StructuredMode,
 } from '@owlmeans/llm-common'
-import type { ModelConfig } from '../types.js'
+import type { ModelConfig, ToolProtocol } from '../types.js'
 import type { MediaPart } from '../helpers/media/types.js'
 import type { CacheBoundary, ThinkingOff } from './consts.js'
 import type { LlmSearchDialect } from '../search/types.js'
@@ -65,8 +65,8 @@ export interface LlmRefineParams {
   attempt: number
   /**
    * How far the output budget climbs: `escalation` + the BUDGET-FIXABLE failures so far — a null,
-   * empty or unparseable answer, a filter refusal. A schema refusal, a stalled stream or a
-   * transport error asks again at the same budget. The output budget doubles and an absolute
+   * empty or unparseable answer. A filter or schema refusal, a stalled stream or a transport error
+   * asks again at the same budget. The output budget doubles and an absolute
    * reasoning cap halves with it. Omitted (a plugin called directly), it is `attempt`.
    */
   climb?: number
@@ -229,6 +229,15 @@ export interface LlmPlugin {
   strictTool?: (config: Partial<ModelConfig>, schema: unknown) => boolean
 
   /**
+   * How this model is asked to call bound tools: `'native'` — the provider's own tool calling, as
+   * every built-in plugin does; `'action'` — each round is ONE structured reply `{ tool, args }`
+   * against the union schema of the bound tools, read back as a tool call
+   * (`actionProtocolHelper.schemaOf` / `render` / `read`). For a performer that answers JSON but
+   * binds no tools of its own. Omitted: native (`actionProtocolHelper.protocolOf`).
+   */
+  toolProtocol?: (config: Partial<ModelConfig>) => ToolProtocol
+
+  /**
    * The tool calls this provider's FINAL response names, each with its complete arguments — the
    * record a streamed completion carries beside its chunks — or `undefined` when the completion
    * carries none. Authoritative over the calls langchain rebuilds from the streamed chunks
@@ -299,9 +308,10 @@ export interface LlmPlugin {
   mediaLimits?: (config: Partial<ModelConfig>) => MediaRequestLimits
 
   /**
-   * Run one provider-hosted web search in this provider's dialect, straight to the provider:
-   * through the `fetch` it is handed, never through `llmTransportRegistry` or an SDK client (an
-   * SDK reads `*_BASE_URL` from the environment). Omitted: the provider cannot search
+   * Run one provider-hosted web search in this provider's dialect: through the `fetch` it is
+   * handed (`makeWebSearch` hands the provider's transport when one was attached with
+   * `search: true`, else the global one), never through `llmTransportRegistry` itself or an SDK
+   * client (an SDK reads `*_BASE_URL` from the environment). Omitted: the provider cannot search
    * (`LlmSearchUnsupportedError`). Declared per plugin, never in a family spread — a spread
    * would send one provider's key to another's endpoint.
    */

@@ -93,6 +93,23 @@ export interface ConnectCardsRepairView {
   accepted: boolean
 }
 
+/**
+ * Develop only (`connect.cards.developOnly`) — the web's Start ▾ Develop only: the card's own `start` on the person's
+ * planning scope, carrying `fields.e2e: false`, so its run designs (where it needs to) and builds it and writes no
+ * browser tests. Only a card a person starts to BUILD — planned, design-failed, designed or failed.
+ */
+export interface ConnectCardsDevelopOnlyBody {
+  /** The card, by id. */
+  card: string
+}
+
+/** What Develop only started: the card and whether its start committed. */
+export interface ConnectCardsDevelopOnlyView {
+  card: string
+  code?: string
+  started: boolean
+}
+
 /** The card a card route addresses, under its project. */
 export interface ConnectCardParams {
   id: string

@@ -16,7 +16,7 @@ import { TOOL_DEADLINE_MS } from '../src/consts.js'
 import { makeSdkContext } from '../src/context/index.js'
 import { catalogue, catalogueHelper } from '../src/tools/catalogue.js'
 import { cardsToolHelper } from '../src/tools/cards.js'
-import { CARD_INPUTS_HEADING, CARDS_UNSUPPORTED } from '../src/tools/cards/consts.js'
+import { CARD_INPUTS_HEADING, CARDS_UNSUPPORTED, DEVELOP_ONLY_UNSUPPORTED } from '../src/tools/cards/consts.js'
 import { PLATFORM_CATALOGUE, ToolHostKind } from '../src/tools/consts.js'
 import { refusalHelper } from '../src/tools/refusal.js'
 import type { ConnectorApi } from '../src/types.js'
@@ -64,6 +64,8 @@ const fake = (opts: {
   request?: ConnectRequestView | 'missing'
   /** The repair: answered as accepted (default), declined, or absent from the connector (`member`). */
   repair?: 'declined' | 'member'
+  /** Develop only: answered (default), or absent from the connector (`member`). */
+  developOnly?: 'member'
   proposals?: string
   /** Documents under a card, by card id then category: each one's revisions, oldest first (bodies). */
   documents?: Record<string, Record<string, string[]>>
@@ -107,6 +109,14 @@ const fake = (opts: {
           if (opts.missing === true) missing()
           if (opts.refuse != null) throw opts.refuse
           return { card: body.card, code: 'US-4', accepted: opts.repair !== 'declined' }
+        },
+      }),
+      ...(opts.developOnly === 'member' ? {} : {
+        developOnly: async (projectId: string, body: { card: string }) => {
+          calls.push(['developOnly', { projectId, body }])
+          if (opts.missing === true) missing()
+          if (opts.refuse != null) throw opts.refuse
+          return { card: body.card, code: 'US-1', started: true }
         },
       }),
     },
@@ -225,6 +235,39 @@ describe('viable-sdk — the cards tool group', () => {
     expect(executed).toEqual([{ card: 'c1', action: TransitionAction.Transit, transition: ViableWorkcardTransition.Start, cause: 'connector:run-card' }])
     expect(calls.at(-1)).toEqual(['status', { projectId: 'p1', cardId: 'c1' }])
     expect(answer.text).toContain('Started the spec SPEC-1')
+  })
+
+  test('run_card develop_only: the Develop only route alone, then the status — the start without it is untouched', async () => {
+    const { api, executed, calls } = fake({ cards: [card({ id: 'c1', code: 'US-1' })] })
+
+    const answer = await tool('run_card').run({ cardId: 'US-1', develop_only: true }, depsOf(api))
+
+    // Never a planning execute: `fields.e2e: false` travels only on the route of its own.
+    expect(executed).toEqual([])
+    expect(calls.filter(([name]) => name === 'developOnly')).toEqual([['developOnly', { projectId: 'p1', body: { card: 'c1' } }]])
+    expect(calls.at(-1)).toEqual(['status', { projectId: 'p1', cardId: 'c1' }])
+    expect(answer.text).toContain('Started the user story US-1 without browser tests')
+    expect(Object.keys(tool('run_card').input).sort()).toEqual(['cardId', 'develop_only', 'projectId'])
+
+    // develop_only false is the plain Start, byte for byte.
+    await tool('run_card').run({ cardId: 'US-1', develop_only: false }, depsOf(api))
+    expect(executed).toEqual([{ card: 'c1', action: TransitionAction.Transit, transition: ViableWorkcardTransition.Start, cause: 'connector:run-card' }])
+    expect(calls.filter(([name]) => name === 'developOnly')).toHaveLength(1)
+  })
+
+  test('run_card develop_only on an older platform starts nothing and says so; a refusal is the platform\'s', async () => {
+    const absent = fake({ cards: [card({ id: 'c1' })], developOnly: 'member' })
+    const old = fake({ cards: [card({ id: 'c1' })], missing: true })
+    for (const { api, executed } of [absent, old]) {
+      const answer = await tool('run_card').run({ cardId: 'c1', develop_only: true }, depsOf(api))
+      expect(answer.isError).toBe(true)
+      expect(answer.text).toBe(DEVELOP_ONLY_UNSUPPORTED)
+      expect(executed).toEqual([])
+    }
+
+    const refused = fake({ cards: [card({ id: 'c1' })], refuse: new ConnectOutOfCredits(ConnectOutOfCredits.encode('spec', 3, 0, 'https://web/billing')) })
+    await expect(tool('run_card').run({ cardId: 'c1', develop_only: true }, depsOf(refused.api))).rejects.toBeInstanceOf(ConnectOutOfCredits)
+    expect(refused.calls.filter(([name]) => name === 'status')).toEqual([])
   })
 
   test('design_card: the person\'s design move, then the card\'s composed status — never a start', async () => {

@@ -944,6 +944,16 @@ export interface PlanningScope {
    * Advisory on a client, where the server decides.
    */
   projects?: string[]
+  /**
+   * The hosting application's own decision that the request is its owner or staff, for a planning
+   * RULE (`PlanningMiddleware`, through `ctx.scope`) to tell staff from a member: a staff-only write —
+   * triage, approval — is refused to a person whose scope lacks it, though their grants let them write
+   * the card. Set only where the scope is resolved from the verified request (the host's access
+   * resolver — `PlanningAccess.staff` on the stock endpoints — or its scope extractor), never from
+   * request data; absent is not staff. A scope with no person (a job's, a hook's) carries none: a rule
+   * keeping a write from members refuses a PERSON without it, never a service.
+   */
+  staff?: boolean
 }
 
 export interface PlanningFacade extends PlanningResourceFacade {

@@ -9,6 +9,7 @@ import type { UXTransition } from '../ux/types.js'
 import { WorkcardActor, WorkcardAgentKind, type WorkcardLearnedKind } from './consts.js'
 import type { JobTriggerOn } from './trigger/consts.js'
 import type { WorkcardDesignCapabilities } from './capabilities/types.js'
+import type { FlowContract } from './flow/types.js'
 
 /**
  * One screen, as the design decided it.
@@ -112,6 +113,29 @@ export interface WorkcardDesignType {
    * the run implements them. Absent on every design of one story (a piece of a one-story run serves it).
    */
   units?: string[]
+  /**
+   * The attributes this story ADDS to a shared type — what the type catalogue grows by once the story is
+   * built. Absent (every design written before it, and a story that adds none) adds nothing.
+   */
+  attributes?: WorkcardDesignTypeAttribute[]
+}
+
+/** One attribute a story adds to a shared type ({@link WorkcardDesignType.attributes}). */
+export interface WorkcardDesignTypeAttribute {
+  /** camelCase, English, ASCII. */
+  name: string
+  /**
+   * The type catalogue's notation: a scalar (`string`, `number`, `boolean`, `date`), `list of <X>`, a closed
+   * set written `one of a | b | c`, or the name of another catalogued type.
+   */
+  type: string
+  /**
+   * Whether a record must carry it; absent reads as optional. Named `mandatory`, not `required`: a model-facing
+   * schema property named `required` is hidden by the OpenAI structured-output dialect.
+   */
+  mandatory?: boolean
+  /** What it holds, in one sentence. */
+  note?: string
 }
 
 export interface WorkcardDesignResource {
@@ -356,6 +380,12 @@ export interface WorkcardDesign {
    * first. Optional: a design never developed, or written before alignment existed, carries none.
    */
   learned?: WorkcardLearnedFact[]
+  /**
+   * The flow contract: each main-flow step with the seams it crosses, screen to resource, and the
+   * criteria it proves. Optional: a design written before the `flow` step carries none, and
+   * `WORKCARD_DESIGN_VERSION` stays as it is for it.
+   */
+  flow?: FlowContract
   provenance: WorkcardDesignProvenance
 }
 

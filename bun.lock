@@ -1167,6 +1167,7 @@
         "@types/node": "^26.6.5",
         "nodemon": "^3.1.14",
         "typescript": "^7.0.2",
+        "zod": "^4.6.7",
       },
       "peerDependencies": {
         "@langchain/anthropic": "^1.6.0",
@@ -2633,6 +2634,41 @@
         "typescript": "^7.0.2",
       },
     },
+    "packages/test-iam": {
+      "name": "@owlmeans/test-iam",
+      "version": "0.2.8-rc.0",
+      "dependencies": {
+        "@fastify/middie": "^9.3.6",
+        "@owlmeans/auth": "^0.2.8-rc.0",
+        "@owlmeans/context": "^0.2.8-rc.0",
+        "@owlmeans/entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/error": "^0.2.8-rc.0",
+        "@owlmeans/iam": "^0.2.8-rc.0",
+        "@owlmeans/oidc": "^0.2.8-rc.0",
+        "@owlmeans/route": "^0.2.8-rc.0",
+        "@owlmeans/server-api": "^0.2.8-rc.0",
+        "@owlmeans/server-oidc-provider": "^0.2.8-rc.0",
+        "@scure/base": "^2.4.0",
+        "ajv": "^8.20.0",
+        "ajv-formats": "^3.0.1",
+        "fastify": "^5.12.7",
+      },
+      "devDependencies": {
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@owlmeans/resource": "^0.2.8-rc.0",
+        "@owlmeans/server-auth": "^0.2.8-rc.0",
+        "@owlmeans/server-auth-identity": "^0.2.8-rc.0",
+        "@owlmeans/server-iam": "^0.2.8-rc.0",
+        "@owlmeans/server-oidc-rp": "^0.2.8-rc.0",
+        "@owlmeans/static-resource": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "@types/node": "^26.6.5",
+        "@types/oidc-provider": "9.13.1",
+        "nodemon": "^3.1.14",
+        "playwright": "^1.64.1",
+        "typescript": "^7.0.2",
+      },
+    },
     "packages/test-integration": {
       "name": "@owlmeans/test-integration",
       "version": "0.2.8-rc.0",
@@ -2679,6 +2715,7 @@
         "@owlmeans/basic-keys": "^0.2.8-rc.0",
         "@owlmeans/test": "^0.2.8-rc.0",
         "@owlmeans/test-auth": "^0.2.8-rc.0",
+        "@owlmeans/viable-common": "^0.2.8-rc.3",
         "playwright": "^1.64.1",
       },
       "devDependencies": {
@@ -2804,6 +2841,38 @@
       "optionalPeers": [
         "@modelcontextprotocol/sdk",
       ],
+    },
+    "packages/viable-test-kit": {
+      "name": "@owlmeans/viable-test-kit",
+      "version": "0.2.8-rc.3",
+      "dependencies": {
+        "@owlmeans/auth-common": "^0.2.8-rc.0",
+        "@owlmeans/bot": "^0.2.8-rc.0",
+        "@owlmeans/client-context": "^0.2.8-rc.0",
+        "@owlmeans/client-entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/context": "^0.2.8-rc.0",
+        "@owlmeans/entrypoint": "^0.2.8-rc.0",
+        "@owlmeans/log": "^0.2.8-rc.0",
+        "@owlmeans/server-bot": "^0.2.8-rc.0",
+        "@owlmeans/test-ui": "^0.2.8-rc.0",
+        "@owlmeans/viable-common": "^0.2.8-rc.3",
+        "ajv": "^8.20.0",
+        "pg": "^8.23.1",
+        "playwright": "^1.64.1",
+      },
+      "devDependencies": {
+        "@langchain/core": "^1.3.1",
+        "@owlmeans/dep-config": "^0.2.8-rc.0",
+        "@owlmeans/llm": "^0.2.8-rc.0",
+        "@owlmeans/llm-common": "^0.2.8-rc.0",
+        "@owlmeans/route": "^0.2.8-rc.0",
+        "@owlmeans/test-iam": "^0.2.8-rc.0",
+        "@types/bun": "^1.4.4",
+        "@types/node": "^26.6.5",
+        "@types/pg": "^8.23.1",
+        "nodemon": "^3.1.14",
+        "typescript": "^7.0.2",
+      },
     },
     "packages/web-auth": {
       "name": "@owlmeans/web-auth",
@@ -4110,6 +4179,8 @@
 
     "@owlmeans/test-auth": ["@owlmeans/test-auth@workspace:packages/test-auth"],
 
+    "@owlmeans/test-iam": ["@owlmeans/test-iam@workspace:packages/test-iam"],
+
     "@owlmeans/test-integration": ["@owlmeans/test-integration@workspace:packages/test-integration"],
 
     "@owlmeans/test-payment": ["@owlmeans/test-payment@workspace:packages/test-payment"],
@@ -4123,6 +4194,8 @@
     "@owlmeans/viable-log": ["@owlmeans/viable-log@workspace:packages/viable-log"],
 
     "@owlmeans/viable-sdk": ["@owlmeans/viable-sdk@workspace:packages/viable-sdk"],
+
+    "@owlmeans/viable-test-kit": ["@owlmeans/viable-test-kit@workspace:packages/viable-test-kit"],
 
     "@owlmeans/web-auth": ["@owlmeans/web-auth@workspace:packages/web-auth"],
 

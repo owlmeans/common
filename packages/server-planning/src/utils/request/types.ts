@@ -17,7 +17,8 @@ export interface RequestScope {
   scopeOf: (extra?: Partial<PlanningScope>) => PlanningScope
   /**
    * The scope of a request under a resolved {@link PlanningAccess}: the organization is the
-   * resolver's — never the token's, never `extra`'s — and `projects` narrows it.
+   * resolver's — never the token's, never `extra`'s — and `projects` narrows it. The resolver's
+   * `staff` marks it (`PlanningScope.staff`) over what `extra` said; without one, `extra`'s stays.
    */
   accessScopeOf: (access: PlanningAccess, extra?: Partial<PlanningScope>) => PlanningScope
 }

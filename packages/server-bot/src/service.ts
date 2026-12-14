@@ -1,3 +1,4 @@
+import { BotTransport } from '@owlmeans/bot'
 import { createLazyService, type BasicConfig, type BasicContext } from '@owlmeans/context'
 import { logger } from '@owlmeans/log'
 import {
@@ -32,6 +33,7 @@ export const makeBotService = (options: BotServiceOptions = {}, alias: string = 
   const resolved: BotResolvedOptions = {
     hookUrl: options.hookUrl ?? botOriginHelper.hookUrl,
     fetch: () => options.fetch ?? (globalThis.fetch as unknown as BotFetch),
+    transport: () => options.transport?.() ?? BotTransport.Live,
     secret: () => options.secret != null ? options.secret() : process.env[BOT_SECRET_ENV],
     pollMs: positive(options.pollMs, BOT_POLL_MS),
     reconcileMs: positive(options.reconcileMs, BOT_RECONCILE_MS),

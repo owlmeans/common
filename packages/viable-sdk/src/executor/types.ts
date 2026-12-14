@@ -1,6 +1,6 @@
 
 import type { spawn as nodeSpawn } from 'node:child_process'
-import type { SlotCommandPayload, TargetIntegrityReport, TargetPaths } from '@owlmeans/viable-common'
+import type { SlotCommandPayload, TargetIntegrityReport, TargetPaths, TestLevel } from '@owlmeans/viable-common'
 
 /** How far the boot got. `ready` is the only success. */
 // Kept as a type: a union of literal phases.
@@ -107,9 +107,62 @@ export interface TargetHealthProbes {
   path?: string
 }
 
-export interface LocalSlotExecutorOptions {
+/**
+ * One port block: every port a target run binds, shifted by one offset (`targetPortsHelper.plan`).
+ *
+ * The isolated library host runs several targets on one machine, each in a block of its own
+ * (`k × TARGET_PORT_BLOCK`). Absent or `0` is today's ports exactly — every answer, record and
+ * environment byte-identical to a helper built without it.
+ */
+export interface LocalPortOptions {
+  /** What every port is shifted by: a non-negative integer, `0` (the default) being today's ports. */
+  ports?: number
+}
+
+/** The endpoint a test process and a test stack's servers reach a model at (`VIABLE_MODEL_URL` / `_KEY`). */
+export interface TestModelEndpoint {
+  /** The OpenAI-compatible base, `/v1` included. */
+  url: string
+  /** The per-run token for {@link url} — never a provider key. */
+  key: string
+}
+
+/**
+ * What the local test commands (check jobs, the test stack) are given by the process that hosts the
+ * executor. Every member is optional: without them a scripted run works and a proxied one is refused.
+ */
+export interface LocalTestOptions {
+  /**
+   * The module a level's `bun test` preloads. Default `@owlmeans/viable-test-kit/preload/<level>`,
+   * resolved from the project's own dependencies; a spec points it at a file in its fixture.
+   */
+  preload?: (level: TestLevel) => string
+  /**
+   * The per-run relay a PROXIED run talks to (dev preview only, D4), asked once per stack or job (its
+   * id is the scope). Absent: a proxied stack or job is refused as unavailable.
+   */
+  relay?: (scope: string) => TestModelEndpoint | Promise<TestModelEndpoint>
+  /**
+   * Gives back the token {@link relay} handed out for `scope`: called once when a proxied job that held
+   * its own token ends (finished, stopped or timed out) and when a proxied stack is brought down or
+   * fails — the token dies with the stack (§3.6). A failure is logged, never thrown.
+   */
+  release?: (scope: string) => void | Promise<void>
+  /** The file of the personas' sign-in identities (the IAM mock's), handed to e2e runs. */
+  identities?: string
+  /** The Chromium flags e2e runs receive; default `TEST_CHROMIUM_ARGS`. */
+  chromiumArgs?: string
+  /** The run a stack's key prefix names (`<run>:<level>:`); default the stack's own id. */
+  runId?: string
+  /** How long a test stack may take to answer ready once its processes are spawned; default 120 s. */
+  readyWindowMs?: number
+}
+
+export interface LocalSlotExecutorOptions extends LocalPortOptions {
   /** Where the executor's own diagnostics go. NEVER stdout for a stdio MCP server. */
   log?: (line: string) => void
+  /** What the check-job and test-stack commands need from the hosting process. */
+  tests?: LocalTestOptions
 }
 
 export interface LocalSlotExecutor {

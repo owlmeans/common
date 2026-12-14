@@ -28,6 +28,17 @@ export class AgentLoopExhaustedError extends AgentError {
   }
 }
 
+/** A ready queue was handed an item list it cannot run: duplicate keys, unknown dependencies, a cycle. */
+export class ReadyQueueError extends AgentError {
+  public static override typeName: string = `ReadyQueue${AgentError.typeName}`
+
+  constructor(message: string = 'error') {
+    super(`ready-queue:${message}`)
+    this.type = ReadyQueueError.typeName
+  }
+}
+
 ResilientError.registerErrorClass(AgentError)
 ResilientError.registerErrorClass(AgentMissconfiguredError)
 ResilientError.registerErrorClass(AgentLoopExhaustedError)
+ResilientError.registerErrorClass(ReadyQueueError)

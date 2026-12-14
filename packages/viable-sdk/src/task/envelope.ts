@@ -107,11 +107,13 @@ export const makeTaskEnvelopeModel = (task: ModelTask): TaskEnvelopeModel => {
     }
     lines.push('')
 
+    // Compact JSON: an action protocol's schema is the union of every tool's arguments, and indented it was the largest
+    // part of a task — past what a coding agent shows of one tool result (F5b-18).
     if (task.mode === ModelTaskMode.Tools && task.tools != null) {
-      lines.push('--- TOOLS THE SUBAGENT MAY CALL ---', JSON.stringify(task.tools, null, 2), '')
+      lines.push('--- TOOLS THE SUBAGENT MAY CALL ---', JSON.stringify(task.tools), '')
     }
     if (single && task.outputSchema != null) {
-      lines.push('--- OUTPUT SCHEMA ---', JSON.stringify(task.outputSchema, null, 2), '')
+      lines.push('--- OUTPUT SCHEMA ---', JSON.stringify(task.outputSchema), '')
     }
 
     lines.push(`=== END TASK ${task.id} ===`)

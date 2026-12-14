@@ -2,6 +2,7 @@ import type { JSONSchemaType } from 'ajv'
 import { SubProject } from '../slot/consts.js'
 import { REQUIREMENT_ID_PATTERN, RequirementKind, RequirementSource } from './consts.js'
 import type { RequirementsDocument, StatedRequirement } from './types.js'
+import { RequirementDecisionSchema } from './ledger/schemas.js'
 
 /**
  * One stated requirement, as it is STORED — in the `requirements` document of a project or a story
@@ -46,6 +47,7 @@ export const StatedRequirementSchema = {
     note: { type: 'string', nullable: true },
     stories: { type: 'array', items: { type: 'string' }, nullable: true },
     source: { type: 'string', enum: Object.values(RequirementSource) },
+    alsoQuoted: { type: 'array', items: { type: 'string' }, nullable: true },
   },
   required: ['id', 'quote', 'statement', 'kind', 'parts', 'source'],
   additionalProperties: false,
@@ -67,6 +69,7 @@ export const RequirementsDocumentSchema = {
     items: { type: 'array', items: StatedRequirementSchema },
     assignedAt: { type: 'string', nullable: true },
     uncovered: { type: 'array', items: { type: 'string' }, nullable: true },
+    decisions: { type: 'array', items: RequirementDecisionSchema, nullable: true },
   },
   required: ['version', 'items'],
   additionalProperties: false,

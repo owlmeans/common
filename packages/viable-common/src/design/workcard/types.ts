@@ -1,5 +1,6 @@
 import type { UserStory } from '../../ba/types.js'
 import type { DesignStaleness } from '../consts.js'
+import type { AppMap } from '../../topology/apps/types.js'
 import type { WorkcardDesign } from '../types.js'
 
 /** Reading, digesting, hashing and amending a story's design record. */
@@ -68,4 +69,36 @@ export interface WorkcardDesignHelper {
    * Returns the reason as a STRING when it refuses, so a model can read it and take the other route.
    */
   amendWorkcardDesign: (design: WorkcardDesign, patch: Record<string, unknown>) => WorkcardDesign | string
+  /**
+   * A deterministic check of a PERSON's edit of a whole design — what an API process runs before the write,
+   * without loading the engine.
+   *
+   * The edited body must pass the design schema, keep its `version` and `code`, name every path once, and
+   * leave no NEW dangling reference: a component's screen, a screen's component, an entity a component, type,
+   * resource, model, endpoint group or store names, an area the project's map does not know (the design's,
+   * a screen's) and an app it does not serve (a component's, an endpoint group's, a store's). A reference
+   * that already dangled before the edit is not the person's doing and passes. On a card with built code
+   * (`built`) every path the design named stays named — a rename strands the code written under it.
+   */
+  validateEdit: (before: WorkcardDesign, after: unknown, options?: WorkcardDesignEditOptions) => WorkcardDesignEditCheck
+}
+
+/** What a person's edit of a design is checked against. */
+export interface WorkcardDesignEditOptions {
+  /** The project's app map (`fields.apps`); absent is the legacy one app over the four standard areas. */
+  apps?: AppMap | null
+  /** The card has built code behind it: a path the design names may not be renamed or dropped. */
+  built?: boolean
+}
+
+/** The verdict on a person's edit of a design (`WorkcardDesignHelper.validateEdit`). */
+export interface WorkcardDesignEditCheck {
+  /**
+   * Why the edit is refused, each a short code: `body` (not a design object), `schema:<ajv text>`, `version`,
+   * `code`, `path-duplicate:<path>`, `path-renamed:<path>`, `ref:<kind>:<value>` (a reference the edit left
+   * dangling — a screen, component, entity, area or app). Empty when the edit is valid.
+   */
+  problems: string[]
+  /** Every text the edit added or changed — what moderation judges. */
+  texts: string[]
 }

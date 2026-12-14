@@ -126,6 +126,57 @@ export const TARGET_FORBIDDEN_SCRIPTS = [
 ] as const
 
 
+/**
+ * The target's test tree, at the root: `tests/{kit,unit,integration,e2e,fixtures}`. Never a
+ * workspace, never in a build graph — the root `workspaces` list stays the packages directory's, so
+ * nothing under it reaches a bundle or a production image.
+ */
+export const TARGET_TEST_DIR = 'tests'
+
+/** Where a target keeps what verifying it produced — test reports, diagnostics. Git-ignored. */
+export const TARGET_VERIFY_DIR = '.viable'
+
+/** The root script the platform spawns BY NAME for diagnostics, so its value is pinned ({@link TARGET_DIAG_SCRIPT}). */
+export const TARGET_DIAG_SCRIPT_NAME = 'viable:diag'
+
+/**
+ * The one value the root `viable:diag` script may have: the template's diagnostics script. Unlike
+ * the test scripts — the executor composes its own `bun test` command — this one is spawned by name,
+ * so it is matched exactly, like a build script.
+ */
+export const TARGET_DIAG_SCRIPT = 'bun ./scripts/viable-diag.ts'
+
+/**
+ * The diagnostics script's file — what {@link TARGET_DIAG_SCRIPT} runs. Spawned by the platform, so no
+ * user-facing write may touch it (`TARGET_PROTECTED_FILES`), like a build script.
+ */
+export const TARGET_DIAG_SCRIPT_FILE = 'scripts/viable-diag.ts'
+
+/** The diagnostics script's own parts — its types and constants, beside it and protected with it. */
+export const TARGET_DIAG_SCRIPT_PARTS: readonly string[] = Object.freeze(['scripts/viable-diag/types.ts', 'scripts/viable-diag/consts.ts'])
+
+/** The test tree's own compiler configuration (`test:typecheck`): the packages' `@/*` alias does not resolve there. */
+export const TARGET_TEST_TSCONFIG = `${TARGET_TEST_DIR}/tsconfig.json`
+
+/**
+ * The package every test of a target reaches the platform through — a ROOT dev dependency, never a
+ * workspace package's: nothing under the packages directory imports it ({@link IntegrityRule.TestReference}).
+ */
+export const TARGET_TEST_KIT_PACKAGE = '@owlmeans/viable-test-kit'
+
+/**
+ * The folders of the test tree ({@link TARGET_TEST_DIR}). The three levels are named as `TestLevel`'s and
+ * hold one folder per app beside a one-app project's flat files (`tests/<level>[/<app>]`); `kit` holds the
+ * project's kit (`index.ts`, `seed.ts`, `personas.ts`), `fixtures` the scripted model replies and files.
+ */
+export enum TargetTestKind {
+  Kit = 'kit',
+  Unit = 'unit',
+  Integration = 'integration',
+  E2e = 'e2e',
+  Fixtures = 'fixtures',
+}
+
 /** Rule ids carried on a violation, so a consumer can branch without parsing prose. */
 export enum IntegrityRule {
   Missing = 'missing',
@@ -161,4 +212,17 @@ export enum IntegrityRule {
    * sibling dependency the structure's edges do not allow that part.
    */
   PartDependency = 'part-dependency',
+  /**
+   * The root manifest declares the diagnostics script ({@link TARGET_DIAG_SCRIPT_NAME}) with another
+   * value than {@link TARGET_DIAG_SCRIPT}. A tree without the script passes: it only has to be the
+   * template's when it is there, so a tree no migration has brought current yet still verifies.
+   */
+  DiagScript = 'diag-script',
+  /**
+   * A file under the packages directory imports the test tree ({@link TARGET_TEST_DIR}) or the test kit
+   * ({@link TARGET_TEST_KIT_PACKAGE}), or a package's manifest declares the kit: the application never
+   * reaches its tests, so no build graph and no production bundle carries them
+   * (`targetTestTreeHelper.verifyReferences`).
+   */
+  TestReference = 'test-reference',
 }

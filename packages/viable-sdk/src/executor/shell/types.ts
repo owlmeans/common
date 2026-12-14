@@ -1,5 +1,8 @@
 import type { SlotShellResult, SubProject } from '@owlmeans/viable-common'
-import type { BootCheckReport, BootCheckStatus } from '../types.js'
+import type { BootCheckReport, BootCheckStatus, LocalPortOptions } from '../types.js'
+
+/** How a shell helper is built beyond its directory: the port block its commands bind and compose. */
+export interface LocalShellOptions extends LocalPortOptions {}
 
 /**
  * The shell half of the local executor — every `SlotShellCommand`, against a directory.
@@ -44,6 +47,12 @@ export interface LocalShellHelper {
   build: (app?: string) => Promise<string | null>
   /** Build the api only — the type check the frontend renderer build cannot give it; per app as {@link build}. */
   validateBackend: (app?: string) => Promise<string | null>
+  /**
+   * Build ONE app's browser bundle, `env` laid over its own frontend environment — what the test stack
+   * builds with its own ports before it copies the bundle away. The libraries are NOT built first: the
+   * caller has just built them. `app` absent or `main`: main's web.
+   */
+  buildWeb: (app?: string, env?: Record<string, string>) => Promise<string | null>
   /**
    * Reconcile the target's database with its code.
    *

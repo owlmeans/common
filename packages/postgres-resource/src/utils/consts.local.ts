@@ -47,7 +47,8 @@ export const SAFE_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_$]*$/
  * `{{alias}}`               — another registered postgres resource's qualified table
  * `{{alias.property}}`      — a qualified column of that resource
  * `{{#alias}}`              — the bare quoted table name, for `ON CONFLICT ON CONSTRAINT`
- * `{{$}}`                   — the owning resource's quoted schema
+ * `{{#alias.property}}`     — the bare quoted column, for an `UPDATE … SET` target or `INSERT` columns
+ * `{{$}}`                  — the owning resource's quoted schema
  *
  * Resource aliases in this codebase use `-` and `:` but never `.`, so `.` is unambiguous
  * as the column separator.

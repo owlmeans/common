@@ -16,6 +16,7 @@ import {
 } from './capabilities/consts.js'
 import type { WorkcardDesignCapabilities } from './capabilities/types.js'
 import { CRON_SHAPE } from './schedule/consts.js'
+import { FlowContractSchema } from './flow/schemas.js'
 import type { WorkcardDesign, RuntimeDecision } from './types.js'
 
 /**
@@ -233,6 +234,22 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
           purpose: { type: 'string' },
           components: { type: 'array', items: { type: 'string' } },
           units: { type: 'array', items: { type: 'string' }, nullable: true },
+          // What the story adds to the shared type; optional, so every older design stays valid.
+          attributes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                name: { type: 'string' },
+                type: { type: 'string' },
+                mandatory: { type: 'boolean', nullable: true },
+                note: { type: 'string', nullable: true },
+              },
+              required: ['name', 'type'],
+              additionalProperties: false,
+            },
+            nullable: true,
+          },
         },
         required: ['path', 'entity', 'purpose', 'components'],
         additionalProperties: false,
@@ -507,6 +524,8 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
         additionalProperties: false,
       },
     },
+    // Optional: a design written before the `flow` step carries no flow contract.
+    flow: { ...FlowContractSchema, nullable: true },
     provenance: {
       type: 'object',
       properties: {

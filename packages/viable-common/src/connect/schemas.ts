@@ -57,7 +57,7 @@ import { WORK_NAME_MAX, WORK_TEXT_MAX } from '../work/consts.js'
 import { ViableImplementChoice, WorkRerunScope } from '../planning/consts.js'
 import { CONNECT_CARDS_KEY_MAX, CONNECT_CARDS_TOGETHER_MAX, CONNECT_PROPOSAL_ITEMS_MAX, CONNECT_STRUCTURE_IDEAS_MAX } from './consts.js'
 import type {
-  ConnectCardParams, ConnectCardsRepairBody, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardParams, ConnectCardsDevelopOnlyBody, ConnectCardsRepairBody, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectProposalParams, ConnectProposalsAcceptBody,
 } from './cards/types.js'
 import { CatalogueChoiceSchema } from '../stack/choice/schemas.js'
@@ -1147,6 +1147,14 @@ export const ConnectCardsRepairBodySchema = {
   required: ['card'],
   additionalProperties: false,
 } as JSONSchemaType<ConnectCardsRepairBody>
+
+/** `connect.cards.developOnly`: the card, by id — a closed shape. */
+export const ConnectCardsDevelopOnlyBodySchema = {
+  type: 'object',
+  properties: { card: idValue },
+  required: ['card'],
+  additionalProperties: false,
+} as JSONSchemaType<ConnectCardsDevelopOnlyBody>
 
 /**
  * `connect.project.createWithChoice`: the create body's properties exactly, the person's choice

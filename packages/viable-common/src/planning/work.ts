@@ -62,6 +62,7 @@ export const createViableWorkHelper = (): ViableWorkHelper => {
 
   const isRunning = trait('running')
   const isDesignStage = trait('designStage')
+  const isTestStage = trait('testStage')
   const isFailed = trait('failed')
   const isDeletable = trait('deletable')
   const isRetypable = trait('retypable')
@@ -74,7 +75,7 @@ export const createViableWorkHelper = (): ViableWorkHelper => {
 
   return {
     isWorkType, isWorkCard, isContainerType, isContainer, containerIdOf, fieldsFor, unsetFor, isRunning, isDesignStage,
-    isFailed, needsDesign, isDeletable, isRetypable, isSelectable, isTextEditable,
+    isTestStage, isFailed, needsDesign, isDeletable, isRetypable, isSelectable, isTextEditable,
   }
 }
 

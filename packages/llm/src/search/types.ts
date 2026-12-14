@@ -105,8 +105,9 @@ export interface WebSearchResult {
 }
 
 /**
- * One provider-hosted web search, bound to a resolved model config. It goes to the provider
- * directly — never through `llmTransportRegistry`, so an installed LLM proxy cannot reroute it.
+ * One provider-hosted web search, bound to a resolved model config. It goes to the provider directly,
+ * unless a transport was attached for its provider with `search: true` (`llmTransportRegistry`, read at
+ * call time) — a transport attached for the chat clients alone never reroutes it.
  */
 export interface WebSearch {
   readonly provider: string
@@ -122,7 +123,10 @@ export interface WebSearchBinding {
   config: ModelConfig
   secret: string
   plugin: LlmPlugin
-  /** Replaces `globalThis.fetch`, which is otherwise read at call time. */
+  /**
+   * Replaces the transport's `fetch` and `globalThis.fetch`. Absent: the transport attached for the
+   * plugin's provider with `search: true`, else `globalThis.fetch` — both read at call time.
+   */
   fetch?: LlmFetch
 }
 

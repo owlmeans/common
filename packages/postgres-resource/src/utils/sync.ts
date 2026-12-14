@@ -13,7 +13,7 @@ import type { PgSyncHelper } from './sync/types.js'
 const log = logger('postgres-resource')
 
 export const makePgSyncHelper = (client: PoolClient): PgSyncHelper => {
-  const { describePgError, pgErrorToResourceError } = pgErrorHelper
+  const { describePgError, isDuplicateSchema, pgErrorToResourceError } = pgErrorHelper
   const { advisoryKey, quoteIdent } = pgNameHelper
   const introspect = makePgIntrospectHelper(client)
 
@@ -35,6 +35,13 @@ export const makePgSyncHelper = (client: PoolClient): PgSyncHelper => {
     try {
       await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schema)}`)
     } catch (error) {
+      // Two processes booting on a fresh schema (an api and a worker) both pass the existence check;
+      // the loser's insert fails although the schema now exists — that is the statement's own success.
+      if (isDuplicateSchema(error)) {
+        log.debug('Schema created concurrently by another session', { schema })
+
+        return
+      }
       throw pgErrorToResourceError(error)
     }
   }

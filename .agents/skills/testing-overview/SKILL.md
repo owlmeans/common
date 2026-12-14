@@ -1,6 +1,6 @@
 ---
 name: testing-overview
-description: Decision matrix for which testing strategy to use per package in the OwlMeans Common monorepo (unit no-mocks / unit with auth-mocks / env-gated integration / Playwright acceptance) plus the eight invariants that apply to every package. Auto-invoked when "tests" or "testing" is mentioned.
+description: Decision matrix for which testing strategy to use per package in the OwlMeans Common monorepo (unit no-mocks / unit with auth-mocks / env-gated integration / Playwright acceptance), the harness packages behind each (test, test-auth, test-integration, test-ui, test-payment) and the application harnesses test-iam and viable-test-kit, plus the eight invariants that apply to every package. Auto-invoked when "tests" or "testing" is mentioned.
 ---
 
 # Testing Strategy — OwlMeans Common
@@ -15,7 +15,19 @@ category's helpers on top of it:
 | `@owlmeans/test` | `loadEnv`, `requireEnv`, `hasEnv`, `makeGates`, `loadFixture` | `testing-unit` |
 | `@owlmeans/test-auth` | `makeFixtureKeyPair`, `makeMemoryTrustedResource`, `makeMockGuard`, `withAuth`, `signMockEnvelope`, `makeBearer`, fixtures `SUPERUSER`/`USER`/`SERVICE` | `testing-auth-unit` |
 | `@owlmeans/test-integration` | `mongoGate`, `redisGate`, `s3Gate`, `kubeGate`, `randomNamespace`, `registerCleanup`, `runCleanups` | `testing-integration` |
-| `@owlmeans/test-ui` | `launchBrowser`, `closeBrowser`, `withPage`, `mountComponent`, `makePageHelper` (consent, supervisor and e-mail sign-in), `supervisorAuthHelper`, `makeEmailTechClient`, starter `harness/index.html` — on the `playwright` library, not `@playwright/test` | `testing-ui` |
+| `@owlmeans/test-ui` | `browserHelper` (`launchBrowser`, `closeBrowser`, `withPage`), `mountComponent`, `makePageHelper` (consent, supervisor and e-mail sign-in), `supervisorAuthHelper`, `makeEmailTechClient`, `browserSessionHelper` (agent-driven browser sessions), starter `harness/index.html` — on the `playwright` library, not `@playwright/test` | `testing-ui` |
+
+Two more harness packages serve applications rather than this monorepo's own categories:
+
+| Package | Main exports | Documented in |
+|---|---|---|
+| `@owlmeans/test-iam` | `startIamMock` (a loopback OIDC provider and runtime IAM API over personas), `iamMockSetupHelper` | `test-iam` |
+| `@owlmeans/viable-test-kit` | `testKit()`, the level preloads `./preload/{unit,integration,e2e}`, the scripted fake model (`./model`), api, probe, data, browser and bot kits | `viable-test-kit` |
+
+`test-iam` is a real provider (the `server-oidc-provider` service over in-memory records), not an
+auth mock: a spec that signs in through it exercises the real code flow, so it stays within the
+no-mocks rule. `viable-test-kit` is what a generated application's own `tests/<level>` folders stand
+on; its browser module drives sign-in through `test-iam` and its pages through `test-ui`.
 
 New auth mocks belong in `@owlmeans/test-auth`, never in a package's own `tests/`.
 
@@ -30,13 +42,13 @@ New auth mocks belong in `@owlmeans/test-auth`, never in a package's own `tests/
 
 ## Package → category map
 
-148 packages, one category each.
+150 packages, one category each.
 
 - **A** (81): `agent`, `agent-common`, `agent-skills`, `api`, `api-config`, `api-config-client`, `api-config-server`, `astro`, `auth-email`, `auth-token`, `basic-ids`, `bot`, `bot-agent`, `captcha`, `cli-auth`, `client-config`, `client-context`, `client-entrypoint`, `client-flow`, `client-job`, `client-planning`, `client-resource`, `client-route`, `client-socket`, `client-upload`, `common-inquiry`, `config`, `consent`, `context`, `create-app`, `dep-config`, `entrypoint`, `error`, `file-inspector`, `flow`, `i18n`, `iam`, `image-resource`, `job`, `llm-common`, `log`, `mailer`, `marketing-consent`, `oauth`, `package-inspector`, `payment`, `planning`, `planning-auth`, `queue`, `resource`, `route`, `router`, `server-auth-identity`, `server-auth-session`, `server-auth-token`, `server-bot`, `server-config`, `server-context`, `server-entrypoint`, `server-iam`, `server-job`, `server-oauth`, `server-planning`, `server-route`, `server-socket`, `server-wl`, `socket`, `state`, `static-resource`, `storage-common`, `upload`, `viable-common`, `viable-log`, `viable-sdk`, `web-auth-email`, `web-auth-token`, `web-captcha`, `web-db`, `web-inquiry`, `web-log`, `web-router-react-router`
 - **B** (23): `auth`, `auth-common`, `auth-otp`, `basic-envelope`, `basic-keys`, `client-auth`, `client-did`, `client-iam`, `client-payment`, `did`, `mui-oidc-rp`, `oidc`, `server-auth`, `server-auth-email`, `server-auth-otp`, `server-marketing-consent`, `server-oidc-provider`, `server-oidc-rp`, `server-upload`, `web-auth`, `web-oidc-provider`, `web-oidc-rp`, `wled`
 - **C** (22): `bot-postgres`, `file-streams`, `kluster`, `llm` (live inference providers), `llm-reader` (live models, the public web, a public S3 bucket), `llm-reader-playwright` (a browser), `mailer-smtp`, `marketing-consent-mongo`, `marketing-consent-postgres`, `mongo`, `mongo-resource`, `planning-postgres`, `postgres`, `postgres-resource`, `redis`, `redis-queue`, `redis-resource`, `server-api`, `server-app`, `server-payment`, `storage-resource`, `web-research` (live search, the public web)
 - **D** (16): `client`, `client-i18n`, `client-panel`, `client-wl`, `mui-panel`, `web-bot`, `web-client`, `web-consent`, `web-flow`, `web-marketing-consent`, `web-oauth`, `web-panel`, `web-payment`, `web-router`, `web-upload`, `web-wl`
-- **None** (6): `_tpl`, and the five harness packages themselves — `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui`
+- **None** (8): `_tpl`, and the seven harness packages themselves — `test`, `test-auth`, `test-iam`, `test-integration`, `test-payment`, `test-ui`, `viable-test-kit`
 
 A **contract** package and its **backend** split across categories. `queue`, `resource`,
 `storage-common` and `image-resource` are A — types, AJV schemas, error classes and declarations,

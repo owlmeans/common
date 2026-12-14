@@ -2,7 +2,7 @@ import { ViableWorkcardStatus } from '../consts.js'
 import type { ViableWorkStatusTraits } from './types.local.js'
 
 const traits = (patch: Partial<ViableWorkStatusTraits>): ViableWorkStatusTraits => Object.freeze({
-  running: false, designStage: false, failed: false, deletable: false, retypable: false, selectable: false,
+  running: false, designStage: false, testStage: false, failed: false, deletable: false, retypable: false, selectable: false,
   textEditable: false, ...patch,
 })
 
@@ -22,4 +22,9 @@ export const VIABLE_WORK_STATUS_TRAITS: Readonly<Record<ViableWorkcardStatus, Vi
   [ViableWorkcardStatus.InProgress]: traits({ running: true }),
   [ViableWorkcardStatus.Completed]: traits({}),
   [ViableWorkcardStatus.Failed]: traits({ ...open, failed: true, retypable: true }),
+  // Built code stands behind a developed card (as behind a completed one): nothing but its test stage.
+  [ViableWorkcardStatus.Developed]: traits({ testStage: true }),
+  [ViableWorkcardStatus.InTesting]: traits({ running: true, testStage: true }),
+  // Open gaps read as a failure a person may still shape (as a failed card), never retyped: its code was built.
+  [ViableWorkcardStatus.Gaps]: traits({ ...open, failed: true }),
 })

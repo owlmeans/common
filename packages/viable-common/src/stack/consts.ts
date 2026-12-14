@@ -131,6 +131,28 @@ export enum CapabilityGrantKey {
   Schedule = 'schedule',
   /** The pod-local key/value store: TTL, locks, counters, fan-out. */
   Kv = 'kv',
+  /** Files a person uploads and the app keeps: resumable uploads into the S3-compatible storage. */
+  Files = 'files',
+  /** An external system the app signs in to and calls on a person's behalf (OAuth). */
+  Integration = 'integration',
+  /** Another program calls the app's API with a token of its own — no person at the keyboard. */
+  MachineAuth = 'machine-auth',
+  /** A document the app publishes at a fixed public address — read by anyone, written by the app. */
+  PublicDocument = 'public-document',
+  /** Taking money: a checkout, a subscription or a purchase, and the webhook that confirms it. */
+  Payment = 'payment',
+  /**
+   * Records of work people create and move through statuses — the planning mount and a starter kit of card
+   * types and flows (`fields.workKind` names the kit). The work-management cases stage it; any other project
+   * gains it by this grant, after a question that settles which kind of work it keeps.
+   */
+  Planning = 'planning',
+  /**
+   * A chat bot inside a messaging platform — the bot family (the contract, its server runtime, its panels and a
+   * platform plugin; `fields.botPlatforms` and `fields.botKit` name the platform and what the bot is for). The
+   * bot cases stage it; any other project gains it by this grant, after a question that settles both.
+   */
+  Bot = 'bot',
 }
 
 /**

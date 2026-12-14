@@ -41,6 +41,7 @@
     "@owlmeans/basic-keys": "^0.2.8-rc.0",
     "@owlmeans/test": "^0.2.8-rc.0",
     "@owlmeans/test-auth": "^0.2.8-rc.0",
+    "@owlmeans/viable-common": "^0.2.8-rc.3",
     "playwright": "^1.64.1"
   },
   "peerDependencies": {

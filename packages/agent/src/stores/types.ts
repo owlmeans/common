@@ -49,7 +49,21 @@ export interface MemoryEventStore {
  */
 export interface PipelineRunStore {
   load: (runId: string) => Promise<PipelineRun | null>
+  /**
+   * A store that implements {@link claim} refuses — throwing `PipelineClaimLost` — a save whose `owner`
+   * is set and differs from the stored row's: that writer was displaced by a newer claim, and its
+   * write would take the run back from the invocation that holds it now.
+   */
   save: (run: PipelineRun) => Promise<void>
+  /**
+   * Make one invocation the run's holder: write `claim.run` in full — attempts counted, `owner` and
+   * `claimedAt` set — only if the stored row is still what the invocation loaded (`claim.expect`), and
+   * answer whether it did. ONE atomic compare-and-set: of two invocations that loaded the same row,
+   * exactly one wins, and the other is refused before any of its steps runs.
+   *
+   * Optional. Without it the runner saves a continued row at once instead — durable, not atomic.
+   */
+  claim?: (claim: PipelineRunClaim) => Promise<boolean>
   /**
    * The runs a sweeper cares about. `staleBefore` compares against `heartbeatAt` — the only signal
    * that separates a run still working from one whose process died.
@@ -61,6 +75,21 @@ export interface PipelineRunStore {
     staleBefore?: string
     limit?: number
   }) => Promise<PipelineRun[]>
+}
+
+/** What the stored row must still say for a claim to win — as the claiming invocation loaded it. */
+export interface PipelineClaimExpectation {
+  attempts: number
+  /** The stored row's holder; absent = a row no claim wrote. */
+  owner?: string
+}
+
+/** One invocation asking to hold a run (`PipelineRunStore.claim`). */
+export interface PipelineRunClaim {
+  /** The row exactly as the invocation will run it. */
+  run: PipelineRun
+  /** The stored row it loaded, as far as a claim compares it; `null` — no row may exist under the id yet. */
+  expect: PipelineClaimExpectation | null
 }
 
 /**

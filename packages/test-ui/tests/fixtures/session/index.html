@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Session fixture</title>
+  </head>
+  <body>
+    <main>
+      <h1>Session fixture</h1>
+      <nav aria-label="Pages"><a href="/second">Second page</a></nav>
+
+      <section aria-label="Greeting">
+        <button type="button" id="hello">Say hello</button>
+        <p role="status" aria-label="Greeting text" id="greeting"></p>
+      </section>
+
+      <form aria-label="Sign up" id="signup">
+        <label for="email">Email</label>
+        <input id="email" type="email" />
+        <label for="name">Name</label>
+        <input id="name" type="text" />
+        <label for="plan">Plan</label>
+        <select id="plan">
+          <option value="free">Free</option>
+          <option value="pro">Pro</option>
+        </select>
+        <label><input type="checkbox" id="agree" /> I agree</label>
+        <button type="submit">Submit</button>
+      </form>
+      <p role="status" aria-label="Result" id="result"></p>
+
+      <section aria-label="Data">
+        <button type="button" id="load">Load data</button>
+        <button type="button" id="later">Load later</button>
+        <button type="button" id="throw">Throw</button>
+        <button type="button" id="noisy">Log many</button>
+        <ul aria-label="Items" id="items"></ul>
+        <p id="late"></p>
+      </section>
+
+      <section aria-label="Gaps">
+        <button type="button" class="icon-close"><svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" /></svg></button>
+        <input type="text" class="search-box" />
+        <button type="button">Delete</button>
+        <button type="button">Delete</button>
+      </section>
+
+      <div aria-hidden="true" id="behind-dialog">
+        <a href="/second">Behind the dialog</a>
+        <button type="button">Hidden action</button>
+      </div>
+    </main>
+    <script>
+      const byId = id => document.getElementById(id)
+      byId('hello').addEventListener('click', () => { byId('greeting').textContent = 'Hello, world' })
+      byId('signup').addEventListener('submit', event => {
+        event.preventDefault()
+        const agreed = byId('agree').checked ? ', agreed' : ''
+        byId('result').textContent = `Thanks, ${byId('name').value} (${byId('plan').value}${agreed})`
+      })
+      byId('load').addEventListener('click', async () => {
+        console.log('loading items')
+        const items = await (await fetch('/api/items')).json()
+        const missing = await fetch('/api/missing')
+        if (!missing.ok) console.error(`boom: ${missing.status}`)
+        for (const item of items) {
+          const li = document.createElement('li')
+          li.textContent = item.name
+          byId('items').append(li)
+        }
+      })
+      byId('later').addEventListener('click', () => {
+        setTimeout(() => { byId('late').textContent = 'Loaded later' }, 300)
+      })
+      byId('throw').addEventListener('click', () => { throw new Error('kaput') })
+      byId('noisy').addEventListener('click', () => {
+        for (let i = 0; i < 30; i++) console.log(`line ${i}`)
+      })
+    </script>
+  </body>
+</html>

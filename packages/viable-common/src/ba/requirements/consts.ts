@@ -7,6 +7,19 @@ export const REQUIREMENTS_CARD_TITLE = 'Stated requirements this story must hono
 export const REQUIREMENTS_CARD_INTRO = 'What the requester asked for in their own words. Every line below is a '
   + 'requirement this work must satisfy; never drop or soften one.'
 
+/**
+ * The line under the intro of a card rendered with `{ emphasis }`: every requirement is listed, and the
+ * parts the reading step delivers are tagged.
+ */
+export const REQUIREMENTS_CARD_EMPHASIS_NOTE = 'Every requirement is listed with every part. The parts tagged '
+  + '"(this step)" are the ones this step delivers; read the others too — they constrain the same work.'
+
+/** The tag a card rendered with `{ emphasis }` puts after the title of a part the reading step delivers. */
+export const REQUIREMENTS_CARD_EMPHASIS_TAG = '(this step)'
+
+/** The label of a requirement's platform note on a card rendered with `{ emphasis }`. */
+export const REQUIREMENTS_CARD_NOTE_TITLE = 'Platform note'
+
 /** The `##` title each part is listed under, on the card and in `docs/requirements.md`. */
 export const REQUIREMENT_PART_TITLES: Readonly<Record<RequirementPart, string>> = Object.freeze({
   [RequirementPart.Tech]: 'Technical (architecture, data, packages)',

@@ -264,6 +264,39 @@ export enum SlotShellCommand {
    * answers it — an older one says `Unknown command`.
    */
   RestartWorker = 'restartWorker',
+  /**
+   * Start a check job — a test level (`unit`, `integration`, `e2e`) or the diagnostics script
+   * (`CheckJobKind`): `CheckJobStartArgs` → `CheckJobAnswer` (`started: true`). The executor composes
+   * the `bun test` command itself from the job kind, so a tampered `test:*` script never runs. Answered
+   * only by a runtime listing {@link SlotRuntimeCapability.Tests} (diagnostics:
+   * {@link SlotRuntimeCapability.Diagnostics}); refused in production mode; an older one says
+   * `Unknown command`.
+   */
+  CheckJobStart = 'checkJobStart',
+  /** Report a check job: `CheckJobRef` → `CheckJobAnswer` (`running`, and the summary once it ended). */
+  CheckJobStatus = 'checkJobStatus',
+  /** Stop a check job and its process group: `CheckJobRef` → `CheckJobAnswer`. */
+  CheckJobStop = 'checkJobStop',
+  /**
+   * Start the hermetic test stack — every app's api and worker on the run's test ports, a scratch
+   * schema, its own key prefix, the fake model or the relay: `TestStackUpArgs` → `TestStackAnswer`
+   * (`started: true`). Never routed publicly; refused in production mode.
+   */
+  TestStackUp = 'testStackUp',
+  /** Report the test stack: `TestStackRef` → `TestStackAnswer` (its apps' URLs once `ready`). */
+  TestStackStatus = 'testStackStatus',
+  /** Stop the test stack and every process it started: `TestStackRef` → `TestStackAnswer`. */
+  TestStackDown = 'testStackDown',
+  /**
+   * Open a browser session against a running test stack: `BrowserOpenArgs` → `BrowserAnswer` (its
+   * `session`). At most `BROWSER_SESSION_LIMITS.sessions` at once. Answered only by a runtime listing
+   * {@link SlotRuntimeCapability.Browser}; refused in production mode.
+   */
+  BrowserOpen = 'browserOpen',
+  /** One action of an open session: `BrowserActArgs` → `BrowserAnswer`. */
+  BrowserAct = 'browserAct',
+  /** Close a browser session: `BrowserSessionRef` → `BrowserAnswer`. */
+  BrowserClose = 'browserClose',
 }
 
 /** What a slot runtime can do beyond the commands every publisher answers. */
@@ -284,9 +317,26 @@ export enum SlotRuntimeCapability {
    * answered from main's build. A tree whose record holds a site is served only by a runtime listing it.
    */
   Site = 'site',
+  /**
+   * It answers the check-job commands for the test levels and the test stack
+   * ({@link SlotShellCommand.CheckJobStart} … {@link SlotShellCommand.TestStackDown}). A test-enabled
+   * dev runtime only: never a production one, and absent from {@link SLOT_RUNTIME_CAPABILITIES} until
+   * a runtime of this version implements it.
+   */
+  Tests = 'tests',
+  /** It answers the browser commands ({@link SlotShellCommand.BrowserOpen} … {@link SlotShellCommand.BrowserClose}). */
+  Browser = 'browser',
+  /** It runs the target's diagnostics script as a check job (`CheckJobKind.Diagnostics`). */
+  Diagnostics = 'diagnostics',
 }
 
-/** Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}. */
+/**
+ * Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}.
+ *
+ * Not every {@link SlotRuntimeCapability}: `tests`, `browser` and `diagnostics` are reported only by a
+ * runtime that implements them, so a publisher reporting this list never claims a command it cannot
+ * answer.
+ */
 export const SLOT_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([
   SlotRuntimeCapability.Apps, SlotRuntimeCapability.RestartApp, SlotRuntimeCapability.Structure, SlotRuntimeCapability.Site,
 ])
@@ -386,6 +436,20 @@ export const COMMAND_DEADLINES: Record<string, number> = {
   [SlotShellCommand.RuntimeInfo]: 10_000,
   // One worker process stopped and started again.
   [SlotShellCommand.RestartWorker]: 120_000,
+  // The check job and the test stack are JOBS, like the boot check: a start spawns and returns, a
+  // status is one read, a stop kills one process group. The job's own duration is bounded by the
+  // `deadlineAt` its start carries, never by these.
+  [SlotShellCommand.CheckJobStart]: 30_000,
+  [SlotShellCommand.CheckJobStatus]: 10_000,
+  [SlotShellCommand.CheckJobStop]: 30_000,
+  [SlotShellCommand.TestStackUp]: 30_000,
+  [SlotShellCommand.TestStackStatus]: 10_000,
+  [SlotShellCommand.TestStackDown]: 30_000,
+  // A Chromium launch and the first navigation of a single-page app.
+  [SlotShellCommand.BrowserOpen]: 60_000,
+  // One action, its wait (at most `BROWSER_SESSION_LIMITS.waitMs`) and the snapshot after it.
+  [SlotShellCommand.BrowserAct]: 45_000,
+  [SlotShellCommand.BrowserClose]: 15_000,
 }
 
 /**
@@ -492,6 +556,15 @@ export const SHELL_COMMAND_TIMEOUTS: Record<string, number> = {
   [SlotShellCommand.RestartApp]: 160_000,     // executor deadline (120s) + margin
   [SlotShellCommand.RuntimeInfo]: 15_000,     // one read
   [SlotShellCommand.RestartWorker]: 160_000,  // executor deadline (120s) + margin
+  [SlotShellCommand.CheckJobStart]: 45_000,   // starts the job and returns
+  [SlotShellCommand.CheckJobStatus]: 15_000,  // one status read
+  [SlotShellCommand.CheckJobStop]: 45_000,
+  [SlotShellCommand.TestStackUp]: 45_000,     // starts the stack and returns
+  [SlotShellCommand.TestStackStatus]: 15_000, // one status read
+  [SlotShellCommand.TestStackDown]: 45_000,
+  [SlotShellCommand.BrowserOpen]: 100_000,    // executor deadline (60s) + margin
+  [SlotShellCommand.BrowserAct]: 85_000,      // executor deadline (45s) + margin
+  [SlotShellCommand.BrowserClose]: 25_000,
 }
 
 /**

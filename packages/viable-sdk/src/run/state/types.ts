@@ -1,7 +1,11 @@
 import type { SlotAppClaim } from '@owlmeans/viable-common'
 import type { LocalProcessRecord, LocalRunRecord } from '../types.js'
 
-/** What a local run of ONE project directory is, written down, and the children it starts. */
+/**
+ * What a local run of ONE project directory is, written down, and the children it starts. Every child starts
+ * from `childEnvHelper`'s allow-list plus the target's own environment (`backendEnv`) and the caller's values —
+ * never the host's whole environment, so no host secret reaches a target process (D4).
+ */
 export interface RunStateHelper {
   /** The run record of the directory, or `null` when there is none or it cannot be read. */
   readRun: () => Promise<LocalRunRecord | null>

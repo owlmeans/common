@@ -88,12 +88,39 @@ export enum RequirementSource {
 
 /** The shape version of a stored requirements document. */
 export const REQUIREMENTS_VERSION = 1
-/** The most requirements one prompt is split into. */
+/**
+ * The most requirements one prompt was split into.
+ *
+ * @deprecated No longer applied anywhere: nothing a requester stated is cut. Kept exported for old importers.
+ */
 export const REQUIREMENTS_CAP = 40
-/** The most `requested` stories one project's analysis adds. */
+/**
+ * The most `requested` stories `requirementsHelper.mergeRequested` keeps by default. A caller that gives
+ * every story requirement no story performs its requested story passes `{ cap: Number.POSITIVE_INFINITY }`.
+ */
 export const REQUESTED_USER_STORY_CAP = 12
-/** The most stories a person's typed story is split into. */
+/**
+ * The most stories a person's typed story was split into.
+ *
+ * @deprecated No longer applied anywhere: every separate story the text asks for is kept.
+ */
 export const USER_STORY_SPLIT_CAP = 3
+/**
+ * The most characters of a requester's text one requirements call reads. A longer text is split into
+ * chunks of at most this many, by paragraph or list item, each repeating the paragraph before it — read
+ * one call per chunk, never cut.
+ */
+export const REQUIREMENTS_CHUNK_CHARS = 6000
+/**
+ * From this many stated `story` and `rule` requirements on, the approval (gate G1) advises the person to
+ * consider splitting the project — advice beside the gate, never a refusal and never a cut.
+ */
+export const REQUIREMENTS_REVIEW_THRESHOLD = 80
+/**
+ * A story carrying more requirements than this gets a split proposal the person sees — a proposal,
+ * never a cut: the story keeps every requirement until the person accepts the split.
+ */
+export const STORY_REQUIREMENTS_SOFT_MAX = 6
 
 /** The id prefix of a requirement quoted from the project prompt. */
 export const REQUIREMENT_PROMPT_PREFIX = 'R'

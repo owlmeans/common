@@ -75,10 +75,12 @@ Each attempt of a call has three numbers, handed to the rung's plugin `refine` (
 | `climb` | `escalation` + BUDGET-FIXABLE failures so far | the output budget doubling and the absolute reasoning-cap halving |
 | `rungAttempt` | budget-fixable failures since the call entered the rung (from the seed's own position on its first rung) | the effort climb |
 
-Budget-fixable = a null, empty or unparseable answer, and a filter refusal (`LlmOutputRejection`
-included): a fuller answer may pass. A schema refusal, a stalled stream (either deadline, or a lost
-background stream) and a transport or provider error are NOT — they are asked again at the same budget and effort, so a wrong shape never buys a
-5-minute xhigh attempt. A plugin reads `climb ?? attempt` for the budget and `rungAttempt ?? attempt`
+Budget-fixable = a null, empty or unparseable answer (a truncated one among them): a fuller answer
+may pass. A filter refusal (`LlmOutputRejection` included), a schema refusal, a stalled stream (either
+deadline, or a lost background stream) and a transport or provider error are NOT — they are asked
+again at the same budget and effort, so an answer refused for what it says, or a wrong shape, never
+buys a 5-minute xhigh attempt. The rungs still advance by attempt (`FALLBACK_AFTER_ATTEMPTS`), and the guide
+still explains the refusal to the next attempt. A plugin reads `climb ?? attempt` for the budget and `rungAttempt ?? attempt`
 for effort; called directly with only `attempt`, it behaves as it always did.
 
 ## An outer validation loop must pass its attempt in
