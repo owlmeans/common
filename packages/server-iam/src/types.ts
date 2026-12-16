@@ -19,6 +19,10 @@ export interface IamGateOptions {
  * owner and member rights from the access token, never from anything sent here.
  */
 export interface IamRuntimeClient {
+  accountSecurity: {
+    status: () => Promise<import('@owlmeans/iam').IamAccountSecurity>
+    launch: () => Promise<import('@owlmeans/iam').IamAccountSecurityLaunch>
+  }
   organizations: {
     list: () => Promise<IamRuntimeOrganization[]>
     /**

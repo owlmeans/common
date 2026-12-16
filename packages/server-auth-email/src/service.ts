@@ -247,6 +247,25 @@ export const makeEmailAuthService = (
   }
 
   const service: EmailAuthService = createService<EmailAuthService>(alias, {
+    verifyPassword: async (body, req) => await guest(async () => {
+      assertPassword()
+      const email = normalizeEmail(body.email)
+      await parts().throttle.consume('passwordIp', ipOf(req))
+      await assertCaptcha(body.captcha, EMAIL_CAPTCHA_ACTION_PASSWORD, req)
+      await parts().throttle.consume('passwordEmail', email)
+      const account = await ctx().resource<IdentityAccountResource>(AUTH_IDENTITY_ACCOUNT).load({ email })
+      const record = account == null ? null : await parts().passwords.load(account.id)
+      const valid = await passwordHasher.verify(policy.normalize(body.password), record?.hash ?? ABSENT_PASSWORD_HASH)
+      if (!valid || account == null || account.disabled === true || record?.hash == null) {
+        throw new AuthenFailed('email:password')
+      }
+
+      return {
+        accountId: account.id, email,
+        needsPin: (record.devicePin ?? devicePin) && !await parts().devices.known(account.id, body.device),
+      }
+    }),
+
     options: async req => {
       const client = captcha().clientSettings()
 

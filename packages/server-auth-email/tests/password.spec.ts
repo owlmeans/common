@@ -261,3 +261,23 @@ describe('@owlmeans/server-auth-email — the new-device PIN switch', () => {
     expect((await env.passwords().load({ accountId }))!.devicePin).toBeUndefined()
   })
 })
+
+describe('@owlmeans/server-auth-email — password proof for a relying identity provider', () => {
+  test('checks the password and the device without minting a session or sending mail', async () => {
+    const env = await makeEmailAuthFixture()
+    const email = 'proof@example.org'
+    const { accountId, offer } = await env.pinSignIn(email)
+    await env.service.setPassword({ password: PASSWORD, offer, device: DEVICE_A }, env.session(accountId))
+    const mails = env.mailer.captured.length
+
+    expect(await env.service.verifyPassword({ email, password: PASSWORD, device: DEVICE_A }, env.guest()))
+      .toEqual({ email, accountId, needsPin: false })
+    expect(await env.service.verifyPassword({ email, password: PASSWORD, device: DEVICE_B }, env.guest()))
+      .toEqual({ email, accountId, needsPin: true })
+    expect(await failure(env.service.verifyPassword({ email, password: 'wrong', device: DEVICE_B }, env.guest())))
+      .toBeInstanceOf(AuthenFailed)
+    expect(await failure(env.service.verifyPassword({ email: 'unknown@example.org', password: PASSWORD, device: DEVICE_B }, env.guest())))
+      .toBeInstanceOf(AuthenFailed)
+    expect(env.mailer.captured).toHaveLength(mails)
+  })
+})

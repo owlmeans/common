@@ -54,6 +54,13 @@ context.registerEntrypoints(serveEmailAuthEntrypoints(emailAuthProtocols))
   unique) and `auth-email:device` (`email-device`, `(accountId, key)` unique, TTL on `expiresAt`) —
   usually on the identity store's db config, whose `resourcePrefix` prefixes the collections too.
 
+## Password proof for an identity provider
+
+`EmailAuthService.verifyPassword` checks the existing account's password and reports whether the
+browser also owes a new-device PIN. It uses the service's rate limits, CAPTCHA and device policy.
+The caller owns the interaction, verifies any second factor there, and establishes the session.
+The proof carries an internal account id. Keep it on the server.
+
 ## Options — `EmailAuthServerOptions`
 
 | Option | Default | Meaning |

@@ -53,3 +53,9 @@ export interface OtpConfig extends ServerConfig {
 }
 
 export interface OtpContext<C extends OtpConfig = OtpConfig> extends ServerContext<C> {}
+
+
+export interface OtpServiceOptions {
+  /** Override the context's issuance rules. An empty list delegates throttling to the caller. */
+  throttleRules?: readonly ThrottleRule[]
+}

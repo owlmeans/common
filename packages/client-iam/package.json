@@ -36,7 +36,7 @@
     "@owlmeans/consent": "^0.2.8-rc.0",
     "@owlmeans/context": "^0.2.8-rc.0",
     "@owlmeans/entrypoint": "^0.2.8-rc.0",
-    "@owlmeans/iam": "^0.2.8-rc.0",
+    "@owlmeans/iam": "^0.2.8-rc.1",
     "@owlmeans/oidc": "^0.2.8-rc.0",
     "@owlmeans/web-client": "^0.2.8-rc.0",
     "@owlmeans/web-oidc-rp": "^0.2.8-rc.0"

@@ -33,6 +33,8 @@ export interface OidcTokenSetParameters extends Pick<OidcTokenSet, 'access_token
 /** PKCE + ID-token check parameters for the authorization-code grant. */
 export interface OidcGrantChecks {
   pkceCodeVerifier?: string
+  expectedNonce?: string
+  expectedState?: string
   idTokenExpected?: boolean
 }
 

@@ -6,7 +6,7 @@ import {
 } from '@owlmeans/auth-otp'
 import { type MailerService, MAILER_SERVICE } from '@owlmeans/mailer'
 import { randomBytes, randomInt } from 'node:crypto'
-import type { AuthThrottleService, OtpChallengeStore, OtpConfig, OtpContext } from './types.js'
+import type { AuthThrottleService, OtpChallengeStore, OtpConfig, OtpContext, OtpServiceOptions } from './types.js'
 import { OtpChallengeOutcome, OTP_CHALLENGE_STORE } from './consts.js'
 import { throttleKeyHelper } from './throttle-keys.js'
 import { otpKeyHelper } from './keys.js'
@@ -34,7 +34,7 @@ const renderMessage = (message: OtpMessage, code: string): OtpMessage => {
   return { subject: fill(message.subject), text: fill(message.text), html: fill(message.html) }
 }
 
-export const makeOtpService = (alias = OTP_SERVICE): OtpService => {
+export const makeOtpService = (alias = OTP_SERVICE, options: OtpServiceOptions = {}): OtpService => {
   let fallbackChallenges: OtpChallengeStore | undefined
 
   const challengeStore = (ctx: OtpContext<OtpConfig>): OtpChallengeStore => {
@@ -62,8 +62,8 @@ export const makeOtpService = (alias = OTP_SERVICE): OtpService => {
       const issuanceId = randomBytes(18).toString('base64url')
 
       const throttleAlias = ctx.cfg.otp?.throttleAlias
-      const throttleRules = ctx.cfg.otp?.throttleRules
-      if (throttleAlias != null && throttleRules != null) {
+      const throttleRules = options.throttleRules ?? ctx.cfg.otp?.throttleRules
+      if (throttleAlias != null && throttleRules != null && throttleRules.length > 0) {
         const decision = await ctx.service<AuthThrottleService>(throttleAlias)
           .consume(throttleKeyHelper.emailThrottleKey(email), throttleRules, issuanceId)
         if (!decision.allowed) {

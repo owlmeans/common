@@ -178,6 +178,11 @@ export const IAM_RUNTIME_PATH = '/runtime'
  * The runtime API's leaf paths under its base. One table so the declarations and a fetch-only client
  * (a target's server, which binds no entrypoint of the provider's tree) cannot disagree on a segment.
  */
+export const IAM_RUNTIME_SECURITY_ROUTES = {
+  accountSecurity: '/account/security',
+  accountSecurityLaunch: '/account/security/launch',
+} as const
+
 export const IAM_RUNTIME_ROUTES = {
   organizations: '/organizations',
   organization: '/organizations/:entitySlug',

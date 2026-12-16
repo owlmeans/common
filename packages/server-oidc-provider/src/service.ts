@@ -3,7 +3,7 @@ import { DEFAULT_ALIAS, OIDC_ACCOUNT_SERVICE } from './consts.js'
 import { DEFAULT_PATH, INTERACTION, INTERACTION_UID } from '@owlmeans/oidc'
 import type { ServerResponse } from 'node:http'
 import type { Config, Context, OidcAccountService, OidcAdapterService, OidcProviderService } from './types.js'
-import Provider from 'oidc-provider'
+import Provider, { interactionPolicy } from 'oidc-provider'
 import type { KoaContextWithOIDC } from 'oidc-provider'
 import { logger } from '@owlmeans/log'
 import type { BasicRoute } from '@owlmeans/route'
@@ -56,6 +56,8 @@ export const createOidcProviderService = (alias: string = DEFAULT_ALIAS): OidcPr
       const url = helper.makeUrl(serviceRoute, cfg.basePath ?? DEFAULT_PATH, { base: true })
       const unsecure = context.cfg.security?.unsecure === false ? false : !url.startsWith('https')
 
+      const policy = makeInteractionPolicy()
+      cfg.configureInteractionPolicy?.(policy, interactionPolicy.Check)
       const oidc = new Provider(url, {
         ...await oidcConfigOf(context).combineConfig(unsecure),
 
@@ -75,7 +77,7 @@ export const createOidcProviderService = (alias: string = DEFAULT_ALIAS): OidcPr
         },
 
         interactions: {
-          policy: makeInteractionPolicy(),
+          policy,
           url: async (_, interaction) => {
             // The interaction screen is a FRONTEND route, and this is a server context — the
             // entrypoint registered here has no `url()` (that helper is attached by

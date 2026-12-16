@@ -90,9 +90,11 @@ offer), a parked flow, else home.
 
 ## Password panel
 
-`PasswordPanel` is pure (props in, callbacks out); `usePassword(aliases?, { locale })` does the I/O
-over injectable entrypoint aliases; `ConnectedPasswordPanel` joins them and sends the interface
-language. States: feature off (a notice), no password (Set), password set (Change, Remove, and the
+`PasswordPanel` renders its props and delegates actions to its callbacks.
+`usePassword(aliases?, { locale, transport })` handles panel state and requests. The default
+transport calls the configured entrypoint aliases. A host with ticket-bound routes supplies a
+`PasswordPanelTransport` over those routes after redeeming the ticket.
+`ConnectedPasswordPanel` sends the interface language. States: feature off (a notice), no password (Set), password set (Change, Remove, and the
 new-device PIN switch when the status carries `devicePin`); each action is "send code" → PIN (+ new
 password fields for Set and Change) → confirm, the PIN mailed to the account's own address. The
 switch (`device-pin` action, purpose `device-pin`) asks for the opposite of the state in effect and

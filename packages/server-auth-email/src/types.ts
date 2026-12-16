@@ -150,7 +150,15 @@ export interface EmailDeviceResource extends Resource<EmailDeviceRecord> {}
  * The server half of e-mail sign-in (`EMAIL_AUTH_SERVICE`). Every member is one route of
  * `makeEmailAuthProtocols`; the members that act on a session read the account from `req.auth`.
  */
+export interface EmailPasswordProof {
+  accountId: string
+  email: string
+  needsPin: boolean
+}
+
 export interface EmailAuthService extends InitializedService {
+  /** Verify a password for an existing account without creating a login or issuing a token. */
+  verifyPassword: (body: Pick<EmailSignInRequest, 'email' | 'device' | 'captcha'> & { password: string }, req: AbstractRequest) => Promise<EmailPasswordProof>
   /** What this deployment offers; `captcha` is `null` under a valid developer waiver. */
   options: (req: AbstractRequest) => Promise<EmailAuthOptionsView>
   /**

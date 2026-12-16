@@ -105,3 +105,15 @@ export interface IamRuntimeProtocolOptions {
   /** The base path under that service. Defaults to `IAM_RUNTIME_PATH`. */
   path?: string
 }
+
+/** The calling account's security controls in this app. */
+export interface IamAccountSecurity {
+  enabled: boolean
+  passwordSet: boolean
+  devicePin: boolean
+}
+
+/** A one-use launch URL on the issuer's trusted origin. */
+export interface IamAccountSecurityLaunch {
+  url: string
+}

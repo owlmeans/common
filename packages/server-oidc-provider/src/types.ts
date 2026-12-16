@@ -2,7 +2,7 @@ import type { InitializedService } from '@owlmeans/context'
 import type { OidcSharedConfig } from '@owlmeans/oidc'
 import type { ApiServer, ApiServerAppend } from '@owlmeans/server-api'
 import type { ServerConfig, ServerContext } from '@owlmeans/server-context'
-import type { Account, Adapter, ClientMetadata, Configuration, Interaction, Provider } from 'oidc-provider'
+import type { Account, Adapter, ClientMetadata, Configuration, Interaction, Provider, interactionPolicy } from 'oidc-provider'
 
 export interface OidcProviderService extends InitializedService {
   oidc: Provider
@@ -31,6 +31,7 @@ export interface OidcConfig extends OidcSharedConfig {
    */
   discoveryUris?: Record<string, string>
   customConfiguration?: OidcCustomConfiguration
+  configureInteractionPolicy?: (policy: interactionPolicy.DefaultPolicy, checks: typeof interactionPolicy.Check) => void
   behindProxy?: boolean
   defaultKeys: {
     RS256: {

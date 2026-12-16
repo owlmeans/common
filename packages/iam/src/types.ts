@@ -17,6 +17,12 @@ export interface IamClientConfig {
   [key: string]: unknown
 }
 
+/** Per-client sign-in method preferences. Provider names are assigned by the integration. */
+export interface IamClientAuthentication {
+  password?: boolean
+  [method: string]: boolean | undefined
+}
+
 export interface IamClient {
   id?: string
   clientId: string
@@ -25,6 +31,7 @@ export interface IamClient {
   /** The entity realm this client belongs to — replaces the old (client as any)._realm hack */
   realm?: string
   config?: IamClientConfig
+  authentication?: IamClientAuthentication
   /**
    * `false` while the record is only a reservation `claimClient` wrote — no capabilities, nowhere to
    * return to — and `true` once `ensureClient` (or the adapter's own provisioning) completed it.
@@ -392,6 +399,10 @@ export interface IamSubject {
 export interface IamSignInArgs {
   email: string
   name?: string
+  /** A verified external credential supplied by the relying party. */
+  externalCredential?: Pick<import('@owlmeans/oidc').ProviderProfileDetails, 'type' | 'service' | 'userId'>
+  /** The account whose password was verified. */
+  verifiedAccountId?: string
 }
 
 export interface IamSignInResult {
@@ -523,7 +534,14 @@ export interface IamService extends InitializedService {
    * The registry is the only authority. Backends whose clients are already per-tenant (a realm per
    * entity) answer true whatever the claimant.
    */
-  claimClient: (entityId: string, clientId: string, claimant?: string) => Promise<boolean>
+  claimClient: (
+    entityId: string, clientId: string, claimant?: string, authentication?: IamClientAuthentication
+  ) => Promise<boolean>
+
+  /** Update the login methods of this integrated client. Email PIN is always available. */
+  updateClientAuthentication?: (
+    entityId: string, clientId: string, authentication: IamClientAuthentication
+  ) => Promise<IamClientAuthentication>
 
   /**
    * Release a client id and everything keyed by it — its subjects' rows, its groups and its

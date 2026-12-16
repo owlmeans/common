@@ -655,7 +655,7 @@
         "@owlmeans/consent": "^0.2.8-rc.0",
         "@owlmeans/context": "^0.2.8-rc.0",
         "@owlmeans/entrypoint": "^0.2.8-rc.0",
-        "@owlmeans/iam": "^0.2.8-rc.0",
+        "@owlmeans/iam": "^0.2.8-rc.1",
         "@owlmeans/oidc": "^0.2.8-rc.0",
         "@owlmeans/web-client": "^0.2.8-rc.0",
         "@owlmeans/web-oidc-rp": "^0.2.8-rc.0",
@@ -1127,7 +1127,7 @@
     },
     "packages/iam": {
       "name": "@owlmeans/iam",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.2",
       "dependencies": {
         "@owlmeans/auth": "^0.2.8-rc.0",
         "@owlmeans/context": "^0.2.8-rc.0",
@@ -2017,7 +2017,7 @@
     },
     "packages/server-auth-email": {
       "name": "@owlmeans/server-auth-email",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@owlmeans/auth": "^0.2.8-rc.0",
         "@owlmeans/auth-common": "^0.2.8-rc.0",
@@ -2037,7 +2037,7 @@
         "@owlmeans/server-api": "^0.2.8-rc.0",
         "@owlmeans/server-auth": "^0.2.8-rc.0",
         "@owlmeans/server-auth-identity": "^0.2.8-rc.0",
-        "@owlmeans/server-auth-otp": "^0.2.8-rc.0",
+        "@owlmeans/server-auth-otp": "^0.2.8-rc.1",
         "@owlmeans/server-context": "^0.2.8-rc.0",
         "@owlmeans/server-entrypoint": "^0.2.8-rc.0",
       },
@@ -2086,7 +2086,7 @@
     },
     "packages/server-auth-otp": {
       "name": "@owlmeans/server-auth-otp",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@owlmeans/auth": "^0.2.8-rc.0",
         "@owlmeans/auth-otp": "^0.2.8-rc.0",
@@ -2227,17 +2227,17 @@
     },
     "packages/server-iam": {
       "name": "@owlmeans/server-iam",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@owlmeans/auth": "^0.2.8-rc.0",
         "@owlmeans/context": "^0.2.8-rc.0",
         "@owlmeans/entrypoint": "^0.2.8-rc.0",
         "@owlmeans/error": "^0.2.8-rc.0",
-        "@owlmeans/iam": "^0.2.8-rc.0",
+        "@owlmeans/iam": "^0.2.8-rc.1",
         "@owlmeans/log": "^0.2.8-rc.0",
         "@owlmeans/oidc": "^0.2.8-rc.0",
         "@owlmeans/server-context": "^0.2.8-rc.0",
-        "@owlmeans/server-oidc-rp": "^0.2.8-rc.0",
+        "@owlmeans/server-oidc-rp": "^0.2.8-rc.1",
       },
       "devDependencies": {
         "@owlmeans/dep-config": "^0.2.8-rc.0",
@@ -2340,7 +2340,7 @@
     },
     "packages/server-oidc-provider": {
       "name": "@owlmeans/server-oidc-provider",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@owlmeans/config": "^0.2.8-rc.0",
@@ -2370,7 +2370,7 @@
     },
     "packages/server-oidc-rp": {
       "name": "@owlmeans/server-oidc-rp",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@noble/hashes": "^2.4.0",
         "@owlmeans/auth": "^0.2.8-rc.0",
@@ -2415,7 +2415,7 @@
         "@owlmeans/config": "^0.2.8-rc.0",
         "@owlmeans/context": "^0.2.8-rc.0",
         "@owlmeans/entrypoint": "^0.2.8-rc.0",
-        "@owlmeans/iam": "^0.2.8-rc.0",
+        "@owlmeans/iam": "^0.2.8-rc.1",
         "@owlmeans/log": "^0.2.8-rc.0",
         "@owlmeans/mailer": "^0.2.8-rc.0",
         "@owlmeans/mongo-resource": "^0.2.8-rc.0",
@@ -2804,7 +2804,7 @@
     },
     "packages/viable-common": {
       "name": "@owlmeans/viable-common",
-      "version": "0.2.8-rc.3",
+      "version": "0.2.8-rc.4",
       "dependencies": {
         "@owlmeans/agent-common": "^0.2.8-rc.0",
         "@owlmeans/auth": "^0.2.8-rc.0",
@@ -2813,7 +2813,7 @@
         "@owlmeans/entrypoint": "^0.2.8-rc.0",
         "@owlmeans/error": "^0.2.8-rc.0",
         "@owlmeans/flow": "^0.2.8-rc.0",
-        "@owlmeans/iam": "^0.2.8-rc.0",
+        "@owlmeans/iam": "^0.2.8-rc.1",
         "@owlmeans/llm-common": "^0.2.8-rc.0",
         "@owlmeans/planning": "^0.2.8-rc.0",
         "@owlmeans/resource": "^0.2.8-rc.0",
@@ -2864,7 +2864,7 @@
         "@owlmeans/route": "^0.2.8-rc.0",
         "@owlmeans/socket": "^0.2.8-rc.0",
         "@owlmeans/upload": "^0.2.8-rc.0",
-        "@owlmeans/viable-common": "^0.2.8-rc.3",
+        "@owlmeans/viable-common": "^0.2.8-rc.4",
         "ajv": "^8.20.0",
         "fs-extra": "^11.4.1",
         "globby": "^16.2.4",
@@ -2919,7 +2919,7 @@
     },
     "packages/web-auth-email": {
       "name": "@owlmeans/web-auth-email",
-      "version": "0.2.8-rc.0",
+      "version": "0.2.8-rc.1",
       "dependencies": {
         "@owlmeans/api": "^0.2.8-rc.0",
         "@owlmeans/auth": "^0.2.8-rc.0",

@@ -1,7 +1,10 @@
 import type { MouseEvent } from 'react'
 import type { EmailLoginState } from '../state/types.js'
 import type { EmailRefusal } from '../refusal/types.js'
-import type { EmailPasswordStatusView } from '@owlmeans/auth-email'
+import type {
+  EmailChallengeView, EmailDevicePinRequest, EmailDevicePinView, EmailPasswordPinRequest, EmailPasswordRemoveRequest,
+  EmailPasswordSetRequest, EmailPasswordStatusView,
+} from '@owlmeans/auth-email'
 import type { CaptchaClient } from '@owlmeans/web-captcha'
 import type { EmailPanelPurpose, EmailPasswordAction } from '../password/types.js'
 
@@ -60,7 +63,16 @@ export interface EmailLoginModel {
   otherOptions: EmailLoginOtherOptions | null
 }
 
+export interface PasswordPanelTransport {
+  status: () => Promise<EmailPasswordStatusView>
+  pin: (body: EmailPasswordPinRequest) => Promise<EmailChallengeView>
+  set: (body: EmailPasswordSetRequest) => Promise<EmailPasswordStatusView>
+  remove: (body: EmailPasswordRemoveRequest) => Promise<EmailPasswordStatusView>
+  devicePin: (body: EmailDevicePinRequest) => Promise<EmailDevicePinView>
+}
+
 export interface UsePasswordOptions {
+  transport?: PasswordPanelTransport
   /** The interface language; its base language travels with the confirmation-PIN request. */
   locale?: string
 }

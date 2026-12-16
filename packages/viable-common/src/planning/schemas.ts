@@ -29,6 +29,7 @@ import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYP
 export const ViableProjectFieldsSchema = {
   type: 'object',
   properties: {
+    iamAuthenticationDefaults: { type: 'boolean', nullable: true },
     formerAliases: {
       type: 'array', items: { type: 'string', minLength: 1, maxLength: CODE_MAX }, nullable: true,
     },

@@ -81,7 +81,7 @@
     "@owlmeans/planning": "^0.2.8-rc.0",
     "@owlmeans/route": "^0.2.8-rc.0",
     "@owlmeans/socket": "^0.2.8-rc.0",
-    "@owlmeans/viable-common": "^0.2.8-rc.3",
+    "@owlmeans/viable-common": "^0.2.8-rc.4",
     "ajv": "^8.20.0",
     "fs-extra": "^11.4.1",
     "globby": "^16.2.4",

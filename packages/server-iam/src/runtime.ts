@@ -1,7 +1,7 @@
 import { AuthForbidden, AuthorizationError, AuthUnavailable } from '@owlmeans/auth'
 import type { AbstractRequest } from '@owlmeans/entrypoint'
 import { ResilientError } from '@owlmeans/error'
-import { IAM_RUNTIME_ROUTES, IamClientError, IamError, type IamRuntimeAck, type IamRuntimeGrant, type IamRuntimeGrantList, type IamRuntimeMember, type IamRuntimeMemberList, type IamRuntimeOrganization, type IamRuntimeOrganizationList, type IamRuntimePermissionList } from '@owlmeans/iam'
+import { IAM_RUNTIME_ROUTES, IAM_RUNTIME_SECURITY_ROUTES, IamClientError, IamError, type IamRuntimeAck, type IamRuntimeGrant, type IamRuntimeGrantList, type IamRuntimeMember, type IamRuntimeMemberList, type IamRuntimeOrganization, type IamRuntimeOrganizationList, type IamRuntimePermissionList } from '@owlmeans/iam'
 import { IAM_API_METADATA } from '@owlmeans/oidc'
 import { DEFAULT_ALIAS as OIDC_CLIENT_SERVICE, type Config, type Context, type OidcClientService } from '@owlmeans/server-oidc-rp'
 import { makeOrganizationScope } from './organization.js'
@@ -142,6 +142,10 @@ export const makeIamRuntimeClient = <C extends Config, T extends Context<C>>(
   const R = IAM_RUNTIME_ROUTES
 
   return {
+    accountSecurity: {
+      status: () => call({ method: 'GET', path: IAM_RUNTIME_SECURITY_ROUTES.accountSecurity, access: 'subject' }),
+      launch: () => call({ method: 'POST', path: IAM_RUNTIME_SECURITY_ROUTES.accountSecurityLaunch, access: 'subject' }),
+    },
     organizations: {
       list: async () => (await call<IamRuntimeOrganizationList>({
         method: 'GET', path: R.organizations, access: 'subject',

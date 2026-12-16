@@ -20,6 +20,8 @@ import type { ViableInitScope, ViableSpecOrigin, ViableTypeBy } from './consts.j
  * means the platform default (inherit a mode, the default blueprint, a cloud slot).
  */
 export type ViableProjectFields = {
+  /** Defaults for newly generated OwlMeans IAM clients. */
+  iamAuthenticationDefaults?: boolean
   /** Aliases this project gave up. Names are retired, never freed to a sibling project. */
   formerAliases?: string[]
   /** The IETF tag generated UI text is written in. */
