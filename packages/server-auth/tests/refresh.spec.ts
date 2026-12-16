@@ -1,3 +1,6 @@
+import { AuthUnavailable } from '@owlmeans/auth'
+import type { AuthService } from '../src/types.js'
+import { DEFAULT_ALIAS } from '../src/consts.js'
 import { describe, expect, test } from 'bun:test'
 import { AuthRole } from '@owlmeans/auth'
 import { EnvelopeKind, makeEnvelopeModel } from '@owlmeans/basic-envelope'
@@ -55,6 +58,14 @@ const setup = async () => {
 }
 
 describe('@owlmeans/server-auth — a token refresh re-checks the person', () => {
+  test('switching maps a registry outage to AuthUnavailable', async () => {
+    const { context, signIn } = await setup()
+    const bearer = await signIn()
+    const auth = makeEnvelopeModel<Auth>(bearer.split(' ')[1]!, EnvelopeKind.Token).message()
+    context.service<AuthSessionManager>(AUTH_SESSION_MANAGER).inspect = async () => { throw new Error('registry down') }
+    await expect(context.service<AuthService>(DEFAULT_ALIAS).switchOrganization(auth, OTHER, 'app')).rejects.toThrow(AuthUnavailable)
+  })
+
   test('an admitted person is re-signed with the row as it is now', async () => {
     const { context, signIn, revise } = await setup()
     const bearer = await signIn()

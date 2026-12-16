@@ -5,6 +5,8 @@ import type { ServerConfig } from '@owlmeans/server-context'
 
 export interface AuthService extends GuardService {
   authenticate: (token: AuthToken) => Promise<AuthToken>
+  /** Exchange the current bearer for a session in another organization of the same app and account. */
+  switchOrganization: (auth: Auth, entitySlug: string, service: string) => Promise<AuthToken>
   unpack: (token: string) => Promise<Auth>
 }
 

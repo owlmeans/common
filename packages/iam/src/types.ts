@@ -369,6 +369,8 @@ export interface IamGroupArgs {
 
 /** `syncStaff`: what the managed `members` group of the owning organization grants. */
 export interface IamStaffSyncArgs {
+  /** Limit reconciliation to one account when its membership changed. */
+  userId?: string
   bundles: IamGroupBundle[]
 }
 

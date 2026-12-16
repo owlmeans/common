@@ -12,7 +12,6 @@ import { trust, extractAuthToken } from '@owlmeans/auth-common/utils'
 import { ENTITY_RESOLVER, type EntityResolverService, TOKEN_UPDATE } from '@owlmeans/auth-common'
 import {
   accountStateOf, AUTH_IDENTITY_ACCOUNT, AUTH_IDENTITY_PROFILE, type IdentityProfile, type IdentityProfileResource,
-  type IdentityRefusal,
 } from '@owlmeans/server-auth-identity'
 import { appendMemoryAuthSessionManager, AUTH_SESSION_MANAGER, type AuthSessionManager } from '@owlmeans/server-auth-session'
 import { idHelper } from '@owlmeans/basic-ids'
@@ -46,40 +45,45 @@ export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
       ? context.service<AuthSessionManager>(AUTH_SESSION_MANAGER)
       : null
 
+  const dependency = async <T>(name: string, operation: () => Promise<T>): Promise<T> => {
+    try { return await operation() } catch { throw new AuthUnavailable(name) }
+  }
+
+  const resolveEntity = (context: Context, slug: string) =>
+    dependency('entity-resolver', () => context.service<EntityResolverService>(ENTITY_RESOLVER).resolve(slug))
+  const inspect = (manager: AuthSessionManager, id: string) =>
+    dependency('session-registry', () => manager.inspect(id))
+  const register = (manager: AuthSessionManager, args: Parameters<AuthSessionManager['register']>[0]) =>
+    dependency('session-registry', () => manager.register(args))
+
   const entityIdFor = async (context: Context, entitySlug: string | undefined): Promise<string | null> => {
     if (entitySlug == null || entitySlug === '') return null
     if (!context.hasService(ENTITY_RESOLVER)) return entitySlug
-    const entity = await context.service<EntityResolverService>(ENTITY_RESOLVER).resolve(entitySlug)
+    const entity = await resolveEntity(context, entitySlug)
     return entity?.id ?? null
+  }
+
+  const admittedProfile = async (
+    context: Context, entityId: string, profileId: string, app?: string,
+  ): Promise<IdentityProfile | null> => {
+    const profile = await dependency('identity-profile', () => context.resource<IdentityProfileResource>(AUTH_IDENTITY_PROFILE)
+      .load({ entityId, profileId, ...(app != null ? { service: app } : {}) }))
+    if (profile == null || (profile.expiresAt != null && new Date(profile.expiresAt).getTime() <= Date.now())) return null
+    if (app != null || context.hasResource(AUTH_IDENTITY_ACCOUNT)) {
+      const refusal = await dependency('identity-account', () => accountStateOf(context).refusalOf(profile))
+      if (refusal != null) {
+        log.debug('Session refused', { reason: refusal, profileId }, { event: 'auth.refused' })
+        return null
+      }
+    }
+    return profile
   }
 
   const refresh = async (context: Context, auth: Auth, version: number): Promise<Auth | null> => {
     const entityId = await entityIdFor(context, auth.entitySlug)
     if (entityId == null || auth.profileId == null || !context.hasResource(AUTH_IDENTITY_PROFILE)) return null
-    const profiles = context.resource<IdentityProfileResource>(AUTH_IDENTITY_PROFILE)
-    let profile: IdentityProfile | null = null
-    try {
-      profile = await profiles.load({ entityId, profileId: auth.profileId })
-    } catch {
-      // A missing profile is a definitive authentication refusal; a failed profile store is an
-      // availability dependency and must not look like a revoked browser session.
-      throw new AuthUnavailable('identity-profile')
-    }
-    if (profile == null || (profile.expiresAt != null && new Date(profile.expiresAt).getTime() <= Date.now())) return null
-    // A banned account, or the app's PRIMARY row disabled since the session began, ends it — the same
-    // refusal the sign-in itself gives. Without the account store nothing says which row is primary.
-    if (context.hasResource(AUTH_IDENTITY_ACCOUNT)) {
-      let refusal: IdentityRefusal | null
-      try {
-        refusal = await accountStateOf(context).refusalOf(profile)
-      } catch {
-        throw new AuthUnavailable('identity-account')
-      }
-      if (refusal != null) {
-        log.debug('Session refresh refused', { reason: refusal, profileId: auth.profileId }, { event: 'auth.refused' })
-        return null
-      }
-    }
+    const profile = await admittedProfile(context, entityId, auth.profileId)
+    if (!profile) return null
     return {
       ...auth,
       userId: profile.userId ?? auth.userId,
@@ -121,13 +125,7 @@ export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
       const manager = sessions(context)
       if (manager != null) {
         if (auth.sessionId == null) return false as T
-        let decision
-        try {
-          decision = await manager.inspect(auth.sessionId)
-        } catch {
-          // Registry availability is a security dependency. A guard cannot authenticate through it.
-          throw new AuthUnavailable('session-registry')
-        }
+        const decision = await inspect(manager, auth.sessionId)
         if (decision.state !== 'active' && decision.state !== 'refresh') return false as T
         if (decision.state === 'refresh') {
           const refreshed = await refresh(context, auth, decision.version)
@@ -144,6 +142,32 @@ export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
       return true as T
     },
 
+    switchOrganization: async (current, slug, app) => {
+      const ctx = service.assertCtx<Config, Context>()
+      const manager = sessions(ctx)
+      const deny = () => new AuthorizationError('organization')
+      if (current.type !== AuthroizationType.Ed25519BasicToken || !current.sessionId || !current.profileId
+        || !current.userId || manager == null || !current.expiresAt || !slug) throw deny()
+      const decision = await inspect(manager, current.sessionId)
+      if (decision.state !== 'active' && decision.state !== 'refresh') throw deny()
+      const entity = await resolveEntity(ctx, slug)
+      if (!entity) throw deny()
+      const row = await admittedProfile(ctx, entity.id, current.profileId, app)
+      if (!row || row.userId !== current.userId || row.disabled) throw deny()
+      const now = Date.now()
+      const expiresAt = Math.min(decision.expiresAt, new Date(current.expiresAt).getTime())
+      const sessionId = idHelper.uuid()
+      const registered = await register(manager, {
+        id: sessionId, kind: 'bearer', entityId: entity.id, profileId: row.profileId, issuedAt: now, expiresAt,
+      })
+      if (registered.state !== 'active') throw deny()
+      return { token: await sign(ctx, {
+        token: idHelper.uuid(), type: current.type, isUser: true, source: current.source,
+        userId: row.userId, profileId: row.profileId, entitySlug: entity.slug, scopes: row.scopes, role: row.role,
+        createdAt: new Date(now), expiresAt: new Date(registered.expiresAt), sessionId, authorizationVersion: registered.version,
+      }) }
+    },
+
     unpack: async token => {
       const context = service.assertCtx<Config, Context>()
       const [, authorization] = token.split(' ')
@@ -157,12 +181,7 @@ export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
       const manager = sessions(context)
       if (manager != null) {
         if (auth.sessionId == null) throw new AuthorizationError('session')
-        let decision
-        try {
-          decision = await manager.inspect(auth.sessionId)
-        } catch {
-          throw new AuthUnavailable('session-registry')
-        }
+        const decision = await inspect(manager, auth.sessionId)
         if (decision.state !== 'active') throw new AuthorizationError('session')
       }
       return auth
@@ -224,7 +243,7 @@ export const makeAuthService = (alias: string = DEFAULT_ALIAS): AuthService => {
       if (manager != null) {
         const entityId = await entityIdFor(context, auth.entitySlug)
         if (entityId == null || auth.profileId == null) throw refuse('session', new AuthenFailed('session'), auth.userId)
-        const decision = await manager.register({
+        const decision = await register(manager, {
           id: auth.sessionId!, kind: 'bearer', entityId, profileId: auth.profileId,
           issuedAt, expiresAt: expiresAt.getTime()
         })

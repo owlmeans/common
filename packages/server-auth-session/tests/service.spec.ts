@@ -15,6 +15,11 @@ describe('memory auth session manager', () => {
     expect((await manager.inspect('session-1')).state).toBe('refresh')
     await manager.revoke(selector, 'change-2')
     expect((await manager.inspect('session-1')).state).toBe('revoked')
+    await manager.fence(selector, 'rejoin')
+    await manager.refresh(selector, 'rejoin')
+    expect((await manager.inspect('session-1')).state).toBe('revoked')
+    expect((await manager.register({ ...selector, id: 'session-1', kind: 'bearer' })).state).toBe('revoked')
+    expect((await manager.register({ ...selector, id: 'session-2', kind: 'bearer' })).state).toBe('active')
     now += 7 * 24 * 60 * 60 * 1000 + 1
     expect((await manager.inspect('session-1')).state).toBe('expired')
   })

@@ -41,7 +41,7 @@ export const makeMemoryAuthSessionManager = (
     const subject = subjects.get(subjectId(session))
     if (subject == null || subject.expiresAt <= at) return missing
     if (subject.state === 'pending') return { state: 'pending' }
-    if (subject.state === 'revoked') return { state: 'revoked' }
+    if (subject.state === 'revoked' || session.version <= (subject.revokedThrough ?? 0)) return { state: 'revoked' }
     return {
       state: subject.version > session.version ? 'refresh' : 'active',
       version: subject.version,
@@ -61,6 +61,8 @@ export const makeMemoryAuthSessionManager = (
       const subject = activeSubject(session, at)
       if (subject.state === 'pending') return { state: 'pending' }
       if (subject.state === 'revoked') return { state: 'revoked' }
+      const prior = sessions.get(session.id)
+      if (prior && prior.version <= (subject.revokedThrough ?? 0)) return { state: 'revoked' }
       if (subject.expiresAt < expiresAt) {
         subjects.set(subject.id, { ...subject, expiresAt })
       }
@@ -88,7 +90,7 @@ export const makeMemoryAuthSessionManager = (
       const subject = activeSubject(selector, at)
       if (subject.state === 'pending' && subject.operationId !== operationId) return subject.version
       const version = subject.version + 1
-      subjects.set(subject.id, { ...subject, state: 'revoked', version, operationId: undefined, expiresAt: Math.max(subject.expiresAt, at + AUTH_SESSION_TTL) })
+      subjects.set(subject.id, { ...subject, state: 'revoked', version, revokedThrough: subject.version, operationId: undefined, expiresAt: Math.max(subject.expiresAt, at + AUTH_SESSION_TTL) })
       return version
     }
   })
