@@ -12,7 +12,7 @@ are `@owlmeans/client-auth`, not this package.
 ## Installation
 
 ```bash
-bun add @owlmeans/auth-token@^0.2.8-rc.0
+bun add @owlmeans/auth-token@^0.2.9-rc.0
 ```
 
 ## Concepts

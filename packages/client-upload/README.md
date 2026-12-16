@@ -21,7 +21,7 @@ browser-safe; `@owlmeans/client-upload/node` turns files and folders on the loca
 ## Installation
 
 ```bash
-bun add @owlmeans/client-upload@^0.2.8-rc.0 @owlmeans/upload@^0.2.8-rc.0 @owlmeans/client-entrypoint@^0.2.8-rc.0
+bun add @owlmeans/client-upload@^0.2.9-rc.0 @owlmeans/upload@^0.2.9-rc.0 @owlmeans/client-entrypoint@^0.2.9-rc.0
 ```
 
 `@owlmeans/upload` declares the tree; `@owlmeans/client-entrypoint` binds it in the client context

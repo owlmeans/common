@@ -12,7 +12,7 @@ React hook and factory for WebSocket connections via OwlMeans entrypoint routing
 ## Installation
 
 ```bash
-bun add @owlmeans/client-socket@^0.2.8-rc.0
+bun add @owlmeans/client-socket@^0.2.9-rc.0
 ```
 
 ## Usage

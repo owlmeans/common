@@ -12,7 +12,7 @@ in. The browser half is `@owlmeans/web-auth-email`.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-auth-email@^0.2.8-rc.0
+bun add @owlmeans/server-auth-email@^0.2.9-rc.0
 ```
 
 ## Wiring

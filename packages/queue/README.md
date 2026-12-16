@@ -16,7 +16,7 @@ and on the driver only where the application wires itself up.
 ## Installation
 
 ```bash
-bun add @owlmeans/queue@^0.2.8-rc.0
+bun add @owlmeans/queue@^0.2.9-rc.0
 ```
 
 ## Concepts

@@ -12,7 +12,7 @@ MongoDB service for OwlMeans server contexts — connection management with repl
 ## Installation
 
 ```bash
-bun add @owlmeans/mongo@^0.2.8-rc.0
+bun add @owlmeans/mongo@^0.2.9-rc.0
 ```
 
 ## Usage

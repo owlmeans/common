@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/iam",
-  "version": "0.2.8-rc.2",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -34,9 +34,9 @@
   "dependencies": {
     "@owlmeans/auth": "^0.2.8-rc.0",
     "@owlmeans/context": "^0.2.8-rc.0",
-    "@owlmeans/entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8-rc.0",
-    "@owlmeans/oidc": "^0.2.8-rc.0",
+    "@owlmeans/oidc": "^0.2.9-rc.0",
     "@owlmeans/route": "^0.2.8-rc.0"
   },
   "peerDependencies": {

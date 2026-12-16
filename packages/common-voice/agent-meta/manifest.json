@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/common-voice",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-10T21:33:27.320Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-16T19:15:37.675Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

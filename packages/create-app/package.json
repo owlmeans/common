@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/create-app",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "description": "Scaffold a fullstack OwlMeans Common app — common + api + web workspaces, shadcn UI navigation/layout, no auth, and a session-scoped in-memory resource, or --bare for the demo-free shell. Also usable programmatically via scaffold(). Deploys agent skills via @owlmeans/agent-skills by default.",
   "homepage": "https://owlmeans.com/docs/",

@@ -14,7 +14,7 @@ imports everything from here. Server code never uses this package; its equivalen
 ## Installation
 
 ```bash
-bun add @owlmeans/client@^0.2.8-rc.0
+bun add @owlmeans/client@^0.2.9-rc.0
 ```
 
 `react` and `@remix-run/router` are peer dependencies.

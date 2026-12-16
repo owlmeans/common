@@ -12,7 +12,7 @@ Client-side flow orchestration service for managing multi-step workflows in brow
 ## Installation
 
 ```bash
-bun add @owlmeans/client-flow@^0.2.8-rc.0
+bun add @owlmeans/client-flow@^0.2.9-rc.0
 ```
 
 ## Usage

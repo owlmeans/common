@@ -5,7 +5,7 @@ The **only** OwlMeans package that ships authentication/authorization mocks. Tes
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-auth@^0.2.8-rc.0
+bun add -d @owlmeans/test-auth@^0.2.9-rc.0
 ```
 
 It depends on `@owlmeans/test`, so the env gates and fixture loader are available alongside.

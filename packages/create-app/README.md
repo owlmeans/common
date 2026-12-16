@@ -3,7 +3,7 @@
 Scaffold a minimal fullstack OwlMeans Common app in one command.
 
 ```sh
-npx @owlmeans/create-app@^0.2.8-rc.0 my-app
+npx @owlmeans/create-app@^0.2.9-rc.0 my-app
 # or
 npm create @owlmeans/app@^0.2.7-alpha.0 my-app
 # or

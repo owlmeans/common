@@ -10,7 +10,7 @@ packages. Packages are ESM and work with Bun workspaces or ordinary npm installs
 Create a complete starter application:
 
 ```sh
-npx @owlmeans/create-app@^0.2.8-rc.0 my-app
+npx @owlmeans/create-app@^0.2.9-rc.0 my-app
 # or
 npm create @owlmeans/app@^0.2.7-alpha.0 my-app
 # or

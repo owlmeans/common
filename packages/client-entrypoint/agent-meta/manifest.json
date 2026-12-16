@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client-entrypoint",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-10T21:36:39.629Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-16T19:15:37.632Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

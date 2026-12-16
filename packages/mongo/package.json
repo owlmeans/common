@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/mongo",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -41,7 +41,7 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "@owlmeans/basic-keys": "^0.2.8-rc.0",
+    "@owlmeans/basic-keys": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8-rc.0",
     "@owlmeans/mongo-resource": "^0.2.8-rc.0",
     "@owlmeans/resource": "^0.2.8-rc.0",

@@ -22,7 +22,7 @@ and the password panel for a settings screen — in eight languages. The contrac
 ## Installation
 
 ```bash
-bun add @owlmeans/web-auth-email@^0.2.8-rc.0
+bun add @owlmeans/web-auth-email@^0.2.9-rc.0
 ```
 
 The package ships its own private shadcn primitives (`alert`, `button`, `card`, `input`, `label`)

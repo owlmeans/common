@@ -10,7 +10,7 @@ and a browser app binds the same protocols with `@owlmeans/client-entrypoint` in
 ## Installation
 
 ```bash
-bun add @owlmeans/server-entrypoint@^0.2.8-rc.0
+bun add @owlmeans/server-entrypoint@^0.2.9-rc.0
 ```
 
 ## Concepts

@@ -12,7 +12,7 @@ the client service is `@owlmeans/client-payment` and the server half is `@owlmea
 ## Installation
 
 ```bash
-bun add @owlmeans/web-payment@^0.2.8-rc.0
+bun add @owlmeans/web-payment@^0.2.9-rc.0
 ```
 
 Peer dependencies: `react`, `react-dom`, `tailwindcss`, `tailwind-merge`, `clsx`,

@@ -15,7 +15,7 @@ access token with an audience; people signing in to an OwlMeans app itself use `
 ## Installation
 
 ```bash
-bun add @owlmeans/oauth@^0.2.8-rc.0
+bun add @owlmeans/oauth@^0.2.9-rc.0
 ```
 
 ## Concepts

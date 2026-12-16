@@ -12,7 +12,7 @@ Client-side context factory extending `BasicContext` with API client and service
 ## Installation
 
 ```bash
-bun add @owlmeans/client-context@^0.2.8-rc.0
+bun add @owlmeans/client-context@^0.2.9-rc.0
 ```
 
 ## Usage

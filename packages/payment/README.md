@@ -8,7 +8,7 @@ server integration (`@owlmeans/server-payment`) implements against these contrac
 ## Installation
 
 ```bash
-bun add @owlmeans/payment@^0.2.8-rc.0
+bun add @owlmeans/payment@^0.2.9-rc.0
 ```
 
 ## Concepts

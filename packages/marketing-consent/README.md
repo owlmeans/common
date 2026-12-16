@@ -12,7 +12,7 @@ cookie consent is a different, unrelated surface — `@owlmeans/consent`.
 ## Installation
 
 ```bash
-bun add @owlmeans/marketing-consent@^0.2.8-rc.0
+bun add @owlmeans/marketing-consent@^0.2.9-rc.0
 ```
 
 Peer dependencies: `ajv`, `ajv-formats`.

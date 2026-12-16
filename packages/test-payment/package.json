@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/test-payment",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -35,11 +35,11 @@
     "@owlmeans/context": "^0.2.8-rc.0",
     "@owlmeans/mailer": "^0.2.8-rc.0",
     "@owlmeans/mongo-resource": "^0.2.8-rc.0",
-    "@owlmeans/payment": "^0.2.8-rc.0",
+    "@owlmeans/payment": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8-rc.0",
-    "@owlmeans/server-api": "^0.2.8-rc.0",
+    "@owlmeans/server-api": "^0.2.9-rc.0",
     "@owlmeans/server-context": "^0.2.8-rc.0",
-    "@owlmeans/server-payment": "^0.2.8-rc.0"
+    "@owlmeans/server-payment": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8-rc.0",

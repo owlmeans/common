@@ -12,7 +12,7 @@ imports it directly. It does not decide **what** is public — packages register
 ## Installation
 
 ```bash
-bun add @owlmeans/api-config-server@^0.2.8-rc.0
+bun add @owlmeans/api-config-server@^0.2.9-rc.0
 ```
 
 ## Concepts

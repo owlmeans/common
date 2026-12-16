@@ -13,7 +13,7 @@ component. The `mui-panel` skill covers this package.
 ## Installation
 
 ```bash
-bun add @owlmeans/mui-panel@^0.2.8-rc.0
+bun add @owlmeans/mui-panel@^0.2.9-rc.0
 ```
 
 Peer dependencies the app provides: `@mui/material`, `@mui/icons-material`, `@emotion/react`,

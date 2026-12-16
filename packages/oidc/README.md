@@ -12,7 +12,7 @@ Shared OIDC protocol abstractions — guard/gate aliases, models, and immutable 
 ## Installation
 
 ```bash
-bun add @owlmeans/oidc@^0.2.8-rc.0
+bun add @owlmeans/oidc@^0.2.9-rc.0
 ```
 
 ## Usage

@@ -9,7 +9,7 @@ Contracts live in [`@owlmeans/agent-common`](../agent-common); LangGraph and Lan
 ## Installation
 
 ```bash
-bun add @owlmeans/agent@^0.2.8-rc.0
+bun add @owlmeans/agent@^0.2.9-rc.0
 ```
 
 Install the peers `@langchain/core`, `@langchain/langgraph` and `@langchain/langgraph-checkpoint`

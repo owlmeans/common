@@ -20,7 +20,7 @@ contracts they are written against live in `@owlmeans/bot`.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-bot@^0.2.8-rc.0
+bun add @owlmeans/web-bot@^0.2.9-rc.0
 ```
 
 The package ships its own private shadcn primitives (`alert`, `badge`, `button`, `card`, `input`,

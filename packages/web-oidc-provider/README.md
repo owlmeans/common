@@ -13,7 +13,7 @@ Browser-side state for an embedded OIDC provider's interaction screens (login, c
 ## Installation
 
 ```bash
-bun add @owlmeans/web-oidc-provider@^0.2.8-rc.0
+bun add @owlmeans/web-oidc-provider@^0.2.9-rc.0
 ```
 
 ## Usage

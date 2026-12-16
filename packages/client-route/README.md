@@ -12,7 +12,7 @@ Client-side route model extension — marks routes as client-side and provides U
 ## Installation
 
 ```bash
-bun add @owlmeans/client-route@^0.2.8-rc.0
+bun add @owlmeans/client-route@^0.2.9-rc.0
 ```
 
 ## Usage

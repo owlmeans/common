@@ -12,7 +12,7 @@ provides the Postgres one.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-bot@^0.2.8-rc.0
+bun add @owlmeans/server-bot@^0.2.9-rc.0
 ```
 
 ## Usage

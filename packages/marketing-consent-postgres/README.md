@@ -9,7 +9,7 @@ Mongo-backed server uses `@owlmeans/marketing-consent-mongo` instead.
 ## Installation
 
 ```bash
-bun add @owlmeans/marketing-consent-postgres@^0.2.8-rc.1
+bun add @owlmeans/marketing-consent-postgres@^0.2.9-rc.0
 ```
 
 Peer dependencies: `pg`, `ajv`.

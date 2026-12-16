@@ -13,7 +13,7 @@ React i18next adapter that loads translations registered via `@owlmeans/i18n` in
 ## Installation
 
 ```bash
-bun add @owlmeans/client-i18n@^0.2.8-rc.0
+bun add @owlmeans/client-i18n@^0.2.9-rc.0
 ```
 
 ## Usage

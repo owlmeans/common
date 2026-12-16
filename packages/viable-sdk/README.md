@@ -17,7 +17,7 @@ needs and the platform cannot supply:
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-sdk@^0.2.8-rc.2
+bun add @owlmeans/viable-sdk@^0.2.9-rc.0
 ```
 
 ## The two axes

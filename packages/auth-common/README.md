@@ -12,7 +12,7 @@ Predefined authentication protocols, guards, and constants shared between server
 ## Installation
 
 ```bash
-bun add @owlmeans/auth-common@^0.2.8-rc.0
+bun add @owlmeans/auth-common@^0.2.9-rc.0
 ```
 
 ## Usage

@@ -13,7 +13,7 @@ Whitelabel ("wled") core — shared types, schemas, and entrypoint declarations 
 ## Installation
 
 ```bash
-bun add @owlmeans/wled@^0.2.8-rc.0
+bun add @owlmeans/wled@^0.2.9-rc.0
 ```
 
 ## Usage

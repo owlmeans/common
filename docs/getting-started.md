@@ -41,7 +41,7 @@ Option B.
 ## Option A — Scaffold it (recommended)
 
 ```sh
-npx @owlmeans/create-app@^0.2.8-rc.0 my-app
+npx @owlmeans/create-app@^0.2.9-rc.0 my-app
 # or
 npm create @owlmeans/app@^0.2.7-alpha.0 my-app
 # or
@@ -72,7 +72,7 @@ and the project can grow its own guidance from day one.
 
 Useful flags: `--name <name>`, `--slug <slug>`, `--lang <code>`, `--description <text>`, `--bare`,
 `--pm <bun|npm|yarn>`, `--no-install`, `--no-skills`, `--no-git`, `--yes`. See
-`npx @owlmeans/create-app@^0.2.8-rc.0 --help`.
+`npx @owlmeans/create-app@^0.2.9-rc.0 --help`.
 
 Then run it:
 

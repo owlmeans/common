@@ -9,7 +9,7 @@ the executor with `@owlmeans/server-planning` and reads remotely with `@owlmeans
 ## Installation
 
 ```sh
-bun add @owlmeans/planning@^0.2.8-rc.0 ajv ajv-formats
+bun add @owlmeans/planning@^0.2.9-rc.0 ajv ajv-formats
 ```
 
 ## Concepts

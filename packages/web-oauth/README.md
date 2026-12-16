@@ -12,7 +12,7 @@ external OpenID provider is `@owlmeans/web-oidc-rp`.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-oauth@^0.2.8-rc.0
+bun add @owlmeans/web-oauth@^0.2.9-rc.0
 ```
 
 Peer dependencies: `react`, `react-dom`, `tailwindcss`, `@radix-ui/react-label`,

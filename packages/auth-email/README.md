@@ -9,7 +9,7 @@ routes with `@owlmeans/server-auth-email`, a browser signs in with `@owlmeans/we
 ## Installation
 
 ```bash
-bun add @owlmeans/auth-email@^0.2.8-rc.0
+bun add @owlmeans/auth-email@^0.2.9-rc.0
 ```
 
 `ajv` and `ajv-formats` are peer dependencies (the schemas use `format: 'email'`).

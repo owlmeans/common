@@ -10,7 +10,7 @@ the `@owlmeans/server-planning/store` subpath.
 ## Installation
 
 ```sh
-bun add @owlmeans/server-planning@^0.2.8-rc.0 @owlmeans/planning@^0.2.8-rc.0 ajv
+bun add @owlmeans/server-planning@^0.2.9-rc.0 @owlmeans/planning@^0.2.9-rc.0 ajv
 ```
 
 ## Concepts

@@ -11,7 +11,7 @@ state in the browser (that is `@owlmeans/client-job`).
 ## Installation
 
 ```bash
-bun add @owlmeans/server-job@^0.2.8-rc.0
+bun add @owlmeans/server-job@^0.2.9-rc.0
 ```
 
 ## Concepts

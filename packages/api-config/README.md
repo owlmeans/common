@@ -12,7 +12,7 @@ Shared protocol for advertising safe config values from server to client via a R
 ## Installation
 
 ```bash
-bun add @owlmeans/api-config@^0.2.8-rc.0
+bun add @owlmeans/api-config@^0.2.9-rc.0
 ```
 
 ## Usage

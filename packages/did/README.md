@@ -12,7 +12,7 @@ Hierarchical deterministic (HD) wallet and DID document management for OwlMeans 
 ## Installation
 
 ```bash
-bun add @owlmeans/did@^0.2.8-rc.0
+bun add @owlmeans/did@^0.2.9-rc.0
 ```
 
 ## Usage

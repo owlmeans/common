@@ -8,7 +8,7 @@ host's own specs run on the fake paygate. Dev dependency only.
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-payment@^0.2.8-rc.0
+bun add -d @owlmeans/test-payment@^0.2.9-rc.0
 ```
 
 ## Usage

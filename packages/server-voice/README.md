@@ -22,7 +22,7 @@ answers fixed text for tests and local development.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-voice@^0.2.8-rc.0 @owlmeans/common-voice@^0.2.8-rc.0
+bun add @owlmeans/server-voice@^0.2.9-rc.0 @owlmeans/common-voice@^0.2.9-rc.0
 ```
 
 Add a provider package (for example `@owlmeans/server-voice-openai`) or register your own provider.

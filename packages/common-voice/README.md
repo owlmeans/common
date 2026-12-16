@@ -25,7 +25,7 @@ into it), the client `@owlmeans/client-voice`, the React UI `@owlmeans/web-voice
 ## Installation
 
 ```bash
-bun add @owlmeans/common-voice@^0.2.8-rc.0 ajv
+bun add @owlmeans/common-voice@^0.2.9-rc.0 ajv
 ```
 
 `ajv` is a peer dependency (the schemas are typed with its `JSONSchemaType`). Add

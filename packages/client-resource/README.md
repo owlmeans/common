@@ -12,7 +12,7 @@ Client-side resource persistence layer — browser key-value storage backed reso
 ## Installation
 
 ```bash
-bun add @owlmeans/client-resource@^0.2.8-rc.0
+bun add @owlmeans/client-resource@^0.2.9-rc.0
 ```
 
 ## Usage

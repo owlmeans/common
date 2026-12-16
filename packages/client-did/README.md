@@ -11,7 +11,7 @@ Client-side DID wallet service for managing decentralized identity keys in brows
 ## Installation
 
 ```bash
-bun add @owlmeans/client-did@^0.2.8-rc.0
+bun add @owlmeans/client-did@^0.2.9-rc.0
 ```
 
 ## Usage

@@ -14,7 +14,7 @@ BullMQ-over-Redis driver for the queue contracts declared in [`@owlmeans/queue`]
 ## Installation
 
 ```bash
-bun add @owlmeans/redis-queue@^0.2.8-rc.0
+bun add @owlmeans/redis-queue@^0.2.9-rc.0
 ```
 
 ## Usage

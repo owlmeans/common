@@ -13,7 +13,7 @@ status logic without a server lives in `@owlmeans/marketing-consent`; the screen
 ## Installation
 
 ```bash
-bun add @owlmeans/server-marketing-consent@^0.2.8-rc.0
+bun add @owlmeans/server-marketing-consent@^0.2.9-rc.0
 ```
 
 ## Concepts

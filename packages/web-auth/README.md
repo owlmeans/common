@@ -13,7 +13,7 @@ package by the `web-auth` skill.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-auth@^0.2.8-rc.0
+bun add @owlmeans/web-auth@^0.2.9-rc.0
 ```
 
 `react` is a peer dependency.

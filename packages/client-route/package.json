@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-route",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -31,7 +31,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/client-context": "^0.2.8-rc.0",
+    "@owlmeans/client-context": "^0.2.9-rc.0",
     "@owlmeans/route": "^0.2.8-rc.0"
   },
   "devDependencies": {

@@ -13,7 +13,7 @@ instead; the protocol calls themselves (discovery, device authorization, polling
 ## Installation
 
 ```bash
-bun add @owlmeans/cli-auth@^0.2.8-rc.0
+bun add @owlmeans/cli-auth@^0.2.9-rc.0
 ```
 
 ## Concepts

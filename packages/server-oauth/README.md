@@ -13,7 +13,7 @@ to OwlMeans apps is `@owlmeans/server-oidc-provider`; hand-made API keys alone n
 ## Installation
 
 ```bash
-bun add @owlmeans/server-oauth@^0.2.8-rc.0
+bun add @owlmeans/server-oauth@^0.2.9-rc.0
 ```
 
 `fastify` (`^5.12.5`) is a peer dependency.

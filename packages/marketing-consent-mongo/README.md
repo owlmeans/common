@@ -10,7 +10,7 @@ OwlMeans platform itself) adds it next to `appendMarketingConsentService`. A Pos
 ## Installation
 
 ```bash
-bun add @owlmeans/marketing-consent-mongo@^0.2.8-rc.0
+bun add @owlmeans/marketing-consent-mongo@^0.2.9-rc.0
 ```
 
 Peer dependencies: `mongodb`, `ajv`.

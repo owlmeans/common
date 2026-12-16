@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/server-auth-email
 
 **Layer:** Server (L10)
-**Install:** `"@owlmeans/server-auth-email": "^0.2.8-rc.0"` in `dependencies` (`mongodb` peer)
+**Install:** `"@owlmeans/server-auth-email": "^0.2.9-rc.0"` in `dependencies` (`mongodb` peer)
 **Contracts:** `@owlmeans/auth-email` (tree, schemas, constants) · **Browser:** `@owlmeans/web-auth-email`
 
 ## Wiring
@@ -54,6 +54,13 @@ context.registerEntrypoints(serveEmailAuthEntrypoints(emailAuthProtocols))
 - `appendEmailAuthResources` registers Mongo `auth-email:password` (`email-password`, `accountId`
   unique) and `auth-email:device` (`email-device`, `(accountId, key)` unique, TTL on `expiresAt`) —
   usually on the identity store's db config, whose `resourcePrefix` prefixes the collections too.
+
+## Password proof for an identity provider
+
+`EmailAuthService.verifyPassword` checks the existing account's password and reports whether the
+browser also owes a new-device PIN. It uses the service's rate limits, CAPTCHA and device policy.
+The caller owns the interaction, verifies any second factor there, and establishes the session.
+The proof carries an internal account id. Keep it on the server.
 
 ## Options — `EmailAuthServerOptions`
 

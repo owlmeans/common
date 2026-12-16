@@ -11,7 +11,7 @@ is `@owlmeans/server-bot`, each platform a plugin package of its own (`@owlmeans
 ## Installation
 
 ```bash
-bun add @owlmeans/bot@^0.2.8-rc.0
+bun add @owlmeans/bot@^0.2.9-rc.0
 ```
 
 ## Concepts

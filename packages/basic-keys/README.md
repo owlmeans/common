@@ -12,7 +12,7 @@ ED25519 and XChaCha20 cryptographic key operations: generation, signing, verific
 ## Installation
 
 ```bash
-bun add @owlmeans/basic-keys@^0.2.8-rc.0
+bun add @owlmeans/basic-keys@^0.2.9-rc.0
 ```
 
 ## Usage

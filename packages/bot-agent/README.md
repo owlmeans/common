@@ -14,7 +14,7 @@ call as activity.
 ## Installation
 
 ```bash
-bun add @owlmeans/bot-agent@^0.2.8-rc.0
+bun add @owlmeans/bot-agent@^0.2.9-rc.0
 ```
 
 `@owlmeans/agent` and `@langchain/core` are peers.

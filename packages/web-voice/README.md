@@ -25,7 +25,7 @@ in eight languages (en, pl, ru, be, uk, es, de, fr). It drives the state machine
 ## Installation
 
 ```bash
-bun add @owlmeans/web-voice@^0.2.8-rc.0 @owlmeans/client-voice@^0.2.8-rc.0 @owlmeans/common-voice@^0.2.8-rc.0
+bun add @owlmeans/web-voice@^0.2.9-rc.0 @owlmeans/client-voice@^0.2.9-rc.0 @owlmeans/common-voice@^0.2.9-rc.0
 ```
 
 Peers: `react`, `react-dom`, `react-hook-form`, `lucide-react`, `clsx`, `tailwind-merge`,

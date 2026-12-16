@@ -9,7 +9,7 @@ synchronize group membership: those remain the authentication host's job (@owlme
 ## Installation
 
 ```bash
-bun add @owlmeans/planning-auth@^0.2.8-rc.0
+bun add @owlmeans/planning-auth@^0.2.9-rc.0
 ```
 
 ## Concepts

@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/client-voice
 
 **Layer:** Client
-**Install:** `"@owlmeans/client-voice": "^0.2.8-rc.0"` in `dependencies` (peer `react`)
+**Install:** `"@owlmeans/client-voice": "^0.2.9-rc.0"` in `dependencies` (peer `react`)
 
 Client half of the voice family: the contract is `@owlmeans/common-voice`, the server
 `@owlmeans/server-voice`, the browser recorder and UI `@owlmeans/web-voice` (built on this). No DOM,

@@ -17,7 +17,7 @@ entrypoint is registered in — `path()` walks the parent chain, `mount()` adds 
 ## Installation
 
 ```bash
-bun add @owlmeans/entrypoint@^0.2.8-rc.0
+bun add @owlmeans/entrypoint@^0.2.9-rc.0
 ```
 
 ## Concepts

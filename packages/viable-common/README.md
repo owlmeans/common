@@ -16,7 +16,7 @@ has no use for it. The package's skills are `viable-common` and
 ## Installation
 
 ```bash
-bun add @owlmeans/viable-common@^0.2.8-rc.2
+bun add @owlmeans/viable-common@^0.2.9-rc.0
 ```
 
 ## What is in it

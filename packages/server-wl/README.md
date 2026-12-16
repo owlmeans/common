@@ -12,7 +12,7 @@ Server-side whitelabeling — provides entity-specific branding and configuratio
 ## Installation
 
 ```bash
-bun add @owlmeans/server-wl@^0.2.8-rc.0
+bun add @owlmeans/server-wl@^0.2.9-rc.0
 ```
 
 ## Usage

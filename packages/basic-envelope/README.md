@@ -11,7 +11,7 @@ Type-safe message envelope with TTL, signing, and Base64 encoding for cross-serv
 ## Installation
 
 ```bash
-bun add @owlmeans/basic-envelope@^0.2.8-rc.0
+bun add @owlmeans/basic-envelope@^0.2.9-rc.0
 ```
 
 ## Usage

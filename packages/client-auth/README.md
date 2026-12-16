@@ -12,7 +12,7 @@ legacy). The server-side counterpart is `@owlmeans/server-auth`.
 ## Installation
 
 ```bash
-bun add @owlmeans/client-auth@^0.2.8-rc.0
+bun add @owlmeans/client-auth@^0.2.9-rc.0
 ```
 
 ## Concepts

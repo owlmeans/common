@@ -12,7 +12,7 @@ the context: the host names none and depends on none.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-payment@^0.2.8-rc.0
+bun add @owlmeans/server-payment@^0.2.9-rc.0
 ```
 
 ## Declare the catalogue

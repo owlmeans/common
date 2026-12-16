@@ -7,7 +7,7 @@ These are **not** end-to-end UI tests — they exercise individual components in
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-ui@^0.2.8-rc.0
+bun add -d @owlmeans/test-ui@^0.2.9-rc.0
 ```
 
 `react` and `react-dom` are peer dependencies; the Chromium binary is installed once (see One-time setup).

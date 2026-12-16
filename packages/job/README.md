@@ -11,7 +11,7 @@ job that no screen shows needs no `@owlmeans/job` at all. The package's skill is
 ## Installation
 
 ```bash
-bun add @owlmeans/job@^0.2.8-rc.0
+bun add @owlmeans/job@^0.2.9-rc.0
 ```
 
 Install `ajv` alongside it when the schemas are compiled in the consuming process.

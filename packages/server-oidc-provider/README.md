@@ -14,7 +14,7 @@ Embedded OIDC identity provider — wraps the `oidc-provider` library as an OwlM
 ## Installation
 
 ```bash
-bun add @owlmeans/server-oidc-provider@^0.2.8-rc.0
+bun add @owlmeans/server-oidc-provider@^0.2.9-rc.0
 ```
 
 ## Usage

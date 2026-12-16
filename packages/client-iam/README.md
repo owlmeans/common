@@ -12,7 +12,7 @@ nothing: permissions are enforced by the app's server (`@owlmeans/server-iam`). 
 ## Installation
 
 ```bash
-bun add @owlmeans/client-iam@^0.2.8-rc.0
+bun add @owlmeans/client-iam@^0.2.9-rc.0
 ```
 
 ## Concepts

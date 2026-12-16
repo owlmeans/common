@@ -9,7 +9,7 @@ exposes jobs under an explicit policy is @owlmeans/server-job.
 ## Installation
 
 ```bash
-bun add @owlmeans/client-job@^0.2.8-rc.0
+bun add @owlmeans/client-job@^0.2.9-rc.0
 ```
 
 Peer dependency: `react`.

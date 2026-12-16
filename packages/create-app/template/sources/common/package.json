@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@owlmeans/config": "^0.2.8-rc.0",
-    "@owlmeans/entrypoint": "^0.2.8-rc.0",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8-rc.0",
     "@owlmeans/resource": "^0.2.8-rc.0",
     "@owlmeans/route": "^0.2.8-rc.0",

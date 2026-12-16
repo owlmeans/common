@@ -12,7 +12,7 @@ IndexedDB-backed client database service for OwlMeans web applications.
 ## Installation
 
 ```bash
-bun add @owlmeans/web-db@^0.2.8-rc.0
+bun add @owlmeans/web-db@^0.2.9-rc.0
 ```
 
 ## Usage
