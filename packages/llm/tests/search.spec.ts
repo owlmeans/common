@@ -399,6 +399,26 @@ describe('@owlmeans/llm — the attempt deadline', () => {
 })
 
 describe('@owlmeans/llm — web search and the transport seam', () => {
+  /** A fake transport: records what it is asked and the requests it carries, and answers them itself. */
+  const fakeTransport = (answer: unknown) => {
+    const consulted: Array<{ provider: string, alias: string }> = []
+    const carried: string[] = []
+    const transport = {
+      fetch: (params: { provider: string, alias: string }): LlmFetch => {
+        consulted.push({ provider: params.provider, alias: params.alias })
+
+        return async input => {
+          carried.push(String(input))
+
+          return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+      },
+    }
+
+    return { consulted, carried, transport }
+  }
+
+  // C8: the default is today's — a search goes to the provider directly, whatever transport is attached.
   test('attached transports are never consulted by a search, while a chat client still consults them', async () => {
     const consulted: string[] = []
     const recording: LlmFetch = async () => new Response('{}', { status: 400 })
@@ -420,6 +440,70 @@ describe('@owlmeans/llm — web search and the transport seam', () => {
     // The control: building the chat clients of the same alias (primary and fallback rung) does.
     llm.getModel('gpt', {}, true)
     expect(consulted).toEqual([ModelProvider.OpenAI, ModelProvider.OpenAI])
+    // And `search: false` is the same as leaving it out.
+    llmTransportRegistry.attach(ModelProvider.OpenAI, { fetch: params => { consulted.push(params.provider); return recording }, search: false })
+    await llm.webSearch('gpt').search('q').catch(() => undefined)
+    expect(consulted).toEqual([ModelProvider.OpenAI, ModelProvider.OpenAI])
+  })
+
+  test('a transport attached with search: true carries the search of its provider — the seam the chat clients use', async () => {
+    const openai = fakeTransport(responsesAnswer)
+    llmTransportRegistry.attach(ModelProvider.OpenAI, { ...openai.transport, search: true })
+    const calls = stubFetch({ body: anthropicResumed }, { body: openRouterAnswer })
+    const llm = service()
+
+    const answer = await llm.webSearch('gpt').search('q')
+    expect(answer.text.length).toBeGreaterThan(0)
+    expect(openai.consulted).toEqual([{ provider: ModelProvider.OpenAI, alias: 'gpt' }])
+    expect(openai.carried).toEqual(['https://api.openai.com/v1/responses'])
+
+    // The other providers have no transport: their searches go straight out, as before.
+    await llm.webSearch('claude').search('q')
+    await llm.webSearch('router').search('q')
+    expect(calls.map(call => call.url)).toEqual(['https://api.anthropic.com/v1/messages', 'https://openrouter.ai/api/v1/chat/completions'])
+    expect(openai.carried).toHaveLength(1)
+
+    // The chat clients of the same alias consult the same transport (primary and fallback rung).
+    llm.getModel('gpt', {}, true)
+    expect(openai.consulted.map(entry => entry.provider)).toEqual([ModelProvider.OpenAI, ModelProvider.OpenAI, ModelProvider.OpenAI])
+  })
+
+  test('the transport is read at call time: one attached after the binding routes it, a detached one no longer does', async () => {
+    const calls = stubFetch({ body: responsesAnswer })
+    const search = service().webSearch('gpt')
+    const openai = fakeTransport(responsesAnswer)
+    llmTransportRegistry.attach(ModelProvider.OpenAI, { ...openai.transport, search: true })
+    await search.search('q')
+    expect(openai.carried).toEqual(['https://api.openai.com/v1/responses'])
+    expect(calls).toHaveLength(0)
+
+    llmTransportRegistry.detach(ModelProvider.OpenAI)
+    await search.search('q')
+    expect(openai.carried).toHaveLength(1)
+    expect(calls.map(call => call.url)).toEqual(['https://api.openai.com/v1/responses'])
+  })
+
+  test('a transport that gives no fetch leaves the search on the global one; a binding\'s own fetch wins over a transport', async () => {
+    llmTransportRegistry.attach(ModelProvider.OpenAI, { fetch: () => undefined, search: true })
+    const calls = stubFetch({ body: responsesAnswer })
+    await service().webSearch('gpt').search('q')
+    expect(calls.map(call => call.url)).toEqual(['https://api.openai.com/v1/responses'])
+
+    const openai = fakeTransport(responsesAnswer)
+    llmTransportRegistry.attach(ModelProvider.OpenAI, { ...openai.transport, search: true })
+    const own: string[] = []
+    const bound = makeWebSearch({
+      alias: 'gpt', config: { alias: 'gpt', provider: ModelProvider.OpenAI, model: 'gpt-5.4-mini' }, secret: 'sk-official', plugin: openAiPlugin,
+      fetch: async input => {
+        own.push(String(input))
+
+        return new Response(JSON.stringify(responsesAnswer), { status: 200, headers: { 'content-type': 'application/json' } })
+      },
+    })
+    await bound.search('q')
+    expect(own).toEqual(['https://api.openai.com/v1/responses'])
+    expect(openai.consulted).toEqual([])
+    expect(calls).toHaveLength(1)
   })
 
   test('webSearch resolves the alias like getModel — override on top, primary rung only', async () => {

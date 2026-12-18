@@ -1,6 +1,6 @@
 import p from 'node:path'
 
-import { SlotCommandType, SlotFileCommand, SlotGitCommand, SlotShellCommand, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, slotCommandHelper } from '@owlmeans/viable-common'
+import { SlotCommandType, SlotFileCommand, SlotGitCommand, SlotShellCommand, type CheckJobRef, type CheckJobStartArgs, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, type TestStackRef, slotCommandHelper } from '@owlmeans/viable-common'
 
 import { createLocalFileHelper } from './files.js'
 import { makeLocalGitHelper } from './git.js'
@@ -8,6 +8,10 @@ import { integrityHelper } from './integrity.js'
 import { makeLayoutHelper } from './layout.js'
 import { createLocalShellHelper } from './shell.js'
 import { spawnHelper } from './spawn.js'
+import { makeTestStackHelper } from './local-stack.js'
+import { makeCheckJobHelper } from './local-tests.js'
+import { makeExecutorLog } from './log.js'
+import type { LocalTestStackUpArgs } from './stack/types.js'
 import type { LocalSlotExecutor, LocalSlotExecutorOptions } from './types.js'
 
 export * from './errors.js'
@@ -30,7 +34,25 @@ export * from './git.js'
 export type * from './git/types.js'
 export * from './spawn.js'
 export type * from './spawn/types.js'
+export * from './child-env.js'
+export * from './child-env/consts.js'
+export type * from './child-env/types.js'
 export { BUILD_TIMEOUT, MAX_OUTPUT_BUFFER } from './consts.js'
+export * from './tests.js'
+export * from './tests/consts.js'
+export * from './tests/report.js'
+export type * from './tests/types.js'
+export * from './stack.js'
+export * from './stack/consts.js'
+export type * from './stack/types.js'
+export * from './local-tests.js'
+export * from './local-stack.js'
+export * from './local-test-ports.js'
+export * from './test-registry.js'
+export type * from './test-registry/types.js'
+export * from './detached.js'
+export type * from './detached/types.js'
+export * from './detached/consts.js'
 
 /**
  * Answer the platform's slot commands against a directory on this machine.
@@ -43,19 +65,25 @@ export { BUILD_TIMEOUT, MAX_OUTPUT_BUFFER } from './consts.js'
  *
  * Everything is resolved per call rather than closed over: a re-initialization replaces the tree
  * under a running connector, and a remembered layout would then resolve every path into a
- * directory that no longer exists.
+ * directory that no longer exists. The check jobs and the test stack outlive the call that started
+ * them, so their state is process-wide (`testRunRegistry`), keyed by the directory.
+ *
+ * `opts.ports` shifts every port a command binds by one offset (`targetPortsHelper.plan`); absent or
+ * `0`, every answer is today's.
  */
 export const makeLocalSlotExecutor = (
   dir: string, opts: LocalSlotExecutorOptions = {}
 ): LocalSlotExecutor => {
   const root = p.resolve(dir)
-  const log = opts.log ?? (() => undefined)
+  const log = makeExecutorLog(opts.log)
 
   const execute = async ({ type, command, args }: SlotCommandPayload): Promise<unknown> => {
     const fileHelper = createLocalFileHelper(root)
-    const shellHelper = createLocalShellHelper(fileHelper, args?.subproject as SubProject | undefined)
+    const shellHelper = createLocalShellHelper(fileHelper, args?.subproject as SubProject | undefined, { ports: opts.ports })
+    const stackHelper = () => makeTestStackHelper(root, { shell: shellHelper, ports: opts.ports, tests: opts.tests, log: opts.log })
+    const checkJobHelper = () => makeCheckJobHelper(root, { stack: stackHelper(), ports: opts.ports, tests: opts.tests, log: opts.log })
 
-    log(`Executing command [${type}]: ${command}`)
+    log.debug('Executing command', { type, command })
 
     return await spawnHelper.withDeadline(`${type}:${command}`, slotCommandHelper.commandDeadline(type, command), async () => {
       switch (type) {
@@ -178,6 +206,12 @@ export const makeLocalSlotExecutor = (
               return { result: await shellHelper.validateWithRenderer(args?.app) }
 
             case SlotShellCommand.Build: {
+              // A stack's bring-up moves each app's `dist/` aside while it builds its own bundle: a second build
+              // of the same tree then would race it.
+              const building = stackHelper().building()
+              if (building != null) {
+                return { result: `Build refused: test stack ${building} is building this tree — build again once it is up or down.` }
+              }
               const result = await shellHelper.build(args?.app)
               // The tree changed, so the next spawn re-reads it rather than trusting the verdict
               // this build was admitted on.
@@ -219,6 +253,26 @@ export const makeLocalSlotExecutor = (
 
             case SlotShellCommand.Integrity:
               return await shellHelper.integrity()
+
+            // The check jobs and the test stack answer their own shapes (`CheckJobAnswer`,
+            // `TestStackAnswer`) — a refusal is an `error` with a typed prefix, never a throw.
+            case SlotShellCommand.CheckJobStart:
+              return await checkJobHelper().start(args as CheckJobStartArgs)
+
+            case SlotShellCommand.CheckJobStatus:
+              return await checkJobHelper().status(args as CheckJobRef)
+
+            case SlotShellCommand.CheckJobStop:
+              return await checkJobHelper().stop(args as CheckJobRef)
+
+            case SlotShellCommand.TestStackUp:
+              return await stackHelper().up(args as LocalTestStackUpArgs)
+
+            case SlotShellCommand.TestStackStatus:
+              return await stackHelper().status(args as TestStackRef)
+
+            case SlotShellCommand.TestStackDown:
+              return await stackHelper().down(args as TestStackRef)
 
             default:
               throw new Error(`Unknown command: ${command}`)

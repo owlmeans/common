@@ -24,13 +24,14 @@ import {
   ConnectBatchOpenBodySchema, ConnectCardReferencesBodySchema, ConnectRequestWithMaterialsBodySchema,
   ConnectSteerWithMaterialsBodySchema,
   ConnectAppParamsSchema, ConnectAppRestartBodySchema, ConnectAppAddBodySchema, ConnectAreaAddBodySchema, ConnectAreaBindBodySchema,
-  ConnectCardParamsSchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
+  ConnectCardParamsSchema, ConnectCardsDevelopOnlyBodySchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema, ConnectCardsRunAllBodySchema,
   ConnectCardsTogetherBodySchema,
   ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
   ConnectStructureAcceptBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
 } from './schemas.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardsRepairBody, ConnectCardsRepairView,
   ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
   ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
@@ -743,6 +744,15 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           params: typed<{ id: string }>(ConnectProjectIdSchema),
           body: typed<ConnectCardsRepairBody>(ConnectCardsRepairBodySchema),
         }, typed<ConnectCardsRepairView>())
+      ),
+      // The person's Start without the browser tests (Develop only): the card's own `start` with `fields.e2e: false`
+      // — its own gate, as any Start.
+      developOnly: protocol(
+        route(connect.cards.developOnly, '/project/:id/cards/develop-only', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          body: typed<ConnectCardsDevelopOnlyBody>(ConnectCardsDevelopOnlyBodySchema),
+        }, typed<ConnectCardsDevelopOnlyView>())
       ),
       // The card's batch and one of its files' text — reads; its files are uploaded through `project.batches`.
       materials: {

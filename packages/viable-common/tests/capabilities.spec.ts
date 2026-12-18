@@ -52,7 +52,10 @@ const design = (extra: Partial<WorkcardDesign> = {}): WorkcardDesign => workcard
 
 describe('viable-common — capability grant keys on the stack', () => {
   test('the grant keys are wire values', () => {
-    expect(Object.values(CapabilityGrantKey)).toEqual(['model', 'agents', 'queue', 'schedule', 'kv'] as CapabilityGrantKey[])
+    expect(Object.values(CapabilityGrantKey)).toEqual([
+      'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
+      'planning', 'bot',
+    ] as CapabilityGrantKey[])
   })
 
   test('the model flag is optional and a stack ref without grants is the ref it always was', () => {
@@ -122,7 +125,10 @@ describe('viable-common — a design\'s capabilities', () => {
     expect(validate({ ...design(), capabilities: null })).toBe(true)
     const block = ajv.compile(WorkcardDesignCapabilitiesSchema)
     expect(block(CAPABILITIES)).toBe(true)
-    expect(WORKCARD_CAPABILITY_KINDS).toEqual(['model', 'agents', 'queue', 'schedule', 'kv', 'library'])
+    expect(WORKCARD_CAPABILITY_KINDS).toEqual([
+      'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
+      'planning', 'bot', 'library',
+    ])
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], kind: 'mail' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], side: 'frontend' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, grants: [{ ...CAPABILITIES.grants[0], status: 'done' }] })).toBe(false)

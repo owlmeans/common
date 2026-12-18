@@ -25,7 +25,7 @@ in eight languages (en, pl, ru, be, uk, es, de, fr). It drives the state machine
 ## Installation
 
 ```bash
-bun add @owlmeans/web-voice@^0.2.8-rc.0 @owlmeans/client-voice@^0.2.8-rc.0 @owlmeans/common-voice@^0.2.8-rc.0
+bun add @owlmeans/web-voice@^0.2.8 @owlmeans/client-voice@^0.2.8 @owlmeans/common-voice@^0.2.8
 ```
 
 Peers: `react`, `react-dom`, `react-hook-form`, `lucide-react`, `clsx`, `tailwind-merge`,
@@ -188,7 +188,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

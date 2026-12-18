@@ -12,6 +12,6 @@ export interface PgConnectionHelper {
    * @throws {PostgresConnectionError}
    */
   probe: (meta: PostgresMeta, location: string) => Promise<void>
-  /** `CREATE SCHEMA IF NOT EXISTS` on a pooled connection. */
+  /** `CREATE SCHEMA IF NOT EXISTS` on a pooled connection; losing a race to another session creating it is success. */
   ensureSchema: (schema: string) => Promise<void>
 }

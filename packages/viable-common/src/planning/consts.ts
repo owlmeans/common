@@ -112,6 +112,22 @@ export enum ViableWorkcardStatus {
   Completed = 'completed',
   /** Intrinsically PLANNED: a failed development is work still to do, and retrying it is `start`. Its design is kept. */
   Failed = 'failed',
+  /**
+   * Intrinsically PLANNED, drawn in the Testing lane: built, its browser-test stage waits for the person (or its
+   * test run was stopped). A `start` continues the test stage (`in-testing`); built code stands behind it, so it is
+   * neither deleted, selected, edited nor retyped.
+   */
+  Developed = 'developed',
+  /**
+   * Intrinsically IN PROGRESS, drawn in the Testing lane: a test run — writing tests, running them or exploring
+   * the running app — holds the card, possibly parked on a person's question.
+   */
+  InTesting = 'in-testing',
+  /**
+   * Intrinsically PLANNED, drawn in the Gaps lane: the card holds open gaps (its `gaps` document). It leaves by
+   * Fix gaps (`restore`), by a manual fix and a Start, or by Accept gaps (`accept`).
+   */
+  Gaps = 'gaps',
 }
 
 /**
@@ -152,7 +168,68 @@ export enum ViableWorkcardTransition {
   Reset = 'reset',
   /** `* → planned` — reinitialization, and members a failed design had not designed. Refused on a person's channel. */
   Replan = 'replan',
+  /** `in-progress → in-testing` — a development hands the card over to its browser-test stage. The platform's. */
+  Test = 'test',
+  /** `developed | completed | gaps → in-testing` — the person's Write tests: author the card's browser tests. */
+  WriteTests = 'write-tests',
+  /** `developed | completed | gaps → in-testing` — the person's Run tests: run the card's tests as they stand. */
+  RunTests = 'run-tests',
+  /** `developed | completed | gaps → in-testing` — the person's Explore: an exploration of the running app. */
+  Explore = 'explore',
+  /** `in-testing → developed` — a test run ended short of a verdict (stopped, or authored only). The platform's. */
+  FinishTests = 'finish-tests',
+  /** `in-progress | in-testing → gaps` — a run ended with open gaps (`CardOutcome.status = gaps`). The platform's. */
+  Park = 'park',
+  /** `gaps → in-progress` — the person's Fix gaps: the restoration run. */
+  Restore = 'restore',
+  /** `gaps → completed` — the person's Accept gaps: the card is done as it stands. Starts no run. */
+  Accept = 'accept',
 }
+
+/**
+ * The person's TEST starts — `write-tests`, `run-tests`, `explore`: each moves a developed, completed or gaps
+ * card into `in-testing` and sets a test run going.
+ */
+export const VIABLE_TEST_START_TRANSITIONS: readonly ViableWorkcardTransition[] = Object.freeze([
+  ViableWorkcardTransition.WriteTests, ViableWorkcardTransition.RunTests, ViableWorkcardTransition.Explore,
+])
+
+/**
+ * Where a test run returns a card it ends without a verdict — the status a test start left
+ * (`fields.testFrom`). `developed` for the development's own hand-over and a Start of a developed card.
+ */
+export const VIABLE_TEST_FROM_STATUSES: readonly ViableWorkcardStatus[] = Object.freeze([
+  ViableWorkcardStatus.Developed, ViableWorkcardStatus.Completed, ViableWorkcardStatus.Gaps,
+])
+
+/**
+ * What a test run does — told to the run by the start that set it going. A wire value of the agent's verify
+ * protocol: never renamed.
+ */
+export enum ViableTestPhase {
+  /** Write the card's browser tests (the person's Write tests; the development's hand-over, then `run`). */
+  Author = 'author',
+  /** Run the tests the card holds (Run tests). */
+  Run = 'run',
+  /** Explore the running app against the card's criteria (Explore). */
+  Explore = 'explore',
+  /** Go on with the test stage from where it stands: author what is missing, then run (a developed card's Start). */
+  Auto = 'auto',
+}
+
+/** The phase each person's start into `in-testing` asks for — a `start` there is a developed card's Start. */
+export const VIABLE_TEST_PHASE_OF: Readonly<Record<string, ViableTestPhase>> = Object.freeze({
+  [ViableWorkcardTransition.WriteTests]: ViableTestPhase.Author,
+  [ViableWorkcardTransition.RunTests]: ViableTestPhase.Run,
+  [ViableWorkcardTransition.Explore]: ViableTestPhase.Explore,
+  [ViableWorkcardTransition.Start]: ViableTestPhase.Auto,
+})
+
+/**
+ * Whether a start carries browser tests when nothing says otherwise — the person's Start does (decision D11);
+ * "Develop only" sends `fields.e2e: false`, and a project may set its own default (`fields.verification.e2e`).
+ */
+export const VIABLE_E2E_DEFAULT = true
 
 /**
  * Which members of a container (a spec, a feature) a person's re-run builds again — the card menu's
@@ -198,6 +275,10 @@ export enum ViableTone {
   Violet = 'violet',
   /** A designed card waiting for its Start (`designed`). */
   Cyan = 'cyan',
+  /** The browser-test stage: built and waiting (`developed`) or a test run working (`in-testing`). */
+  Teal = 'teal',
+  /** A card with open gaps (`gaps`). */
+  Orange = 'orange',
 }
 
 /**
@@ -235,6 +316,20 @@ export enum ViableSpecCategory {
    * success publishes it to the person-visible `design` slots — a failed run leaves the earlier design intact.
    */
   RunDesign = 'run-design',
+  /** A card's flows and their acceptance criteria (`AcceptanceDocument`, `ACCEPTANCE_VERSION`). */
+  Acceptance = 'acceptance',
+  /** A card's open, fixed and waived gaps (`CardGapsDocument`, `CARD_GAPS_VERSION`). */
+  Gaps = 'gaps',
+  /** The per-criterion results of the last run of each verification method (`TestReportDocument`). Read-only. */
+  TestReport = 'test-report',
+  /** The last run's gate, slices, criteria deltas, unavailability and usage (`RunReportDocument`). Read-only. */
+  RunReport = 'run-report',
+  /** One app's part of a monolithic spec, in Markdown — one document per app, referenced by the app's key. */
+  SubSpec = 'sub-spec',
+  /** A display snapshot of the requirement ledger a gate wrote (`RequirementLedger`, `REQUIREMENT_LEDGER_VERSION`). */
+  Ledger = 'ledger',
+  /** What the analysis drafted before confirm, for the person to approve (`CreationPlan`, `CREATION_PLAN_VERSION`). */
+  CreationPlan = 'creation-plan',
 }
 
 /** How many revisions of a `design`, `run-design`, `summary`, `scaffold` or `requirements` document the history must be able to answer. */

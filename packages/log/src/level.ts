@@ -1,5 +1,5 @@
 import { LEVEL_RANK, LOG_LEVELS } from './consts.js'
-import type { LogConsoleMode, LogFormat, LogLevel } from './types.js'
+import type { LogConsoleMode, LogFormat, LogLevel, LogStream } from './types.js'
 import type { LogLevelHelper } from './level/types.js'
 
 export const createLogLevelHelper = (): LogLevelHelper => {
@@ -26,6 +26,11 @@ export const createLogLevelHelper = (): LogLevelHelper => {
     return mode === 'override' || mode === 'native' ? mode : undefined
   }
 
+  const parseLogStream = (value: unknown): LogStream | undefined => {
+    const stream = typeof value === 'string' ? value.trim().toLowerCase() : ''
+    return stream === 'level' || stream === 'stderr' ? stream : undefined
+  }
+
   const parseDebugScopes = (value: unknown): string[] | undefined => {
     if (Array.isArray(value)) {
       return value.filter((scope): scope is string => typeof scope === 'string').map(scope => scope.trim()).filter(Boolean)
@@ -42,7 +47,7 @@ export const createLogLevelHelper = (): LogLevelHelper => {
 
   const levelAdmits = (floor: LogLevel, level: LogLevel): boolean => LEVEL_RANK[level] >= LEVEL_RANK[floor]
 
-  return { parseLogLevel, parseLogFormat, parseLogConsole, parseDebugScopes, levelAdmits }
+  return { parseLogLevel, parseLogFormat, parseLogConsole, parseLogStream, parseDebugScopes, levelAdmits }
 }
 
 export const logLevelHelper = createLogLevelHelper()

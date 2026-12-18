@@ -17,10 +17,21 @@ allowed-tools: Bash(grep *), Bash(sed *), Bash(bun install)
 - Internal cross-package dependencies reference each other with a caret range naming the version
   the depended-on package carries in its own `package.json` — `"@owlmeans/error": "^<version>"`.
   Read that version, never carry one over from another manifest
-- Release candidates use a prerelease suffix (`0.1.17-rc.0`); the caret range carries the suffix too, since a bare `^0.1.17` would not accept a prerelease. Once the final ships, the ranges must lose the suffix again — a downstream repo left on `^0.1.16-rc.0` keeps pulling prereleases
-- Every development change steps the prerelease (`--bump rc` below). Prereleases never go to npm:
-  development environments receive them from their own registry, filled by every dev deploy
-  (library-manager `dev-registry`); npm gets only the stable version a release assigns (`publishing`)
+- Release candidates use a prerelease suffix (`0.1.17-rc.0`); a manifest's caret range carries the suffix too, since a bare `^0.1.17` would not accept a prerelease. Once the final ships, the ranges must lose the suffix again — a downstream repo left on `^0.1.16-rc.0` keeps pulling prereleases
+- Every development change steps the prerelease (`--bump rc` below) — at the latest in the
+  environment release before the next dev deploy (library-manager `owlmeans-publishing`), which runs
+  the full release flow: the changed packages and their dependents, the consumer sweep, pins and
+  locks. Prereleases never go to npm: development environments receive them from their own
+  registry, filled by every dev deploy (library-manager `dev-registry`); npm gets only the stable
+  version a release assigns (`publishing`)
+- **A document names the package's latest stable release — never a prerelease, never an older one.**
+  Every `@owlmeans/*` version in markdown — a README's Installation line, a skill's `**Install:**`
+  line, the generated `npx @owlmeans/agent-skills@^<v>` line, a docs page, a prose mention — is
+  `^<latest stable on npm>`: `^0.2.8` while the worktree is on `0.2.9-rc.N`, the release's own
+  version once it is cut. Manifests follow the rc line; documents do not, so an rc step never
+  touches one. Inside the linked workspace take the range the repo's manifests use, not a
+  document's. library-manager `bump-deps.ts --pins-only` fails on anything else (`not the latest
+  stable`) and `--pins-only --fix` rewrites it; finding and changelog records keep what they quote
 
 ## Checking current version
 

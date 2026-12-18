@@ -1,11 +1,15 @@
 import { AIMessage, BaseMessage } from '@langchain/core/messages'
 import type { UsageMetadata } from '@langchain/core/messages'
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import { SpectatorContentType } from '@owlmeans/llm-common'
-import type { SpectatorEntryMessage } from '@owlmeans/llm-common'
+import type { AttributedSpectatorArgument, SpectatorEntryMessage, SpectatorMemoMessage } from '@owlmeans/llm-common'
 import { logger } from '@owlmeans/log'
 import type { LlmSpectator, ModelInputItem } from '../types.js'
 import { mediaUtils } from '../utils/media.js'
 import { cacheHelper } from './cache.js'
+import type { SpectateMemo, SpectateOptions } from './spectate/types.js'
+import type { MemoizedMessages } from './spectate/types.local.js'
 
 const log = logger('llm')
 
@@ -52,13 +56,65 @@ const describeInput = (msg: ModelInputItem, callType: string): SpectatorEntryMes
 }
 
 /**
+ * A message's stable fingerprint: sha-256 (hex) of its type, name and raw serialization — the whole
+ * message, tool calls included — or, without a raw form, its readable content. The readable content
+ * alone does not identify a message (two tool-calling turns both read `''`), and keying on the raw
+ * form lets a completion and the same message sent back as a later prompt share one fingerprint.
+ */
+const fingerprintOf = (entry: SpectatorEntryMessage): string =>
+  bytesToHex(sha256(new TextEncoder().encode(JSON.stringify(entry.raw != null
+    ? [entry.type, entry.name ?? null, entry.raw]
+    : [entry.type, entry.name ?? null, entry.contentType, entry.content]))))
+
+/** The reference form of a message already emitted in full: no payload, its usage kept for the meter. */
+const referenceOf = (entry: SpectatorEntryMessage, fingerprint: string): SpectatorMemoMessage => ({
+  type: entry.type,
+  callType: entry.callType,
+  content: '',
+  ...(entry.name != null ? { name: entry.name } : {}),
+  contentType: entry.contentType,
+  ...(entry.usage != null ? { usage: entry.usage } : {}),
+  fingerprint,
+  ref: true,
+})
+
+/**
+ * The entry's messages under a memo: each fingerprinted, a prompt message the memo (or an earlier
+ * message of this entry) already holds turned into a reference. `fresh` is what this entry emits in
+ * full — recorded in the memo only once the sink accepted it, so a reference never points at an
+ * entry that was lost.
+ */
+const memoized = (
+  memo: SpectateMemo, prompt: SpectatorEntryMessage[], completion: SpectatorEntryMessage,
+): MemoizedMessages => {
+  const fresh = new Set<string>()
+  const messages = prompt.map(entry => {
+    const fingerprint = fingerprintOf(entry)
+    if (memo.has(fingerprint) || fresh.has(fingerprint)) {
+      return referenceOf(entry, fingerprint)
+    }
+    fresh.add(fingerprint)
+
+    return { ...entry, fingerprint }
+  })
+  const answer = fingerprintOf(completion)
+  fresh.add(answer)
+
+  return { messages: [...messages, { ...completion, fingerprint: answer }], fresh }
+}
+
+/**
  * Log a completed model call: every prompt message plus the completion, as one entry.
  * A tool-calling completion carries its arguments rather than its (empty) content.
  *
  * `model` is the id of the model that ANSWERED — the active rung's, not the role's primary — and
  * is put on the entry only when known, so a sink falls back to its own resolution otherwise.
+ *
+ * `options` (all optional — without them the entry is exactly what it always was): a `memo` scoped to
+ * the conversation, so content it already emitted goes out again only as a reference, and the call's
+ * `attribution`, handed to the sink unchanged.
  */
-export const spectate = (spectator: LlmSpectator, callType: string) =>
+export const spectate = (spectator: LlmSpectator, callType: string, options: SpectateOptions = {}) =>
   async (
     input: ModelInputItem[],
     message: AIMessage,
@@ -67,6 +123,7 @@ export const spectate = (spectator: LlmSpectator, callType: string) =>
     startedAt?: number,
     model?: string,
   ) => {
+    const { memo, attribution } = options
     const messages = input.map(msg => describeInput(msg, callType))
     const content = mediaUtils.redactContent(message.content)
 
@@ -96,7 +153,25 @@ export const spectate = (spectator: LlmSpectator, callType: string) =>
       })
     }
 
-    return spectator.log({
-      action, retries, startedAt, messages: [...messages, completion], ...(model != null ? { model } : {}),
-    })
+    const extra = attribution != null ? { attribution } : {}
+    if (memo == null) {
+      // Typed as the extended argument, then handed to a sink typed with the base: no field is added
+      // unless the caller asked for one, so the default entry stays what it always was.
+      const arg: AttributedSpectatorArgument = {
+        action, retries, startedAt, messages: [...messages, completion], ...(model != null ? { model } : {}), ...extra,
+      }
+
+      return spectator.log(arg)
+    }
+
+    const logged = memoized(memo, messages, completion)
+    const arg: AttributedSpectatorArgument = {
+      action, retries, startedAt, messages: logged.messages, ...(model != null ? { model } : {}), ...extra,
+    }
+    const entry = await spectator.log(arg)
+    for (const fingerprint of logged.fresh) {
+      memo.add(fingerprint)
+    }
+
+    return entry
   }

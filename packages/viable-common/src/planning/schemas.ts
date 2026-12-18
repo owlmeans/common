@@ -12,12 +12,22 @@ import { ConnectLlm, ConnectTarget } from '../connect/consts.js'
 import { WorkMode } from '../execution/consts.js'
 import { ProjectOriginSchema } from '../convert/schemas.js'
 import { WorkcardActor, WORKCARD_DESIGN_VERSION } from '../design/consts.js'
+import { AcceptanceDocumentSchema } from '../acceptance/schemas.js'
+import { ACCEPTANCE_VERSION } from '../acceptance/consts.js'
+import { CardGapsDocumentSchema } from '../gaps/schemas.js'
+import { CARD_GAPS_VERSION } from '../gaps/consts.js'
+import { RunReportDocumentSchema, TestReportDocumentSchema } from '../reports/schemas.js'
+import { RUN_REPORT_VERSION, TEST_REPORT_VERSION } from '../reports/consts.js'
+import { RequirementLedgerSchema } from '../ba/ledger/schemas.js'
+import { REQUIREMENT_LEDGER_VERSION } from '../ba/ledger/consts.js'
+import { CreationPlanSchema } from '../creation/schemas.js'
+import { CREATION_PLAN_VERSION, CreationMode } from '../creation/consts.js'
 import type { ViableBugfixFields, ViableFeatureFields, ViableImprovementFields, ViableProjectFields, ViableSpecCardFields, ViableTaskFields, ViableWorkcardFields } from './types.js'
 import { WorkcardDesignSchema } from '../design/schemas.js'
 import { ScaffoldPlanSchema } from '../scaffold/schemas.js'
 import { CONTAINER_SUMMARY_VERSION, TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
 import { ContainerSummarySchema, TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
-import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX } from './consts.js'
+import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX, VIABLE_TEST_FROM_STATUSES } from './consts.js'
 
 /**
  * The `fields` schema of a `viable:project` card.
@@ -131,6 +141,18 @@ export const ViableProjectFieldsSchema = {
       required: ['grants'],
       additionalProperties: false,
     },
+    // An absent `verification` is the platform default: a Start carries browser tests.
+    verification: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        e2e: { type: 'boolean', nullable: true },
+      },
+      required: [],
+      additionalProperties: false,
+    },
+    // The person's choice on the structure step — absent (or `null`) is `CREATION_MODE_DEFAULT`.
+    creationMode: { type: 'string', enum: [...Object.values(CreationMode), null], nullable: true },
   },
   required: [],
   additionalProperties: false,
@@ -160,6 +182,25 @@ const undeliveredProperty = () => ({
 
 /** Why the type check retyped the card (`typeBy: model`) — cleared by a person's retype. */
 const typeReasonProperty = () => ({ type: 'string', maxLength: VIABLE_TYPE_REASON_MAX, nullable: true })
+
+/** Whether the card's last start carried browser tests — stamped by the rules on a person's work start. */
+const e2eProperty = () => ({ type: 'boolean', nullable: true })
+
+/** Where a running test stage returns the card (`VIABLE_TEST_FROM_STATUSES`). */
+const testFromProperty = () => ({ type: 'string', enum: [...VIABLE_TEST_FROM_STATUSES, null], nullable: true })
+
+/** The card's verification counters (`ViableWorkTally`) — written whole by a run terminal, never partly. */
+const tallyProperty = () => ({
+  type: 'object',
+  nullable: true,
+  properties: {
+    criteria: { type: 'integer', minimum: 0 },
+    passing: { type: 'integer', minimum: 0 },
+    gaps: { type: 'integer', minimum: 0 },
+  },
+  required: ['criteria', 'passing', 'gaps'],
+  additionalProperties: false,
+})
 
 const areaProperty = () => ({ type: 'string', minLength: 1, maxLength: AREA_KEY_MAX, pattern: AREA_KEY_PATTERN.source })
 
@@ -194,6 +235,9 @@ export const ViableWorkcardFieldsSchema = {
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
+    e2e: e2eProperty(),
+    testFrom: testFromProperty(),
+    tally: tallyProperty(),
   },
   required: ['area', 'primary'],
   additionalProperties: false,
@@ -209,6 +253,9 @@ export const ViableSpecCardFieldsSchema = {
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
+    e2e: e2eProperty(),
+    testFrom: testFromProperty(),
+    tally: tallyProperty(),
   },
   required: [],
   additionalProperties: false,
@@ -229,6 +276,9 @@ export const ViableFeatureFieldsSchema = {
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
+    e2e: e2eProperty(),
+    testFrom: testFromProperty(),
+    tally: tallyProperty(),
   },
   required: [],
   additionalProperties: false,
@@ -246,6 +296,9 @@ export const ViableImprovementFieldsSchema = {
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
+    e2e: e2eProperty(),
+    testFrom: testFromProperty(),
+    tally: tallyProperty(),
   },
   required: [],
   additionalProperties: false,
@@ -263,6 +316,9 @@ export const ViableTaskFieldsSchema = {
     typeBy: typeByProperty(),
     typeReason: typeReasonProperty(),
     formerCodes: formerCodesProperty(),
+    e2e: e2eProperty(),
+    testFrom: testFromProperty(),
+    tally: tallyProperty(),
   },
   required: [],
   additionalProperties: false,
@@ -298,6 +354,12 @@ export const ViableSpecFieldsSchema = {
  * count. `reset` has no `'*'` rule: a designed card never goes back to planned through it, and a card in
  * design cannot be reset at all — only `replan` (reinitialization; refused on a person's channel by the
  * rules) moves any status back to planned. `reset` from planned stays the legacy no-op.
+ *
+ * After development comes the browser-test stage: a development hands the card over (`test`, in-progress →
+ * in-testing); a test run ends `complete`, `finish-tests` (back to `developed`, built and waiting) or `park`
+ * (open gaps, `gaps`). A person's Write tests, Run tests and Explore start a test run from developed, completed
+ * or gaps; Fix gaps (`restore`) re-develops a gaps card and Accept gaps (`accept`) completes it as it stands.
+ * `developed` and `gaps` map to PLANNED (work still to start), `in-testing` to IN PROGRESS (a run holds it).
  */
 export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
   id: VIABLE_WORKCARD_FLOW,
@@ -308,7 +370,10 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     { key: ViableWorkcardStatus.DesignFailed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Red },
     { key: ViableWorkcardStatus.Designed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Cyan },
     { key: ViableWorkcardStatus.InProgress, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Yellow },
+    { key: ViableWorkcardStatus.Developed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Teal },
+    { key: ViableWorkcardStatus.InTesting, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Teal },
     { key: ViableWorkcardStatus.Completed, intrinsic: IntrinsicStatus.Closed, tone: ViableTone.Green },
+    { key: ViableWorkcardStatus.Gaps, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Orange },
     { key: ViableWorkcardStatus.Failed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Red },
   ],
   transitions: [
@@ -320,20 +385,27 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     },
     {
       name: ViableWorkcardTransition.Start,
-      from: [ViableWorkcardStatus.Designed, ViableWorkcardStatus.Failed],
+      from: [ViableWorkcardStatus.Designed, ViableWorkcardStatus.Failed, ViableWorkcardStatus.Gaps],
       to: ViableWorkcardStatus.InProgress,
+      explicit: true,
+    },
+    // A developed card's Start continues its test stage.
+    {
+      name: ViableWorkcardTransition.Start,
+      from: [ViableWorkcardStatus.Developed],
+      to: ViableWorkcardStatus.InTesting,
       explicit: true,
     },
     {
       name: ViableWorkcardTransition.StartDesign,
-      from: [ViableWorkcardStatus.Failed, ViableWorkcardStatus.Designed],
+      from: [ViableWorkcardStatus.Failed, ViableWorkcardStatus.Designed, ViableWorkcardStatus.Gaps],
       to: ViableWorkcardStatus.InDesign,
     },
     {
       name: ViableWorkcardTransition.Design,
       from: [
         ViableWorkcardStatus.Planned, ViableWorkcardStatus.DesignFailed, ViableWorkcardStatus.Designed,
-        ViableWorkcardStatus.Failed,
+        ViableWorkcardStatus.Failed, ViableWorkcardStatus.Gaps,
       ],
       to: ViableWorkcardStatus.InDesign,
       explicit: true,
@@ -355,7 +427,7 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     },
     {
       name: ViableWorkcardTransition.Complete,
-      from: [ViableWorkcardStatus.InProgress],
+      from: [ViableWorkcardStatus.InProgress, ViableWorkcardStatus.InTesting, ViableWorkcardStatus.Developed],
       to: ViableWorkcardStatus.Completed,
       explicit: true,
     },
@@ -366,12 +438,62 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     },
     {
       name: ViableWorkcardTransition.Rebuild,
-      from: [ViableWorkcardStatus.Completed],
+      from: [ViableWorkcardStatus.Completed, ViableWorkcardStatus.Gaps],
       to: ViableWorkcardStatus.InProgress,
     },
     {
+      name: ViableWorkcardTransition.Test,
+      from: [ViableWorkcardStatus.InProgress],
+      to: ViableWorkcardStatus.InTesting,
+    },
+    {
+      name: ViableWorkcardTransition.WriteTests,
+      from: [ViableWorkcardStatus.Developed, ViableWorkcardStatus.Completed, ViableWorkcardStatus.Gaps],
+      to: ViableWorkcardStatus.InTesting,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.RunTests,
+      from: [ViableWorkcardStatus.Developed, ViableWorkcardStatus.Completed, ViableWorkcardStatus.Gaps],
+      to: ViableWorkcardStatus.InTesting,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.Explore,
+      from: [ViableWorkcardStatus.Developed, ViableWorkcardStatus.Completed, ViableWorkcardStatus.Gaps],
+      to: ViableWorkcardStatus.InTesting,
+      explicit: true,
+    },
+    // A test stage that ended without a verdict, or a development whose browser tests the person left for later
+    // ("Develop only"): built, its tests waiting.
+    {
+      name: ViableWorkcardTransition.FinishTests,
+      from: [ViableWorkcardStatus.InTesting, ViableWorkcardStatus.InProgress],
+      to: ViableWorkcardStatus.Developed,
+    },
+    {
+      name: ViableWorkcardTransition.Park,
+      from: [ViableWorkcardStatus.InProgress, ViableWorkcardStatus.InTesting],
+      to: ViableWorkcardStatus.Gaps,
+    },
+    {
+      name: ViableWorkcardTransition.Restore,
+      from: [ViableWorkcardStatus.Gaps],
+      to: ViableWorkcardStatus.InProgress,
+      explicit: true,
+    },
+    {
+      name: ViableWorkcardTransition.Accept,
+      from: [ViableWorkcardStatus.Gaps],
+      to: ViableWorkcardStatus.Completed,
+      explicit: true,
+    },
+    {
       name: ViableWorkcardTransition.Reset,
-      from: [ViableWorkcardStatus.DesignFailed, ViableWorkcardStatus.Failed, ViableWorkcardStatus.Completed],
+      from: [
+        ViableWorkcardStatus.DesignFailed, ViableWorkcardStatus.Failed, ViableWorkcardStatus.Completed,
+        ViableWorkcardStatus.Developed, ViableWorkcardStatus.Gaps,
+      ],
       to: ViableWorkcardStatus.Planned,
       explicit: true,
     },
@@ -379,6 +501,13 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
       name: ViableWorkcardTransition.Reset,
       from: [ViableWorkcardStatus.InProgress],
       to: ViableWorkcardStatus.Designed,
+      explicit: true,
+    },
+    // A test run's stop: the card goes back to built, its tests waiting.
+    {
+      name: ViableWorkcardTransition.Reset,
+      from: [ViableWorkcardStatus.InTesting],
+      to: ViableWorkcardStatus.Developed,
       explicit: true,
     },
     // The legacy no-op a released `reset_story` on a planned story still sends.
@@ -439,6 +568,9 @@ const slot = (
   category: ViableSpecCategory, format: SpecificationFormat, extra: Partial<SpecificationSlot> = {},
 ): SpecificationSlot => ({ category, format, type: VIABLE_SPEC_TYPE, ...extra })
 
+const revisionedJson = (category: ViableSpecCategory, schema: object, version: number): SpecificationSlot =>
+  slot(category, SpecificationFormat.Json, { revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT, schema, version })
+
 /** The stated requirements — the same slot on a project card and on a story card. */
 const requirementsSlot = (): SpecificationSlot => slot(ViableSpecCategory.Requirements, SpecificationFormat.Json, {
   revisioned: true,
@@ -447,7 +579,11 @@ const requirementsSlot = (): SpecificationSlot => slot(ViableSpecCategory.Requir
   version: REQUIREMENTS_VERSION,
 })
 
-/** The brief a person confirms, the plan the scaffold draws from it, and the stated requirements. */
+/**
+ * The brief a person confirms, the plan the scaffold draws from it, the stated requirements, the display
+ * snapshot of the requirement ledger a gate wrote (`ledger`) and what the analysis drafted for the person to
+ * approve before confirm (`creation-plan`).
+ */
 export const VIABLE_PROJECT_SLOTS: SpecificationSlot[] = [
   slot(ViableSpecCategory.Specification, SpecificationFormat.Markdown, { required: true }),
   slot(ViableSpecCategory.Vision, SpecificationFormat.Markdown),
@@ -456,10 +592,9 @@ export const VIABLE_PROJECT_SLOTS: SpecificationSlot[] = [
     revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT, schema: ScaffoldPlanSchema,
   }),
   requirementsSlot(),
+  revisionedJson(ViableSpecCategory.Ledger, RequirementLedgerSchema, REQUIREMENT_LEDGER_VERSION),
+  revisionedJson(ViableSpecCategory.CreationPlan, CreationPlanSchema, CREATION_PLAN_VERSION),
 ]
-
-const revisionedJson = (category: ViableSpecCategory, schema: object, version: number): SpecificationSlot =>
-  slot(category, SpecificationFormat.Json, { revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT, schema, version })
 
 /**
  * Every work card's documents — ONE set for all five work types, so a retype never orphans one:
@@ -467,7 +602,9 @@ const revisionedJson = (category: ViableSpecCategory, schema: object, version: n
  * `requirements`, the run's `plan` (`WorkPlan`), a task's `operations` (`TaskOperations`), the
  * review's `proposals` (`WorkProposals`), a container's `summary` (`ContainerSummary`) and the
  * platform-only `run-design` — the working copy of a design a run writes and publishes to `design`
- * only on success.
+ * only on success. Then what verification adds: the card's flows and criteria (`acceptance`), its gaps
+ * (`gaps`), the last results per method (`test-report`) and the last run's digest (`run-report`); and a
+ * monolithic spec's own text (`specification`) with one `sub-spec` per app (`ref` = the app's key).
  */
 export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Design, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
@@ -477,6 +614,18 @@ export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Proposals, WorkProposalsSchema, WORK_PROPOSALS_VERSION),
   revisionedJson(ViableSpecCategory.Summary, ContainerSummarySchema, CONTAINER_SUMMARY_VERSION),
   revisionedJson(ViableSpecCategory.RunDesign, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
+  revisionedJson(ViableSpecCategory.Acceptance, AcceptanceDocumentSchema, ACCEPTANCE_VERSION),
+  revisionedJson(ViableSpecCategory.Gaps, CardGapsDocumentSchema, CARD_GAPS_VERSION),
+  revisionedJson(ViableSpecCategory.TestReport, TestReportDocumentSchema, TEST_REPORT_VERSION),
+  revisionedJson(ViableSpecCategory.RunReport, RunReportDocumentSchema, RUN_REPORT_VERSION),
+  // One app's part of a monolithic spec: one document per app, its key in the document's `ref`.
+  slot(ViableSpecCategory.SubSpec, SpecificationFormat.Markdown, {
+    multiple: true, revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT,
+  }),
+  // A monolithic spec's own text (the product, its main flow, domain and flows told in prose).
+  slot(ViableSpecCategory.Specification, SpecificationFormat.Markdown, {
+    revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT,
+  }),
 ]
 
 /** A user story's documents — the work set. */

@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/common-voice
 
 **Layer:** Domain
-**Install:** `"@owlmeans/common-voice": "^0.2.8-rc.0"` in `dependencies` (peer `ajv`)
+**Install:** `"@owlmeans/common-voice": "^0.2.8"` in `dependencies` (peer `ajv`)
 
 The browser-safe contract of the voice family: one recording in, its text out — or, live, a PCM stream
 in over a socket and the text out while the person speaks. The server is

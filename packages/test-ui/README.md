@@ -7,7 +7,7 @@ These are **not** end-to-end UI tests — they exercise individual components in
 ## Installation
 
 ```bash
-bun add -d @owlmeans/test-ui@^0.2.8-rc.0
+bun add -d @owlmeans/test-ui@^0.2.8
 ```
 
 `react` and `react-dom` are peer dependencies; the Chromium binary is installed once (see One-time setup).
@@ -22,7 +22,8 @@ bun add -d @owlmeans/test-ui@^0.2.8-rc.0
 - `makePageHelper(page)` — drives one page of an OwlMeans app: `.acceptConsent(opts?)`, `.answerMarketingConsent(opts?)`, `.loginViaDispatcher(baseUrl, token, opts?)`, `.loginViaSupervisorForm(opts)`, `.loginViaEmailForm(opts)`, `.routeEmailWaiver(waiver, opts?)`, `.saveScreenshot(dir, name)`.
 - `makeEmailTechClient({ apiUrl, privateKey, credentialId?, path? })` — the developer routes of `@owlmeans/auth-email`, signed as a trusted record: `.waiver()` (a captcha/throttle waiver) and `.rewritePin(challenge, pin?)` (the PIN now valid for a mailed challenge; 6 random digits by default).
 - `supervisorAuthHelper` — bearers without a browser: `.pregenerateAuthToken(opts)` (signed offline) and `.authenticateViaSupervisorApi(opts)` (the live supervisor flow over the API).
-- `Browser`, `BrowserContext`, `Page`, `Locator` — re-exports of the Playwright types so consumers don't need a direct `playwright` import.
+- `makeBrowserCapture(page, { bounds?, bareUrls?, cut? })` — a page's (and every attached tab's) console and network in ring buffers bounded by `BROWSER_CAPTURE_BOUNDS`: `mark`/`since`, `console({ level?, limit? })` and `network({ urlPattern?, failedOnly?, includeStatic?, limit? })` lists, `entries()`, `detach()`; texts cut at a whole character (`…`) unless the caller passes its own `cut`; a bad filter throws `BrowserCaptureError`. `BROWSER_SESSION_DEFAULTS` is the fixed context (1280×800, `en-US`, `UTC`, light, reduced motion). Agent-driven browser sessions built on it are not part of this package (it depends on no Viable package).
+- `Browser`, `BrowserContext`, `Page`, `Locator`, `Route` — re-exports of the Playwright types so consumers don't need a direct `playwright` import.
 
 ## Spec shape
 
@@ -95,7 +96,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

@@ -16,6 +16,7 @@ import {
   type ConnectSessionView, type ConnectStoryStatus, type ConnectTarget, type ConversionStatusView,
   type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView,
   type ConnectCardsRepairBody, type ConnectCardsRepairView, type ConnectCardsRerunBody, type ConnectCardsRerunView,
+  type ConnectCardsDevelopOnlyBody, type ConnectCardsDevelopOnlyView,
   type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView,
   type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody,
   type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody,
@@ -354,6 +355,8 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.cards.rerun).call({ params: { id }, body: { card: body.card, scope: body.scope }, timeout }),
       repair: async (id: string, body: ConnectCardsRepairBody): Promise<ConnectCardsRepairView> => await context
         .entrypoint(connectRef.cards.repair).call({ params: { id }, body: { card: body.card }, timeout }),
+      developOnly: async (id: string, body: ConnectCardsDevelopOnlyBody): Promise<ConnectCardsDevelopOnlyView> => await context
+        .entrypoint(connectRef.cards.developOnly).call({ params: { id }, body: { card: body.card }, timeout }),
       materials: {
         get: async (id: string, cardId: string): Promise<ConnectCardMaterials> => await context
           .entrypoint(connectRef.cards.materials.get).call({ params: { id, cardId }, timeout }),

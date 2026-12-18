@@ -323,15 +323,15 @@ export const makeLlmModel = ({
   }
 
   /**
-   * The caller's filter refused the attempt: the next attempt climbs (a fuller answer may pass), the
-   * spectator hears of it, and the call's guidance gets it. Answers the error the attempt throws; a
-   * fatal one passes straight through.
+   * The caller's filter refused the attempt: the spectator hears of it, and the call's guidance gets
+   * it. The budget never climbs for it — the answer came back whole and was judged on what it says,
+   * which a bigger output budget or more effort does not change (a truncated answer is a null result
+   * and climbs there). Answers the error the attempt throws; a fatal one passes straight through.
    */
   const filterRefused = async <T>(
-    { action, fatal, guidance, attempts }: CallControl<T>, error: unknown, attempt: number, output: T,
+    { action, fatal, guidance }: CallControl<T>, error: unknown, attempt: number, output: T,
   ): Promise<unknown> => {
     if (retryHelper.isFatalError(error, fatal) != null) return error
-    attempts.climbing(error)
     await notice({ action, kind: LlmNoticeKind.Rejected, attempt, reason: refusalUtils.reasonOf(error) })
 
     return await guidance.refused(error, attempt, output)

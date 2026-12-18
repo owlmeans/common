@@ -6,14 +6,16 @@ import p from 'node:path'
 import {
   CONNECT_MARKER_DIR, CONNECT_RUN_FILE, MAIN_APP, TARGET_API_MARKER, TARGET_API_PORT, TARGET_WEB_PORT,
   TARGET_WORKER_MARKER,
-  TARGET_WORKER_PORT, appMapHelper, type SlotAppClaim,
+  TARGET_WORKER_PORT, appMapHelper, targetPortsHelper, type SlotAppClaim,
 } from '@owlmeans/viable-common'
 
+import { childEnvHelper } from '../executor/child-env.js'
 import { makeTargetEnvHelper } from '../executor/env.js'
 import { makeLayoutHelper } from '../executor/layout.js'
 import { integrityHelper } from '../executor/integrity.js'
 import { spawnHelper } from '../executor/spawn.js'
 import { runProcessHelper } from './process.js'
+import type { LocalPortOptions } from '../executor/types.js'
 import type { LocalProcessRecord, LocalRunRecord } from './types.js'
 import type { RunStateHelper } from './state/types.js'
 
@@ -29,8 +31,12 @@ export { TARGET_API_PORT, TARGET_WEB_PORT, TARGET_WORKER_PORT }
  *
  * The record is a file rather than memory because the processes outlive the call that started
  * them and, on a restarted connector, outlive the process that started them too.
+ *
+ * `ports` shifts every port the children bind by one offset; absent or `0` is today's ports exactly.
  */
-export const makeRunStateHelper = (dir: string): RunStateHelper => {
+export const makeRunStateHelper = (dir: string, options: LocalPortOptions = {}): RunStateHelper => {
+  const plan = targetPortsHelper.plan(options.ports ?? 0)
+  const targetEnv = makeTargetEnvHelper(dir, options)
   const runFile = (): string => p.join(dir, CONNECT_RUN_FILE)
 
   const readRun = async (): Promise<LocalRunRecord | null> => {
@@ -64,8 +70,8 @@ export const makeRunStateHelper = (dir: string): RunStateHelper => {
     // A run killed without a stop leaves this child alive — detaching it is what keeps it
     // running after the tool that started it exits. What survives holds the port, and the
     // replacement then loses the bind and exits without announcing it.
-    if (!await spawnHelper.waitForPortFree(TARGET_API_PORT, 2_000)) {
-      await spawnHelper.reclaimPort(TARGET_API_PORT, TARGET_API_MARKER)
+    if (!await spawnHelper.waitForPortFree(plan.api, 2_000)) {
+      await spawnHelper.reclaimPort(plan.api, TARGET_API_MARKER)
     }
 
     const child = spawn('bun', ['dist/index.js', TARGET_API_MARKER], {
@@ -73,17 +79,16 @@ export const makeRunStateHelper = (dir: string): RunStateHelper => {
       detached: true,
       shell: true,
       stdio: 'ignore',
-      env: {
-        ...process.env,
-        ...await makeTargetEnvHelper(dir).backendEnv(),
-        BACKEND_PORT: `${TARGET_API_PORT}`,
+      env: childEnvHelper.compose({
+        ...await targetEnv.backendEnv(),
+        BACKEND_PORT: `${plan.api}`,
         BACKEND_BOOT_ID: bootId,
         ...env,
-      },
+      }),
     })
     child.unref()
 
-    return { pid: child.pid ?? -1, port: TARGET_API_PORT, bootId }
+    return { pid: child.pid ?? -1, port: plan.api, bootId }
   }
 
   /**
@@ -93,7 +98,7 @@ export const makeRunStateHelper = (dir: string): RunStateHelper => {
    */
   const startAppApi = async (app: SlotAppClaim, env: Record<string, string>): Promise<LocalProcessRecord> => {
     const bootId = randomUUID()
-    const port = appMapHelper.apiPort(app)
+    const port = targetPortsHelper.appPorts(plan, app).api
     const marker = appMapHelper.marker(app)!
     const cwd = makeLayoutHelper(dir).apiPath(app.name)
     if (!await spawnHelper.waitForPortFree(port, 2_000)) {
@@ -105,12 +110,11 @@ export const makeRunStateHelper = (dir: string): RunStateHelper => {
       detached: true,
       shell: true,
       stdio: 'ignore',
-      env: {
-        ...process.env,
-        ...await makeTargetEnvHelper(dir).backendEnv(app),
+      env: childEnvHelper.compose({
+        ...await targetEnv.backendEnv(app),
         BACKEND_BOOT_ID: bootId,
         ...env,
-      },
+      }),
     })
     child.unref()
 
@@ -130,19 +134,18 @@ export const makeRunStateHelper = (dir: string): RunStateHelper => {
       detached: true,
       shell: true,
       stdio: 'ignore',
-      env: {
-        ...process.env,
-        ...await makeTargetEnvHelper(dir).backendEnv(),
+      env: childEnvHelper.compose({
+        ...await targetEnv.backendEnv(),
         // The target reads one "port I bind" variable and the worker binds its health port with it;
         // `WORKER_PORT` travels beside it so a worker that grew its own variable finds it.
-        BACKEND_PORT: `${TARGET_WORKER_PORT}`,
-        WORKER_PORT: `${TARGET_WORKER_PORT}`,
+        BACKEND_PORT: `${plan.worker}`,
+        WORKER_PORT: `${plan.worker}`,
         BACKEND_BOOT_ID: bootId,
-      },
+      }),
     })
     child.unref()
 
-    return { pid: child.pid ?? -1, port: TARGET_WORKER_PORT, bootId }
+    return { pid: child.pid ?? -1, port: plan.worker, bootId }
   }
 
   const restartApi = async (app?: string): Promise<string | null> => {

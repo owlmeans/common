@@ -83,6 +83,39 @@ export interface AgentOptions {
    * tool and every finish hook, exactly as before.
    */
   readOnly?: AgentReadOnlyOptions
+  /**
+   * The run's wall clock, in epoch milliseconds. Checked between rounds: no model call — nor a fallback after a
+   * failed one — starts after it. A call is never cut: one that started before it answers in full and is
+   * spectated (billed) like any other, and when that answer arrives past the deadline its tool calls are
+   * answered unrun (`AGENT_EXPIRED_TOOL_RESULT`). A run that meets it ends `expired` (`AgentResult.expired`)
+   * with what it did so far; tools already running finish. Absent: no deadline, exactly as before.
+   */
+  deadlineAt?: number
+  /**
+   * Asked where the run would end — an answer without tool calls, not stopped, before the deadline: a text
+   * re-asks the model with it, `null` (or empty) lets the run end there as it always did (the inbox read and
+   * closed only then). Runs before every plugin's own `onIdle`; their texts join. Bounded by
+   * {@link idleNudges}. Absent (and no plugin hook): the run ends there, exactly as before.
+   */
+  onIdle?: AgentIdleHook
+  /** How many times `onIdle` hooks may re-ask one run. Defaults to `AGENT_IDLE_NUDGES` (3). */
+  idleNudges?: number
+  /**
+   * Models that answer the run, in order, after the answering model failed a call with an error that is not
+   * `fatal` (its client's own retries spent): the same round is asked again of the next fallback that
+   * accepts what the transcript carries, with the run's tools bound to it, and the run stays on it. Its
+   * provider marks the rounds from then on (one cache prefix rewrite). Absent or empty: the failure
+   * fails the run, exactly as before.
+   */
+  fallbacks?: BaseChatModel[]
+}
+
+/**
+ * A hook asked where an agent run would end (`AgentOptions.onIdle`, `AgentPlugin.onIdle`): the text to re-ask the
+ * model with, or `null` to let the run end. A hook that throws is logged and counts as `null`.
+ */
+export interface AgentIdleHook {
+  (run: AgentRun, messages: readonly BaseMessage[]): Promise<string | null> | string | null
 }
 
 /** What a read-only run (`AgentOptions.readOnly`) keeps of the tools, beside what each plugin declares itself. */
@@ -148,6 +181,8 @@ export interface AgentInvokeArgs {
   stop?: AbortSignal
   /** The person's messages for a running loop: drained between rounds, closed where it would end. */
   inbox?: AgentInbox
+  /** This run's own deadline (epoch ms); the earlier of it and `AgentOptions.deadlineAt` applies. */
+  deadlineAt?: number
 }
 
 export interface AgentRunOutcome {
@@ -185,6 +220,12 @@ export interface AgentResult {
    * the stop met). Absent on a run that ended on its own.
    */
   stopped?: boolean
+  /**
+   * `true` when the loop ended on its deadline (`AgentOptions.deadlineAt`); `message` is then the last answer
+   * that arrived — possibly after the deadline, from a call that started before it. Absent on a run that ended
+   * otherwise.
+   */
+  expired?: boolean
 }
 
 /**
@@ -202,6 +243,11 @@ export interface AgentPlugin {
   tools?: (run: AgentRun) => AgentToolSet
   onTurn?: (run: AgentRun, messages: readonly BaseMessage[]) => Promise<void>
   onFinish?: (run: AgentRun, result: AgentResult, outcome: AgentRunOutcome) => Promise<void>
+  /**
+   * Asked where the run would end, after `AgentOptions.onIdle` (see there): a text re-asks the model. A read-only
+   * run never asks a plugin's hook — a plugin is taken to write.
+   */
+  onIdle?: AgentIdleHook
   /**
    * What a read-only run keeps of this plugin: the tools that only read, and whether `onFinish` records nothing.
    * Absent: the plugin writes — a read-only run offers none of its tools and skips its finish hook.

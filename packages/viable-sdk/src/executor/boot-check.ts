@@ -1,5 +1,6 @@
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 
+import { childEnvHelper } from './child-env.js'
 import { healthHelper } from './health.js'
 import { spawnHelper } from './spawn.js'
 import { STARTUP_LOG_CAP, WATCHDOG_MS } from './consts.local.js'
@@ -62,7 +63,8 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
       detached: true,
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...env, BACKEND_BOOT_ID: bootId },
+      // The allow-list and the check's own values, never the host's whole environment (D4).
+      env: childEnvHelper.compose({ ...env, BACKEND_BOOT_ID: bootId }),
     })
     child.stdout?.on('data', chunk => record(chunk.toString()))
     child.stderr?.on('data', chunk => record(chunk.toString()))

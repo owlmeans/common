@@ -9,7 +9,8 @@ import type { ProjectOrigin } from '../convert/types.js'
 import type { WorkcardActor } from '../design/consts.js'
 import type { WorkcardWriteInput } from '../metadata/types.js'
 import type { WorkMode } from '../execution/consts.js'
-import type { ViableInitScope, ViableSpecOrigin, ViableTypeBy } from './consts.js'
+import type { CreationMode } from '../creation/consts.js'
+import type { ViableInitScope, ViableSpecOrigin, ViableTypeBy, ViableWorkcardStatus } from './consts.js'
 
 // Kept as a type: card fields must satisfy `Record<string, unknown>`, which needs the implicit index signature of a type literal.
 /**
@@ -110,7 +111,42 @@ export type ViableProjectFields = {
    * run start with it; it is never added to an existing connector response.
    */
   capabilities?: ViableCapabilityDecision | null
+  /**
+   * The project's own default for how a work card's run is verified — today whether a Start carries browser
+   * tests (`e2e`). ABSENT is the platform default ({@link VIABLE_E2E_DEFAULT}): a Start runs them.
+   */
+  verification?: ViableVerificationDefault | null
+  /**
+   * How the person chose to plan the project on its structure step: user stories, each its own card
+   * (`stories`), or one specification (`monolith`). ABSENT (or `null`) is nobody chose —
+   * `creationModeHelper.inForce` reads it as `CREATION_MODE_DEFAULT`.
+   */
+  creationMode?: CreationMode | null
 }
+
+/**
+ * A work card's verification counters, written by the run terminals beside its `acceptance` and `gaps` documents
+ * (`workVerificationHelper.tallyOf`) so a board shows them without reading a document. ABSENT means no
+ * terminal counted the card yet — a reader shows nothing.
+ */
+export interface ViableWorkTally {
+  /** The acceptance criteria the card has, every flow's. */
+  criteria: number
+  /** Of them, the ones met (`CRITERION_MET_STATUSES`: passing or waived). */
+  passing: number
+  /** The open gaps of its `gaps` document. */
+  gaps: number
+}
+
+/** A project's verification default — see {@link ViableProjectFields.verification}. */
+export interface ViableVerificationDefault {
+  /** Whether a work start carries browser tests when it says nothing; absent is the platform default. */
+  e2e?: boolean | null
+}
+
+// Kept as a type: a subset of a string enum.
+/** Where a test run returns a card it ends without a verdict (`fields.testFrom`, `VIABLE_TEST_FROM_STATUSES`). */
+export type ViableTestFrom = ViableWorkcardStatus.Developed | ViableWorkcardStatus.Completed | ViableWorkcardStatus.Gaps
 
 // Kept as a type: a closed string union.
 /** Who chose a project's case — see {@link ViableProjectFields.caseBy}. */
@@ -182,6 +218,15 @@ export type ViableWorkcardFields = {
   typeReason?: string
   /** The codes the card gave up when it was retyped, oldest first. */
   formerCodes?: string[]
+  /**
+   * Whether the card's last start carried browser tests: the start's own `fields.e2e` ("Develop only" sends
+   * `false`), else the project's default, else `true` — stamped by the rules on every person's work start.
+   */
+  e2e?: boolean | null
+  /** Where the card's running test stage returns it when the run ends without a verdict (`developed`, `completed`, `gaps`). */
+  testFrom?: ViableTestFrom | null
+  /** The card's verification counters, written by its run terminals — see {@link ViableWorkTally}. */
+  tally?: ViableWorkTally | null
 }
 
 // Kept as types: card fields must satisfy `Record<string, unknown>` (see above).
@@ -196,6 +241,9 @@ export type ViableSpecCardFields = {
   typeBy?: ViableTypeBy
   typeReason?: string
   formerCodes?: string[]
+  e2e?: boolean | null
+  testFrom?: ViableTestFrom | null
+  tally?: ViableWorkTally | null
 }
 
 /** What a `viable:feature` keeps under `fields`: one capability for one role. */
@@ -210,6 +258,9 @@ export type ViableFeatureFields = {
   typeBy?: ViableTypeBy
   typeReason?: string
   formerCodes?: string[]
+  e2e?: boolean | null
+  testFrom?: ViableTestFrom | null
+  tally?: ViableWorkTally | null
 }
 
 /** What a `viable:improvement` keeps under `fields`. */
@@ -223,6 +274,9 @@ export type ViableImprovementFields = {
   typeBy?: ViableTypeBy
   typeReason?: string
   formerCodes?: string[]
+  e2e?: boolean | null
+  testFrom?: ViableTestFrom | null
+  tally?: ViableWorkTally | null
 }
 
 /** What a `viable:bugfix` keeps under `fields` — an improvement's fields. */
@@ -236,6 +290,9 @@ export type ViableTaskFields = {
   typeBy?: ViableTypeBy
   typeReason?: string
   formerCodes?: string[]
+  e2e?: boolean | null
+  testFrom?: ViableTestFrom | null
+  tally?: ViableWorkTally | null
 }
 
 /** What every work card's `fields` may hold — the union a reader branches on by the card's type. */

@@ -34,8 +34,8 @@ import type {
 import type { MaterialsBatchView } from '../../materials/types.js'
 import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
-  ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardsRepairBody, ConnectCardsRepairView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
   ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from '../cards/types.js'
@@ -198,6 +198,7 @@ export interface ConnectReferences {
     runAll: ConnectReference<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>
     rerun: ConnectReference<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>
     repair: ConnectReference<{ params: { id: string }, body: ConnectCardsRepairBody }, ConnectCardsRepairView>
+    developOnly: ConnectReference<{ params: { id: string }, body: ConnectCardsDevelopOnlyBody }, ConnectCardsDevelopOnlyView>
     materials: {
       get: ConnectReference<{ params: ConnectCardParams }, ConnectCardMaterials>
       read: ConnectReference<{ params: ConnectCardParams, query: ConnectMaterialQuery }, ConnectMaterialText>

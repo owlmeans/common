@@ -53,6 +53,24 @@ describe('@owlmeans/postgres-resource — placeholder resolution', () => {
       .toBe('SET search_path = "app"')
   })
 
+  /**
+   * `#` with a property is the bare column — the one form Postgres accepts as an `UPDATE … SET`
+   * target. It used to ignore the property and answer the table, which left a raw update with no
+   * column placeholder at all.
+   */
+  test('resolves the bare column of the owning or another resource', () => {
+    expect(pgPlaceholdersOf(context).resolvePlaceholders('UPDATE {{}} SET {{#self.email}} = $1', posts))
+      .toBe('UPDATE "app"."posts" SET "email_address" = $1')
+    expect(pgPlaceholdersOf(context).resolvePlaceholders('UPDATE {{users}} SET {{#users.id}} = $1', posts))
+      .toBe('UPDATE "app"."users" SET "id" = $1')
+    expect(pgPlaceholdersOf(context).resolvePlaceholders('{{ #users.email }}', null))
+      .toBe('"email_address"')
+    /** The bare table form is unchanged. */
+    expect(pgPlaceholdersOf(context).resolvePlaceholders('{{#users}}', null)).toBe('"users"')
+    expect(() => pgPlaceholdersOf(context).resolvePlaceholders('SET {{#users.nope}} = $1', posts))
+      .toThrow(PostgresPlaceholderError)
+  })
+
   test('leaves bound parameters exactly as written', () => {
     const text = `SELECT * FROM {{}} WHERE "id" = $1 AND "email" = $2 AND note = '{{not-a-placeholder'`
     expect(pgPlaceholdersOf(context).resolvePlaceholders(text, posts))

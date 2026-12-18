@@ -25,7 +25,7 @@ import type {
   ConnectCreateWithMaterialsBody, ConnectMaterialCatalogue, ConnectMaterialsState, ConnectMaterialText,
   ConnectAppAddBody, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody, ConnectAreaBindBody,
   ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
-  ConnectCardsTogetherView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardsTogetherView, ConnectCardsRepairBody, ConnectCardsRepairView, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView,
   ConnectRequestView, ViableImplementChoice, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
   ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectRequestWithMaterialsBody,
   ConnectSteerWithMaterialsBody, MaterialsBatchView,
@@ -348,6 +348,12 @@ export interface ConnectorApi {
      * none, and a platform older than the route answers 404.
      */
     repair?: (projectId: string, body: ConnectCardsRepairBody) => Promise<ConnectCardsRepairView>
+    /**
+     * Develop only: the card's Start without the browser tests (`fields.e2e: false`) — a planned, design-failed,
+     * designed or failed card, its own gate, as any Start. Optional: an implementation written before it has none,
+     * and a platform older than the route answers 404.
+     */
+    developOnly?: (projectId: string, body: ConnectCardsDevelopOnlyBody) => Promise<ConnectCardsDevelopOnlyView>
     /**
      * A card's files and links (`connect.cards.materials.*`): its batch — `null` for a card nothing was ever
      * attached to — and one of its files' text. Optional: an implementation written before them has none, and

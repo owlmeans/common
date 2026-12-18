@@ -127,6 +127,13 @@ export interface BotServiceOptions {
   platforms?: readonly BotPlatformPlugin[]
   /** The live transport's HTTP client; default the global `fetch`. */
   fetch?: BotFetch
+  /**
+   * The transport a NEW connection takes when the save names none — read on every such save, so it
+   * may follow the environment (a hermetic test stack answers `mock`: a connection saved on the
+   * screen then talks to the mock platform, whatever token it is given). `undefined`, or no option,
+   * is `live`. A connection that exists keeps its own transport; a save that names one wins.
+   */
+  transport?: () => BotTransport | undefined
   /** Dispatcher poll interval, default 750 ms. */
   pollMs?: number
   /** Receiver reconcile interval, default 15 s. */

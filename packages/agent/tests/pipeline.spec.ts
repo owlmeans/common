@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { PipelineRunStatus } from '@owlmeans/agent-common'
 import type { PipelineSpec } from '@owlmeans/agent-common'
 import { addLogPlugin, memoryPlugin, type LogRecord } from '@owlmeans/log'
-import { createMemoryPipelineRunStore, makePipeline } from '../src/index.js'
+import { PIPELINE_STOP_SIGNAL, createMemoryPipelineRunStore, makePipeline, pipelineStopHelper } from '../src/index.js'
 import type { PipelineStep } from '../src/index.js'
 
 /**
@@ -477,6 +477,100 @@ describe('agent — cooperative stop', () => {
     expect(result.stopped).toBe('stop')
     expect(result.completed).toEqual([])
     expect(log).toEqual([])
+  })
+
+  /**
+   * A step chaining long pieces of work (episodes, rounds) ends ITSELF at the stop between them: the
+   * step is not committed, and the resumed run runs it again from what it marked — a stage's stop no
+   * longer waits for every piece of the step.
+   */
+  test('a step ends itself at the stop between two pieces of work, uncompleted; a resume runs it from its mark', async () => {
+    const runs = createMemoryPipelineRunStore()
+    const stop = new AbortController()
+    const log: string[] = []
+    const chained = step('b', async (state, ctx) => {
+      const seen = [...state.seen ?? []]
+      for (const piece of ['one', 'two', 'three']) {
+        if (seen.includes(piece)) continue
+        ctx.deps.log.push(`b:${piece}`)
+        seen.push(piece)
+        await ctx.mark({ seen: [...seen] })
+        if (piece === 'one') stop.abort()
+        pipelineStopHelper.check(ctx)
+      }
+
+      return { value: seen.length }
+    })
+    const pipeline = makePipeline<State, Deps>(
+      spec([{ step: 'a' }, { step: 'b', after: ['a'] }, { step: 'c', after: ['b'] }]),
+      { steps: [step('a'), chained, step('c')], runs },
+    )
+
+    const stopped = await pipeline.invoke({}, { ...args(log), stop: stop.signal })
+
+    expect(stopped.status).toBe(PipelineRunStatus.Aborted)
+    expect(stopped.stopped).toBe('stop')
+    expect(stopped.completed).toEqual(['a'])
+    expect(stopped.pending).toEqual(['b', 'c'])
+    expect(stopped.error).toBeUndefined()
+    expect(log).toEqual(['a', 'b:one'])
+    const row = await runs.load('run-1')
+    expect([row?.status, row?.note, row?.failedAt]).toEqual([PipelineRunStatus.Aborted, 'stopped: stop', undefined])
+    expect(JSON.parse(row!.state).seen).toEqual(['one'])
+
+    const resumed = await pipeline.resume('run-1', { deps: { log }, stop: new AbortController().signal })
+
+    expect(resumed.status).toBe(PipelineRunStatus.Done)
+    expect(resumed.completed).toEqual(['a', 'b', 'c'])
+    expect(resumed.state.value).toBe(3)
+    expect(log).toEqual(['a', 'b:one', 'b:two', 'b:three', 'c'])
+  })
+
+  test('the stop check passes while the stop is not asked, and on a run given none', async () => {
+    const stop = new AbortController()
+    const log: string[] = []
+    const pipeline = makePipeline<State, Deps>(spec([{ step: 'a' }]), {
+      steps: [step('a', async (_state, ctx) => { pipelineStopHelper.check(ctx); ctx.deps.log.push('a') })],
+      runs: createMemoryPipelineRunStore(),
+    })
+
+    expect((await pipeline.invoke({}, { ...args(log), stop: stop.signal })).status).toBe(PipelineRunStatus.Done)
+    expect((await pipeline.invoke({}, { ...args(log), runId: 'run-2' })).status).toBe(PipelineRunStatus.Done)
+    expect(log).toEqual(['a', 'a'])
+  })
+
+  test('the signal a step throws reads as the runner\'s stop, reason stop', () => {
+    const signal = pipelineStopHelper.signal()
+
+    expect(pipelineStopHelper.is(signal)).toBe(true)
+    expect(pipelineStopHelper.reasonOf(signal)).toBe('stop')
+    expect(pipelineStopHelper.reasonOf(new Error('pipeline-stop:stop'))).toBeNull()
+  })
+
+  test('the stop is read through `pipelineStopHelper` alone — no second public name', async () => {
+    const barrel: Record<string, unknown> = await import('../src/index.js')
+
+    expect(barrel.pipelineStopHelper).toBe(pipelineStopHelper)
+    expect('isPipelineStop' in barrel).toBe(false)
+  })
+
+  test('a stop signal thrown through another copy of the package ends the run as a stop, never as a step failure', async () => {
+    const runs = createMemoryPipelineRunStore()
+    const log: string[] = []
+    // What another copy's `pipelineStopHelper.signal()` throws: the runner's name and a reason, not this copy's class.
+    const foreign = Object.assign(new Error('pipeline-stop:stop'), { name: PIPELINE_STOP_SIGNAL, reason: 'stop' })
+    const pipeline = makePipeline<State, Deps>(spec([{ step: 'a' }, { step: 'b', after: ['a'] }]), {
+      steps: [step('a'), step('b', async () => { throw foreign })],
+      runs,
+    })
+
+    const result = await pipeline.invoke({}, args(log))
+
+    expect(result.status).toBe(PipelineRunStatus.Aborted)
+    expect(result.stopped).toBe('stop')
+    expect(result.completed).toEqual(['a'])
+    expect(result.error).toBeUndefined()
+    expect((await runs.load('run-1'))?.note).toBe('stopped: stop')
   })
 
   test('an expired budget names its reason on the result', async () => {

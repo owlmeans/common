@@ -556,7 +556,20 @@ export interface ModelConfig {
    * inherited by a fallback on another provider.
    */
   webSearch?: WebSearchConfig
+  /**
+   * How a call with bound tools is put to this model, for a provider plugin that lets the config
+   * decide (`LlmPlugin.toolProtocol`): `'native'` — the provider's own tool calling; `'action'` — one
+   * structured reply per round, `{ tool, args }`, read back as a tool call (`actionProtocolHelper`).
+   * Unset, or on a plugin without the hook: native. Never inherited by a fallback on another provider.
+   */
+  toolProtocol?: ToolProtocol
 }
+
+/**
+ * How a model is asked to call tools: `'native'` through the provider's tool calling, `'action'`
+ * through one structured `{ tool, args }` reply per round (`actionProtocolHelper`).
+ */
+export type ToolProtocol = 'native' | 'action'
 
 export interface LlmServiceOptions {
   /** The full config list; resolved by `alias` on every `getModel` call. */

@@ -130,6 +130,8 @@ describe('viable-sdk — the delegated mode hands a blocked call\'s model task t
     // The task, rendered exactly as next_task renders it.
     expect(textOf(first)).toContain('is this prompt acceptable?')
     expect(first.structuredContent).toMatchObject({ taskId: 't1', waitingOn: 'create_project' })
+    // The structured part carries the whole answer as well: a client showing only it still sees the task (F5b-17).
+    expect((first.structuredContent as { envelope?: string }).envelope).toBe(textOf(first))
 
     const submitted = await call('submit_task_result', { taskId: 't1', result: 'acceptable' })
 

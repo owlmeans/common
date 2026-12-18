@@ -1,9 +1,9 @@
 ---
 name: config
-description: The global console override appendLog installs, and cfg.log (level, debug scopes, format, console) on a server, file-resolved, and in a browser, at build time.
+description: The global console override appendLog installs, and cfg.log (level, debug scopes, format, console, stream) on a server, file-resolved, and in a browser, at build time.
 metadata:
   purposes: config, ops
-  mentions: cfg.log, appendLog, configureLog, logConfig, overrideConsole, restoreConsole, nativeConsole, parseLogLevel, VITE_LOG_LEVEL
+  mentions: cfg.log, appendLog, configureLog, logConfig, overrideConsole, restoreConsole, nativeConsole, parseLogLevel, parseLogStream, LogStream, LoggerOptions, VITE_LOG_LEVEL
 ---
 
 # @owlmeans/log — Configuration and the console override
@@ -25,7 +25,7 @@ hooked on `console.error` (the preview's) keeps working.
 ## Configure it — `cfg.log`
 
 ```ts
-cfg.log = { level: 'info', debug: 'agent:slot,jobs', format: 'text', console: 'override' }
+cfg.log = { level: 'info', debug: 'agent:slot,jobs', format: 'text', console: 'override', stream: 'level' }
 ```
 
 | Field | Values | Meaning |
@@ -34,6 +34,10 @@ cfg.log = { level: 'info', debug: 'agent:slot,jobs', format: 'text', console: 'o
 | `debug` | `'*'` or comma-separated scopes | scopes that log at debug whatever `level` is (a scope matches itself and its children) |
 | `format` | `text` `json` | server sink only |
 | `console` | `override` `native` | whether `appendLog` replaces the global console |
+| `stream` | `level` `stderr` | server sink only: `level` writes each level through its own console method (`debug`/`info` → stdout); `stderr` writes every level through `console.error`, so nothing reaches stdout (a stdio MCP server, a piped CLI) |
+
+A logger can pin its own stream over the process's: `logger(scope, base, { stream: 'stderr' })` —
+what a library running inside a stdio server uses for its lines; its children keep the pin.
 
 Every field also accepts the raw string a config file resolves to; a value that does not parse
 (including an unresolved `/etc/…` path) is ignored and the previous setting stays — a mistake can

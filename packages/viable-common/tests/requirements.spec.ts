@@ -340,13 +340,24 @@ describe('viable-common - requested stories', () => {
     expect(result.filter(entry => entry.kind === UserStoryKind.Requested).map(entry => entry.story)).toEqual(['Export   ORDERS'])
   })
 
-  test('keeps at most the cap, in input order', () => {
+  test('keeps at most the cap by default, in input order (C8: the platform\'s behaviour unchanged)', () => {
     const many = Array.from({ length: REQUESTED_USER_STORY_CAP + 3 }, (_, index) => (
       { story: `Requested ${index}`, area: ProjectArea.User, covers: [`R${index + 1}`] }
     ))
     const kept = requirementsHelper.mergeRequested(merged(), many).filter(entry => entry.kind === UserStoryKind.Requested)
 
     expect(kept.map(entry => entry.story)).toEqual(many.slice(0, REQUESTED_USER_STORY_CAP).map(draft => draft.story))
+  })
+
+  test('a caller that files every requested story passes { cap: Infinity }; a smaller cap cuts there', () => {
+    const many = Array.from({ length: REQUESTED_USER_STORY_CAP + 3 }, (_, index) => (
+      { story: `Requested ${index}`, area: ProjectArea.User, covers: [`R${index + 1}`] }
+    ))
+    const all = requirementsHelper.mergeRequested(merged(), many, { cap: Number.POSITIVE_INFINITY })
+      .filter(entry => entry.kind === UserStoryKind.Requested)
+    expect(all.map(entry => entry.story)).toEqual(many.map(draft => draft.story))
+    const two = requirementsHelper.mergeRequested(merged(), many, { cap: 2 }).filter(entry => entry.kind === UserStoryKind.Requested)
+    expect(two.map(entry => entry.story)).toEqual(['Requested 0', 'Requested 1'])
   })
 
   test('appends everything, unanchored, to a list without a flow', () => {

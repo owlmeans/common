@@ -24,6 +24,7 @@ export const createLogStateHelper = (): LogStateHelper => {
         debugScopes: [],
         format: 'text',
         consoleMode: 'override',
+        stream: 'level',
         plugins: [],
         native: captureNative(),
         overridden: false,

@@ -1291,6 +1291,8 @@ describe('a task handed out can be read again', () => {
     expect(result.isError).not.toBe(true)
     expect(result.text).toContain('do the thing')
     expect(result.structured).toMatchObject({ taskId: 't1' })
+    // The task rides in the structured part too: a client may show only that (F5b-17).
+    expect((result.structured as { envelope?: string }).envelope).toBe(result.text)
   })
 
   test('an id nobody was given is refused, and says what to call instead', async () => {

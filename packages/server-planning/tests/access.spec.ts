@@ -4,7 +4,7 @@ import {
   CommitState, makePlanningProtocols, ParentNotFound, PlanningForbidden, PlanningSchemaKind, SchemaOrigin,
   TransitionAction, WorkcardKind, WorkcardNotFound,
 } from '@owlmeans/planning'
-import type { CommitEvent, SchemaDefineReply, ScopedSchemaBundle } from '@owlmeans/planning'
+import type { CommitEvent, PlanningMiddleware, PlanningPlugin, SchemaDefineReply, ScopedSchemaBundle } from '@owlmeans/planning'
 import {
   defineSchemas, executePlanning, getCard, getCommit, listCards, listLinks, listSchemas, summarizeCards,
 } from '../src/actions/index.js'
@@ -131,6 +131,51 @@ describe('@owlmeans/server-planning — access resolver', () => {
       ...session(), body: { project: parent.id, flows: [flow] },
     })
     expect([layer.bundle.origins?.flows['test:rota'], layer.records.map(record => record.key)]).toEqual([SchemaOrigin.Project, ['test:rota']])
+  })
+})
+
+describe('@owlmeans/server-planning — the staff mark', () => {
+  // A staff-only write as an application keeps it: only staff move a task out of `todo`.
+  const staffOnlyTriage: PlanningMiddleware = async (exec, ctx) => {
+    const person = ctx.scope.profileId ?? ctx.scope.actor?.profileId
+    if (exec.action === TransitionAction.Transit && person != null && ctx.scope.staff !== true) {
+      throw new PlanningForbidden('triage')
+    }
+  }
+  const triage: PlanningPlugin = { name: 'triage', order: 10, before: staffOnlyTriage }
+  const move = (card: string) => ({ ...session(), body: { card, action: TransitionAction.Transit, transition: 'start', wait: true } })
+
+  test('a rule reads the resolver\'s staff decision on the scope and refuses a member\'s staff-only write', async () => {
+    const { context, facade } = await makeTestPlanning({ plugins: [triage] })
+    const project = await createProject(facade(), 'Desk')
+    const filed = (await invoke(executePlanning(tree.execute, withAccess({ entityId: ENTITY, staff: false })), context, {
+      ...session(), body: { card: { kind: WorkcardKind.Card, type: TASK, parent: project.id, title: 'Filed' }, action: TransitionAction.Create, wait: true },
+    })).card
+
+    await expect(invoke(executePlanning(tree.execute, withAccess({ entityId: ENTITY, staff: false })), context, move(filed.id)))
+      .rejects.toBeInstanceOf(PlanningForbidden)
+    // An extractor cannot lift a member to staff past the resolver's decision.
+    const lifted: PlanningHandlerOptions = { ...withAccess({ entityId: ENTITY, staff: false }), scope: () => ({ staff: true }) }
+    await expect(invoke(executePlanning(tree.execute, lifted), context, move(filed.id))).rejects.toBeInstanceOf(PlanningForbidden)
+    await expect(invoke(executePlanning(tree.execute, withAccess({ entityId: ENTITY })), context, move(filed.id)))
+      .rejects.toBeInstanceOf(PlanningForbidden)
+
+    const moved = await invoke(executePlanning(tree.execute, withAccess({ entityId: ENTITY, staff: true })), context, move(filed.id))
+    expect(moved.card.status).toBe('doing')
+  })
+
+  test('without a resolver the extractor\'s mark stays, and a scope with no person is never refused by it', async () => {
+    const { context, facade, service } = await makeTestPlanning({ plugins: [triage] })
+    const project = await createProject(facade(), 'Desk')
+    const first = (await createTask(facade(), project.id!, 'First')).card!
+    const second = (await createTask(facade(), project.id!, 'Second')).card!
+
+    const marked = await invoke(executePlanning(tree.execute, { scope: () => ({ staff: true }) }), context, move(first.id!))
+    expect(marked.card.status).toBe('doing')
+    expect(service.for({ entityId: ENTITY, staff: true }).scope.staff).toBe(true)
+
+    const job = await service.for({ entityId: ENTITY, service: 'worker' }).execute({ card: second.id!, action: TransitionAction.Transit, transition: 'start' }, { wait: true })
+    expect(job.card?.status).toBe('doing')
   })
 })
 

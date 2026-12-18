@@ -183,6 +183,14 @@ export const MODEL_TIER_ROLES: Record<string, ModelTier> = {
   'security-expert': ModelTier.Strong,
   'junior-security-expert': ModelTier.Standard,
   'researcher': ModelTier.Standard,
+  'slice-coder': ModelTier.Strong,
+  'test-author': ModelTier.Strong,
+  'e2e-author': ModelTier.Strong,
+  'explorer': ModelTier.Strong,
+  'flow-architect': ModelTier.Strong,
+  'restorer': ModelTier.Strong,
+  'judge': ModelTier.Strong,
+  'research-agent': ModelTier.Cheap,
 }
 
 /** What the model task asks the parent's subagent to produce. */
@@ -914,7 +922,8 @@ export const connect = Object.freeze({
    * the accepted assignment applied (`runAll`, one batch); `rerun` starts a container for exactly its
    * failed or unfinished members (the person's Start, the container's gate); `repair` fixes the project's
    * code a card's design was blocked by (a design-repair contradiction) in a free-flight run, then starts
-   * the card's last assignment again (the web's Repair project).
+   * the card's last assignment again (the web's Repair project); `developOnly` is the person's Start without the
+   * browser tests (the web's Develop only: `fields.e2e: false`).
    */
   cards: Object.freeze({
     status: 'viable:manager-api:connect:cards:status',
@@ -923,6 +932,7 @@ export const connect = Object.freeze({
     runAll: 'viable:manager-api:connect:cards:run-all',
     rerun: 'viable:manager-api:connect:cards:rerun',
     repair: 'viable:manager-api:connect:cards:repair',
+    developOnly: 'viable:manager-api:connect:cards:develop-only',
     /**
      * A card's batch: read (`get` — the batch or `null`) and one of its files' text (`read`, the
      * materials read's answer). Its files are uploaded through `project.batches`.

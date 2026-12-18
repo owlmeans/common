@@ -3,6 +3,7 @@ import type { ConnectingUserStoryKind, RequirementKind, RequirementPart, Require
 import type { AreaKey, WorkcardDraft } from "../areas/types.js"
 import type { WorkcardActor } from "../design/consts.js"
 import type { SubProject } from "../slot/consts.js"
+import type { RequirementDecision } from './ledger/types.js'
 
 export interface EntityList {
   entities: string[]
@@ -78,6 +79,11 @@ export interface StatedRequirement {
   /** The story CODES it applies to — on the project document only. */
   stories?: string[]
   source: RequirementSource
+  /**
+   * Other places the requester said the same thing, verbatim — kept when a duplicate is merged into
+   * this item, so no quote is lost and every one of them stays traceable to this id.
+   */
+  alsoQuoted?: string[]
 }
 
 /** The stored `requirements` specification of a project or a story card. */
@@ -88,6 +94,11 @@ export interface RequirementsDocument {
   assignedAt?: string
   /** Requirement ids no story covers. */
   uncovered?: string[]
+  /**
+   * What was decided about requirements that will not be built as stated — not planned, withdrawn
+   * or waived — each with its reason and who decided. A gate counts a person's decision only.
+   */
+  decisions?: RequirementDecision[]
 }
 
 /**

@@ -16,17 +16,21 @@ export type WorkcardCapabilitySource = 'stack' | 'owlmeans' | 'npm'
 
 /**
  * How far a grant got: `planned` — decided, not installed yet; `researching` — an npm package is being
- * looked for; `installed` — its packages are in the manifests; `refused` — nothing safe fits (`reason`
- * says why), and the piece answers a clear refusal instead of a fake.
+ * looked for; `installed` — its packages are in the manifests; `blocked` — the need is open: nothing
+ * met it yet (no package fits, an install failed, research did not settle), so it is a gap and a
+ * question to the person, never a silent drop (`reason` says what stopped it); `refused` — nothing safe
+ * fits (`reason` says why), and the piece answers a clear refusal instead of a fake. A writer of the
+ * new engine records `refused` only for a person's acceptance of the refusal; every other open need is
+ * `blocked`.
  */
-export type WorkcardCapabilityStatus = 'planned' | 'researching' | 'installed' | 'refused'
+export type WorkcardCapabilityStatus = 'planned' | 'researching' | 'installed' | 'blocked' | 'refused'
 
 /**
  * One thing a card needs that its blueprint does not provide, read from the card's OWN words.
  *
  * Settled by code, never taken from a model as is: the `quote` must be found in the card's narrative
- * or its stated requirements, a need the stack already covers is dropped, and a design holds at most
- * `WORKCARD_CAPABILITY_NEEDS_MAX`.
+ * or its stated requirements and a need the stack already covers is dropped. No count bounds the
+ * needs: a card holds as many as its words state (`WORKCARD_CAPABILITY_NEEDS_MAX` is no longer applied).
  */
 export interface WorkcardCapabilityNeed {
   /** The need's key, unique in the design — what a grant names in `need`. English, ASCII, kebab-case. */
@@ -99,6 +103,13 @@ export interface WorkcardCapabilitiesHelper {
    * or `installed`, or with no grant yet, is not refused.
    */
   refusedNeedsOf: (design?: { capabilities?: WorkcardDesignCapabilities | null } | null) => WorkcardCapabilityNeed[]
+  /**
+   * The open needs: at least one grant recorded for it is `blocked` and none is `planned` or `installed`
+   * — what becomes a gap and a question to the person. A need some grant meets, a need with no `blocked`
+   * grant (still `researching`, or `refused` because the person accepted that) and a need with no grant
+   * yet are not blocked.
+   */
+  blockedNeedsOf: (design?: { capabilities?: WorkcardDesignCapabilities | null } | null) => WorkcardCapabilityNeed[]
   /**
    * The union of grant key lists as ONE canonical list — unique, in {@link CapabilityGrantKey} order, a
    * value no key names dropped (lists read from a stored card are untrusted). What `StackRef.grants` is

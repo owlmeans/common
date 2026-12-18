@@ -9,7 +9,7 @@ synchronize group membership: those remain the authentication host's job (@owlme
 ## Installation
 
 ```bash
-bun add @owlmeans/planning-auth@^0.2.8-rc.0
+bun add @owlmeans/planning-auth@^0.2.8
 ```
 
 ## Concepts
@@ -33,6 +33,11 @@ bun add @owlmeans/planning-auth@^0.2.8-rc.0
   conflict, so parallel calls resolve to one assignee.
 - **Scope** — `scopeFor` resolves the trusted `profileId`/`userId` into `assigneeId` (used for
   comment authors) and, with a `defaultAssignee`, an optional `defaultAssigneeId`.
+- **Display names** — `nicknameOf(scope)` supplies the name `scopeFor` gives a person's assignee when
+  it creates one (for example the person's member name from the host's IAM). It is asked only while
+  the subject has no assignee yet; an existing assignee keeps its nickname. An absent option, a
+  failure or a blank answer leaves `user-<externalId>`; a name is cut to 128 characters, and a name
+  another assignee already carries gets the externalId suffix.
 - **Teams** — `teamFor` maps an authorized external group to a planning team. Teams carry
   provider-qualified external group ids (`<provider>:<group id>`); membership and permission grants
   remain the authentication host's responsibility.
@@ -81,6 +86,13 @@ const editors = await auth.teamFor({ externalId: 'group-1', name: 'Editors' })
 
 const scope = await auth.scopeFor({ entityId: verifiedEntityId, profileId: 'app:user-1' })
 // scope.assigneeId (reporter / comment author), scope.defaultAssigneeId (non-human default)
+
+// a person's assignee created under their display name, asked once, on creation only
+const named = makePlanningAuth({
+  planning: () => facade,
+  nicknameOf: async scope => (await membersOfVerifiedOrganization()).find(member => member.profileId === scope.profileId)?.name,
+})
+await named.scopeFor({ entityId: verifiedEntityId, profileId: 'app:user-2' })
 ```
 
 ### OwlMeans Platform
@@ -100,8 +112,9 @@ depending on the platform.
 | `makePlanningAuth(opts)` | function → `PlanningAuth` | The adapter bound to one trusted scoped facade |
 | `PlanningAuth` | type | `assigneeFor(identity)`, `teamFor({ externalId, name })`, `scopeFor(scope)`, `plugin` |
 | `PlanningAuthIdentity` | type | `{ externalId, nickname, kind?, type?, fields? }` — `kind` defaults to human |
-| `PlanningAuthOptions` | type | `planning` (facade factory), `provider?`, `humanType?`, `nonHumanType?`, `defaultAssignee?` |
-| `PlanningAuthPluginOptions` | type | `PlanningAuthOptions` without `planning`, plus `name?`, `order?`, `owns?`, `attributeCreates?` |
+| `PlanningAuthOptions` | type | `planning` (facade factory), `provider?`, `humanType?`, `nonHumanType?`, `defaultAssignee?`, `nicknameOf?` |
+| `PlanningAuthNicknameOf` | type | `(scope: PlanningScope) => Promise<string \| undefined> \| string \| undefined` — the display name a created person's assignee gets |
+| `PlanningAuthPluginOptions` | type | `PlanningAuthOptions` without `planning` and `nicknameOf`, plus `name?`, `order?`, `owns?`, `attributeCreates?` |
 | `OWLMEANS_PLANNING_AUTH_PROVIDER` | const | `'owlmeans'` — the default provider |
 | `PLANNING_AUTH_HUMAN_TYPE` | const | `'planning:human'` — human assignee type, authentication required |
 | `PLANNING_AUTH_NON_HUMAN_TYPE` | const | `'planning:automation'` — non-human assignee type, authentication optional |
@@ -111,8 +124,8 @@ depending on the platform.
 - Only call the adapter with a facade scoped from verified authentication and organization entity
   membership; never build it from caller-supplied organization ids or creator claims.
 - Do not identify a user by nickname or display name — pass the provider's stable subject as
-  `externalId`. An empty `externalId` or a nickname with no usable characters is refused
-  (`FieldsInvalid`).
+  `externalId`; `nicknameOf` only labels the person. An empty `externalId` or a nickname with no
+  usable characters is refused (`FieldsInvalid`).
 - `attributeCreates: true` adds a `before` hook, which a planning client refuses
   (`PlanningUnsupported`); browsers register the schema-only plugin.
 - `teamFor` changes neither permission grants nor group membership. Authorize attachment and
@@ -136,7 +149,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

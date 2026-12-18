@@ -16,8 +16,8 @@ export interface EmailTechClientOptions {
   /**
    * The trusted record's id (its DID). By default the key's own address — `ed25519:<address>`, what
    * `makeKeyPairModel(privateKey).exportAddress()` gives and what OwlMeans deployments use as the
-   * record id (viable's `shared-key` record reads it from `/etc/app-config/shared-did`). Pass it only
-   * for a record whose id is not its key's address.
+   * record id (a deployment's shared-key record usually reads it from its mounted config). Pass it
+   * only for a record whose id is not its key's address.
    */
   credentialId?: string
   /** The e-mail routes' base path; default `EMAIL_AUTH_API_PATH` (`/auth/email`). */

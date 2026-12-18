@@ -78,6 +78,23 @@ describe('viable-common — a container\'s re-run', () => {
     expect(workRerunHelper.scopesOf(spec, designed)).toEqual([WorkRerunScope.Unfinished])
   })
 
+  test('the test stage: a developed member is never rebuilt, so a re-run offer never repeats on it', () => {
+    const tested = [
+      card('done', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Completed),
+      card('built', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Developed),
+      card('open', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.Gaps),
+    ]
+    expect(workRerunHelper.membersOf(feature, tested, WorkRerunScope.Unfinished).map(one => one.id)).toEqual(['open'])
+    expect(workRerunHelper.membersOf(feature, tested, WorkRerunScope.Failed).map(one => one.id)).toEqual(['open'])
+    // Only a developed member beside completed ones: nothing to re-run — its own tests continue it.
+    const developed = tested.filter(one => one.status !== ViableWorkcardStatus.Gaps)
+    expect(workRerunHelper.scopesOf(feature, developed)).toEqual([])
+    // A member in testing runs: never taken, and it blocks every re-run.
+    const testing = [...developed, card('testing', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.InTesting)]
+    expect(workRerunHelper.blockOf(feature, testing)).toBe('member')
+    expect(workRerunHelper.scopesOf(feature, testing)).toEqual([])
+  })
+
   test('the scope words are the wire values', () => {
     expect(Object.values(WorkRerunScope)).toEqual(['failed', 'unfinished'])
     expect(workRerunHelper.isScope('failed')).toBe(true)

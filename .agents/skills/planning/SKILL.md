@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/planning
 
 **Layer:** Cross-cutting domain
-**Install:** `"@owlmeans/planning": "^0.2.8-rc.0"` in `dependencies` (`ajv` and `ajv-formats` are peers)
+**Install:** `"@owlmeans/planning": "^0.2.8"` in `dependencies` (`ajv` and `ajv-formats` are peers)
 
 The contracts of project planning: record shapes, schemas, refusals, the protocol tree, the pure
 fold and the models. No database, no fastify, no React. The executor, the plugin registry, the
@@ -78,6 +78,10 @@ forms generated code keeps writing are `server-planning` → Creating and readin
 - **`entityId` is the organization's stable record id** — never the wire `entitySlug`, never a body
   value. Every read is scoped by it; where a request's comes from is `server-planning` → Scope and
   security.
+- **`PlanningScope.staff` is the host's own owner-or-staff decision**, set only where the scope is
+  resolved from the verified request (`PlanningAccess.staff`, or the host's scope extractor); absent is
+  not staff. A `before` rule reads `ctx.scope.staff` to refuse a staff-only write to a person; a scope
+  naming no person (a job's, a hook's) carries none and is never refused for it.
 - **Card containment is `parent` + `parents`.** `parents` always contains `parent` (first), so
   multiple direct parents need no junction row. `within` queries those direct parents. Team
   membership and project-team assignment use canonical typed relationships instead.

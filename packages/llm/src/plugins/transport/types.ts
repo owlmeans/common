@@ -27,6 +27,13 @@ export interface LlmTransportParams {
 export interface LlmTransport {
   /** The `fetch` this client should use, or `undefined` to leave it on the SDK's own. */
   fetch: (params: LlmTransportParams) => LlmFetch | undefined
+  /**
+   * Whether this transport also carries the provider-hosted web searches of its provider
+   * (`makeWebSearch`). Default `false`: a search goes to the provider directly, so a transport
+   * attached for the chat clients (an LLM proxy with its own model naming) never reroutes it. A host
+   * that has checked its route serves searches (a probe call) opts in with `true`.
+   */
+  search?: boolean
 }
 
 /** The process-wide table of transports by provider — module-level on purpose, like the plugin table. */
@@ -37,4 +44,9 @@ export interface LlmTransportRegistry {
   detach: (provider: string) => void
   /** The `fetch` the attached transport gives this client, or `undefined` when none is attached. */
   fetchFor: (params: LlmTransportParams) => LlmFetch | undefined
+  /**
+   * The `fetch` a web search of this provider goes through: the attached transport's, only when it was
+   * attached with `search: true`; `undefined` otherwise (the search then goes to the provider directly).
+   */
+  searchFetchFor: (params: LlmTransportParams) => LlmFetch | undefined
 }

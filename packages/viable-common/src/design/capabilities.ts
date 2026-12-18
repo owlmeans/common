@@ -38,7 +38,18 @@ export const createWorkcardCapabilitiesHelper = (): WorkcardCapabilitiesHelper =
     })
   }
 
-  return { capabilitiesOf, grantKeysOf, refusedNeedsOf, unionGrantKeys }
+  const blockedNeedsOf: WorkcardCapabilitiesHelper['blockedNeedsOf'] = design => {
+    const { needs, grants }: WorkcardDesignCapabilities = capabilitiesOf(design)
+
+    return needs.filter((need: WorkcardCapabilityNeed) => {
+      const own = grants.filter(grant => grant.need === need.key)
+
+      return own.some(grant => grant.status === 'blocked')
+        && !own.some(grant => WORKCARD_CAPABILITY_GRANTED.includes(grant.status))
+    })
+  }
+
+  return { capabilitiesOf, grantKeysOf, refusedNeedsOf, blockedNeedsOf, unionGrantKeys }
 }
 
 /** The one reader of a design's capability needs and grants. */

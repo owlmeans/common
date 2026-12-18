@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/web-voice",
-  "version": "0.2.8-rc.0",
+  "version": "0.2.9-rc.2",
   "description": "Voice input for OwlMeans web applications on @owlmeans/web-panel: a MediaRecorder microphone (mono, echo cancellation, noise suppression, level meter, measured duration), the recorder type choice, a caret-aware text merge, and shadcn/Tailwind v4 parts — a dictation button (mic, stop with timer and level ring, spinner, live status) and a web-panel form field with dictation — localized in eight languages.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -33,11 +33,11 @@
     }
   },
   "dependencies": {
-    "@owlmeans/client-i18n": "^0.2.8-rc.0",
-    "@owlmeans/client-voice": "^0.2.8-rc.0",
-    "@owlmeans/common-voice": "^0.2.8-rc.0",
-    "@owlmeans/i18n": "^0.2.8-rc.0",
-    "@owlmeans/web-panel": "^0.2.8-rc.0",
+    "@owlmeans/client-i18n": "^0.2.9-rc.2",
+    "@owlmeans/client-voice": "^0.2.9-rc.2",
+    "@owlmeans/common-voice": "^0.2.8",
+    "@owlmeans/i18n": "^0.2.8",
+    "@owlmeans/web-panel": "^0.2.9-rc.2",
     "sonner": "^2.0.8"
   },
   "peerDependencies": {
@@ -51,7 +51,7 @@
     "tailwindcss": "*"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "^0.2.8-rc.0",
+    "@owlmeans/dep-config": "^0.2.8",
     "@types/bun": "^1.4.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

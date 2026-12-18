@@ -76,6 +76,12 @@ export interface PlanningAccess {
    * with `PlanningForbidden`.
    */
   grants?: PlanningAccessGrants
+  /**
+   * The request is the application's owner or staff: the stock endpoints mark the scope with it
+   * (`PlanningScope.staff`, over what a scope extractor said), so a planning rule can keep a
+   * staff-only write from a member. Omitted — the scope keeps what the extractor said, else no mark.
+   */
+  staff?: boolean
 }
 
 /**

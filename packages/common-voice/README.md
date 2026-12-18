@@ -25,7 +25,7 @@ into it), the client `@owlmeans/client-voice`, the React UI `@owlmeans/web-voice
 ## Installation
 
 ```bash
-bun add @owlmeans/common-voice@^0.2.8-rc.0 ajv
+bun add @owlmeans/common-voice@^0.2.8 ajv
 ```
 
 `ajv` is a peer dependency (the schemas are typed with its `JSONSchemaType`). Add
@@ -161,7 +161,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

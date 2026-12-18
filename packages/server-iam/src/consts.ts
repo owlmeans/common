@@ -1,18 +1,8 @@
 export const SERVER_IAM_SERVICE = 'server-iam-service'
 
 /**
- * The runtime IAM API's owner-only leaf paths, under the same base as `@owlmeans/iam`'s
- * `IAM_RUNTIME_ROUTES`. The provider declares them beside that frozen tree; a static segment, so
- * `/organizations/all` never reads as the organization slugged `all`.
+ * The runtime IAM API's owner-only leaf paths and the refusal of its admin routes are the IAM
+ * contract's (`@owlmeans/iam`): the provider that serves them and this relying-party client read one
+ * value. Re-exported so a relying party keeps importing them from here.
  */
-export const IAM_RUNTIME_ADMIN_ROUTES = {
-  /** Every organization of the calling app — its owner's alone. */
-  organizationsAll: '/organizations/all',
-} as const
-
-/**
- * `AuthForbidden` reason: a runtime admin route needs the app owner's marker permission. The same
- * reason the IAM gate refuses a permission with, so a provider's marshalled refusal and a bare 403
- * read alike.
- */
-export const ADMIN_REFUSAL = 'permission'
+export { ADMIN_REFUSAL, IAM_RUNTIME_ADMIN_ROUTES } from '@owlmeans/iam'

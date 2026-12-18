@@ -1,3 +1,4 @@
+import { recordUtils } from '../utils/record.js'
 import { TOPOLOGY_FILE } from '../metadata/consts.js'
 import { appMapHelper } from '../topology/apps.js'
 import {
@@ -9,8 +10,9 @@ import { topologyHelper } from '../topology/resolve.js'
 import { projectStructureHelper } from '../topology/structure.js'
 import type { TopologyDescriptor } from '../topology/types.js'
 import {
-  IntegrityRule, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT, TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN,
-  TargetLayout, TargetPackage,
+  IntegrityRule, TARGET_DIAG_SCRIPT, TARGET_DIAG_SCRIPT_NAME, TARGET_FORBIDDEN_SCRIPTS, TARGET_LIBRARY_BUILD_SCRIPT,
+  TARGET_SCRIPT_HOOK_PREFIXES,
+  TARGET_PACKAGES_DIR, TARGET_SLUG_PATTERN, TargetLayout, TargetPackage,
 } from './consts.js'
 import { BUNDLE_PROTECTED, LIBRARY_PROTECTED, PART_LIBRARY_FILES } from './consts.local.js'
 import { TARGET_INTEGRITY_FILES, TARGET_PROTECTED_FILES } from './layout/consts.js'
@@ -24,8 +26,7 @@ import type { TargetIntegrityHelper } from './verify/types.js'
 import type { AppPackage, AppsRecord, OtherPackage, PartLibrary, TreeRecord } from './verify/types.local.js'
 
 export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    value != null && typeof value === 'object' && !Array.isArray(value)
+  const isRecord = recordUtils.isRecord
 
   const safeDir = (dir: string): boolean => APP_PACKAGE_DIR_PATTERN.test(dir)
 
@@ -257,9 +258,21 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
         })
       }
 
-      checkScripts('package.json', found)
+      checkScripts('package.json', found, [TARGET_DIAG_SCRIPT_NAME])
+      checkDiagScript(found)
 
       return TARGET_SLUG_PATTERN.test(name) ? name : null
+    }
+
+    /** The diagnostics script is spawned by name: when the root declares it, it is the template's. */
+    function checkDiagScript(found: Record<string, unknown>): void {
+      const declared: unknown = asRecord(found.scripts)[TARGET_DIAG_SCRIPT_NAME]
+      if (declared == null || declared === TARGET_DIAG_SCRIPT) return
+
+      violations.push({
+        path: 'package.json', rule: IntegrityRule.DiagScript,
+        detail: `The root script "${TARGET_DIAG_SCRIPT_NAME}" must be exactly \`${TARGET_DIAG_SCRIPT}\`.`
+      })
     }
 
     /**
@@ -302,7 +315,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
           detail: `The build script of "${pkg}" must be exactly \`${manifest.buildScripts[rules]}\`.`
         })
       }
-      checkScripts(path, found)
+      checkScripts(path, found, ['build'])
 
       if (slug == null) return
 
@@ -371,17 +384,29 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
           + ' — the topology record names it a library.'
         })
       }
-      checkScripts(path, found)
+      checkScripts(path, found, library ? ['build'] : [])
     }
 
-    /** Lifecycle hooks run on `bun install`, before anything else has a chance to refuse. */
-    function checkScripts(path: string, found: Record<string, unknown>): void {
+    /**
+     * Lifecycle hooks run on `bun install`, before anything else has a chance to refuse; and the `pre`/`post` hooks
+     * Bun runs around a script of `pinned` — the scripts this manifest pins and the platform spawns by name.
+     */
+    function checkScripts(path: string, found: Record<string, unknown>, pinned: readonly string[]): void {
       const scripts = asRecord(found.scripts)
       for (const hook of TARGET_FORBIDDEN_SCRIPTS) {
         if (scripts[hook] != null) {
           violations.push({
             path, rule: IntegrityRule.LifecycleScript,
             detail: `Lifecycle script "${hook}" is not allowed in a target project.`
+          })
+        }
+      }
+      for (const name of pinned) {
+        for (const hook of TARGET_SCRIPT_HOOK_PREFIXES.map(prefix => `${prefix}${name}`)) {
+          if (scripts[hook] == null) continue
+          violations.push({
+            path, rule: IntegrityRule.LifecycleScript,
+            detail: `Script "${hook}" runs around the pinned "${name}" and is not allowed in a target project.`
           })
         }
       }
@@ -505,7 +530,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
           detail: `The build script of "${lib.dir}" must be exactly \`${TARGET_LIBRARY_BUILD_SCRIPT}\`.`
         })
       }
-      checkScripts(path, found)
+      checkScripts(path, found, ['build'])
     }
 
     /**
@@ -530,7 +555,7 @@ export const createTargetIntegrityHelper = (): TargetIntegrityHelper => {
         if (!strict) {
           if (files[path] == null) continue
           const stray = readJson(path)
-          if (stray != null) checkScripts(path, stray)
+          if (stray != null) checkScripts(path, stray, [])
           continue
         }
         // Not read: assumed present — a listed directory nobody looked into is not proof of absence.

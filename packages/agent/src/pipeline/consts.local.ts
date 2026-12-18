@@ -11,3 +11,6 @@ export const DEFAULT_PIPELINE_PLUGIN_ORDER = 50
  * the stack can see that it is the same step asking again.
  */
 export const MAX_INQUIRY_ROUNDS = 8
+
+/** Length of the random holder token an invocation claims a run under when its caller names none. */
+export const OWNER_TOKEN_LENGTH = 16
