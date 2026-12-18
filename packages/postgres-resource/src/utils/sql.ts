@@ -85,18 +85,21 @@ export const makePgPlaceholderHelper = (context: PlaceholderContext): PgPlacehol
         return quoteIdent(self.schema)
       }
       const spec = specOf(alias, self)
-      if (sigil === '#') {
-        return quoteIdent(spec.table)
-      }
       if (property == null) {
-        return spec.qualified
+        return sigil === '#' ? quoteIdent(spec.table) : spec.qualified
       }
       const column = spec.byProperty[property]
       if (column == null) {
         throw new PostgresPlaceholderError(`unknown-property:${alias === '' ? 'self' : alias}.${property}`)
       }
 
-      return `${spec.qualified}.${quoteIdent(column.column)}`
+      /**
+       * `#` is the bare form: with a property it is the bare quoted column, the one form Postgres
+       * accepts as an `UPDATE … SET` target or an `INSERT` column list entry.
+       */
+      return sigil === '#'
+        ? quoteIdent(column.column)
+        : `${spec.qualified}.${quoteIdent(column.column)}`
     })
 
     cache.set(key, resolved)

@@ -37,8 +37,10 @@ export const createLocalServer = (
   let server: http.Server | null = null
   let port = TARGET_WEB_PORT
   // A split project's prefixes, longest first: `/<mount>/api`, `/<mount>`, …, `/api`, `/`. `null` for
-  // one app — then every request takes exactly the path it always took.
-  const routes: LocalRoute[] | null = (options.apps ?? []).length > 1
+  // one app at the root — then every request takes exactly the path it always took. One app under a
+  // mount of its own (a test stack of one app of a split project) is routed by its mount as well.
+  const routed = (options.apps ?? []).length > 1 || (options.apps ?? []).some(app => app.mount !== '')
+  const routes: LocalRoute[] | null = routed
     ? [...options.apps!]
       .flatMap((app): LocalRoute[] => {
         const base = app.mount === '' ? '' : `/${app.mount}`

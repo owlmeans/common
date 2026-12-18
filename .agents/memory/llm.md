@@ -1,7 +1,7 @@
 ---
 node: llm
 scope: "packages/llm/**, packages/llm-common/**"
-updated: 2026-11
+updated: 2026-12
 ---
 
 # LLM (inference runtime + execution abstraction)
@@ -26,13 +26,13 @@ model factory service, the generic execution service. Related: [[versioning]].
 ## Invariants
 
 - Provider differences are `LlmPlugin` members — `build` / `owns` / `family` / `refine` /
-  `structuredMode` / `toolChoice` / `toolCalling` / `toolCallsOf` / `responseFormat` / `patchPrompt` / `loopCache` /
-  `cacheDialect` / `isFatal`. No `instanceof` or `provider ===` branch may return to `model.ts` or `service.ts`.
+  `structuredMode` / `toolChoice` / `toolCalling` / `toolCallsOf` / `toolProtocol` / `responseFormat` / `patchPrompt` /
+  `loopCache` / `cacheDialect` / `search` / `isFatal`. No `instanceof` or `provider ===` branch may return to `model.ts` or `service.ts`.
 - A call without `LlmCallTools` sends byte-identical requests (`tests/tool-golden.ts`, never re-recorded).
-- A web search (`LlmService.webSearch`) is a direct request to the provider — never through
-  `llmTransportRegistry` or an SDK client — so an installed LLM proxy cannot reroute it; its dialect is
-  `LlmPlugin.search`, declared per plugin and never in `openAiFamily` (a spread would send a gateway
-  key to api.openai.com). Detail: skill `llm`, part `web-search`.
+- A web search (`LlmService.webSearch`) never builds an SDK client and goes to the provider directly
+  unless a transport was attached with `search: true` (default off, so a chat-only proxy never reroutes
+  it); its dialect is `LlmPlugin.search`, per plugin, never in `openAiFamily` (a spread would send a
+  gateway key to api.openai.com). Detail: skill `llm`, part `web-search`.
 - Plugin **registration order is load-bearing**: `pluginFor` returns the first `owns` match, so
   `compatible` is registered before `openai` — both build a `ChatOpenAI`, and assuming tool-calling
   for an unlabelled model is safe everywhere while assuming native JSON-schema support is not.

@@ -1,13 +1,13 @@
 ---
 name: viable-sdk
-description: How to use @owlmeans/viable-sdk — the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context, the two host kinds and their tool catalogue (the story tools, the `cards` group with the design stage's `design_card` / `card_design`, the triaged `modify_project` with the card proposals of a request beside a running card run — `card_proposals` / `accept_card_proposals` / `dismiss_card_proposals`, filed only on the person's confirmation —, `confirm_project`'s `implement`, the person's blueprint/case choice and the structure step every creation stops at — `project_structure` / `update_project_structure` (advice) / `accept_project_structure` (the person's decision) —, the app-change tools `add_app` / `add_area` / `bind_area`), the client header every request names its edition with, the session operation loop and its model-task seam, the local slot executor and local run, the model-task envelope, the extension seam a host adds its own tools through, and the profile seam that presents the catalogue for a store listing or a plugin (the listing profiles). Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands on a developer's machine.
+description: How to use @owlmeans/viable-sdk, the connector SDK an external coding agent drives the OwlMeans Viable platform with — the token-authenticated client context and its client header, the two host kinds and their tool catalogue (story tools, the `cards` group with `design_card` / `card_design`, the triaged `modify_project` and its card proposals, `confirm_project`'s `implement`, the structure step's `project_structure` / `update_project_structure` / `accept_project_structure`, the app-change tools), the session loop and its model-task envelope, the extension and profile seams (listing profiles), and the local slot executor — slot commands, check jobs (test levels, diagnostics), the hermetic test stack, port blocks, the child-environment allow-list, local run. Auto-invoked when building or changing a connector, an MCP host, a connector tool, a tool profile, the task envelope, or anything that executes platform slot commands, tests or a test stack on a developer's machine.
 user-invocable: false
 ---
 
 # @owlmeans/viable-sdk
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
-**Install:** `"@owlmeans/viable-sdk": "^0.2.9-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/viable-sdk": "^0.2.8"` in `dependencies`
 **Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
@@ -23,7 +23,7 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 
 | Export | Description |
 |--------|-------------|
-| `makeSdkContext({ apiUrl, token, service?, timeout?, llm?, client?, onRejected? })` | A client context authenticated by one token — a literal or a thunk — with the connector protocols and the planning tree bound, the planning client registered (`timeout` is its HTTP deadline) and the call-collect transport in front of the API client (`llm: ConnectLlm.Local` turns collection on; `client` is the edition every request names, `sdk` when absent) |
+| `makeSdkContext({ apiUrl, token, service?, timeout?, llm?, client?, onRejected? })` | A client context authenticated by one token — a literal or a thunk — with the connector protocols and the planning tree bound, the planning client registered (`timeout` is its HTTP deadline) and the call-collect transport in front of the API client (`llm: ConnectLlm.Local` turns collection on; `client` is the edition every request names, `sdk` when absent); its process's log goes to stderr (`cfg.log.stream`) |
 | `createCallCollectTransport({ delegated, client? })` → `CallCollectTransport` (`.client` — the header value) · `appendCallCollectTransport(context, opts)` · `CallCollectOptions` · `CollectedCall` | The context's HTTP transport (`transport:http`): request now, collect later in the delegated mode |
 | `makeRemoteConnectorApi(context, { timeout? })` · `RemoteConnectorOptions` | `ConnectorApi` over HTTP; its `planning` is the context's planning client facade; `timeout` bounds every request but the session verbs' (one request — a collected call's hops carry their own) |
 | `openSession(opts)` → `SessionRuntime` (`nextTask(waitMs, signal?)`, `taskAvailable(waitMs, signal?)`, …) | One attached session: the pull loop, the serial worker, the task queue, `stats`; `modelTasks: false` refuses model tasks instead of queueing them |
@@ -42,8 +42,10 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `ToolHostKind` (`Stdio`/`Http`) · `ToolHost` (`client?`, `profile?` beside `extensions?`) · `ToolDeps` (`detach?`, `release?`, `inflight?` beside `attach`) · `ToolAnnotations` · `toolHostHelper` (`anyHost`/`localTarget`/`cloudTarget`/`withExecutor`/`delegatedLlm`/`sessionCapable`/`performsModelTasks`/`readsDisk`/`uploadsMaterials`) | The host description and the availability predicates |
 | `materialsToolHelper` (`inputsOf`/`precheck`/`send`/`renderOutcomes`/`renderCatalogue`/`renderText`/`reasonPhrase`) · `MaterialOutcome` · `MaterialsUploadOptions` | A new project's files: the disk read, the precheck against `MATERIALS_UPLOAD_POLICY`, the send-and-seal, the words |
 | `batchesToolHelper` (`prepare`/`send`/`renderOutcomes`/`renderBatch`/`pathOf`/`fileOf`) | The files of a work card, a request or a steering message (a batch): the precheck against the kind's policy, send then seal, the card batch's rendering — part [materials](parts/materials.md) |
-| `./executor`: `makeLocalSlotExecutor(dir, opts?)`, `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper`, `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir)` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` | The publisher's workload, on somebody's laptop |
-| `./run`: `makeLocalRunHelper(dir)` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir)` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
+| `./executor`: `makeLocalSlotExecutor(dir, { log?, ports?, tests? })` (`LocalPortOptions`, `LocalTestOptions`), `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper(files, subproject?, { ports? })` (`buildWeb(app?, env?)` beside the slot commands), `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir, { ports? })` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` (`reclaimPort`, `killGroupAndWait`/`killPidGroupAndWait`, …), `childEnvHelper` (`compose`/`composeCommand`) · `TEST_CHILD_ENV_KEYS` · `TEST_CHILD_ENV_PREFIXES` · `TEST_CHILD_ENV_DENIED` · `CHILD_ENV_REGISTRY_KEYS` | The publisher's workload, on somebody's laptop |
+| `./executor` (tests): `makeCheckJobHelper(dir, deps)` · `makeTestStackHelper(dir, deps)` (`LocalTestStackUpArgs`, `TestStackEnv`) · the core `makeCheckJobSupervisor` / `makeTestStackSupervisor` (`CheckJobPorts`, `TestStackPorts`, `TestHostPorts`) · `testRunRegistry` · `makeDetachedRecordUtils` · `checkReportHelper` · `CheckJobError` · `TestStackError` · `CHECK_JOB_MARKER` · `TEST_STACK_MARKER` · `CHECK_JOB_DIR` · `DIAG_JOB_DIR` · `CHECK_JOB_FILES` · `TEST_STACK_DIR` · `TEST_STACK_FILES` · `TEST_CHROMIUM_ARGS` · `TEST_KIT_PRELOAD` · `TEST_STACK_READY_WINDOW` | The check jobs — part [test-commands](parts/test-commands.md); the hermetic test stack — part [test-stack](parts/test-stack.md) |
+| `./test-host`: the test commands' core alone (`makeCheckJobSupervisor`, `makeTestStackSupervisor`, their consts and types, `createTestRunRegistry`, `makeDetachedRecordUtils`, `childEnvHelper`) — node built-ins and viable-common only, bundleable | What a host other than the local executor (a slot's publisher) runs the check jobs and the test stack with, on its own ports — part [test-commands](parts/test-commands.md) |
+| `./run`: `makeLocalRunHelper(dir, { ports? })` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir, { ports? })` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
 | `makeMarkerHelper(dir)` (`readMarker`/`writeMarker`/`discoverProject`/`isViableTree`) · `makeProjectEnvHelper(dir)` (`readEnv`/`writeEnv`/`envStatus`) · `dotenvHelper.replaceManagedBlock` | The `.viable/connect.json` marker and the managed `.env` block |
 | `SdkError`, `SdkAuthError`, `SdkMisconfigured`, `SdkUnsupported` | Registered `ResilientError` classes |
 | `ENV_TOKEN`, `ENV_API_URL`, `ENV_MCP_URL`, `ENV_TARGET`, `ENV_LLM`, `ENV_HARNESS`, `ENV_PROJECT_DIR` · `DEFAULT_MCP_URL` · `resolveMcpUrl(values)` · `TOOL_DEADLINE_MS` (45 s) · `HANDOVER_WAIT_MS` (40 s) · `COMMIT_WAIT_MS` (20 s) · `COMMIT_POLL_SEC` · `STORY_PAGE_SIZE` · `NEXT_TASK_WAIT_MS` · `PULL_WAIT_MS` | Configuration and deadlines |
@@ -155,8 +157,8 @@ path)`; the tree has no `open` and no `abort`), files
 `client()` (how the platform sees this connection, `ConnectClientView`; `null` when an older platform
 answers the route 404 — any other failure throws), the triaged request (`project.request(id, prompt)` →
 `ConnectRequestView`), work cards (`cards.status(id, cardId)`, `cards.together(id, body)` — only the named
-fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`, `cards.rerun(id, { card, scope })`, `cards.repair?(id, { card })` —
-optional, absent on an implementation written before it), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
+fields —, `cards.plan(id)`, `cards.runAll(id, { assignment })`, `cards.rerun(id, { card, scope })`, `cards.repair?(id, { card })` and
+`cards.developOnly?(id, { card })` — optional, absent on an implementation written before them), pipeline state (a child run id's `/` is sent as `%2F`, encoded again by the path — the edge redirects an encoded slash — and read back by the platform), conversion (`create`, `check`, `start(projectId, body?)`, `proceed(projectId, body)`
 — the bodies are the route's, `confirm` included —, `status`, `purge`) and inquiry answers. There is
 no capability view, no session read or heartbeat, no conversion cancel, no token create and no
 consent grant. A member is added together with the route in `connectProtocols` and its
@@ -238,6 +240,10 @@ never reach the platform (`HANDOVER_EXEMPT`):
   after their own work, race any detached call settling, the next task and the wait, then report
   every settled call (its text phrased exactly as the wrapper's catch phrases it; each in
   `structuredContent.settled[]`, a refusal marked `isError` there and never on the submit itself).
+- **A task travels in BOTH parts.** Every answer that hands over a task (a blocked tool's, `next_task`'s,
+  a report naming the next task) carries the whole rendered envelope in `structuredContent.envelope`
+  beside `taskId`: a client that shows a tool's structured content in place of its text (Claude Code)
+  would otherwise get an id and nothing to perform.
 - The cloud mode and the URL host keep the plain deadline path, unchanged.
 
 **A create names an UNATTACHED session.** In the delegated mode `create_project` and
@@ -399,7 +405,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 | `create_card { projectId?, type: auto\|user-story\|spec\|feature\|improvement\|task, title, description?, cards?, inputs? }` | a named type is filed `typeBy: person`; `auto` files a user story with the marker `typeBy: auto` (`ViableTypeBy.Auto`), which asks the platform's type check on `connect`; `cards` (spec/feature only) moves existing cards in on the person's scope; `inputs [{ name, secret, note? }]` (a task only — with `auto` they make it a task) are written into the description under `CARD_INPUTS_HEADING`, NEVER a value | write |
 | `update_card { projectId?, cardId, title?, description?, proposals? }` | title/description with `expectSeq`; `proposals [{ id, decision: accept\|dismiss }]` rewrite only those items' `status` on the `proposals` document | idempotent write |
 | `retype_card { projectId?, cardId, type }` | `TransitionAction.Retype` with the fields fitted (`viableWorkHelper.fieldsFor` / `unsetFor`) and `typeBy: person`; a cards client only (`retype:client` otherwise) | idempotent write |
-| `run_card { projectId?, cardId }` | the person's `transit start` (cause `connector:run-card`; late commit → answered from status), then `card_status` — Start = design, then develop: a planned card is designed and developed in the same go, a designed one developed from its design as it stands (stale text is built as is, with a warning) | write |
+| `run_card { projectId?, cardId, develop_only? }` | the person's `transit start` (cause `connector:run-card`; late commit → answered from status), then `card_status` — Start = design, then develop: a planned card is designed and developed in the same go, a designed one developed from its design as it stands (stale text is built as is, with a warning). `develop_only: true` is the web's Develop only — the same Start without browser tests (`fields.e2e: false`) through its OWN route, `cards.developOnly { card }` (never a planning execute: no field travels on the old payload), from planned, design-failed, designed or failed; an absent member or a 404 → `DEVELOP_ONLY_UNSUPPORTED`, nothing started; without the argument the call is byte for byte the old one | write |
 | `design_card { projectId?, cardId }` | `ensureSession`, then the person's `transit design` (cause `connector:design-card`, `COMMIT_WAIT_MS`; late commit → answered from status), then `card_status` — designs only and stops at `designed`; on a card holding a design it realigns that design; spends like `run_card` (Design then Start count as one run) | write |
 | `run_cards_together { projectId?, cards[], title? }` | `cards.together { cards: ids, start: true }` over cards that are not running (planned, design-failed, designed or failed, in no spec), then the spec's status | write |
 | `run_all_cards { projectId?, confirm? }` | without `confirm`: `cards.plan` rendered, remembered for 30 min, nothing run; with `confirm: true`: the remembered proposal (else a fresh one) → `cards.runAll` | write |
@@ -427,7 +433,9 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   `CONTAINER_SUMMARY_VERSION` the overview (children, integration requirements met / unmet / not checked);
   a body that does not parse reads as absent. `renderDesign` caps each name list at `CARD_DESIGN_NAMES_MAX`
   (12, then `+n more`) and ends with its own `next:` by status (`designNextOf`: in design → wait,
-  designed → `run_card` or `design_card`, planned → `design_card` or `run_card`).
+  designed → `run_card` or `design_card`, planned → `design_card` or `run_card`, developed → `run_card`
+  continues it with its tests, in testing → `card_status` while the test run works, gaps → `run_card`
+  fixes the open gaps and tests again).
 - **`create_card` and `update_card` mark the card's references** (`cardsToolHelper.markReferences`): when
   `referenceScanHelper.scan(title + description)` finds a link or a research cue, `cards.references { readReferences:
   true }` after the write, so the platform reads them at the card's Start (`CARD_REFERENCES_READ` in the
@@ -1169,7 +1177,9 @@ read the instruction. The task id appears at the top and in the follow-up call b
 only thing that routes an answer back: a parent that paraphrases the rest but copies the id still
 works. A retry says which attempt it is and why the previous answer was refused. Harnesses differ
 only in the isolation mechanism, never in what is asked; `Other` gets the request stated rather than
-mechanised. Record-interaction tasks preserve their complete system instructions and JSON answer
+mechanised. The OUTPUT SCHEMA and a tools task's TOOLS are written as compact JSON, never indented: an
+action protocol's schema is the union of every tool's arguments, and indented it was the largest part of a
+task, past what a coding agent shows of one tool result. Record-interaction tasks preserve their complete system instructions and JSON answer
 schema, including host/parent bindings and `selectionComponents`, through every harness. They need
 no navigation-specific MCP arguments: guided story tools and direct free flight share the platform's
 record-placement and wiring capabilities.
@@ -1318,18 +1328,56 @@ install hooks, and a clean core-only tree answers the one-pass report byte for b
 (`tests/executor-integrity.spec.ts`). The executor builds the layout's own libraries (`LAYOUTS`), never
 a recorded package.
 
+It also answers the test commands — `CheckJobStart`/`Status`/`Stop` (a test level as `bun test`, or the
+`viable:diag` script) and `TestStackUp`/`Status`/`Down` (the hermetic stack a job runs against) — with
+the answers a test-enabled publisher gives, composing every command itself (a target's `test:*` scripts
+never run); `opts.tests` is what the hosting process hands over (preload, model relay and its release,
+identities). Their rules: parts [test-commands](parts/test-commands.md) and [test-stack](parts/test-stack.md).
+
 Rules for the local executor:
+
+- **Its own lines never reach stdout.** A stdio MCP server's stdout is the protocol. The executor's
+  lines (a command executed at `debug`, a job or a stack started, ended, failed at `info`/`warn`) are
+  structured — a message and its fields, a failure as the `error` field (the `Error` itself, never
+  its string) — and go to the host's line callback (`opts.log`, one `message name=value …` line each,
+  an error by its redacted message) when one is given, else through `@owlmeans/log` under scope
+  `viable-sdk:executor`, pinned to stderr (`logger(scope, base, { stream: 'stderr' })`) whatever the
+  process's stream. `makeSdkContext` puts the whole connector process on stderr (`cfg.log.stream:
+  'stderr'`), so the console override and every library's `info` line stay off stdout too
+  (`tests/executor-log.spec.ts` runs a connector process and asserts an empty stdout). Never write
+  `console.*` or `process.stdout`/`process.stderr` for a diagnostic.
 
 - **The local browser environment defaults `APP_UNSECURE` to `true`** so its generated client
   calls the HTTP web proxy. The web `.env` can override this default; root backend secrets never
   enter the browser environment. The platform's local configure uses the web port for both
   `FRONTEND_PORT` and `BACKEND_PORT`, with `/api` proxied to the backend port.
 
-- **`Bun` forwards `options.env` into the child process**, alongside `options.subproject` for
-  its working directory. The spawn helper merges these values over the inherited environment
-  without changing the parent process or the project's configuration files. Runtime probes carry
-  their input in these variables; dropping them prevents the runner from producing its report.
-  `executor-shell.spec.ts` exercises the public slot-command dispatcher with a real Bun child.
+- **Every child starts from `childEnvHelper`'s allow-list, never from the host's whole environment.**
+  A developer's shell or a library host holds the LLM proxy's secret, registry passwords and provider
+  keys; a generated app, its tests and the model they reach see none of them. `compose(extra)` takes
+  `TEST_CHILD_ENV_KEYS` by name (`PATH`, `HOME`, `USER`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `CI`,
+  the TLS trust locations, `NODE_ENV`, `NODE_OPTIONS`, …) and `TEST_CHILD_ENV_PREFIXES` (`LC_`, `BUN_`,
+  `XDG_`, `PLAYWRIGHT_`), drops every name `TEST_CHILD_ENV_DENIED` matches (`LLM_PROXY_*`, `OPENAI_PROXY_*`,
+  `BUN_CONFIG_*`, `NPM_CONFIG_*`, secrets, passwords, tokens, `*_KEY`, credentials, `*_AUTH`), then lays
+  the caller's values over them as given (`undefined` removes one). The boot check, the run state's api,
+  app and worker children, the test stack's servers and the check jobs use it. Every shell command run
+  in the tree (`spawnHelper.runCommand`/`runScript`: `Bun`, an install, a type check, a target script)
+  uses `composeCommand(options.env)`, which also passes the registry's location
+  (`CHILD_ENV_REGISTRY_KEYS`: `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY`, `npm_config_registry`) while
+  its value is an http(s) URL with no user or password — an install still resolves through a local
+  registry, and every other registry setting stays denied. Both pass the proxy settings
+  (`CHILD_ENV_PROXY_KEYS`: `HTTP_PROXY`, `HTTPS_PROXY` and their lower-case forms; `CHILD_ENV_NO_PROXY_KEYS`:
+  `NO_PROXY`, `no_proxy`) — a proxy's `user[:pass]@` is stripped, a value with no host left is dropped —
+  so a child behind a proxy still reaches the network without its credentials. What a child needs beyond the allow-list is
+  handed over on purpose: `backendEnv` (the tree's `.env`), the stack's and the test variables, and a
+  command's `options.env` (a runtime probe's input; `options.subproject` picks the working directory,
+  and the parent process is never changed). Git commands are the one exception: they keep the
+  inherited environment (`GIT_TERMINAL_PROMPT=0`) for SSH agents and credential helpers.
+  `executor-child-env.spec.ts`, `executor-shell.spec.ts`.
+- **`ports` shifts every port by one offset** — the executor's, the shell helper's, the env's, the run
+  state's and the local run's (`LocalPortOptions`, `targetPortsHelper.plan(offset)`), so several targets
+  run side by side on one machine, one block each; absent or `0` composes every environment, record and
+  answer byte for byte as without the option. The plan: part [test-commands](parts/test-commands.md).
 
 - **`makeTargetEnvHelper(dir).backendEnv` reads the root `.env` and `.frontendEnv` the web package's own — the file split IS
   the leak boundary.** The publisher has an allow-list (`frontendEnvVars`/`frontendSecrets`); here
@@ -1423,10 +1471,16 @@ Two rules, both ported from the publisher because a laptop needs them more than 
 - `spawnHelper.killGroupAndWait` never returns early on the child's own exit code. The child is a shell wrapping
   `bun`, so a signal the shell dies from leaves `bun` alive while `exitCode` says gone; the wait
   polls the GROUP instead of the child's exit event.
-- `spawnHelper.reclaimPort` runs before a spawn as well as after one, and matches on the script AND the process
-  marker (`--viable-api`, `--viable-worker`, `--viable-boot-check`) — never a port alone, and never
-  a marker alone, since reclaiming sends SIGKILL and a marker on its own matches any command line
-  that merely mentions it.
+- `spawnHelper.reclaimPort(port, marker)` runs before a spawn as well as after one, and kills only a
+  process that carries the script AND the marker (`--viable-api`, `--viable-worker`,
+  `--viable-boot-check`, `--viable-app=`, `--viable-test=`) AND holds the LISTEN socket on that very
+  port (the socket's inode in `/proc/net/tcp{,6}`, found among `/proc/<pid>/fd`). Never a port alone —
+  a process this connector did not start is not its to signal — and never a marker alone: reclaiming
+  sends SIGKILL, a marker on its own matches any command line that mentions it, and another port
+  block runs the very same command lines beside this one. It answers `false` when the port stays busy
+  with nothing of ours holding it; where `/proc` cannot be read nothing is reclaimed.
+  `killPidGroupAndWait(pid)` is the group wait for a process known only by its pid (found by its
+  marker after its spawner is gone). `executor-ports.spec.ts` pins two blocks side by side.
 
 ## Running the generated app locally
 
@@ -1446,7 +1500,7 @@ a broken map ⇒ `[main]`); `apiPath(app?)` / `webPath(app?)` resolve an app's p
 layout's). The full `Build` builds every other app's api and web after main's (`Build { app }` one
 app), each web with `targetEnv.frontendEnv(app)` (its own `.env`, `BASE_URL=/<mount>`,
 `BACKEND_BASE_URL=<mount>/api`); each other api starts with `backendEnv(app)` (`appMapHelper.apiEnvOf`)
-on `3000 + 10·index` under the argv marker `--viable-app=<name>` — never `--viable-api`, so main's
+on `3000 + 10·index` (plus the `ports` offset) under the argv marker `--viable-app=<name>` — never `--viable-api`, so main's
 reclaim never takes a sibling. `createLocalServer(getWebDir, { apps })` routes by the longest prefix:
 `/<mount>/api(/…)` proxied with the path kept, `/<mount>(/…)` from that app's `dist` with the SPA
 fallback, `/` main's; one app (or none listed) is served exactly as a one-app tree. The run record
@@ -1531,6 +1585,10 @@ identity and no registration carries `outputSchema`; `listing-profile.spec.ts` t
 (the destructive, open-world, credit and repeating sets, the text-only tools, descriptions,
 instructions, the text rewrite and its notification); `profile-presentation-{work,platform}.spec.ts`
 that every presenter's output validates against its schema.
+The executor's test commands, port blocks and child environment: `executor-check-jobs.spec.ts`,
+`executor-test-stack.spec.ts`, `executor-test-host.spec.ts` (the shared core on fake host ports) and
+`check-report.spec.ts` (real `bun test` children and target processes on loopback test ports),
+`executor-ports.spec.ts`, `executor-child-env.spec.ts`.
 
 ## Depends On
 
@@ -1581,3 +1639,5 @@ is authoritative for installed custom registries. Read it before proposing a pro
 | Part | Load it when |
 |---|---|
 | [materials](parts/materials.md) | creating a project with files from a connector, reading a project's materials, or a work card's, a request's or a steering message's files (`create_project_with_files`, `list_materials`, `read_material`, `attach_card_files`, `card_materials`, `remove_card_file`, `modify_project_with_files`, `steer_agent_with_files`, `ConnectorApi.materials` / `.batches`) |
+| [test-commands](parts/test-commands.md) | running a target's tests or diagnostics through the local executor (`CheckJobStart`/`Status`/`Stop`, `makeCheckJobHelper`) or another host's ports (`./test-host`, `makeCheckJobSupervisor`, `makeTestStackSupervisor`), or giving a local run its own port block (`ports`, `targetPortsHelper.plan`) |
+| [test-stack](parts/test-stack.md) | bringing up, reading or taking down a hermetic test stack (`TestStackUp`/`Status`/`Down`, `makeTestStackHelper`, `LocalTestStackUpArgs`) and what the hosting process hands over (`LocalTestOptions`) |

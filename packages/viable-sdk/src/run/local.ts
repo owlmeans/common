@@ -2,8 +2,7 @@ import fs from 'fs-extra'
 import p from 'node:path'
 
 import {
-  MAIN_APP, SlotCommandType, SlotShellCommand, TARGET_API_PORT, TARGET_WEB_PORT, TARGET_WORKER_PORT, appMapHelper,
-  type AppDescriptor, type SlotShellResult,
+  MAIN_APP, SlotCommandType, SlotShellCommand, appMapHelper, targetPortsHelper, type AppDescriptor, type SlotShellResult,
 } from '@owlmeans/viable-common'
 
 import { makeLocalSlotExecutor } from '../executor/index.js'
@@ -18,6 +17,7 @@ import type {
   LocalAppAddress, LocalAppStatus, LocalServer, LocalRunApp, LocalRunRecord, LocalRunStatus, RunLocalOptions, RunLocalResult,
 } from './types.js'
 import type { LocalRunHelper } from './local/types.js'
+import type { LocalPortOptions } from '../executor/types.js'
 
 /**
  * Run the generated application on the developer's own machine.
@@ -33,23 +33,31 @@ import type { LocalRunHelper } from './local/types.js'
 /** Servers this process is holding, so a stop can close what a run opened. */
 const _servers = new Map<string, LocalServer>()
 
-export const makeLocalRunHelper = (dir: string): LocalRunHelper => {
+/**
+ * `ports` shifts every port of the run — the api, every app's api, the worker and the web — by one
+ * offset (`targetPortsHelper.plan`); absent or `0` is today's ports exactly.
+ */
+export const makeLocalRunHelper = (dir: string, portOptions: LocalPortOptions = {}): LocalRunHelper => {
   const root = p.resolve(dir)
   const layout = makeLayoutHelper(root)
-  const state = makeRunStateHelper(root)
+  const state = makeRunStateHelper(root, portOptions)
+  const plan = targetPortsHelper.plan(portOptions.ports ?? 0)
+
+  /** One app's api port under the run's plan — `appMapHelper.apiPort` at offset 0. */
+  const apiPortOf = (app: { index: number }): number => targetPortsHelper.appPorts(plan, app).api
 
   /** Where one app answers on the one local web port: `/` for main, `/<mount>/` for another. */
   const addressOf = (app: { name: string, mount: string, index: number }): LocalAppAddress => ({
     name: app.name,
     mount: app.mount,
-    url: `http://localhost:${TARGET_WEB_PORT}/${app.mount === '' ? '' : `${app.mount}/`}`,
-    api: appMapHelper.apiPort(app),
+    url: `http://localhost:${plan.web}/${app.mount === '' ? '' : `${app.mount}/`}`,
+    api: apiPortOf(app),
   })
 
   const runLocal = async (options: RunLocalOptions = {}): Promise<RunLocalResult> => {
     const log = options.log ?? (() => undefined)
 
-    const ports = { api: TARGET_API_PORT, web: TARGET_WEB_PORT }
+    const ports = { api: plan.api, web: plan.web }
 
     const refused = await integrityHelper.integrityRefusal(root, 'Refused to run')
     if (refused != null) {
@@ -61,7 +69,7 @@ export const makeLocalRunHelper = (dir: string): LocalRunHelper => {
     let buildError: string | undefined
     if (options.build !== false) {
       log('Building the target project…')
-      const result = await makeLocalSlotExecutor(root, { log }).execute({
+      const result = await makeLocalSlotExecutor(root, { log, ports: portOptions.ports }).execute({
         type: SlotCommandType.Shell, command: SlotShellCommand.Build,
       }) as SlotShellResult
       if (result.result != null) {
@@ -114,25 +122,25 @@ export const makeLocalRunHelper = (dir: string): LocalRunHelper => {
 
     const server = createLocalServer(
       () => p.resolve(layout.webPath(), 'dist'), {
-        apiPort: TARGET_API_PORT,
+        apiPort: plan.api,
         ...(split
           ? {
             apps: apps.map(app => ({
               name: app.name,
               mount: app.mount,
-              apiPort: appMapHelper.apiPort(app),
+              apiPort: apiPortOf(app),
               webDir: () => p.resolve(layout.webPath(app.name), 'dist'),
             })),
           }
           : {}),
       }
     )
-    await server.listen(TARGET_WEB_PORT)
+    await server.listen(plan.web)
     _servers.set(root, server)
     // The web server is this process, not a child: whoever called `runLocal` is holding it, and its
     // pid is what a later `localStatus` from another process checks for liveness.
-    record.web = { pid: process.pid, port: TARGET_WEB_PORT }
-    log(`Target app served at http://localhost:${TARGET_WEB_PORT}`)
+    record.web = { pid: process.pid, port: plan.web }
+    log(`Target app served at http://localhost:${plan.web}`)
 
     await state.writeRun(record)
 
@@ -197,7 +205,7 @@ export const makeLocalRunHelper = (dir: string): LocalRunHelper => {
     }
 
     if (record.api != null) {
-      const port = record.api.port ?? TARGET_API_PORT
+      const port = record.api.port ?? plan.api
       const health = await healthHelper.readTargetHealth(port, record.api.bootId ?? '', 2_000)
       status.api = port
       status.ready = health.ready
@@ -209,7 +217,7 @@ export const makeLocalRunHelper = (dir: string): LocalRunHelper => {
     }
 
     if (record.worker != null) {
-      const port = record.worker.port ?? TARGET_WORKER_PORT
+      const port = record.worker.port ?? plan.worker
       status.worker = port
       status.processes.worker = {
         pid: record.worker.pid, port, alive: spawnHelper.isAlive(record.worker.pid),

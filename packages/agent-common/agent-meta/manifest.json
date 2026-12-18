@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent-common",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.540Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-15T12:47:18.679Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

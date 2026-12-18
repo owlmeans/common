@@ -47,7 +47,8 @@ import type {
 } from './project/types.js'
 import type { ConnectReferences } from './references/types.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRepairBody, ConnectCardsRepairView,
+  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardsRepairBody, ConnectCardsRepairView,
   ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
   ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
@@ -247,6 +248,7 @@ export const connectRef: ConnectReferences = {
     runAll: entrypointRef<{ params: { id: string }, body: ConnectCardsRunAllBody }, WorkcardBatchView>(connect.cards.runAll),
     rerun: entrypointRef<{ params: { id: string }, body: ConnectCardsRerunBody }, ConnectCardsRerunView>(connect.cards.rerun),
     repair: entrypointRef<{ params: { id: string }, body: ConnectCardsRepairBody }, ConnectCardsRepairView>(connect.cards.repair),
+    developOnly: entrypointRef<{ params: { id: string }, body: ConnectCardsDevelopOnlyBody }, ConnectCardsDevelopOnlyView>(connect.cards.developOnly),
     materials: {
       get: entrypointRef<{ params: ConnectCardParams }, ConnectCardMaterials>(connect.cards.materials.get),
       read: entrypointRef<{

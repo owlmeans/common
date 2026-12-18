@@ -88,7 +88,8 @@ export const makeBotConnections = (parts: BotServiceParts, sessions: BotSessions
     }
 
     const stamp = sessions.stamp()
-    const transport = input.transport ?? existing?.transport ?? BotTransport.Live
+    // A new connection with no transport named takes the deployment's default (live unless the service says otherwise).
+    const transport = input.transport ?? existing?.transport ?? options.transport()
     const enabled = input.enabled ?? existing?.enabled ?? true
     const reset = existing == null || effective.length > 0 || transport !== existing.transport
       || existing.status === BotConnectionStatus.Disabled

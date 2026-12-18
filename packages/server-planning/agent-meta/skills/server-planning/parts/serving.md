@@ -38,7 +38,7 @@ metadata:
 
 ### The access resolver
 
-`opts.access: (req, ctx) => Promise<{ entityId, projects?, writes?, grants? }>` is the hosting app's
+`opts.access: (req, ctx) => Promise<{ entityId, projects?, writes?, grants?, staff? }>` is the hosting app's
 decision per request; a throw is the request's answer (an `AuthForbidden` answers 403).
 
 - `entityId` is the resolver's — never the token's, never `opts.scope`'s.
@@ -72,6 +72,12 @@ decision per request; a throw is the request's answer (an `AuthForbidden` answer
   names the projects), `defineSchemas` (`schema.define` — `true` for the organization's layer, a
   list names project layers). A `grants` object refuses every flag it leaves out with
   `PlanningForbidden` (403); no `grants` gates nothing. In-process facade writes are not gated.
+- `staff` — the request is the application's owner or staff — marks the scope (`PlanningScope.staff`),
+  over what `opts.scope` said; omitted, the extractor's mark stays (none by default). It gates
+  nothing here: a domain rule (a `before` plugin) reads `ctx.scope.staff` to keep a staff-only write
+  (triage, approval) from a member whose `writes` reach the card — refusing a scope that names a person
+  (`profileId`) without the mark, never a service's scope, which names none. `tests/access.spec.ts`
+  pins it.
 
 ## Mounting in a target
 

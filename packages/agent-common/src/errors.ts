@@ -108,6 +108,23 @@ export class PipelineNotResumableError extends AgentCommonError {
   }
 }
 
+/**
+ * Another invocation holds the run.
+ *
+ * Raised when a claim finds the stored row no longer as this invocation loaded it — a concurrent start
+ * or resume claimed it first — and when a store refuses the save of an invocation a newer claim has
+ * displaced. Nothing more is written for the run by the loser: the row belongs to the winner, and a
+ * caller recording a terminal of its own would overwrite the winner's work.
+ */
+export class PipelineClaimLost extends AgentCommonError {
+  public static override typeName: string = `PipelineClaimLost${AgentCommonError.typeName}`
+
+  constructor(message: string = 'error') {
+    super(`pipeline-claim-lost:${message}`)
+    this.type = PipelineClaimLost.typeName
+  }
+}
+
 ResilientError.registerErrorClass(AgentCommonError)
 ResilientError.registerErrorClass(AgentRunStateError)
 ResilientError.registerErrorClass(PipelineSpecError)
@@ -116,3 +133,4 @@ ResilientError.registerErrorClass(PipelineUnknownStepError)
 ResilientError.registerErrorClass(PipelineNotIdempotentError)
 ResilientError.registerErrorClass(PipelineStateTooLargeError)
 ResilientError.registerErrorClass(PipelineNotResumableError)
+ResilientError.registerErrorClass(PipelineClaimLost)

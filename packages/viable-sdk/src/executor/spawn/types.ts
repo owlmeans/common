@@ -23,7 +23,9 @@ export interface SpawnHelper {
    * Run a shell command and answer "error text, or null".
    *
    * The one contract every shell command here shares. A caller never has to know whether the child
-   * exited non-zero, failed to spawn or produced nothing — those are all one answer.
+   * exited non-zero, failed to spawn or produced nothing — those are all one answer. The child starts from
+   * `childEnvHelper.composeCommand(options.env)`: the allow-list, the registry's location, the caller's
+   * values — never the host's whole environment.
    */
   runCommand: (cmd: string, options: RunOptions) => Promise<string | null>
   /**
@@ -32,6 +34,7 @@ export interface SpawnHelper {
    * `spawn` rather than `exec` because a build's output is unbounded and streaming it costs nothing,
    * and because a wedged `bunx` resolving forever must die rather than hold the caller open. The
    * timeout is reported as a verdict, not thrown, so it reaches the same channel a failed build does.
+   * Its environment is composed as {@link SpawnHelper.runCommand}'s.
    */
   runScript: (script: string, cwd: string, env?: Record<string, string>) => Promise<string | null>
   /**
@@ -62,6 +65,11 @@ export interface SpawnHelper {
    */
   killGroupAndWait: (proc: ChildProcess, options?: { term?: number, kill?: number }) => Promise<void>
   /**
+   * {@link killGroupAndWait} for a process known only by its pid — one found by its argv marker after
+   * the process that spawned it is gone. The pid must be one the caller identified as its own.
+   */
+  killPidGroupAndWait: (pid: number | undefined, options?: { term?: number, kill?: number }) => Promise<void>
+  /**
    * Take a port back from a leftover running the same command.
    *
    * A connector that was killed — a host restart, a Ctrl-C, a crashed run — leaves its DETACHED
@@ -70,7 +78,11 @@ export interface SpawnHelper {
    * target's own "the api port is already in use", which reads as a defect in the generated app.
    *
    * Matched by the marker the spawn carries, never by the port alone: a process this connector did
-   * not start is not ours to signal, whatever it is sitting on.
+   * not start is not ours to signal, whatever it is sitting on. And never by the marker alone: only
+   * a process that carries the script and the marker AND holds a listening socket on `port` is killed
+   * (Linux `/proc/net/tcp{,6}` → `/proc/<pid>/fd`). Several port blocks run the same command lines
+   * side by side (one lane each), and a lane reclaiming its own port must leave the others' alone.
+   * `false` when the port stays busy — nothing of ours holds it.
    */
   reclaimPort: (port: number, marker: string) => Promise<boolean>
   /**

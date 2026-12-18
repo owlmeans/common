@@ -68,8 +68,10 @@ describe('viable-sdk — what the parent agent is told', () => {
   })
 
   test('carries the schema for a structured answer and the tools for an open one', () => {
-    const json = makeTaskEnvelopeModel(task({ mode: ModelTaskMode.Json, outputSchema: { type: 'object' } })).renderTaskEnvelope({ harness: ConnectHarness.Other })
+    const json = makeTaskEnvelopeModel(task({ mode: ModelTaskMode.Json, outputSchema: { type: 'object', properties: { a: { type: 'string' } } } })).renderTaskEnvelope({ harness: ConnectHarness.Other })
     expect(json).toContain('OUTPUT SCHEMA')
+    // Compact: the schema is one line, never indented (F5b-18).
+    expect(json).toContain('--- OUTPUT SCHEMA ---\n{"type":"object","properties":{"a":{"type":"string"}}}\n')
     expect(json).toContain('ONE JSON object')
 
     const tools = makeTaskEnvelopeModel(task({ mode: ModelTaskMode.Tools, tools: [{ name: 'read', parameters: {} }] })).renderTaskEnvelope({ harness: ConnectHarness.Other })

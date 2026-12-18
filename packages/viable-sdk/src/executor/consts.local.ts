@@ -88,6 +88,15 @@ export const TERM_TIMEOUT = 5_000
 
 export const KILL_TIMEOUT = 2_000
 
+/** The kernel's TCP tables a port's listener is read from (IPv4, IPv6). */
+export const PROC_TCP_TABLES = ['/proc/net/tcp', '/proc/net/tcp6']
+
+/** The `st` column of a listening socket in {@link PROC_TCP_TABLES}. */
+export const TCP_LISTEN_STATE = '0A'
+
+/** What a socket descriptor's link reads in `/proc/<pid>/fd`: its inode. */
+export const SOCKET_FD_LINK = /^socket:\[(\d+)\]$/
+
 /** What every target process runs; the marker is what tells the three of them apart. */
 export const TARGET_SCRIPT = 'dist/index.js'
 
@@ -103,3 +112,6 @@ export const LAYOUT_MARKER_PATHS: Array<[TargetLayout, string]> = LAYOUT_MARKERS
  * overflow under Node, a silent no-match under Bun), which refused valid media of a few megabytes.
  */
 export const BASE64_PAYLOAD = /^[A-Za-z0-9+/]*={0,2}$/
+
+/** How the local executor names itself and its tree in the test commands' answers. */
+export const LOCAL_TEST_TERMS = Object.freeze({ place: 'this directory', host: 'executor' })

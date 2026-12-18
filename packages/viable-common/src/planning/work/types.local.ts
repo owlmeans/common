@@ -4,6 +4,8 @@ export interface ViableWorkStatusTraits {
   running: boolean
   /** The design stage: in design, its design failed, or designed and waiting. */
   designStage: boolean
+  /** The browser-test stage: built and waiting for its tests (`developed`), or a test run working (`in-testing`). */
+  testStage: boolean
   /** A failed run, of either stage. */
   failed: boolean
   /** A person may delete the card. */

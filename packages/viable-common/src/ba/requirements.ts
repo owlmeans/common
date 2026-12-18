@@ -6,10 +6,10 @@ import {
   REQUIREMENTS_SECTION_RULES, REQUIREMENTS_SECTION_TECHNICAL, RequirementKind, RequirementPart, UserStoryKind,
 } from './consts.js'
 import {
-  REQUIREMENT_PART_TITLES, REQUIREMENTS_CARD_INTRO, REQUIREMENTS_CARD_TITLE, REQUIREMENTS_FILE_INTRO,
-  REQUIREMENTS_FILE_TITLE,
+  REQUIREMENT_PART_TITLES, REQUIREMENT_RECONCILE_MIN_SHARE, REQUIREMENTS_CARD_EMPHASIS_NOTE, REQUIREMENTS_CARD_EMPHASIS_TAG, REQUIREMENTS_CARD_INTRO,
+  REQUIREMENTS_CARD_NOTE_TITLE, REQUIREMENTS_CARD_TITLE, REQUIREMENTS_FILE_INTRO, REQUIREMENTS_FILE_TITLE,
 } from './requirements/consts.js'
-import type { RequirementsFileUserStory, RequirementsHelper } from './requirements/types.js'
+import type { RequirementsCardOptions, RequirementsFileUserStory, RequirementsHelper } from './requirements/types.js'
 import type {
   MergedUserStoryDraft, RequirementPackage, RequirementsDocument, StatedRequirement,
 } from './types.js'
@@ -23,6 +23,24 @@ export const createRequirementsHelper = (): RequirementsHelper => {
 
   /** Case and whitespace collapsed, so "the same story twice" is recognised as such. */
   const canonical = (userStory: string): string => userStory.trim().replace(/\s+/g, ' ').toLowerCase()
+
+  /** A letter or a digit of any script — what a word is made of. */
+  const wordChar = /[\p{L}\p{N}]/u
+
+  /** Leading and trailing punctuation dropped: "leave requests." quotes the same words as "leave requests". */
+  const trimmed = (text: string): string => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+
+  /** Whether `shorter` occurs in `longer` as whole words — never starting or ending inside a word. */
+  const nested = (shorter: string, longer: string): boolean => {
+    if (shorter === '') return false
+    for (let at = longer.indexOf(shorter); at >= 0; at = longer.indexOf(shorter, at + 1)) {
+      const before = at > 0 ? longer[at - 1]! : ''
+      const after = longer[at + shorter.length] ?? ''
+      if (!wordChar.test(before) && !wordChar.test(after)) return true
+    }
+
+    return false
+  }
 
   const prefixRank = (prefix: string): number =>
     prefix === REQUIREMENT_PROMPT_PREFIX ? 0
@@ -58,8 +76,38 @@ export const createRequirementsHelper = (): RequirementsHelper => {
   const partsOf = (items: readonly StatedRequirement[], parts: readonly RequirementPart[]): StatedRequirement[] =>
     sorted(items.filter(item => parts.some(part => textOf(item, part) !== '')))
 
-  const card = (items: readonly StatedRequirement[], parts: readonly RequirementPart[]): string => {
-    const wanted = uniqueParts(parts)
+  /** Every requirement with every part, the emphasised parts tagged — a part is emphasis, never a filter. */
+  const emphasisCard = (items: readonly StatedRequirement[], options: RequirementsCardOptions): string => {
+    if (items.length === 0) {
+      return ''
+    }
+    const emphasis = new Set(options.emphasis ?? [])
+    const lines = [`# ${REQUIREMENTS_CARD_TITLE}`, REQUIREMENTS_CARD_INTRO, ...(emphasis.size > 0 ? [REQUIREMENTS_CARD_EMPHASIS_NOTE] : []), '']
+    for (const item of sorted(items)) {
+      lines.push(`- ${item.id} (${item.kind}): ${oneLine(item.statement)} (requested as: "${oneLine(item.quote)}")`)
+      for (const part of REQUIREMENT_PARTS) {
+        if (textOf(item, part) === '') {
+          continue
+        }
+        const packages = part === RequirementPart.Tech ? packagesOf(item.packages) : ''
+        lines.push(
+          `  - ${REQUIREMENT_PART_TITLES[part]}${emphasis.has(part) ? ` ${REQUIREMENTS_CARD_EMPHASIS_TAG}` : ''}: ${textOf(item, part)}`
+          + (packages !== '' ? ` — npm packages: ${packages}` : ''),
+        )
+      }
+      if (oneLine(item.note) !== '') {
+        lines.push(`  - ${REQUIREMENTS_CARD_NOTE_TITLE}: ${oneLine(item.note)}`)
+      }
+    }
+
+    return unscoped(lines.join('\n'))
+  }
+
+  const card: RequirementsHelper['card'] = (items, parts) => {
+    if (!Array.isArray(parts)) {
+      return emphasisCard(items, parts as RequirementsCardOptions)
+    }
+    const wanted = uniqueParts(parts as readonly RequirementPart[])
     const selected = partsOf(items, wanted)
     if (selected.length === 0) {
       return ''
@@ -230,14 +278,15 @@ export const createRequirementsHelper = (): RequirementsHelper => {
   const digest = (items: readonly StatedRequirement[]): string =>
     workcardDesignHelper.designHash(canonicalJson(sorted(items)))
 
-  const mergeRequested: RequirementsHelper['mergeRequested'] = (merged, requested) => {
+  const mergeRequested: RequirementsHelper['mergeRequested'] = (merged, requested, options = {}) => {
     const result = [...merged]
     const flowCount = merged.filter(entry => entry.kind === UserStoryKind.Flow).length
     const seen = new Set(merged.map(entry => canonical(entry.story)))
+    const cap = options.cap ?? REQUESTED_USER_STORY_CAP
     let kept = 0
 
     for (const draft of requested) {
-      if (kept >= REQUESTED_USER_STORY_CAP) {
+      if (kept >= cap) {
         break
       }
       const text = canonical(draft.story ?? '')
@@ -306,9 +355,83 @@ export const createRequirementsHelper = (): RequirementsHelper => {
     return sorted(result)
   }
 
+  const reconcileIds: RequirementsHelper['reconcileIds'] = (previous, incoming, options = {}) => {
+    const split = (id: string): [string, number] => {
+      const match = /^([A-Za-z]*)(\d+)$/.exec(id)
+      return match != null ? [match[1]!, Number(match[2])] : [id, 0]
+    }
+    const keysOf = (item: StatedRequirement): string[] => {
+      const prefix = split(item.id)[0]
+      return [item.quote, ...(item.alsoQuoted ?? [])]
+        .map(quote => canonical(quote ?? '')).filter(quote => quote !== '').map(quote => `${prefix}\u0000${quote}`)
+    }
+    // Each previous quote (its own, then the ones merged into it) names its item; the first item wins a quote.
+    const owner = new Map<string, string>()
+    for (const item of previous) {
+      for (const key of keysOf(item)) {
+        if (!owner.has(key)) owner.set(key, item.id)
+      }
+    }
+    const claimed = new Set<string>()
+    const matched = incoming.map(item => {
+      const id = keysOf(item).map(key => owner.get(key)).find(candidate => candidate != null && !claimed.has(candidate))
+      if (id != null) claimed.add(id)
+      return id
+    })
+    // The fallback, only for what no exact quote matched: one quote inside the other (a quote that grew or
+    // shrank on an advice round), whole words only, same prefix, the shorter at least a minimum share of the
+    // longer. Decided over every pair at once, the largest share first (then the earlier incoming item, then
+    // the earlier previous one) — never first-come, so a fragment cannot take the id of the item it was cut from.
+    const quotesOf = (item: StatedRequirement): string[] => [item.quote, ...(item.alsoQuoted ?? [])]
+      .map(quote => trimmed(canonical(quote ?? ''))).filter(quote => quote !== '')
+    const pairs: Array<{ index: number, order: number, id: string, share: number }> = []
+    incoming.forEach((item, index) => {
+      if (matched[index] != null) return
+      const prefix = split(item.id)[0]
+      previous.forEach((candidate, order) => {
+        if (claimed.has(candidate.id) || split(candidate.id)[0] !== prefix) return
+        let share = 0
+        for (const mine of quotesOf(item)) {
+          for (const theirs of quotesOf(candidate)) {
+            const [shorter, longer] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine]
+            if (nested(shorter, longer)) share = Math.max(share, shorter.length / longer.length)
+          }
+        }
+        if (share >= REQUIREMENT_RECONCILE_MIN_SHARE) pairs.push({ index, order, id: candidate.id, share })
+      })
+    })
+    pairs.sort((left, right) => right.share - left.share || left.index - right.index || left.order - right.order)
+    for (const pair of pairs) {
+      if (matched[pair.index] != null || claimed.has(pair.id)) continue
+      claimed.add(pair.id)
+      matched[pair.index] = pair.id
+    }
+    const next = new Map<string, number>()
+    for (const id of [...previous.map(item => item.id), ...(options.reserved ?? [])]) {
+      const [prefix, number] = split(id)
+      next.set(prefix, Math.max(next.get(prefix) ?? 0, number))
+    }
+    const items = incoming.map((item, index) => {
+      const kept = matched[index]
+      if (kept != null) {
+        return kept === item.id ? item : { ...item, id: kept }
+      }
+      const [prefix] = split(item.id)
+      const number = (next.get(prefix) ?? 0) + 1
+      next.set(prefix, number)
+
+      return { ...item, id: `${prefix}${number}` }
+    })
+    const reserved = new Set(options.reserved ?? [])
+    const withdrawn = [...new Set(previous.map(item => item.id))]
+      .filter(id => !claimed.has(id) && !reserved.has(id)).sort(compareIds)
+
+    return { items: sorted(items), withdrawn }
+  }
+
   return {
     compareIds, partsOf, card, specificationSections, idsInSpecification, retained, sliceFor, frontmatterOf,
-    requirementsFile, digest, mergeRequested, mergeItems,
+    requirementsFile, digest, mergeRequested, mergeItems, reconcileIds,
   }
 }
 

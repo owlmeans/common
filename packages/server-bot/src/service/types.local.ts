@@ -1,5 +1,6 @@
 import type {
-  BotActionKind, BotActivityTarget, BotConnection, BotPlatformId, BotSimulateInput, BotSimulateResult, BotUpdate,
+  BotActionKind, BotActivityTarget, BotConnection, BotPlatformId, BotSimulateInput, BotSimulateResult, BotTransport,
+  BotUpdate,
 } from '@owlmeans/bot'
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
 import type { Logger } from '@owlmeans/log'
@@ -22,6 +23,8 @@ export interface BotStore {
 export interface BotResolvedOptions {
   hookUrl: BotHookUrlMaker
   fetch: () => BotFetch
+  /** The transport of a new connection whose save names none (`BotServiceOptions.transport`, else live). */
+  transport: () => BotTransport
   secret: () => string | undefined
   pollMs: number
   reconcileMs: number

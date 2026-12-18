@@ -42,9 +42,9 @@ export interface CallAttempts {
   /** Where the attempt with this loop index runs. */
   at: (index: number) => AttemptStep
   /**
-   * Count a budget-fixable failure — a null, empty or unparseable answer, a filter refusal: the next
-   * attempt climbs. Schema refusals, stalls and transport errors are never counted. Answers the
-   * error, so the attempt throws it.
+   * Count a budget-fixable failure — a null, empty or unparseable answer: the next attempt climbs.
+   * Filter and schema refusals, stalls and transport errors are never counted. Answers the error, so
+   * the attempt throws it.
    */
   climbing: <E>(error: E) => E
   /**

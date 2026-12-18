@@ -105,6 +105,32 @@ describe('@owlmeans/server-bot — connections', () => {
     expect((await service.connections.verify(scope, mock.id)).status).toBe(BotConnectionStatus.Connected)
   })
 
+  test('a new connection whose save names no transport takes the service\'s default transport, read on each save', async () => {
+    let hermetic = true
+    const { service, platform } = makeTestBot({ transport: () => hermetic ? BotTransport.Mock : undefined })
+    const scope = scopeOf()
+
+    // A screen save: any token, no transport — in the hermetic stack it is the mock's, and the mock names the bot.
+    const saved = await service.connections.save(scope, { ...test_, credentials: { token: 'whatever-was-typed' } })
+    expect(saved.transport).toBe(BotTransport.Mock)
+    const verified = await service.connections.verify(scope, saved.id)
+    expect(verified.status).toBe(BotConnectionStatus.Connected)
+    expect(verified.identity?.username).toMatch(/^mock_[A-Za-z0-9]+_bot$/)
+    expect(platform.mock.calls(saved.id).map(call => call.method)).toEqual(['me'])
+
+    // A save that names a transport wins; an existing connection keeps its own when the save names none.
+    expect((await service.connections.save(scope, { ...test_, transport: BotTransport.Live })).transport).toBe(BotTransport.Live)
+    hermetic = false
+    expect((await service.connections.save(scope, { id: saved.id, ...test_, label: 'Renamed' })).transport).toBe(BotTransport.Mock)
+    // `undefined` from the option is live.
+    expect((await service.connections.save(scope, test_)).transport).toBe(BotTransport.Live)
+  })
+
+  test('without the transport option a new connection is live', async () => {
+    const { service } = makeTestBot()
+    expect((await service.connections.save(scopeOf(), test_)).transport).toBe(BotTransport.Live)
+  })
+
   test('the default secret is APP_SECRET', async () => {
     const previous = process.env.APP_SECRET
     process.env.APP_SECRET = 'from-the-environment'

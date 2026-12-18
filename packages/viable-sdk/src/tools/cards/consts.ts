@@ -64,6 +64,15 @@ export const CARDS_UNSUPPORTED = 'This platform does not serve the cards tools y
   + ' story tools — list_stories, create_story, develop_story — for user stories; specs, features, improvements and'
   + ' tasks become available once the platform is updated.'
 
+/** What `run_card { develop_only: true }` says on a platform older than its route — nothing was started. */
+export const DEVELOP_ONLY_UNSUPPORTED = 'Not started: this platform cannot start a card without its browser tests yet (it is'
+  + ' older than that). run_card without develop_only starts it with them.'
+
+/** What `run_card`'s `develop_only` argument tells the model. */
+export const DEVELOP_ONLY_INPUT = 'true to design (where needed) and build the card without writing or running its browser'
+  + ' tests — the web application\'s Develop only. Only for a planned, design-failed, designed or failed card; leave it'
+  + ' out to start it with its browser tests.'
+
 /** How long a shown Run all proposal is applied as is by `run_all_cards { confirm: true }` (30 minutes). */
 export const CARDS_PLAN_MEMO_MS = 30 * 60_000
 

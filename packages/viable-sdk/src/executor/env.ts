@@ -1,15 +1,13 @@
 import path from 'node:path'
 
-import {
-  MAIN_APP, TARGET_API_BASE, TARGET_API_PORT, TARGET_WEB_PORT, TARGET_WORKER_PORT, appMapHelper,
-  type SlotAppClaim,
-} from '@owlmeans/viable-common'
+import { MAIN_APP, TARGET_API_BASE, appMapHelper, targetPortsHelper, type SlotAppClaim } from '@owlmeans/viable-common'
 
 import { makeProjectEnvHelper } from '../project/env.js'
 import { makeLayoutHelper } from './layout.js'
 import { ROOT_ENV_FILE } from '../project/consts.js'
 import { FRONTEND_STANDARD_KEYS } from './consts.local.js'
 import type { TargetEnvHelper } from './env/types.js'
+import type { LocalPortOptions } from './types.js'
 
 /**
  * The environment a locally-run target sees.
@@ -23,9 +21,13 @@ import type { TargetEnvHelper } from './env/types.js'
  * The defaults are laid down first and the `.env` is overlaid on top, so a user who set a value
  * gets the value they set. Callers that own a port — the boot check, the worker — spread their
  * override over the result, exactly as the publisher does.
+ *
+ * `ports` shifts every default port by one offset (`targetPortsHelper.plan`); absent or `0` composes
+ * exactly today's environment, key for key and byte for byte.
  */
-export const makeTargetEnvHelper = (dir: string): TargetEnvHelper => {
+export const makeTargetEnvHelper = (dir: string, options: LocalPortOptions = {}): TargetEnvHelper => {
   const projectEnv = makeProjectEnvHelper(dir)
+  const plan = targetPortsHelper.plan(options.ports ?? 0)
 
   const isMain = (app?: SlotAppClaim): boolean => app == null || app.name === MAIN_APP
 
@@ -35,18 +37,20 @@ export const makeTargetEnvHelper = (dir: string): TargetEnvHelper => {
     const values = await projectEnv.readEnvFile(ROOT_ENV_FILE)
 
     return {
-      BACKEND_PORT: `${TARGET_API_PORT}`,
+      BACKEND_PORT: `${plan.api}`,
       BACKEND_HOST: 'localhost',
       BACKEND_BASE_URL: TARGET_API_BASE,
       FRONTEND_HOST: 'localhost',
-      FRONTEND_PORT: `${TARGET_WEB_PORT}`,
+      FRONTEND_PORT: `${plan.web}`,
       BASE_URL: '',
-      WORKER_PORT: `${TARGET_WORKER_PORT}`,
+      WORKER_PORT: `${plan.worker}`,
       // The target's own values last: everything above is a default this machine can state without
       // asking, and everything the user or a configure push wrote outranks it.
       ...values,
-      // Another app's api binds its own port under its own mount — the root file describes main's.
-      ...(isMain(app) ? {} : appMapHelper.apiEnvOf(app!)),
+      // Another app's api binds its own port under its own mount — the root file describes main's. The
+      // port is the plan's (`apiEnvOf`'s own at offset 0); `BACKEND_PORT` already leads the object, so
+      // the key order never moves.
+      ...(isMain(app) ? {} : { ...appMapHelper.apiEnvOf(app!), BACKEND_PORT: `${targetPortsHelper.appPorts(plan, app!).api}` }),
     }
   }
 
@@ -61,9 +65,9 @@ export const makeTargetEnvHelper = (dir: string): TargetEnvHelper => {
 
     const env: Record<string, string> = {
       APP_UNSECURE: 'true',
-      FRONTEND_PORT: `${TARGET_WEB_PORT}`,
+      FRONTEND_PORT: `${plan.web}`,
       BACKEND_HOST: 'localhost',
-      BACKEND_PORT: `${TARGET_WEB_PORT}`,
+      BACKEND_PORT: `${plan.web}`,
       BACKEND_BASE_URL: mounted?.BACKEND_BASE_URL ?? TARGET_API_BASE,
       BASE_URL: mounted?.BASE_URL ?? '/',
       ...values,

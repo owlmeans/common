@@ -1,9 +1,9 @@
 ---
 name: web-search
-description: Web search through LlmService.webSearch — the Anthropic, OpenAI Responses, OpenRouter and Chat-search dialects, the delegated performer's own search, the options each honours, the attempt deadline, why no transport or proxy ever sees it, the forced search and the enforced domain bound.
+description: Web search through LlmService.webSearch — the Anthropic, OpenAI Responses, OpenRouter and Chat-search dialects, the delegated performer's own search, the options each honours, the attempt deadline, the route (direct to the provider unless a transport was attached with search true), the forced search and the enforced domain bound.
 metadata:
   purposes: agent, server-api
-  mentions: webSearch, makeWebSearch, WebSearch, WebSearchResult, WebSearchOptions, WebSearchDialect, WebSearchConfig, LlmSearchError, LlmSearchTimeoutError, LlmSearchUnsupportedError, LlmSearchDialect, LlmSearchParams, ModelConfig.webSearch, webSearch.timeout, WEB_SEARCH_TIMEOUT_CODE, web_search_20250305, openrouter:web_search, gpt-5-search-api, delegatedSearchHelper
+  mentions: webSearch, makeWebSearch, searchFetchFor, WebSearch, WebSearchResult, WebSearchOptions, WebSearchDialect, WebSearchConfig, LlmSearchError, LlmSearchTimeoutError, LlmSearchUnsupportedError, LlmSearchDialect, LlmSearchParams, ModelConfig.webSearch, webSearch.timeout, WEB_SEARCH_TIMEOUT_CODE, web_search_20250305, openrouter:web_search, gpt-5-search-api, delegatedSearchHelper
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -36,15 +36,25 @@ call's, else the config's `webSearch.timeout`, else `WEB_SEARCH_TIMEOUT_MS` — 
 the dialect answered with). `ModelConfig.webSearch` (`WebSearchConfig`) is `dialect`, `tool`, `engine`
 and `timeout` — the last for a dialect slower by nature than a provider request (a delegated performer).
 
-## Never through a transport
+## The route: direct, unless a transport opted in
 
-A search is one direct HTTPS request per attempt, sent with `binding.fetch` or `globalThis.fetch`
-read at call time. It never consults `llmTransportRegistry` and never builds an SDK client (the
-SDKs read `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` from the environment). So an installed LLM proxy
-— which attaches to the transport registry — cannot reroute, re-key or re-model a search: `openai`
-and `anthropic` configs search their official endpoints with the config's own key, exactly like
-their chat clients ignore `baseUrl`; a `compatible` config searches its `baseUrl`. A deployment that
-must send searches through its own egress passes `fetch` to `makeWebSearch`.
+A search is one HTTPS request per attempt and never builds an SDK client (the SDKs read
+`ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` from the environment). The `fetch` it goes through is
+chosen at CALL time, in this order:
+
+1. `binding.fetch` (`makeWebSearch({ …, fetch })`) — a deployment's own egress;
+2. the transport attached for the plugin's provider WITH `search: true`
+   (`llmTransportRegistry.searchFetchFor`) — a host that has checked its route serves searches (a
+   probe call) opts in this way; a transport whose `fetch` answers `undefined` leaves the search on
+   the next step;
+3. `globalThis.fetch`, straight to the provider.
+
+A transport attached without `search` (or with `search: false`) — an LLM proxy attached for the chat
+clients, with its own model naming — never sees a search, so it cannot reroute, re-key or re-model
+it: `openai` and `anthropic` configs search their official endpoints with the config's own key,
+exactly like their chat clients ignore `baseUrl`; a `compatible` config searches its `baseUrl`.
+Because the registry is read per call, a transport attached after the binding routes it and a
+detached one no longer does.
 
 ## Dialects are plugin members
 

@@ -7,7 +7,7 @@ user-invocable: false
 
 # @owlmeans/entrypoint
 
-**Install:** `bun add @owlmeans/entrypoint@^0.2.9-rc.0`
+**Install:** `bun add @owlmeans/entrypoint@^0.2.8`
 
 **Layer:** Core
 

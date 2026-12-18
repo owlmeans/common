@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/client-voice
 
 **Layer:** Client
-**Install:** `"@owlmeans/client-voice": "^0.2.9-rc.0"` in `dependencies` (peer `react`)
+**Install:** `"@owlmeans/client-voice": "^0.2.8"` in `dependencies` (peer `react`)
 
 Client half of the voice family: the contract is `@owlmeans/common-voice`, the server
 `@owlmeans/server-voice`, the browser recorder and UI `@owlmeans/web-voice` (built on this). No DOM,
@@ -118,7 +118,8 @@ const dictation = useVoiceDictation({ client: voice, recorder, mode: 'live', liv
   denied, 413 classification, admit false, unsupported, toggle, cancel while arming, the transcribe
   override. `tests/live.spec.ts`: the live client against a real live socket (`tests/live-context.ts`:
   server-voice's live handler, static live provider, in-band authentication) — ready, deltas, done,
-  402 refusal classified, missing / wrong authentication, cancel, the service's cap, the ready
+  402 refusal classified, missing / wrong authentication, cancel with settlement for audio already
+  forwarded, the service's cap, the ready
   timeout, the default socket outside the shared socket status (a session, a closed refusal, a socket
   that never connects — beside a tracked `ws()` that reads `lost`); the live dictation with a scripted streamer and channel — interim, fallback to file,
   auto-stop at the shorter ceiling, service-ended sessions, cancel, refused microphone, refused open.

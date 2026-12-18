@@ -7,7 +7,8 @@ export interface BrowserHelper {
    * `bun test` process. UI specs hold a fixture page off this browser; the
    * suite calls {@link BrowserHelper.closeBrowser} from `afterAll` to tear it down once.
    * It keeps chromium's own transport (HTTP/3 where the edge offers it): forcing HTTP/2
-   * (`--disable-quic`) loses far more page loads to an edge-closed connection.
+   * (`--disable-quic`) loses far more page loads to an edge-closed connection. A shared browser that
+   * crashed or was closed elsewhere (disconnected) is replaced by a fresh launch.
    */
   launchBrowser: (opts?: LaunchOptions) => Promise<Browser>
   /**

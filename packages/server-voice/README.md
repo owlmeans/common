@@ -22,7 +22,7 @@ answers fixed text for tests and local development.
 ## Installation
 
 ```bash
-bun add @owlmeans/server-voice@^0.2.9-rc.0 @owlmeans/common-voice@^0.2.9-rc.0
+bun add @owlmeans/server-voice@^0.2.8 @owlmeans/common-voice@^0.2.8
 ```
 
 Add a provider package (for example `@owlmeans/server-voice-openai`) or register your own provider.
@@ -174,7 +174,7 @@ This package ships embedded agent skills under `agent-meta/`. After installing y
 your project's skill store (`.agents/skills/`):
 
 ```sh
-npx @owlmeans/agent-skills@^0.2.8-rc.0
+npx @owlmeans/agent-skills@^0.2.8
 ```
 
 The embedded files are version-matched to this package release. Do not edit them

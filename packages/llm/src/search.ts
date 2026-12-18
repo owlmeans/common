@@ -2,6 +2,7 @@ import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages
 import { LlmMissconfiguredError, LlmSearchError, LlmSearchTimeoutError, LlmSearchUnsupportedError } from './errors.js'
 import { retryHelper } from './helpers/retry.js'
 import { spectate } from './helpers/spectate.js'
+import { llmTransportRegistry } from './plugins/transport.js'
 import type { LlmFetch } from './plugins/transport/types.js'
 import {
   WEB_SEARCH_CALL_TYPE, WEB_SEARCH_RETRIES, WEB_SEARCH_TIMEOUT_MS,
@@ -20,17 +21,25 @@ const QUOTA_CODES = new Set(['insufficient_quota'])
 /**
  * A provider-hosted web search bound to one resolved model config.
  *
- * The request goes out through `binding.fetch`, or `globalThis.fetch` read at call time — never
- * through `llmTransportRegistry`, and never through an SDK client — so an installed LLM proxy
- * (which attaches to that registry) cannot reroute or rewrite it. The provider's own dialect is
- * the plugin's `search` member; this object owns what every dialect shares: option validation,
- * the per-attempt deadline, retry with backoff, joining the parts into one answer, and the
- * spectator entry.
+ * The request goes out through `binding.fetch` when the binding names one; otherwise through the
+ * `fetch` of a transport attached for the plugin's provider WITH `search: true`
+ * (`llmTransportRegistry.searchFetchFor` — a host that checked its proxy serves searches opts in);
+ * otherwise through `globalThis.fetch`, straight to the provider, so a transport attached for the
+ * chat clients alone (an installed LLM proxy) cannot reroute or rewrite it. The registry and the
+ * global are read at CALL time, so a transport attached after the binding still routes it. Never
+ * through an SDK client. The
+ * provider's own dialect is the plugin's `search` member; this object owns what every dialect
+ * shares: option validation, the per-attempt deadline, retry with backoff, joining the parts into
+ * one answer, and the spectator entry.
  */
 export const makeWebSearch = (binding: WebSearchBinding): WebSearch => {
   const { alias, config, secret, plugin } = binding
   const provider = config.provider ?? plugin.type
-  const fetch: LlmFetch = binding.fetch ?? ((input, init) => globalThis.fetch(input, init))
+  const fetch: LlmFetch = binding.fetch ?? ((input, init) => {
+    const routed = llmTransportRegistry.searchFetchFor({ provider: plugin.type, alias, config })
+
+    return routed != null ? routed(input, init) : globalThis.fetch(input, init)
+  })
 
   const validate = (input: string, options: WebSearchOptions): void => {
     if (input.trim().length === 0) {

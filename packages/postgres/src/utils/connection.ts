@@ -23,7 +23,7 @@ const isTransient = (error: unknown): boolean => {
 }
 
 export const makePgConnectionHelper = (pool: Pool): PgConnectionHelper => {
-  const { pgErrorToResourceError } = pgErrorHelper
+  const { isDuplicateSchema, pgErrorToResourceError } = pgErrorHelper
 
   const probe = async (meta: PostgresMeta, location: string): Promise<void> => {
     const retries = Math.max(1, meta.retries ?? DEF_RETRIES)
@@ -56,6 +56,13 @@ export const makePgConnectionHelper = (pool: Pool): PgConnectionHelper => {
     try {
       await pool.query(`CREATE SCHEMA IF NOT EXISTS ${pgNameHelper.quoteIdent(schema)}`)
     } catch (error) {
+      // Two processes booting on a fresh schema (an api and a worker) both pass the existence check;
+      // the loser's insert fails although the schema now exists — that is the statement's own success.
+      if (isDuplicateSchema(error)) {
+        log.debug('Schema created concurrently by another session', { schema })
+
+        return
+      }
       throw pgErrorToResourceError(error)
     }
   }

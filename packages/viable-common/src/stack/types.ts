@@ -211,9 +211,42 @@ export interface StackCapabilities {
    * A chat bot inside a messaging platform (`@owlmeans/bot` + `@owlmeans/server-bot` +
    * `@owlmeans/web-bot` + a database extension): connections, the hook, the worker's receivers and
    * the activity log; keyword groups are the product's own generated records. Optional — absent
-   * reads as off, so every case defined before it stays as is.
+   * reads as off, so every case defined before it stays as is; the bot cases turn it on, any other
+   * project gains it by the `bot` grant.
    */
   bot?: boolean
+  /**
+   * Uploaded files the app keeps (`@owlmeans/server-upload` into `@owlmeans/storage-resource`).
+   * Optional — absent reads as off; a project gains it by the `files` grant, never by a case.
+   */
+  files?: boolean
+  /**
+   * Calls into an external system on a person's behalf, signed in through OAuth. Optional — absent
+   * reads as off; a project gains it by the `integration` grant.
+   */
+  integration?: boolean
+  /**
+   * The app's API accepts a program's own token (`@owlmeans/server-auth-token`). Optional — absent
+   * reads as off; a project gains it by the `machine-auth` grant.
+   */
+  machineAuth?: boolean
+  /**
+   * A document published at a fixed public address (`@owlmeans/static-resource`). Optional — absent
+   * reads as off; a project gains it by the `public-document` grant.
+   */
+  publicDocument?: boolean
+  /**
+   * Taking money (`@owlmeans/server-payment` with a paygate provider). Optional — absent reads as off;
+   * a project gains it by the `payment` grant.
+   */
+  payment?: boolean
+  /**
+   * Records of work moved through statuses (`@owlmeans/planning` + `@owlmeans/server-planning` +
+   * `@owlmeans/client-planning` + a database extension): the planning mount and a starter kit of card types
+   * and flows. Optional — absent reads as off, so every case defined before it stays as is; the
+   * work-management cases turn it on, any other project gains it by the `planning` grant.
+   */
+  planning?: boolean
 }
 
 // Kept as types: mapped types over the blueprint's keys.

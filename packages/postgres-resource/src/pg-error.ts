@@ -1,7 +1,7 @@
 import { ResilientError } from '@owlmeans/error'
 import { MisshapedRecord, RecordExists } from '@owlmeans/resource'
 
-import { PgErrorCode } from './consts.js'
+import { PG_NAMESPACE_NAME_INDEX, PgErrorCode } from './consts.js'
 import {
   PostgresCastRequired, PostgresCheckError, PostgresConnectionError, PostgresConstraintError,
   PostgresDeadlockError, PostgresError, PostgresForeignKeyError
@@ -107,7 +107,17 @@ export const createPgErrorHelper = (): PgErrorHelper => {
     return produced
   }
 
-  return { describePgError, pgErrorToResourceError }
+  const isDuplicateSchema = (error: unknown): boolean => {
+    const driver = unwrap(error)
+    if (!isDriverError(driver)) {
+      return false
+    }
+
+    return driver.code === PgErrorCode.DuplicateSchema
+      || (driver.code === PgErrorCode.UniqueViolation && (driver.constraint == null || driver.constraint === PG_NAMESPACE_NAME_INDEX))
+  }
+
+  return { describePgError, pgErrorToResourceError, isDuplicateSchema }
 }
 
 export const pgErrorHelper = createPgErrorHelper()

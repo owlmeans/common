@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/oauth",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-16T19:15:37.668Z",
+  "version": "0.2.8",
+  "generatedAt": "2026-12-18T14:18:58.738Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

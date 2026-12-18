@@ -14,7 +14,13 @@ export const createLlmTransportRegistry = (): LlmTransportRegistry => {
   const fetchFor = (params: LlmTransportParams): LlmFetch | undefined =>
     transports.get(params.provider)?.fetch(params)
 
-  return { attach, detach, fetchFor }
+  const searchFetchFor = (params: LlmTransportParams): LlmFetch | undefined => {
+    const transport = transports.get(params.provider)
+
+    return transport?.search === true ? transport.fetch(params) : undefined
+  }
+
+  return { attach, detach, fetchFor, searchFetchFor }
 }
 
 /**

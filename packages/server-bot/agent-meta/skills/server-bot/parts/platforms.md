@@ -121,7 +121,9 @@ a transport fault `bot:platform:<id>:503:<method>: unreachable` (`504 … timeou
 ## Mock transport and `@owlmeans/server-bot/mock`
 
 - `transport: 'mock'` on a connection (written through the API — the runtime smoke and end-to-end
-  tests; no panel offers it): verify, hooks, receivers and actions go to `plugin.mock.fetch`
+  tests; no panel offers it — or taken by default: `BotServiceOptions.transport` answering `mock`
+  makes every NEW connection saved without a transport the mock's, so a connection a hermetic test
+  stack saves on the screen, with any token, never reaches the real platform): verify, hooks, receivers and actions go to `plugin.mock.fetch`
   (and a gateway plugin's fake socket), activity says `mock`. Mock state (ids, sent messages, the poll queue,
   recorded calls) is per plugin instance and per connection id, in process.
 - **Mock ids never repeat across process lifetimes or processes.** The inbox dedupes on the native

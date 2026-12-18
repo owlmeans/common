@@ -7,7 +7,7 @@ metadata:
 
 # Using `@owlmeans/server-iam`
 
-**Install:** `"@owlmeans/server-iam": "^0.2.9-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/server-iam": "^0.2.8"` in `dependencies`
 
 Boilerplate-less server-side consumer of the OwlMeans IAM. One call wires the OIDC RP stack and the
 IAM gate; the consumer never knows which IAM backend (Keycloak or integrated) is active. For a
@@ -29,9 +29,9 @@ as the signed-in subject.
 | `makeOrganizationScope(context, request).organizationsOf()` | scope | Every organization of the request's subject, as `ResolvedEntity[]` |
 | `makeIamRuntimeClient(context, request)` | fn | The request-bound `IamRuntimeClient` of the provider's runtime IAM API — see "The runtime IAM client" |
 | `IamRuntimeClient` | type | `organizations.{list,all,create,update}`, `members.{list,add,update,remove}`, `permissions.list`, `grants.{list,assign,revoke}` |
-| `IAM_RUNTIME_ADMIN_ROUTES` | const | The runtime API's owner-only leaf paths, beside `@owlmeans/iam`'s `IAM_RUNTIME_ROUTES`: `organizationsAll` = `'/organizations/all'` |
+| `IAM_RUNTIME_ADMIN_ROUTES` | const | Re-exported from `@owlmeans/iam`: the runtime API's owner-only leaf paths, beside `IAM_RUNTIME_ROUTES`: `organizationsAll` = `'/organizations/all'` |
 | `ORGANIZATION_REFUSAL` / `ORGANIZATION_OWNER_REFUSAL` | const | Re-exported from `@owlmeans/oidc`: the `AuthForbidden` reasons of a non-member and of a non-owner |
-| `ADMIN_REFUSAL` | const | `'permission'` — the `AuthForbidden` reason of a subject without the app owner's marker on an admin route (the gate's own permission reason) |
+| `ADMIN_REFUSAL` | const | Re-exported from `@owlmeans/iam`: `'permission'` — the `AuthForbidden` reason of a subject without the app owner's marker on an admin route (the gate's own permission reason) |
 | `SERVER_IAM_SERVICE` | const | `'server-iam-service'` — exported and referenced nowhere; the gate registers under `OIDC_GATE`, not under this |
 | Every `@owlmeans/iam` type | type | Re-exported wholesale, so a server needs one IAM import |
 

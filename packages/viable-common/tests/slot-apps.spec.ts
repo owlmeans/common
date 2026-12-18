@@ -74,7 +74,8 @@ describe('viable-common - the two runtime commands', () => {
 
   test('the capabilities a runtime of this version reports', () => {
     expect([...SLOT_RUNTIME_CAPABILITIES]).toEqual(['apps', 'restart-app', 'structure', 'site'])
-    expect(Object.values(SlotRuntimeCapability)).toEqual([...SLOT_RUNTIME_CAPABILITIES])
+    // `tests`, `browser` and `diagnostics` are reported only by a runtime that implements them.
+    expect(Object.values(SlotRuntimeCapability)).toEqual([...SLOT_RUNTIME_CAPABILITIES, 'tests', 'browser', 'diagnostics'])
   })
 
   test('the payload schema carries the new commands and an app argument', () => {

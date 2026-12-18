@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/server-bot
 
 **Layer:** Server
-**Install:** `"@owlmeans/server-bot": "^0.2.9-rc.0"` in `dependencies` (`ajv` is a peer)
+**Install:** `"@owlmeans/server-bot": "^0.2.8"` in `dependencies` (`ajv` is a peer)
 **Contract:** `@owlmeans/bot` — platform descriptors, connections, updates, activity, the text helper, the two protocol trees, the errors
 
 The runtime of the bot case. It stores (over ANY `@owlmeans/resource` — `@owlmeans/bot-postgres` in a
@@ -24,7 +24,7 @@ a message: what the bot does is the application's handler code over the applicat
 |---|---|
 | `appendBot(ctx, options?, alias = BOT_SERVICE)` → `BotService` | Register (or answer the registered) lazy service; `makeBotService(options?, alias?)` builds it |
 | `BotService` | `connections` (list/get/save/verify/remove), `activity.list`, `platforms()` (the registered descriptors), `register(plugin)`, `receive`, `simulate`, `runtime(handlers)`, `actions(target)` |
-| `BotServiceOptions` | `resources` (aliases), `secret` (default `process.env.APP_SECRET`), `hookUrl`, `platforms` (the plugin instances — none: a boot warning, every save refused), `fetch`, `pollMs` 750, `reconcileMs` 15 000, `attempts` 3, `leaseMs` 5 min, `retainMs` 7 days, `now` |
+| `BotServiceOptions` | `resources` (aliases), `secret` (default `process.env.APP_SECRET`), `hookUrl`, `platforms` (the plugin instances — none: a boot warning, every save refused), `fetch`, `transport` (the transport of a NEW connection whose save names none, read on each such save; `undefined` or absent = `live`), `pollMs` 750, `reconcileMs` 15 000, `attempts` 3, `leaseMs` 5 min, `retainMs` 7 days, `now` |
 | `botHandler(name, handle)`, `BotHandler`, `BotActions`, `BotActionOptions` (`ref?`), `BotActionResult`, `BotMemberTarget`, `BotRuntime` | What a handler is and does |
 | `serveBotEntrypoints(tree, { scope, service? })`, `serveBotHookEntrypoints(tree, { service? }?)` | `BasicEntrypoint[]` for a managing tree (`platform.list` bound when the tree carries it — it asks no scope) / the hook tree |
 | `BotConnectionRecord`, `BotUpdateRecord`, `BotActivityRecord` + `Bot*RecordSchema` | The stored records and their AJV schemas — a store imports them, never redeclares |

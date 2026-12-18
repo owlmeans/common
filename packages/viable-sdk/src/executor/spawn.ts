@@ -1,8 +1,11 @@
 import { exec, spawn, type ChildProcess } from 'node:child_process'
 import net from 'node:net'
 import fsp from 'node:fs/promises'
-import { KILL_TIMEOUT, PORT_FREE_TIMEOUT, PORT_POLL_MS, TARGET_SCRIPT, TERM_TIMEOUT } from './consts.local.js'
+import {
+  KILL_TIMEOUT, PORT_FREE_TIMEOUT, PORT_POLL_MS, PROC_TCP_TABLES, SOCKET_FD_LINK, TARGET_SCRIPT, TCP_LISTEN_STATE, TERM_TIMEOUT,
+} from './consts.local.js'
 import { BUILD_TIMEOUT, MAX_OUTPUT_BUFFER } from './consts.js'
+import { childEnvHelper } from './child-env.js'
 import type { RunOptions } from './types.js'
 import type { SpawnHelper } from './spawn/types.js'
 
@@ -31,7 +34,8 @@ export const createSpawnHelper = (): SpawnHelper => {
         {
           cwd: options.cwd,
           maxBuffer: MAX_OUTPUT_BUFFER,
-          env: options.env != null ? { ...process.env, ...options.env } : process.env,
+          // The allow-list and the registry's location, never the host's whole environment (D4).
+          env: childEnvHelper.composeCommand(options.env),
         },
         (error, stdout, stderr) => {
           if (error != null) {
@@ -51,7 +55,7 @@ export const createSpawnHelper = (): SpawnHelper => {
       cwd,
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, ...(env ?? {}) },
+      env: childEnvHelper.composeCommand(env),
     })
 
     let out = ''
@@ -126,10 +130,13 @@ export const createSpawnHelper = (): SpawnHelper => {
 
   const killGroupAndWait = async (
     proc: ChildProcess, options: { term?: number, kill?: number } = {}
+  ): Promise<void> => await killPidGroupAndWait(proc.pid, options)
+
+  const killPidGroupAndWait = async (
+    pid: number | undefined, options: { term?: number, kill?: number } = {}
   ): Promise<void> => {
     const term = options.term ?? TERM_TIMEOUT
     const kill = options.kill ?? KILL_TIMEOUT
-    const pid = proc.pid
 
     // NEVER an early return on the child's own exit code. The child is a shell wrapping `bun`, so a
     // signal the shell dies from leaves `bun` alive and holding the port while `exitCode` says it is
@@ -176,12 +183,50 @@ export const createSpawnHelper = (): SpawnHelper => {
     }
   }
 
+  /** The inodes of the sockets listening on `port`, IPv4 and IPv6; empty where the tables are not readable. */
+  const listeningInodes = async (port: number): Promise<Set<string>> => {
+    const hex = port.toString(16).toUpperCase().padStart(4, '0')
+    const inodes = new Set<string>()
+    for (const table of PROC_TCP_TABLES) {
+      const text = await fsp.readFile(table, 'utf8').catch(() => '')
+      // sl local_address rem_address st tx_queue:rx_queue tr:tm->when retrnsmt uid timeout inode …
+      for (const line of text.split('\n').slice(1)) {
+        const fields = line.trim().split(/\s+/)
+        if (fields.length < 10 || fields[3] !== TCP_LISTEN_STATE) continue
+        if (fields[1].slice(fields[1].lastIndexOf(':') + 1) !== hex || fields[9] === '0') continue
+        inodes.add(fields[9])
+      }
+    }
+
+    return inodes
+  }
+
+  /** Whether `pid` holds one of `inodes` among its descriptors. */
+  const holdsSocket = async (pid: number, inodes: Set<string>): Promise<boolean> => {
+    const fds = await fsp.readdir(`/proc/${pid}/fd`).catch(() => [] as string[])
+    for (const fd of fds) {
+      const link = await fsp.readlink(`/proc/${pid}/fd/${fd}`).catch(() => '')
+      const inode = SOCKET_FD_LINK.exec(link)?.[1]
+      if (inode != null && inodes.has(inode)) return true
+    }
+
+    return false
+  }
+
   const reclaimPort = async (port: number, marker: string): Promise<boolean> => {
     if (!await probeListening(port)) return true
 
     // BOTH the script and the marker. A marker alone would match any process whose command line
     // merely mentions it — a shell the user is typing in, a grep, an editor — and this sends SIGKILL.
-    const orphans = await findProcesses([TARGET_SCRIPT, marker])
+    const marked = await findProcesses([TARGET_SCRIPT, marker])
+    if (marked.length < 1) return false
+    // And only the one holding THIS port: another port block (another lane) runs the same command line
+    // with the same marker, and its processes are not this port's leftovers.
+    const inodes = await listeningInodes(port)
+    const orphans: number[] = []
+    for (const pid of marked) {
+      if (await holdsSocket(pid, inodes)) orphans.push(pid)
+    }
     if (orphans.length < 1) return false
 
     for (const pid of orphans) {
@@ -252,7 +297,7 @@ export const createSpawnHelper = (): SpawnHelper => {
     timer.unref?.()
   })
 
-  return { failureOutput, runCommand, runScript, withDeadline, probeListening, waitForPortFree, killGroupAndWait, reclaimPort, findProcesses, signalGroup, isAlive, delay }
+  return { failureOutput, runCommand, runScript, withDeadline, probeListening, waitForPortFree, killGroupAndWait, killPidGroupAndWait, reclaimPort, findProcesses, signalGroup, isAlive, delay }
 }
 
 export const spawnHelper = createSpawnHelper()

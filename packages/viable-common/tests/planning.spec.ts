@@ -97,10 +97,12 @@ const designed = (): WorkcardDesign => workcardDesignHelper.emptyWorkcardDesign(
 
 describe('viable-common - the story flow', () => {
   test('keeps the status keys every stored story, selector and frontmatter already carries, and adds the design stage', () => {
-    expect(Object.values(ViableWorkcardStatus) as string[])
-      .toEqual(['planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed'])
-    expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.map(status => status.key))
-      .toEqual(['planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed'])
+    expect(Object.values(ViableWorkcardStatus) as string[]).toEqual([
+      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed', 'developed', 'in-testing', 'gaps',
+    ])
+    expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.map(status => status.key)).toEqual([
+      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'developed', 'in-testing', 'completed', 'gaps', 'failed',
+    ])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.filter(status => status.initial === true)
       .map(status => status.key)).toEqual(['planned'])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.version).toBe(1)
@@ -138,9 +140,12 @@ describe('viable-common - the story flow', () => {
     }
   })
 
-  test('offers a completed story nothing but a reset', () => {
+  test('offers a completed story nothing but the three test starts and a reset', () => {
     expect(statusHelper.transitionsFrom(VIABLE_WORKCARD_FLOW_SCHEMA, ViableWorkcardStatus.Completed, { explicit: true })
-      .map(rule => rule.name)).toEqual([ViableWorkcardTransition.Reset])
+      .map(rule => rule.name)).toEqual([
+      ViableWorkcardTransition.WriteTests, ViableWorkcardTransition.RunTests, ViableWorkcardTransition.Explore,
+      ViableWorkcardTransition.Reset,
+    ])
   })
 })
 
@@ -197,7 +202,8 @@ describe('viable-common - the viable types', () => {
 
     expect(project.map(slot => slot.category)).toEqual([
       ViableSpecCategory.Specification, ViableSpecCategory.Vision, ViableSpecCategory.DesignSystem,
-      ViableSpecCategory.Scaffold, ViableSpecCategory.Requirements,
+      ViableSpecCategory.Scaffold, ViableSpecCategory.Requirements, ViableSpecCategory.Ledger,
+      ViableSpecCategory.CreationPlan,
     ])
     expect(project.find(slot => slot.category === ViableSpecCategory.Specification)?.required).toBe(true)
     expect(project.find(slot => slot.category === ViableSpecCategory.Scaffold))
@@ -210,7 +216,8 @@ describe('viable-common - the viable types', () => {
     expect(workcard.map(slot => slot.category)).toEqual([
       ViableSpecCategory.Design, ViableSpecCategory.Requirements, ViableSpecCategory.Plan,
       ViableSpecCategory.Operations, ViableSpecCategory.Proposals, ViableSpecCategory.Summary,
-      ViableSpecCategory.RunDesign,
+      ViableSpecCategory.RunDesign, ViableSpecCategory.Acceptance, ViableSpecCategory.Gaps, ViableSpecCategory.TestReport,
+      ViableSpecCategory.RunReport, ViableSpecCategory.SubSpec, ViableSpecCategory.Specification,
     ])
 
     const categories = VIABLE_TYPE_SCHEMAS.flatMap(type => type.specifications.map(slot => slot.category))

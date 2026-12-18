@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/server-voice
 
 **Layer:** Server
-**Install:** `"@owlmeans/server-voice": "^0.2.9-rc.0"` in `dependencies` (peer `ajv`)
+**Install:** `"@owlmeans/server-voice": "^0.2.8"` in `dependencies` (peer `ajv`)
 
 Serves the `@owlmeans/common-voice` tree. It owns the order of checks around one transcription and
 the provider seam; the application owns who may dictate and who pays (the hooks). It names no

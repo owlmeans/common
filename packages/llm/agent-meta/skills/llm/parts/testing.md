@@ -60,10 +60,17 @@ read at call time): the request of every dialect (no sampling knobs, the pinned 
 both location shapes, nothing of the compatible chat body), the answers shaped like the documented
 ones (`search-fixtures.ts` — `pause_turn`, split Anthropic text, shifted Responses offsets, OpenRouter's
 nested citations), the unsupported cases, fatal vs retried statuses, the enforced domain bound, and
-that attached transports are never consulted while a chat client of the same alias still consults
-them. `search-live.spec.ts` searches once per dialect on cheap models (gates `anthropic`, `openai`,
+the route: a transport attached without `search` (or `search: false`) is never consulted while a chat
+client of the same alias still consults it; one attached with `search: true` carries the search, read
+at call time (attached after the binding routes it, detached no longer does); a transport giving no
+fetch leaves the global one, and a binding's own `fetch` wins over a transport. `search-live.spec.ts` searches once per dialect on cheap models (gates `anthropic`, `openai`,
 and `openrouter` behind a credit check that skips with the balance printed), plus one run with
 throwing transports attached to every provider.
+
+`spectate-memo.spec.ts` pins `spectate`'s options: without a memo the entry is byte-identical; with
+one, repeated content is emitted once and referenced by a stable fingerprint, a refused entry is not
+remembered, a plain `Set` serves as memo; `attribution` reaches the sink unchanged and is absent when
+not given. `action-protocol.spec.ts` — the `action-protocol` part.
 
 `internals.spec.ts` covers the usage drain after `finish_reason`, `appendTail`, abort-insensitive stream creation, reads and cleanup, observed late
 failures, ignored late values, consumer cancellation and active streams exceeding multiple idle

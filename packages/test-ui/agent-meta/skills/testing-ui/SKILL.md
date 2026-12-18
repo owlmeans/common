@@ -1,12 +1,12 @@
 ---
 name: testing-ui
-description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages. Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages.
+description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages, and the @owlmeans/test-ui helpers they use — the shared chromium, mountComponent, the page helper's consent and sign-in drivers, and the bounded console/network capture (makeBrowserCapture). test-ui depends on no viable package; viable's agent-driven browser sessions are internal's @owlmeans/viable-browser-session. Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages or when importing @owlmeans/test-ui.
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
 # UI Acceptance Tests — Category D (bun test + Playwright as a library)
 
-**Install:** `"@owlmeans/test-ui": "^0.2.9-rc.0"` in `devDependencies`
+**Install:** `"@owlmeans/test-ui": "^0.2.8"` in `devDependencies`
 
 `@owlmeans/test-ui` depends on `playwright`, so the browser library arrives with it; add
 `playwright` to `devDependencies` as well when a spec imports a launcher itself. The Vite harness
@@ -52,7 +52,7 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 
 | Helper | Purpose |
 |---|---|
-| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. Every spec launches through it — never `chromium.launch` directly. It keeps chromium's own transport: never pass `--disable-quic` — over HTTP/2 the edge closes a connection after many cancelled streams and far more page loads come up blank. A live spec waits with a recovering wait that reloads such a page, never a bare `waitForSelector`. |
+| `browserHelper.launchBrowser(opts?)` | Return the shared chromium for this `bun test` process. Idempotent. Every spec launches through it — never `chromium.launch` directly. It keeps chromium's own transport: never pass `--disable-quic` — over HTTP/2 the edge closes a connection after many cancelled streams and far more page loads come up blank. A live spec waits with a recovering wait that reloads such a page, never a bare `waitForSelector`. A shared browser that crashed or was closed elsewhere (disconnected) is never handed out again: the next call launches a fresh one. |
 | `browserHelper.closeBrowser()` | Tear it down. Call from `afterAll`. |
 | `browserHelper.withPage(fn)` | Lease a fresh context+page for the duration of `fn`, dispose context on completion. |
 | `mountComponent(opts)` | Open a fresh context, navigate to `opts.url`, return `Mounted` = `{ page, close }`. `component` and `props`, when given, are appended as `?component=` and `?props=`; omit them when the harness mounts a fixed root, which is what every harness here does. |
@@ -60,7 +60,31 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 | `makePageHelper(page).acceptConsent({ timeout? })` | Wait up to `timeout` (default 5s) for the consent store to SETTLE — `[data-consent-dialog]` up (bar or window), or `<html data-consent="decided">` — then accept all and wait for it to detach. Returns whether it answered one; a decision made without UI returns `false` at once. |
 | `consentGeoTestHelper.mockConsentGeo(pageOrContext, geo)` / `.traceCalls(page)` | Pin where the visitor is: an init script answering the same-origin `/cdn-cgi/trace` (`'US'`, or `{ country?, fail?: true \| 'hang', delayMs?, gpc? }`), installed for the NEXT navigation; counts the calls in the page. `mountComponent({ …, consentGeo })` installs it before the first one. |
 | `makePageHelper(page).saveScreenshot(dir, name)` | Full-page PNG to `<dir>/<name>.png`, creating `dir`. Returns the absolute path. |
-| Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator` | Playwright types — no direct `playwright` import needed. |
+| `BROWSER_SESSION_DEFAULTS` | The fixed context a kit opens: 1280×800, `en-US`, `UTC`, light, reduced motion — so runs compare. |
+| `makeBrowserCapture(page, { bounds?, bareUrls?, cut? })` | A page's (and its attached tabs') console and network in bounded buffers — see "Browser capture" below. |
+| Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator`, `Route` | Playwright types — no direct `playwright` import needed; a package outside this repo that also passes pages to test-ui takes them from here, so both name ONE Playwright. |
+
+### Browser capture
+
+`makeBrowserCapture(page, options?)` records a page and every page `attach(page)` adds (follow a
+context's tabs with `context.on('page', capture.attach)`) into ring buffers bounded by
+`BROWSER_CAPTURE_BOUNDS` (`consoleEntries` 200, `networkEntries` 300, `listLimit` 50, `textBytes` 2 KB,
+`urlChars` 500; `options.bounds` overrides any): `mark()` / `since(mark)` (console errors and failed
+requests since), `console({ level?, limit? })` and `network({ urlPattern?, failedOnly?, includeStatic?,
+limit? })` → a `BrowserCaptureList` (the newest matching `entries`, `more` older matches, `dropped`
+evictions), `entries()` (everything kept, oldest first, each console entry with its console method
+`type`) and `detach()`. Console levels run `error` → `warning` → `info` → `debug` (`BrowserConsoleLevel`;
+a filter keeps its level and the more severe, default `info`); uncaught page errors are entries of kind
+`pageerror`; images, styles, fonts, scripts and media are left out of the network list unless asked or
+failed (`BROWSER_STATIC_RESOURCES`); `data:` requests are never recorded. `bareUrls` drops queries and
+fragments (a `data:` location reads `data:…`). A text is cut to `textBytes` by `options.cut`
+(`BrowserTextCut`), by default at a whole character ending `…`; a kit whose reports carry their own
+truncation mark passes its cut. An unknown level or a `urlPattern` that is no regular expression
+throws `BrowserCaptureError`.
+
+The browser sessions an agent drives (snapshot refs, the `BrowserAct` envelope, viable's limits) are
+not here: they are `@owlmeans/viable-browser-session` of the `internal` repo, built on this capture
+and launcher. Nothing in test-ui may import a viable package.
 
 ### Authenticated specs
 

@@ -23,6 +23,14 @@ export interface PipelineRunContext<S extends PipelineState, C> {
   entityId?: string
   /** Steps already behind this one, including those a resume inherited. */
   completed: readonly string[]
+  /**
+   * Set when this step runs again in a run continued from its row (an `invoke` on an unfinished row,
+   * or a `resume` that did not choose this step with `from`): the instant (ISO) the run's row started.
+   * A step composing a child pipeline (`asStep`) then takes a child row that finished `Done` after it
+   * as finished — the composing step's own commit never landed — instead of running the child (its
+   * non-idempotent steps included) again. Absent: a finished child starts over.
+   */
+  reuseChildrenSince?: string
   /** Aborted when the caller's signal aborts, and when the run's budget runs out. */
   signal: AbortSignal
   /**
@@ -32,7 +40,10 @@ export interface PipelineRunContext<S extends PipelineState, C> {
    * a step that completes after it ends the run `Aborted` (`stopped: 'stop'`). A step hands it to the
    * work it starts — a nested agent loop ends at its next loop boundary, a composed child (`asStep`
    * forwards it) at its next step boundary — and NEVER returns early on it: a step that returns is
-   * committed complete. Nothing aborts it on a budget, and LangGraph never sees it.
+   * committed complete. A step that chains several long pieces of work ends ITSELF at it between
+   * them, uncompleted: `pipelineStopHelper.check(ctx)` throws the runner's stop signal, so the step
+   * is not committed and a resume runs it again from what it marked. Nothing aborts it on a budget,
+   * and LangGraph never sees it.
    */
   readonly stop?: AbortSignal
   /**
@@ -53,7 +64,10 @@ export interface PipelineRunContext<S extends PipelineState, C> {
    * continues from there.
    */
   expired: () => boolean
-  /** What is left of the run's budget, or `undefined` when it has none. */
+  /**
+   * What is left of the run's budget, or `undefined` when it has none. `deadlineHelper.of(ctx)` turns
+   * it into the absolute deadline a step hands to a tool, a port or a nested loop.
+   */
   remainingMs: () => number | undefined
   /**
    * Put a question to a person and wait for the answer.
@@ -283,6 +297,17 @@ export interface PipelineInvokeArgs<C> {
   lockTask?: string
   budgetMs?: number
   /**
+   * An ABSOLUTE deadline, epoch milliseconds — the same budget as `budgetMs`, stated so it does not
+   * drift as it is handed down (`asStep` passes the parent's to its child). With both, the earlier wins.
+   */
+  deadlineAt?: number
+  /**
+   * The token a claiming store records as the run's holder (`PipelineRun.owner`) — unique per
+   * invocation, e.g. a process identity plus a random part. Default: a random token. Ignored by a store
+   * without `claim`.
+   */
+  owner?: string
+  /**
    * A HARD kill. It is handed to LangGraph, which rejects at once while the running step carries on
    * detached, and the row ends `Failed`. A person's stop is `stop`, never this.
    */
@@ -302,6 +327,12 @@ export interface PipelineInvokeArgs<C> {
    * for the work twice. A `Done` row always starts a fresh run.
    */
   restart?: boolean
+  /**
+   * Answer a `Done` row under this id that started strictly after this instant (ISO) with its stored
+   * result, running nothing — `asStep` passes its context's `reuseChildrenSince`. Absent, or with
+   * `restart`: a `Done` row starts a fresh run, as it always has.
+   */
+  reuseDoneSince?: string
   /**
    * The composing step, when this run is a step of another pipeline. Set by `asStep`; handed to
    * the plugins' `enter`, and never persisted.
@@ -324,7 +355,18 @@ export interface PipelineResumeArgs<C> {
    * `patch` — so an answer given earlier is never dropped by a resume that carries a newer one.
    */
   answers?: Record<string, InquiryAnswer>
+  /**
+   * `false`: this entry is not counted in the row's `attempts` — the same run continuing, not a new
+   * try (a run parked on a question, resumed with its answer). Default: counted, as every entry is.
+   * The claim still holds: an uncounted entry writes a new `owner`, so of two that loaded the same
+   * row the one whose expected owner no longer stands is refused.
+   */
+  counted?: boolean
   budgetMs?: number
+  /** An absolute deadline, exactly as on `invoke`. */
+  deadlineAt?: number
+  /** The holder's token, exactly as on `invoke`. */
+  owner?: string
   /** A HARD kill, exactly as on `invoke`. */
   signal?: AbortSignal
   /** A cooperative stop at the next step boundary, exactly as on `invoke`. */

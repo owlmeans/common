@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/wled",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-16T19:15:37.651Z",
+  "version": "0.2.8",
+  "generatedAt": "2026-12-18T14:18:58.734Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

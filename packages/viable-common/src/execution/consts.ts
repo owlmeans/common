@@ -40,6 +40,22 @@ export enum ModelRole {
   JuniorSecurityExpert = 'junior-security-expert',
   /** Runs the provider-hosted web search of online research — a model with a search tool. */
   Researcher = 'researcher',
+  /** The plan agent that writes one slice's contract, server and web code; never a test file. */
+  SliceCoder = 'slice-coder',
+  /** The plan agent that writes a slice's unit and integration tests; never a source file. */
+  TestAuthor = 'test-author',
+  /** The plan agent that writes a card's browser tests from its criteria and exploration. */
+  E2eAuthor = 'e2e-author',
+  /** Drives the running app in a browser as each audience, along the criteria, and records a verdict. */
+  Explorer = 'explorer',
+  /** Rules a dispute between a coder and a test author, and answers a judged check; a different model from the coder's. */
+  Judge = 'judge',
+  /** The read-only research sub-agent a plan agent delegates a question to, on a cheap model. */
+  ResearchAgent = 'research-agent',
+  /** Reviews a card that cannot pass for conflicts between its design and requirements, and proposes the fix. */
+  Restorer = 'restorer',
+  /** Writes a card's flows, criteria and flow contract, reading every requirement. */
+  FlowArchitect = 'flow-architect',
 }
 
 /**

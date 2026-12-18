@@ -70,3 +70,10 @@ export const MAX_OUTPUT_BUFFER = 10 * 1024 * 1024
 
 /** One-shot script ceiling. A build that outlives it is wedged, not slow. */
 export const BUILD_TIMEOUT = 300_000
+
+/**
+ * How many runs each run folder of a tree keeps (`.viable/{tests,diag,stacks}`), the one starting included: the oldest
+ * beyond it are removed when a new run starts, so a project verified again and again never fills its disk with logs,
+ * reports and bundles. Enough to read a run's report after the next one started.
+ */
+export const TEST_RUN_KEEP = 10

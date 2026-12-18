@@ -208,8 +208,21 @@ export interface PipelineRun extends ResourceRecord {
   inquiry?: PipelineRunInquiry
   /** Whatever lock the run held, so a resume can re-take the same one. */
   lockTask?: string
-  /** How many times this run has been RESUMED. Reset only by a `Done` outcome. */
+  /**
+   * How many times this run has been RESUMED. Reset only by a `Done` outcome.
+   *
+   * Counted on the stored row BEFORE the first step of an entry runs — by the store's claim, or by an
+   * immediate save — so a process killed before its first step boundary has still spent an attempt.
+   */
   attempts: number
+  /**
+   * The invocation that holds the run: written by a store's claim before any step runs, and carried on
+   * every save after it, so a store can refuse the write of an invocation a newer claim displaced.
+   * Absent on a row no claim wrote.
+   */
+  owner?: string
+  /** When {@link owner} claimed the run, an ISO time. */
+  claimedAt?: string
   startedAt: string
   /**
    * Written at every step boundary — the only signal that separates a run still working from one

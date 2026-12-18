@@ -7,7 +7,7 @@ user-invocable: false
 # @owlmeans/web-voice
 
 **Layer:** Web
-**Install:** `"@owlmeans/web-voice": "^0.2.9-rc.0"` in `dependencies`
+**Install:** `"@owlmeans/web-voice": "^0.2.8"` in `dependencies`
 
 The browser half of the voice family, built on `@owlmeans/web-panel` and the dictation machine of
 `@owlmeans/client-voice`. shadcn/ui primitives (button, input, textarea) are private copies under

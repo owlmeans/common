@@ -20,4 +20,10 @@ export interface PgErrorHelper {
    * are never added. The statement travels in the message so error marshalling preserves it.
    */
   pgErrorToResourceError: (error: unknown, query?: string) => Error
+  /**
+   * Whether a failed `CREATE SCHEMA IF NOT EXISTS` lost a race to another session creating the same schema:
+   * `42P06`, or `23505` on `pg_namespace_nspname_index` (the existence check passed before the other session
+   * committed). The schema exists then, so the caller treats it as done. Meaningful only for that statement.
+   */
+  isDuplicateSchema: (error: unknown) => boolean
 }

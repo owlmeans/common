@@ -4,10 +4,10 @@ import type { PackageManager } from './types.js'
 export const HELP = `@owlmeans/create-app — scaffold a fullstack OwlMeans Common app
 
 Usage:
-  npm create @owlmeans/app@latest <dir> [options]
-  bun create @owlmeans/app <dir> [options]
-  yarn create @owlmeans/app <dir> [options]
-  npx @owlmeans/create-app@^0.2.9-rc.0 <dir> [options]
+  npm create @owlmeans/app@^0.2.8 <dir> [options]
+  bun create @owlmeans/app@^0.2.8 <dir> [options]
+  yarn create @owlmeans/app@^0.2.8 <dir> [options]
+  npx @owlmeans/create-app@^0.2.8 <dir> [options]
 
 Generates three workspaces (common + api + web) with shadcn UI navigation and
 layout, no authentication, and a session-scoped in-memory resource on the

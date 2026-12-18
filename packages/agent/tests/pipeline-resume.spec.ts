@@ -229,6 +229,18 @@ describe('agent — resume', () => {
     expect((await runs.load('r'))?.attempts).toBe(2)
   })
 
+  test('an uncounted resume (`counted: false`) continues the run and leaves its attempts as they were', async () => {
+    // A run parked on a question and resumed with its answer is the same run continuing, not a new try:
+    // a crash budget read off `attempts` must not shrink with every question it asks.
+    const runs = createMemoryPipelineRunStore()
+    await build(runs).invoke({}, { runId: 'r', deps: deps(['b']), scope: 's' })
+    await build(runs).resume('r', { deps: deps(['b']) })
+    const result = await build(runs).resume('r', { deps: deps(), counted: false })
+
+    expect(result.status).toBe(PipelineRunStatus.Done)
+    expect((await runs.load('r'))?.attempts).toBe(1)
+  })
+
   test('the application guard catches a step whose row write never landed', async () => {
     // Guard one (the row) cannot see a crash BETWEEN the side effect and the row write. Guard two
     // reads the durable marker the step itself wrote, which is the only thing that can.
@@ -327,6 +339,108 @@ describe('agent — composition', () => {
     expect(resumed.status).toBe(PipelineRunStatus.Done)
     // `before` and the child's `x` are both behind us; only the child's failed step ran again.
     expect(second.calls).toEqual({ 'child:y': 1 })
+  })
+
+  describe('a child that finished before its parent committed the composing step', () => {
+    /** The child's `y` is non-idempotent (filing, publishing): running it twice is the defect. */
+    const filingChild = (runs: PipelineRunStore): PipelineModel<State, Deps> =>
+      makePipeline<State, Deps>({ ...child, steps: [{ step: 'x' }, { step: 'y', after: ['x'], nonIdempotent: true }] }, {
+        runs,
+        steps: child.steps.map(declared => ({
+          step: declared.step,
+          run: async (state, ctx) => {
+            bump(ctx.deps, `child:${declared.step}`)
+
+            return { value: (state.value ?? 0) + 1 }
+          },
+        })),
+      })
+
+    /** `output` throws once: the parent dies between the child's Done and its own commit of `inner`. */
+    const crashing = (runs: PipelineRunStore, crash: { once: boolean }) => makePipeline<State, Deps>(parent, {
+      runs,
+      steps: [
+        {
+          step: 'before',
+          run: async (_s, ctx) => {
+            bump(ctx.deps, 'before')
+            // The child row starts strictly after the parent's: a real step always takes time.
+            await new Promise(resolve => setTimeout(resolve, 5))
+
+            return { value: 1 }
+          },
+        },
+        filingChild(runs).asStep<State>('inner', {
+          input: state => ({ value: state.value }),
+          output: childState => {
+            if (crash.once) {
+              crash.once = false
+              throw new Error('crashed before the parent committed')
+            }
+
+            return { value: childState.value }
+          },
+        }),
+      ],
+    })
+
+    const crashed = async (runs: PipelineRunStore): Promise<void> => {
+      const failed = await crashing(runs, { once: true }).invoke({}, { runId: 'p', deps: deps(), scope: 's' })
+      expect(failed.status).toBe(PipelineRunStatus.Failed)
+      expect(failed.failedAt).toBe('inner')
+      expect((await runs.load('p/inner'))?.status).toBe(PipelineRunStatus.Done)
+    }
+
+    test('a resume of the parent takes the child\'s stored result: nothing of the child runs twice', async () => {
+      const runs = createMemoryPipelineRunStore()
+      await crashed(runs)
+
+      const second = deps()
+      const resumed = await crashing(runs, { once: false }).resume('p', { deps: second })
+
+      expect(resumed.status).toBe(PipelineRunStatus.Done)
+      expect(resumed.state.value).toBe(3)
+      expect(second.calls).toEqual({})
+    })
+
+    test('the same through an invoke that continues the unfinished parent row', async () => {
+      const runs = createMemoryPipelineRunStore()
+      await crashed(runs)
+
+      const second = deps()
+      const continued = await crashing(runs, { once: false }).invoke({}, { runId: 'p', deps: second, scope: 's' })
+
+      expect(continued.status).toBe(PipelineRunStatus.Done)
+      expect(second.calls).toEqual({})
+    })
+
+    test('a resume from the composing step, a restart, and a fresh run after Done run the child again', async () => {
+      const runs = createMemoryPipelineRunStore()
+      await crashed(runs)
+
+      const from = deps()
+      const rerun = await crashing(runs, { once: false }).resume('p', { deps: from, from: 'inner', force: true })
+      expect(rerun.status).toBe(PipelineRunStatus.Done)
+      expect(from.calls).toEqual({ 'child:x': 1, 'child:y': 1 })
+
+      const again = deps()
+      expect((await crashing(runs, { once: false }).invoke({}, { runId: 'p', deps: again, scope: 's' })).status)
+        .toBe(PipelineRunStatus.Done)
+      expect(again.calls).toEqual({ before: 1, 'child:x': 1, 'child:y': 1 })
+
+      const restarted = deps()
+      await crashing(runs, { once: false }).invoke({}, { runId: 'p', deps: restarted, scope: 's', restart: true })
+      expect(restarted.calls).toEqual({ before: 1, 'child:x': 1, 'child:y': 1 })
+    })
+
+    test('a direct invoke of a Done row still starts it fresh (no reuse unless asked)', async () => {
+      const runs = createMemoryPipelineRunStore()
+      const first = deps()
+      await filingChild(runs).invoke({ value: 1 }, { runId: 'c', deps: first, scope: 's' })
+      const second = deps()
+      await filingChild(runs).invoke({ value: 1 }, { runId: 'c', deps: second, scope: 's' })
+      expect(second.calls).toEqual({ 'child:x': 1, 'child:y': 1 })
+    })
   })
 
   test('a tolerated child failure becomes the parent\'s warning rather than its end', async () => {

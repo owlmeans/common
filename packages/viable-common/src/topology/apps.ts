@@ -1,3 +1,4 @@
+import { recordUtils } from '../utils/record.js'
 import {
   AREA_DEFAULT_LABELS, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_MARKER_PREFIX, AREA_SEGMENT_PATTERN, ProjectArea,
   STANDARD_AREAS,
@@ -24,8 +25,7 @@ export const createAppMapHelper = (): AppMapHelper => {
   const KINDS = new Set<string>(Object.values(ProjectArea))
   const STANDARD_SEGMENTS = new Map<string, string>(STANDARD_AREAS.map(area => [area.key, area.segment]))
 
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    value != null && typeof value === 'object' && !Array.isArray(value)
+  const isRecord = recordUtils.isRecord
 
   const copyArea = (area: AreaDescriptor): AreaDescriptor => ({ ...area })
 

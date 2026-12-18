@@ -17,6 +17,7 @@ metadata:
 | `{{alias}}` | another registered Postgres resource's qualified table |
 | `{{alias.property}}` | that resource's qualified column |
 | `{{#alias}}` | the bare quoted table name (`ON CONFLICT ON CONSTRAINT`) |
+| `{{#alias.property}}` | the bare quoted column (`UPDATE … SET` target, `INSERT` column list) |
 | `{{$}}` | the owning resource's quoted schema |
 
 ```typescript
@@ -30,6 +31,9 @@ await projects.select(
 as `p` in the `FROM` makes Postgres reject the expansion with `invalid reference to FROM-clause
 entry`. Either write the qualified form throughout, as above, or alias the table and stop using
 `{{self.…}}` for its columns.
+
+The qualified column is also refused as an `UPDATE … SET` target or an `INSERT` column: name
+those with the bare form, `UPDATE {{}} SET {{#self.status}} = $1 WHERE {{self.id}} = $2`.
 
 Postgres cannot bind an identifier as a parameter — that is the entire reason this mechanism exists.
 Values have no such excuse: they stay in `params` as `$1..$n`. An unknown alias or property raises

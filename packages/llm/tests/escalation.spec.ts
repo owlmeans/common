@@ -14,8 +14,9 @@ import { attachWire, detachAll, wireRecorder } from './wire.js'
 
 /**
  * Escalation by failure class: only a failure a bigger budget can fix (a null, empty or unparseable
- * answer, a filter refusal) climbs the output budget and effort; a schema refusal is corrected and
- * asked again as it was, and the same refusal after a correction leaves the rung — or ends the call.
+ * answer) climbs the output budget and effort; a filter refusal is asked again as it was, a schema
+ * refusal is corrected and asked again as it was, and the same schema refusal after a correction
+ * leaves the rung — or ends the call.
  */
 
 let level: ReturnType<typeof logConfig>['level']
@@ -29,7 +30,7 @@ const steps = (chain: ReturnType<typeof scriptedChain>) =>
   chain.refines.map(({ attempt, climb, rungAttempt, rung }) => ({ attempt, climb, rungAttempt, rung }))
 
 describe('@owlmeans/llm — what climbs, and what does not', () => {
-  test('a null answer and a filter refusal climb; a schema refusal asks again at the same budget and effort', async () => {
+  test('a null answer climbs; a filter or schema refusal asks again at the same budget and effort', async () => {
     const chain = scriptedChain(['', '{"name":"Один"}', '{"title":"x"}', '{"name":"Four"}'])
     const result = await llmOf(chain).invoke('Name it', NamedSchema, {
       action: 'climbs', filter: named => /^[A-Za-z]+$/.test(named.name) ? named : null,
@@ -39,8 +40,55 @@ describe('@owlmeans/llm — what climbs, and what does not', () => {
     expect(steps(chain)).toEqual([
       { attempt: 0, climb: 0, rungAttempt: 0, rung: 0 },
       { attempt: 1, climb: 1, rungAttempt: 1, rung: 0 },
-      { attempt: 2, climb: 2, rungAttempt: 2, rung: 0 },
-      { attempt: 3, climb: 2, rungAttempt: 2, rung: 0 },
+      { attempt: 2, climb: 1, rungAttempt: 1, rung: 0 },
+      { attempt: 3, climb: 1, rungAttempt: 1, rung: 0 },
+    ])
+  })
+
+  /**
+   * A whole answer judged on what it says is not fixed by a bigger budget: a plan refused seven times
+   * used to double its output budget on each refusal, minutes an attempt. Every method keeps it.
+   */
+  test('a filter refusal keeps the output budget in ask, talk, invoke and request', async () => {
+    const latin = /^[A-Za-z" {}:]+$/
+    const asked = scriptedChain(['Один', 'Два', 'Three'])
+    expect(await llmOf(asked).ask('Name it', {
+      action: 'filter-ask', filter: text => latin.test(text) ? text : null,
+    })).toBe('Three')
+    expect(steps(asked).map(({ climb, rungAttempt }) => [climb, rungAttempt])).toEqual([[0, 0], [0, 0], [0, 0]])
+
+    const talked = scriptedChain(['Один', 'Two'])
+    const message = await llmOf(talked).talk('Name it', {
+      action: 'filter-talk', filter: reply => latin.test(String(reply.content)) ? reply : null,
+    })
+    expect(message.content).toBe('Two')
+    expect(steps(talked).map(({ climb }) => climb)).toEqual([0, 0])
+
+    const invoked = scriptedChain(['{"name":"Один"}', '{"name":"Два"}', '{"name":"Three"}'])
+    expect(await llmOf(invoked).invoke('Name it', NamedSchema, {
+      action: 'filter-invoke', filter: named => { if (!/^[A-Za-z]+$/.test(named.name)) throw new LlmOutputRejection('non-latin'); return named },
+    })).toEqual({ name: 'Three' })
+    expect(steps(invoked).map(({ climb }) => climb)).toEqual([0, 0, 0])
+
+    const requested = scriptedChain(['{"name":"Один"}', '{"name":"Two"}'])
+    const reply = await llmOf(requested).request('Name it', NamedSchema, {
+      action: 'filter-request', filter: answer => latin.test(String(answer.content)) ? answer : null,
+    })
+    expect(JSON.parse(String(reply.content))).toEqual({ name: 'Two' })
+    expect(steps(requested).map(({ climb }) => climb)).toEqual([0, 0])
+  })
+
+  test('the rungs still advance on repeated filter refusals, at the seeded budget', async () => {
+    const chain = scriptedChain(['{"name":"Один"}', '{"name":"Два"}', '{"name":"Три"}', '{"name":"Four"}'], 2)
+    await llmOf(chain).invoke('Name it', NamedSchema, {
+      action: 'filter-rungs', escalation: 1, filter: named => /^[A-Za-z]+$/.test(named.name) ? named : null,
+    })
+
+    expect(steps(chain).map(({ attempt, climb, rung }) => ({ attempt, climb, rung }))).toEqual([
+      { attempt: 1, climb: 1, rung: 0 },
+      { attempt: 2, climb: 1, rung: 0 },
+      { attempt: 3, climb: 1, rung: 1 },
+      { attempt: 4, climb: 1, rung: 1 },
     ])
   })
 

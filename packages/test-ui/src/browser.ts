@@ -8,12 +8,21 @@ let inflight: Promise<Browser> | undefined
 
 export const createBrowserHelper = (): BrowserHelper => {
   const launchBrowser = async (opts: LaunchOptions = {}): Promise<Browser> => {
-    if (shared != null) return shared
+    // A browser that crashed or was closed elsewhere is not handed out again: a fresh one is launched.
+    if (shared != null && shared.isConnected()) return shared
+    shared = undefined
     if (inflight != null) return inflight
-    inflight = chromium.launch({ headless: true, ...opts })
-    shared = await inflight
-    inflight = undefined
-    return shared
+    const launching = chromium.launch({ headless: true, ...opts })
+    inflight = launching
+    try {
+      const browser = await launching
+      browser.on('disconnected', () => { if (shared === browser) shared = undefined })
+      shared = browser
+
+      return browser
+    } finally {
+      if (inflight === launching) inflight = undefined
+    }
   }
 
   const closeBrowser = async (): Promise<void> => {

@@ -1,3 +1,5 @@
+import type { LogConfig } from '@owlmeans/log'
+
 /**
  * The platform's websocket namespace, which the planning commit feed is declared under.
  *
@@ -17,3 +19,9 @@ export const UPDATE_BASE = 'viable:manager-api:update:base'
 export const PLANNING_BASE_ALIAS = 'viable:manager-api:planning'
 
 export const PLANNING_BASE_PATH = '/planning'
+
+/**
+ * The logging policy of a connector's process: every line on stderr. A stdio MCP server's stdout is its protocol
+ * channel, and the client context's console override would otherwise put an `info` line there.
+ */
+export const SDK_LOG_CONFIG: Readonly<LogConfig> = Object.freeze({ stream: 'stderr' })

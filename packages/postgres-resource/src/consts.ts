@@ -83,6 +83,7 @@ export enum PgErrorCode {
   UndefinedTable = '42P01',
   UndefinedColumn = '42703',
   DuplicateTable = '42P07',
+  DuplicateSchema = '42P06',
   DuplicateColumn = '42701',
   DuplicateObject = '42710',
   CannotCoerce = '42846',
@@ -94,6 +95,13 @@ export enum PgErrorCode {
   DeadlockDetected = '40P01',
   NoActiveTransaction = '25001'
 }
+
+/**
+ * The catalog index a concurrent `CREATE SCHEMA IF NOT EXISTS` trips over: the loser of two sessions
+ * creating one schema at once passed the existence check before the winner committed, and its insert
+ * then violates this unique index (`23505`).
+ */
+export const PG_NAMESPACE_NAME_INDEX = 'pg_namespace_nspname_index'
 
 /**
  * Postgres reports scalar values of these types as strings to avoid precision loss.

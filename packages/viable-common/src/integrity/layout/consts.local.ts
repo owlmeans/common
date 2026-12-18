@@ -1,4 +1,4 @@
-import { HARNESS_PROTECTED, ROOT_PROTECTED } from '../consts.local.js'
+import { HARNESS_PROTECTED, ROOT_PROTECTED, VERIFY_PROTECTED } from '../consts.local.js'
 import {
   TARGET_BUNDLED_PACKAGES, TARGET_LEGACY_BUNDLED_PACKAGES, TARGET_LEGACY_PACKAGES, TARGET_LEGACY_PACKAGES_DIR,
   TARGET_LIBRARY_BUILD_SCRIPT, TARGET_PACKAGES_DIR, TargetLayout, TargetLegacyPackage, TargetPackage,
@@ -57,6 +57,7 @@ export const V2_MANIFEST: TargetLayoutManifest = {
   ],
   protectedFiles: [
     ...ROOT_PROTECTED,
+    ...VERIFY_PROTECTED,
     ...HARNESS_PROTECTED,
     ...Object.values(TargetPackage).flatMap(pkg =>
       [`${TARGET_PACKAGES_DIR}/${pkg}/package.json`, `${TARGET_PACKAGES_DIR}/${pkg}/tsconfig.json`]),

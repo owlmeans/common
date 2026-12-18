@@ -9,7 +9,7 @@ export interface PgSyncHelper {
   acquireLock: (qualified: string) => Promise<void>
   /** Release the {@link PgSyncHelper.acquireLock} lock; never masks the failure that preceded it. */
   releaseLock: (qualified: string) => Promise<void>
-  /** `CREATE SCHEMA IF NOT EXISTS`. */
+  /** `CREATE SCHEMA IF NOT EXISTS`; losing a race to another session creating it at once is success. */
   ensureSchema: (schema: string) => Promise<void>
   /**
    * Apply a reconciliation plan in a single transaction.

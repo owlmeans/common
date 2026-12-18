@@ -17,13 +17,18 @@ import {
 } from './consts.js'
 import { AgentLoopExhaustedError, AgentMissconfiguredError } from './errors.js'
 import type {
-  AgentInbox, AgentInboxEntry, AgentModel, AgentOptions, AgentPlugin, AgentResult, AgentRun, AgentRunOutcome,
-  AgentToolSet,
+  AgentIdleHook, AgentInbox, AgentInboxEntry, AgentModel, AgentOptions, AgentPlugin, AgentResult, AgentRun,
+  AgentRunOutcome, AgentToolSet,
 } from './types.js'
 import { toolHelper } from './helpers/tools.js'
 import { compactionHelper } from './helpers/compaction.js'
+import { deadlineHelper } from './helpers/deadline.js'
 import { loopMediaUtils } from './utils/media.js'
 import type { AnsweringRung } from './utils/media/types.js'
+import { AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, AGENT_IDLE_NUDGES } from './model/consts.js'
+import { makeRungUtils } from './utils/rungs.js'
+
+export * from './model/consts.js'
 
 const log = logger('agent')
 
@@ -98,9 +103,9 @@ const inboxTurn = (
   return new HumanMessage({ content })
 }
 
-/** The answer to a tool call the loop did not run, because the person stopped it. */
-const unrunResult = (toolCall: ToolCall): ToolMessage => new ToolMessage({
-  tool_call_id: toolCall.id!, name: toolCall.name, content: AGENT_STOPPED_TOOL_RESULT, status: 'error',
+/** The answer to a tool call the loop did not run — the person stopped it, or the run met its deadline. */
+const unrunResult = (toolCall: ToolCall, content: string = AGENT_STOPPED_TOOL_RESULT): ToolMessage => new ToolMessage({
+  tool_call_id: toolCall.id!, name: toolCall.name, content, status: 'error',
 })
 
 /** The text of an answer without its tool calls — what is kept of a summary that asked for tools anyway. */
@@ -110,13 +115,6 @@ const textOnly = (message: AIMessage): AIMessage => new AIMessage({
   response_metadata: message.response_metadata,
   ...(message.usage_metadata != null ? { usage_metadata: message.usage_metadata } : {}),
 })
-
-/** The provider's id of the model a run talks to, for billing — the config's, else the client's own. */
-const modelIdOf = (model: unknown): string | undefined => {
-  const typed = model as { metadata?: { config?: { model?: string } }, model?: unknown, modelName?: unknown }
-  const id = typed.metadata?.config?.model ?? typed.model ?? typed.modelName
-  return typeof id === 'string' ? id : undefined
-}
 
 /**
  * An OwlMeans agent over the LangGraph functional API.
@@ -138,7 +136,7 @@ const modelIdOf = (model: unknown): string | undefined => {
 export const makeAgentModel = (options: AgentOptions): AgentModel => {
   const {
     exec, tools, entrypoint: entrypointName = DEFAULT_ENTRYPOINT,
-    maxTurns = DEFAULT_MAX_TURNS, autoFinish = true, spectate, readOnly,
+    maxTurns = DEFAULT_MAX_TURNS, autoFinish = true, spectate, readOnly, idleNudges = AGENT_IDLE_NUDGES,
   } = options
 
   const agentModel = options.agentModel ?? (exec as HelperExecution).model
@@ -204,9 +202,10 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const rung = loopMediaUtils.answering(agentModel, loopMediaUtils.needsOf([opening]))
       const answering = rung.model
       const provider = rung.index === 0 ? primaryProvider : llmPluginRegistry.resolveFor(answering)
-      const modelId = modelIdOf(answering)
       // The provider's request limits, checked before any plugin or prompt side call spends a request.
       loopMediaUtils.render([opening], rung)
+      const deadlineAt = deadlineHelper.earliest(options.deadlineAt, args.deadlineAt)
+      const expired = (): boolean => deadlineHelper.passed(deadlineAt)
 
       const chain = ordered()
       const flow: FlowModel = await makeFlowModel(agentRunFlow)
@@ -269,14 +268,40 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       }
       const cached = composed?.cache.enabled !== false
 
-      const tooled = answering.bindTools?.(Object.values(toolSet)) ?? answering
-      // `tool_choice` is sent only where tools are declared: both providers refuse it without them.
-      const choosable = answering.bindTools != null && Object.keys(toolSet).length > 0
+      // The opening's rung answers until a call of it fails; then each fallback in turn, and the run stays on it.
+      const rungs = makeRungUtils({ opening: rung, primaryProvider, fallbacks: options.fallbacks ?? [], tools: toolSet })
 
       const stop = args.stop
       const halted = (): boolean => stop?.aborted === true
       // A record, not a `let`: it is written inside the entrypoint closure and read after it.
-      const loop = { stopped: false }
+      const loop = { stopped: false, expired: false }
+
+      // The caller's hook first, then the plugins' in their order; a read-only run asks no plugin.
+      const idleHooks: Array<{ alias: string, hook: AgentIdleHook }> = [
+        ...(options.onIdle != null ? [{ alias: 'options', hook: options.onIdle }] : []),
+        ...(readOnly == null
+          ? chain.flatMap(plugin => plugin.onIdle != null
+            ? [{ alias: plugin.alias, hook: (idle: AgentRun, seen: readonly BaseMessage[]) => plugin.onIdle!(idle, seen) }]
+            : [])
+          : []),
+      ]
+
+      /** What the idle hooks re-ask the run with, joined — `null` when none has anything. A failing hook says nothing. */
+      const idleText = async (messages: readonly BaseMessage[]): Promise<string | null> => {
+        const texts: string[] = []
+        for (const { alias, hook } of idleHooks) {
+          try {
+            const text = await hook(run, messages)
+            if (typeof text === 'string' && text.trim() !== '') {
+              texts.push(text.trim())
+            }
+          } catch (e) {
+            log.warn('Agent idle hook failed', { hook: alias, error: e })
+          }
+        }
+
+        return texts.length > 0 ? texts.join('\n\n') : null
+      }
 
       /** What waits in the inbox. A failing inbox costs the messages, never the run. */
       const read = async (how: keyof AgentInbox): Promise<Array<string | AgentInboxEntry>> => {
@@ -293,59 +318,89 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
         }
       }
 
+      /** One round's answer — `null` once the deadline has passed: nothing is asked after it. */
       const ask = task('call-llm', async (
         { messages, turn, summary = false }: { messages: BaseMessageLike[], turn: number, summary?: boolean },
-      ) => {
-        const startedAt = Date.now()
+      ): Promise<AIMessage | null> => {
+        if (expired()) {
+          loop.expired = true
+
+          return null
+        }
 
         const [first, ...rest] = messages as BaseMessage[]
         const opening = composed?.tail != null && first != null ? withTail(first, composed.tail) : [first]
-        // Every round is spelled for the answering model's provider — media parts of the opening
-        // and of any message after it — BEFORE it is marked, so a marker lands on the provider's
-        // own block. The transcript keeps the neutral parts.
-        const wire = loopMediaUtils.render([...head, ...opening, ...rest].filter(message => message != null), rung)
-        // Each round strips and re-marks copies: the system and project message once, and the
-        // growing conversation read back from the round before.
-        const patch = cached
-          ? provider?.loopCache?.(wire, answering, hints)
-          : undefined
+        const round = [...head, ...opening, ...rest].filter(message => message != null)
 
-        // Never a stop signal: an abort inside this task fails the whole run, an aborted call is
-        // never billed, and a client watching the stream would be left showing an open run.
-        const callOptions = {
-          ...patch?.options,
-          runName: action,
-          metadata: { purpose },
-          // The summary of a stopped run keeps its tools bound — a transcript carrying tool blocks
-          // needs them declared — but may choose none, and has a deadline of its own.
-          ...(summary
-            ? { ...(choosable ? { tool_choice: 'none' } : {}), timeout: AGENT_STOP_SUMMARY_TIMEOUT_MS }
-            : {}),
-        } as Parameters<typeof tooled.stream>[1]
+        while (true) {
+          const { rung: current, provider: marker, tooled, choosable, modelId } = rungs.active()
+          const startedAt = Date.now()
+          // Every round is spelled for the answering model's provider — media parts of the opening
+          // and of any message after it — BEFORE it is marked, so a marker lands on the provider's
+          // own block. The transcript keeps the neutral parts.
+          const wire = loopMediaUtils.render(round, current)
+          // Each round strips and re-marks copies: the system and project message once, and the
+          // growing conversation read back from the round before.
+          const patch = cached
+            ? marker?.loopCache?.(wire, current.model, hints)
+            : undefined
 
-        let final: AIMessageChunk | undefined
-        try {
-          const stream = await tooled.stream((patch?.messages ?? wire) as BaseMessageLike[], callOptions)
-          for await (const chunk of stream) {
-            final = final != null ? final.concat(chunk) : chunk
+          // No signal at all — neither the person's stop nor the run's deadline: an abort inside this task
+          // fails the whole run, an aborted call is never billed or traced although the provider charges for
+          // it, and a client watching the stream would be left showing an open run. The deadline is met
+          // between calls instead: none starts after it (above), and one that started before it answers in
+          // full and is spectated like any other.
+          const callOptions = {
+            ...patch?.options,
+            runName: action,
+            metadata: { purpose },
+            // The summary of a stopped run keeps its tools bound — a transcript carrying tool blocks
+            // needs them declared — but may choose none, and has a deadline of its own.
+            ...(summary
+              ? { ...(choosable ? { tool_choice: 'none' } : {}), timeout: AGENT_STOP_SUMMARY_TIMEOUT_MS }
+              : {}),
+          } as Parameters<typeof tooled.stream>[1]
+
+          let final: AIMessageChunk | undefined
+          try {
+            const stream = await tooled.stream((patch?.messages ?? wire) as BaseMessageLike[], callOptions)
+            for await (const chunk of stream) {
+              final = final != null ? final.concat(chunk) : chunk
+            }
+          } catch (e) {
+            if (options.fatal?.(e) === true) {
+              throw e
+            }
+            if (summary) {
+              // Narration about work already done: a failed summary costs the summary, never the run.
+              log.warn('Agent stop summary failed', { action, error: e })
+
+              return new AIMessage({ content: '' })
+            }
+            if (expired()) {
+              // A fallback would be a call started after the deadline: the run ends with what it did so far.
+              loop.expired = true
+
+              return null
+            }
+            if (!rungs.next(round)) {
+              throw e
+            }
+            // The client's own retries are spent: the same round goes to the next fallback, and the run stays there.
+            log.warn('Agent model failed, a fallback answers', {
+              action, failed: modelId, fallback: rungs.active().modelId, error: e,
+            })
+            continue
           }
-        } catch (e) {
-          if (!summary || options.fatal?.(e) === true) {
-            throw e
-          }
-          // Narration about work already done: a failed summary costs the summary, never the run.
-          log.warn('Agent stop summary failed', { action, error: e })
 
-          return new AIMessage({ content: '' })
+          // The calls as the provider recorded them: streamed fragments of parallel calls can lose their arguments.
+          const result = toolCallsHelper.messageOf(cacheHelper.withCacheTiers(final!), marker)
+          await spectate?.(messages as ModelInputItem[], result, action, turn, startedAt, modelId)
+
+          // Nothing runs after a summary, so a tool call in it — a provider that dropped `tool_choice` —
+          // would only leave the transcript with a call nobody answered.
+          return summary && (result.tool_calls?.length ?? 0) > 0 ? textOnly(result) : result
         }
-
-        // The calls as the provider recorded them: streamed fragments of parallel calls can lose their arguments.
-        const result = toolCallsHelper.messageOf(cacheHelper.withCacheTiers(final!), provider)
-        await spectate?.(messages as ModelInputItem[], result, action, turn, startedAt, modelId)
-
-        // Nothing runs after a summary, so a tool call in it — a provider that dropped `tool_choice` —
-        // would only leave the transcript with a call nobody answered.
-        return summary && (result.tool_calls?.length ?? 0) > 0 ? textOnly(result) : result
       })
 
       // A rejected task aborts the whole superstep, killing every sibling call in the same batch —
@@ -358,8 +413,13 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const agent = entrypoint(entrypointName, async (messages: BaseMessageLike[]) => {
         let response = await ask({ messages, turn: 0 })
         let turn = 0
+        let nudges = 0
 
         while (true) {
+          if (response == null) {
+            // The deadline: nothing more is asked, and what runs has finished.
+            break
+          }
           messages = addMessages(messages, [response])
 
           try {
@@ -381,15 +441,39 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
               loop.stopped = true
               break
             }
+            if (expired()) {
+              // Past the deadline nothing would answer what waits: the inbox is left to its holder.
+              loop.expired = true
+              break
+            }
+            if (idleHooks.length > 0 && nudges < idleNudges) {
+              // The inbox is not read here: a round the nudge brings drains it as every round does, and only the
+              // end — no hook with anything left to say — may close it.
+              const nudge = await idleText(messages as BaseMessage[])
+              if (nudge != null) {
+                nudges += 1
+                messages = addMessages(messages, [new HumanMessage({ content: nudge })])
+                response = await ask({ messages, turn })
+                continue
+              }
+            }
             // Where the run would end, the person may still be talking: what waits goes on the
             // transcript and the loop goes on; nothing waiting closes the inbox.
             const late = await read('drainOrClose')
             if (late.length === 0) {
               break
             }
-            messages = addMessages(messages, [inboxTurn(late, rung, messages as BaseMessage[])])
+            messages = addMessages(messages, [inboxTurn(late, rungs.active().rung, messages as BaseMessage[])])
             response = await ask({ messages, turn })
             continue
+          }
+
+          if (!halted() && expired()) {
+            // The answer came in after the deadline: it is kept — it was billed — but nothing it asks for
+            // starts. Each of its calls is answered unrun, so the transcript stays one a provider accepts.
+            messages = addMessages(messages, calls.map(toolCall => unrunResult(toolCall, AGENT_EXPIRED_TOOL_RESULT)))
+            loop.expired = true
+            break
           }
 
           if (++turn > maxTurns) {
@@ -400,7 +484,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
           // Checked as the answer arrives — the model call itself is never aborted. A stopped run
           // answers every call of the answer instead of running it; tools already running finish.
           const skipped = halted()
-          const results = skipped ? calls.map(unrunResult) : await Promise.all(calls.map(async toolCall => {
+          const results = skipped ? calls.map(toolCall => unrunResult(toolCall)) : await Promise.all(calls.map(async toolCall => {
             let output: unknown = null
             let error: string | null = null
             try {
@@ -436,8 +520,8 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
 
           const waiting = await read('drain')
           if (waiting.length > 0) {
-            // The rung the opening chose stays the run's: a part it cannot be handed goes as its fallback text.
-            messages = addMessages(messages, [inboxTurn(waiting, rung, messages as BaseMessage[])])
+            // The run's answering rung decides: a part it cannot be handed goes as its fallback text.
+            messages = addMessages(messages, [inboxTurn(waiting, rungs.active().rung, messages as BaseMessage[])])
           }
           response = await ask({ messages, turn })
         }
@@ -499,10 +583,12 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
           messages: transcript,
           run: { id: run.id, conversation, finish },
           ...(loop.stopped ? { stopped: true } : {}),
+          ...(loop.expired ? { expired: true } : {}),
         }
 
         if (autoFinish) {
-          await finish({ status: AgentRunStatus.Ok, ...(loop.stopped ? { note: AGENT_STOPPED_NOTE } : {}) })
+          const note = loop.stopped ? AGENT_STOPPED_NOTE : loop.expired ? AGENT_EXPIRED_NOTE : undefined
+          await finish({ status: AgentRunStatus.Ok, ...(note != null ? { note } : {}) })
         }
 
         return result

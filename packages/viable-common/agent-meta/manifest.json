@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-16T19:15:37.661Z",
+  "version": "0.2.9-rc.3",
+  "generatedAt": "2026-12-17T11:16:33.396Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -19,6 +19,33 @@
       "file": "skills/viable-common/SKILL.md",
       "canonicalPath": ".agents/skills/viable-common/SKILL.md",
       "parts": [
+        {
+          "name": "creation-ledger",
+          "file": "skills/viable-common/parts/creation-ledger.md",
+          "description": "What the analysis drafts before confirm and where every stated requirement stands — the creation plan (story drafts or a monolithic spec's flows and sub-specs), the creation mode and its proposal (creationModeHelper), the requirement decisions, the requirement ledger (ledgerHelper.derive), its row statuses, the gates G1 approval, G2 design and G3 completion, the summary counts, and mergeDecisions, which never lets an analyst's proposal replace a person's decision.",
+          "purposes": [
+            "planning",
+            "agent",
+            "data"
+          ],
+          "mentions": [
+            "CreationPlan",
+            "CreationDraft",
+            "CreationSubSpec",
+            "CreationMode",
+            "creationModeHelper",
+            "CREATION_MODE_DEFAULT",
+            "RequirementDecision",
+            "RequirementLedger",
+            "LedgerRow",
+            "LedgerCriterion",
+            "LedgerGate",
+            "LedgerSummary",
+            "ledgerHelper",
+            "mergeDecisions",
+            "REQUIREMENTS_REVIEW_THRESHOLD"
+          ]
+        },
         {
           "name": "material-references",
           "file": "skills/viable-common/parts/material-references.md",
@@ -87,6 +114,75 @@
             "MATERIALS_BATCH_PREFIXES",
             "MATERIALS_CARDS_MAP",
             "materialsBatchHelper"
+          ]
+        },
+        {
+          "name": "verification",
+          "file": "skills/viable-common/parts/verification.md",
+          "description": "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its reference and diagnostics-script rules (targetTestTreeHelper).",
+          "purposes": [
+            "test",
+            "ops",
+            "agent"
+          ],
+          "mentions": [
+            "testReportHelper",
+            "TEST_STACK_ON",
+            "testCommandHelper",
+            "checkJobAnswerHelper",
+            "junitHelper",
+            "reportBoundHelper",
+            "criteriaTagHelper",
+            "targetPortsHelper",
+            "targetTestTreeHelper",
+            "TestLevel",
+            "CheckJobKind",
+            "CheckJobStartArgs",
+            "CheckJobAnswer",
+            "TestRunReport",
+            "TestRunSummary",
+            "TestEnv",
+            "TEST_ENV_TABLE",
+            "TestStackUpArgs",
+            "BrowserOpenArgs",
+            "BROWSER_SESSION_LIMITS",
+            "TestIdentity",
+            "TestArtifactsSidecar",
+            "TargetPortPlan",
+            "TARGET_PORT_BLOCK",
+            "TargetTestKind",
+            "TARGET_TEST_KIT_PACKAGE",
+            "TARGET_DIAG_SCRIPT",
+            "IntegrityRule"
+          ]
+        },
+        {
+          "name": "work-documents",
+          "file": "skills/viable-common/parts/work-documents.md",
+          "description": "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading and the build order of slices, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type.",
+          "purposes": [
+            "planning",
+            "agent",
+            "data"
+          ],
+          "mentions": [
+            "AcceptanceDocument",
+            "AcceptanceCriterion",
+            "AcceptanceFlow",
+            "criterionStatusHelper",
+            "makeAcceptanceModel",
+            "AcceptanceModel",
+            "AcceptanceSlicesInvalid",
+            "CardGapsDocument",
+            "GapKind",
+            "TestReportDocument",
+            "RunReportDocument",
+            "RunOutcome",
+            "CardOutcome",
+            "Unavailability",
+            "FlowContract",
+            "FlowContractStep",
+            "WorkcardDesignTypeAttribute"
           ]
         }
       ]

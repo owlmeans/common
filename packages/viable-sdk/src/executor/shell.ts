@@ -2,7 +2,7 @@ import fs from 'fs-extra'
 import { randomUUID } from 'node:crypto'
 import p from 'node:path'
 
-import { MAIN_APP, SubProject, TARGET_BOOTCHECK_MARKER, TARGET_BOOTCHECK_PORT, TARGET_BOOTCHECK_SCHEMA, appMapHelper, type AppDescriptor, type SlotShellResult, targetIntegrityHelper } from '@owlmeans/viable-common'
+import { MAIN_APP, SubProject, TARGET_BOOTCHECK_MARKER, TARGET_BOOTCHECK_SCHEMA, appMapHelper, type AppDescriptor, type SlotShellResult, targetIntegrityHelper, targetPortsHelper } from '@owlmeans/viable-common'
 
 import { makeProjectEnvHelper } from '../project/env.js'
 import { probeHelper } from '../project/probe.js'
@@ -11,7 +11,7 @@ import { makeRunStateHelper } from '../run/state.js'
 import { createBootCheckJob, runBootCheck } from './boot-check.js'
 import type { BootCheckJob, BootCheckReport, BootCheckStatus } from './types.js'
 import type { LocalFileHelper } from './files/types.js'
-import type { LocalShellHelper } from './shell/types.js'
+import type { LocalShellHelper, LocalShellOptions } from './shell/types.js'
 import { makeTargetEnvHelper } from './env.js'
 import { healthHelper } from './health.js'
 import { integrityHelper } from './integrity.js'
@@ -50,10 +50,18 @@ const jobFor = (dir: string): BootCheckJob => {
   return job
 }
 
-export const createLocalShellHelper = (fileHelper: LocalFileHelper, subproject?: SubProject): LocalShellHelper => {
+/**
+ * `options.ports` shifts every port a command binds or composes — the boot check's, the env's, the
+ * api a `DbSync` restarts — by one offset; absent or `0` is today's ports exactly.
+ */
+export const createLocalShellHelper = (
+  fileHelper: LocalFileHelper, subproject?: SubProject, options: LocalShellOptions = {}
+): LocalShellHelper => {
   const root = p.resolve(fileHelper.getRootPath())
   const layout = makeLayoutHelper(root)
-  const targetEnv = makeTargetEnvHelper(root)
+  const ports = { ports: options.ports }
+  const plan = targetPortsHelper.plan(options.ports ?? 0)
+  const targetEnv = makeTargetEnvHelper(root, ports)
   const projectEnv = makeProjectEnvHelper(root)
 
   /**
@@ -251,6 +259,15 @@ export const createLocalShellHelper = (fileHelper: LocalFileHelper, subproject?:
     validateBackend: async (app?: string): Promise<string | null> =>
       await buildLibraries() ?? await runTargetScript('build', layout.apiPath(appScope(app)?.name)),
 
+    buildWeb: async (app?: string, env: Record<string, string> = {}): Promise<string | null> => {
+      const scoped = appScope(app)
+
+      return await runTargetScript('build', layout.webPath(scoped?.name), {
+        ...await targetEnv.frontendEnv(scoped ?? undefined),
+        ...env,
+      })
+    },
+
     dbSync: async (): Promise<string | null> => {
       const values = await projectEnv.readEnvFile(ROOT_ENV_FILE)
       const url = values.DATABASE_URL ?? ''
@@ -268,7 +285,7 @@ export const createLocalShellHelper = (fileHelper: LocalFileHelper, subproject?:
           + `the database DATABASE_URL names is not reachable from this machine.`
       }
 
-      return await makeRunStateHelper(root).restartApi()
+      return await makeRunStateHelper(root, ports).restartApi()
     },
 
     integrity: async (): Promise<SlotShellResult> => {
@@ -309,12 +326,12 @@ export const createLocalShellHelper = (fileHelper: LocalFileHelper, subproject?:
         const api = layout.apiPath(scoped?.name)
 
         return await runBootCheck({
-          port: TARGET_BOOTCHECK_PORT,
+          port: plan.bootCheck,
           marker: TARGET_BOOTCHECK_MARKER,
           cwd: api,
           env: {
             ...await targetEnv.backendEnv(scoped ?? undefined),
-            BACKEND_PORT: `${TARGET_BOOTCHECK_PORT}`,
+            BACKEND_PORT: `${plan.bootCheck}`,
             DATABASE_SCHEMA: TARGET_BOOTCHECK_SCHEMA,
           },
           bootId: randomUUID(),

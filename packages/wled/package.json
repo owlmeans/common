@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/wled",
-  "version": "0.2.9-rc.0",
+  "version": "0.2.8",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -34,12 +34,12 @@
     "ajv": "*"
   },
   "dependencies": {
-    "@owlmeans/auth": "^0.2.8-rc.0",
-    "@owlmeans/entrypoint": "^0.2.9-rc.0",
-    "@owlmeans/route": "^0.2.8-rc.0"
+    "@owlmeans/auth": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/route": "^0.2.8"
   },
   "devDependencies": {
-    "@owlmeans/dep-config": "^0.2.8-rc.0",
+    "@owlmeans/dep-config": "^0.2.8",
     "nodemon": "^3.1.14",
     "typescript": "^7.0.2"
   },

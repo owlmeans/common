@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/log",
-  "version": "0.2.8-rc.0",
-  "generatedAt": "2026-12-06T18:18:54.599Z",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-17T00:10:05.130Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -15,7 +15,7 @@
         {
           "name": "config",
           "file": "skills/log/parts/config.md",
-          "description": "The global console override appendLog installs, and cfg.log (level, debug scopes, format, console) on a server, file-resolved, and in a browser, at build time.",
+          "description": "The global console override appendLog installs, and cfg.log (level, debug scopes, format, console, stream) on a server, file-resolved, and in a browser, at build time.",
           "purposes": [
             "config",
             "ops"
@@ -29,6 +29,9 @@
             "restoreConsole",
             "nativeConsole",
             "parseLogLevel",
+            "parseLogStream",
+            "LogStream",
+            "LoggerOptions",
             "VITE_LOG_LEVEL"
           ]
         },

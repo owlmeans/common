@@ -87,14 +87,15 @@ export const makeHandoverHelper = (deps: ToolDeps): HandoverHelper => {
         if (task == null) continue
         inflight.release(call)
 
-        return answerOf({
-          text: `${tool.name} is NOT finished — the platform is waiting on a model call you must`
-            + ` perform. Do not call ${tool.name} again. Run the task below in a clean subagent at LOW`
-            + ' reasoning effort, then call submit_task_result {taskId, result}; its reply is'
-            + ` ${tool.name}'s result, or the next model call it waits on.\n\n`
-            + envelopeOf(task),
-          structured: { taskId: task.id, waitingOn: tool.name },
-        })
+        const text = `${tool.name} is NOT finished — the platform is waiting on a model call you must`
+          + ` perform. Do not call ${tool.name} again. Run the task below in a clean subagent at LOW`
+          + ' reasoning effort, then call submit_task_result {taskId, result}; its reply is'
+          + ` ${tool.name}'s result, or the next model call it waits on.\n\n`
+          + envelopeOf(task)
+
+        // The structured part carries the whole task too: a client that shows a tool's structured content in place of
+        // its text (Claude Code) would otherwise be handed an id and nothing to perform (F5b-17).
+        return answerOf({ text, structured: { taskId: task.id, waitingOn: tool.name, envelope: text } })
       }
     }
 
@@ -152,7 +153,7 @@ export const makeHandoverHelper = (deps: ToolDeps): HandoverHelper => {
           text: textOf(call.answer!),
           ...(call.answer!.isError === true ? { isError: true } : {}),
         })),
-        ...(task != null ? { taskId: task.id } : {}),
+        ...(task != null ? { taskId: task.id, envelope: envelopeOf(task) } : {}),
         ...(running.length > 0 ? { running: running.map(call => call.tool) } : {}),
       },
     }

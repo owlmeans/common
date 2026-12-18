@@ -40,7 +40,11 @@ export const TASK_OPERATIONS_MAX = 64
 /** The most proposals one card keeps. */
 export const WORK_PROPOSALS_MAX = 32
 
-/** The most specs one grouping answer files. */
+/**
+ * The most specs one grouping answer filed.
+ *
+ * @deprecated No longer applied: every coherent spec a grouping answers is kept, never merged into another.
+ */
 export const SPEC_GROUPING_MAX = 24
 
 /** The most cards one triage answer files. */

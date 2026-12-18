@@ -52,12 +52,14 @@ export const createWorkRerunHelper = (): WorkRerunHelper => {
     if (container.type === VIABLE_FEATURE_TYPE && member.type !== VIABLE_USER_STORY_TYPE) return false
     // A member in design or in development is never taken.
     if (viableWorkHelper.isRunning(member.status)) return false
+    // Built code stands behind a member in its test stage (developed): its tests continue it, never a rebuild.
+    if (viableWorkHelper.isTestStage(member.status)) return false
     // A completed member that left a feature undelivered is built again, like a failed one.
     if (member.status === ViableWorkcardStatus.Completed) return isUndelivered(member)
     // A failed design counts as failed.
     if (scope === WorkRerunScope.Failed) return viableWorkHelper.isFailed(member.status)
 
-    // Unfinished: planned, design-failed, designed and failed alike.
+    // Unfinished: planned, design-failed, designed, failed and gaps alike.
     return true
   })
 
