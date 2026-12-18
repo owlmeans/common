@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-job",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -54,7 +54,7 @@
     "@owlmeans/server-api": "^0.2.9-rc.1",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@owlmeans/server-entrypoint": "^0.2.8",
-    "@owlmeans/server-socket": "^0.2.9-rc.1",
+    "@owlmeans/server-socket": "^0.2.9-rc.2",
     "@owlmeans/socket": "^0.2.9-rc.0"
   }
 }
