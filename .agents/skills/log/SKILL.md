@@ -32,6 +32,15 @@ const worker = log.child('worker', { queue })           // scope `billing:worker
 `logger(scope)` is cheap — keep one per module. A scope is lowercase and colon-separated
 (`agent:slot`, `publisher:build`); it is what `cfg.log.debug` selects by.
 
+### stdout is sometimes not yours
+
+On a server `debug` and `info` lines reach stdout, `warn` and `error` stderr. A process whose stdout
+is a protocol channel (a stdio MCP server) or the data a caller pipes puts EVERY line on stderr:
+`cfg.log.stream = 'stderr'` (or `configureLog({ stream: 'stderr' })`) for the whole process — the
+console override follows it — and `logger(scope, base, { stream: 'stderr' })` for a library whose own
+lines must never touch stdout whatever the process decided (its children keep the pin). Never write
+`process.stderr` by hand to get there. A browser ignores the stream.
+
 Native errors retain bounded actual `Error.cause` chains, never string/object lookalikes or SDK
 headers, request/config objects and arbitrary own fields. JSON uses `err.cause`; text binds a
 compact JSON cause to its parent error with the reserved `errorCause` header field, separately
@@ -97,10 +106,10 @@ sink and the plugins' `log`. Use `analytics` only for product events that someth
 
 ## API
 
-`logger`, `appendLog`, `configureLog`, `logConfig`, `logEnabled`, `logThrottle`, `addLogPlugin`,
+`logger(scope, base?, options?)`, `appendLog`, `configureLog`, `logConfig`, `logEnabled`, `logThrottle`, `addLogPlugin`,
 `removeLogPlugin`, `logPlugins`, `overrideConsole`, `restoreConsole`, `resetLog`, `memoryPlugin`,
 `redact`, `parseLogLevel`, `nativeConsole`; types `LogConfig`, `LogRecord`, `AnalyticsEvent`,
-`LogPlugin`, `Logger`, `LogOptions`.
+`LogPlugin`, `Logger`, `LoggerOptions`, `LogOptions`, `LogStream`.
 
 ## Parts
 

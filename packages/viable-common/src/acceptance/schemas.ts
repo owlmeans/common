@@ -97,6 +97,21 @@ export const AcceptanceDocumentSchema = {
     version: { type: 'integer', minimum: 1 },
     flows: { type: 'array', items: AcceptanceFlowSchema },
     specificationHash: { type: 'string', nullable: true },
+    issued: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        flows: { type: 'integer', minimum: 0, nullable: true },
+        criteria: { type: 'integer', minimum: 0, nullable: true },
+        flowCriteria: {
+          type: 'object', nullable: true, required: [],
+          propertyNames: { pattern: ACCEPTANCE_FLOW_ID_PATTERN },
+          additionalProperties: { type: 'integer', minimum: 0 },
+        },
+      },
+      required: [],
+      additionalProperties: false,
+    },
   },
   required: ['version', 'flows'],
   additionalProperties: false,

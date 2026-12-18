@@ -35,3 +35,9 @@ export const REQUIREMENTS_FILE_TITLE = 'Stated requirements'
 export const REQUIREMENTS_FILE_INTRO = 'What the requester asked for, in their own words, and the stories that '
   + 'honour each requirement. The project\'s requirements come from its prompt (`R…`); a story a person '
   + 'typed carries its own (`S…`) under it.'
+
+/**
+ * The least share of the longer quote the shorter must cover for `reconcileIds`' containment fallback to keep an
+ * id: a passage cut down to a fragment (a third of it or less) is a new ask, not the same one quoted shorter.
+ */
+export const REQUIREMENT_RECONCILE_MIN_SHARE = 1 / 3

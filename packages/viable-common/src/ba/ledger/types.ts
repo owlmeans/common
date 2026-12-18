@@ -20,8 +20,9 @@ export type LedgerPlacementKind = 'story' | 'flow' | 'rule' | 'sub-spec' | 'plat
 
 /**
  * How far a requirement got, furthest first among the ones that apply: decided (`withdrawn`,
- * `not-planned`, `waived`), `verified` (every criterion passing or waived), `gap` (a criterion unmet
- * with an open gap), `designed` (every criterion cited by the design), `specified` (a criterion
+ * `not-planned`, `waived`), `gap` (an open gap names it — on one of its criteria, or on the requirement
+ * alone, which blocks no criterion — so it never reads verified while the gap is open), `verified` (every
+ * criterion passing or waived), `designed` (every criterion cited by the design), `specified` (a criterion
  * names it), `placed` (a card or flow carries it), `open` (nothing yet).
  */
 export type LedgerRowStatus =

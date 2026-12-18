@@ -1,6 +1,8 @@
 
 import type { spawn as nodeSpawn } from 'node:child_process'
 import type { SlotCommandPayload, TargetIntegrityReport, TargetPaths, TestLevel } from '@owlmeans/viable-common'
+import type { ChildEnvExtra } from './child-env/types.js'
+import type { TestRunRegistry } from './test-registry/types.js'
 
 /** How far the boot got. `ready` is the only success. */
 // Kept as a type: a union of literal phases.
@@ -158,8 +160,78 @@ export interface LocalTestOptions {
   readyWindowMs?: number
 }
 
+/**
+ * Where the test commands' lines go: a message and its fields — `@owlmeans/log`'s shape, which a host passes as is. A
+ * failure travels as the `error` field, the `Error` itself (never its string), so the log keeps its class and stack.
+ */
+export interface TestRunLog {
+  info: (message: string, fields?: Record<string, unknown>) => void
+  warn: (message: string, fields?: Record<string, unknown>) => void
+}
+
+/** How a host of the test commands names itself in their answers. */
+export interface TestRunTerms {
+  /** Where the tree is: `this directory` on a machine, `this slot` in a pod. */
+  place: string
+  /** What runs the commands: `executor`, `publisher`. */
+  host: string
+}
+
+/** The per-run model relay a PROXIED run talks to (D4), as one host provides it. */
+export interface TestRelayPort {
+  /** Whether a proxied run can have one here — the run's own arguments may be what carries it. */
+  offers: (args: object) => boolean
+  /** The relay of the run `scope` (a stack's or a job's id): asked of the host, or read from the run's arguments. */
+  take: (scope: string, args: object) => Promise<TestModelEndpoint>
+  /**
+   * Gives back the token {@link take} handed out for `scope`, once the run that held it ended (a job finished, stopped
+   * or timed out, a stack down or failed — the token dies with it, §3.6); absent where the token is not this host's to
+   * give back. A failure is logged, never thrown.
+   */
+  release?: (scope: string) => Promise<void>
+}
+
+/**
+ * What the check jobs and the test stack need of the host that runs them — the one core both hosts share
+ * (`makeCheckJobSupervisor`, `makeTestStackSupervisor`): a laptop's local executor and a slot's publisher differ only
+ * in these.
+ */
+export interface TestHostPorts {
+  /** Where the running jobs and the stack live between the calls that reach them (`createTestRunRegistry`). */
+  registry: TestRunRegistry
+  /**
+   * The integrity gate, asked immediately before every spawn out of the tree (a job, each server of a stack): the
+   * refusal text starting with `what`, or `null` when the tree may run.
+   */
+  integrity: (what: string) => Promise<string | null>
+  relay: TestRelayPort
+  /** The host's own variables every test process takes over the allow-list (`childEnvHelper.compose`), before its own. */
+  childEnv?: () => ChildEnvExtra
+  log: TestRunLog
+  terms: TestRunTerms
+  /** The offset of the port plan the processes bind (`targetPortsHelper.plan`); default 0. */
+  portOffset?: number
+  /**
+   * How many runs each run folder keeps (`.viable/{tests,diag,stacks}`), the one starting included: older ones are
+   * removed when a run starts, a live one never.
+   */
+  keep: number
+}
+
+/** What the local executor's test commands are bound to beyond their directory. */
+export interface LocalTestHostDeps extends LocalPortOptions {
+  tests?: LocalTestOptions
+  /** The host's line callback, as {@link LocalSlotExecutorOptions.log}. */
+  log?: (line: string) => void
+  /** Where the jobs and the stack live between calls; default the process-wide `testRunRegistry` (keyed by directory). */
+  registry?: TestRunRegistry
+}
+
 export interface LocalSlotExecutorOptions extends LocalPortOptions {
-  /** Where the executor's own diagnostics go. NEVER stdout for a stdio MCP server. */
+  /**
+   * A host's line callback for the executor's own lines, one `message name=value …` each (an error by its message). Absent,
+   * they go through `@owlmeans/log` pinned to stderr: never stdout, which is a stdio MCP server's protocol channel.
+   */
   log?: (line: string) => void
   /** What the check-job and test-stack commands need from the hosting process. */
   tests?: LocalTestOptions

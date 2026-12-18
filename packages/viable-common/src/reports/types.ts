@@ -1,5 +1,6 @@
 import type { CriterionStatus, VerifyMethod } from '../acceptance/types.js'
 import type { BuiltInventory, RunGateVerdict, Unavailability, UsageSummary } from '../outcome/types.js'
+import type { TestRunStatus } from '../testing/types.js'
 
 // Kept as types: closed string unions, written as literals by every producer.
 /**
@@ -7,7 +8,7 @@ import type { BuiltInventory, RunGateVerdict, Unavailability, UsageSummary } fro
  * broke (`error` — a file that does not load, a stack that does not start), the method could not run
  * (`unavailable` — no browser, no test runtime), or it was stopped.
  */
-export type TestMethodStatus = 'passed' | 'failed' | 'error' | 'unavailable' | 'stopped'
+export type TestMethodStatus = TestRunStatus
 
 /** What the tests tagged with one criterion said in one run. */
 export type CriterionResultStatus = 'passed' | 'failed' | 'skipped'

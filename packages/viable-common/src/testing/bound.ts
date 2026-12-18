@@ -1,9 +1,11 @@
+import { textUtils } from '../utils/text.js'
 import { TEST_FAILING_STATUSES, TEST_REPORT_BOUNDS, TEST_TRUNCATION_MARK } from './consts.js'
+import { REPORT_BOUNDED_FIELDS } from './bound/consts.local.js'
 import type { ReportBoundHelper } from './bound/types.js'
 import type { TestBounds, TestCaseResult } from './types.js'
 
 export const createReportBoundHelper = (): ReportBoundHelper => {
-  const bytesOf = (codePoint: number): number => codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4
+  const bytesOf = textUtils.utf8Width
 
   const sizeOf = (text: string): number => {
     let size = 0
@@ -30,16 +32,14 @@ export const createReportBoundHelper = (): ReportBoundHelper => {
     return kept + TEST_TRUNCATION_MARK
   }
 
-  const isFailing = (item: TestCaseResult): boolean => TEST_FAILING_STATUSES.includes(item.status)
-
-  const boundedFields = ['message', 'expected', 'received', 'frame'] as const
+  const isFailing: ReportBoundHelper['isFailing'] = (item: TestCaseResult): boolean => TEST_FAILING_STATUSES.includes(item.status)
 
   const report: ReportBoundHelper['report'] = (input, bounds) => {
     const { messageBytes, cases: maxCases } = boundsOf(bounds)
     let messages = 0
     const bounded = input.cases.map(item => {
       let copy: TestCaseResult | null = null
-      for (const field of boundedFields) {
+      for (const field of REPORT_BOUNDED_FIELDS) {
         const value = item[field]
         if (value == null) continue
         const cut = message(value, messageBytes)
@@ -101,7 +101,7 @@ export const createReportBoundHelper = (): ReportBoundHelper => {
     }
   }
 
-  return { message, report, summary }
+  return { message, isFailing, report, summary }
 }
 
 export const reportBoundHelper = createReportBoundHelper()

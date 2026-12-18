@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/oidc",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.1",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -32,8 +32,8 @@
   },
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
-    "@owlmeans/auth-common": "^0.2.8",
-    "@owlmeans/basic-envelope": "^0.2.8",
+    "@owlmeans/auth-common": "^0.2.9-rc.1",
+    "@owlmeans/basic-envelope": "^0.2.9-rc.1",
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",

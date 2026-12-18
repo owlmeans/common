@@ -6,7 +6,7 @@ import {
   REQUIREMENTS_SECTION_RULES, REQUIREMENTS_SECTION_TECHNICAL, RequirementKind, RequirementPart, UserStoryKind,
 } from './consts.js'
 import {
-  REQUIREMENT_PART_TITLES, REQUIREMENTS_CARD_EMPHASIS_NOTE, REQUIREMENTS_CARD_EMPHASIS_TAG, REQUIREMENTS_CARD_INTRO,
+  REQUIREMENT_PART_TITLES, REQUIREMENT_RECONCILE_MIN_SHARE, REQUIREMENTS_CARD_EMPHASIS_NOTE, REQUIREMENTS_CARD_EMPHASIS_TAG, REQUIREMENTS_CARD_INTRO,
   REQUIREMENTS_CARD_NOTE_TITLE, REQUIREMENTS_CARD_TITLE, REQUIREMENTS_FILE_INTRO, REQUIREMENTS_FILE_TITLE,
 } from './requirements/consts.js'
 import type { RequirementsCardOptions, RequirementsFileUserStory, RequirementsHelper } from './requirements/types.js'
@@ -379,28 +379,33 @@ export const createRequirementsHelper = (): RequirementsHelper => {
       return id
     })
     // The fallback, only for what no exact quote matched: one quote inside the other (a quote that grew or
-    // shrank on an advice round), whole words only, same prefix. The closest in length wins, then the earlier.
+    // shrank on an advice round), whole words only, same prefix, the shorter at least a minimum share of the
+    // longer. Decided over every pair at once, the largest share first (then the earlier incoming item, then
+    // the earlier previous one) — never first-come, so a fragment cannot take the id of the item it was cut from.
     const quotesOf = (item: StatedRequirement): string[] => [item.quote, ...(item.alsoQuoted ?? [])]
       .map(quote => trimmed(canonical(quote ?? ''))).filter(quote => quote !== '')
+    const pairs: Array<{ index: number, order: number, id: string, share: number }> = []
     incoming.forEach((item, index) => {
       if (matched[index] != null) return
       const prefix = split(item.id)[0]
-      let best: { id: string, share: number } | null = null
-      for (const candidate of previous) {
-        if (claimed.has(candidate.id) || split(candidate.id)[0] !== prefix) continue
+      previous.forEach((candidate, order) => {
+        if (claimed.has(candidate.id) || split(candidate.id)[0] !== prefix) return
+        let share = 0
         for (const mine of quotesOf(item)) {
           for (const theirs of quotesOf(candidate)) {
             const [shorter, longer] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine]
-            const share = shorter.length / longer.length
-            if (nested(shorter, longer) && (best == null || share > best.share)) best = { id: candidate.id, share }
+            if (nested(shorter, longer)) share = Math.max(share, shorter.length / longer.length)
           }
         }
-      }
-      if (best != null) {
-        claimed.add(best.id)
-        matched[index] = best.id
-      }
+        if (share >= REQUIREMENT_RECONCILE_MIN_SHARE) pairs.push({ index, order, id: candidate.id, share })
+      })
     })
+    pairs.sort((left, right) => right.share - left.share || left.index - right.index || left.order - right.order)
+    for (const pair of pairs) {
+      if (matched[pair.index] != null || claimed.has(pair.id)) continue
+      claimed.add(pair.id)
+      matched[pair.index] = pair.id
+    }
     const next = new Map<string, number>()
     for (const id of [...previous.map(item => item.id), ...(options.reserved ?? [])]) {
       const [prefix, number] = split(id)

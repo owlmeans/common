@@ -1,3 +1,4 @@
+import { recordUtils } from '../utils/record.js'
 import {
   MATERIALS_LINK_LIMITS, MaterialLinkIntent, REFERENCE_ASKED_ORIGINS, REFERENCE_LINK_ADMITTED, REFERENCE_LINKS_MAX,
   REFERENCE_PACKAGES_MAX, REFERENCE_RESEARCH_ADMITTED, REFERENCE_RESEARCH_MAX, REFERENCES_VERSION, ReferenceLinkStatus,
@@ -12,8 +13,7 @@ import type { ReferenceScanHelper } from './scan/types.js'
 import type { ReferencesLedgerHelper } from './ledger/types.js'
 import { FNV_PRIME, ID_LANES, LINK_KEY_ORDER, PACKAGE_KEY_ORDER, RESEARCH_KEY_ORDER } from './ledger/consts.local.js'
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const isRecord = recordUtils.isRecord
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== ''
 

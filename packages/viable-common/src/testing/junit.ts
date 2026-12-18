@@ -1,20 +1,23 @@
+import { textUtils } from '../utils/text.js'
 import { criteriaTagHelper } from './tags.js'
+import { XML_CHARACTER_REFERENCE, XML_ENTITIES, XML_TOKEN } from './junit/consts.local.js'
 import type { JunitHelper, JunitTotals } from './junit/types.js'
 import type { CaseVerdict, XmlNode, XmlTree } from './junit/types.local.js'
 import type { TestCaseResult } from './types.js'
 
 export const createJunitHelper = (): JunitHelper => {
-  const entities: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }
+  /** A numeric reference's character — kept as written when it names no Unicode scalar value (past U+10FFFF, a surrogate). */
+  const character = (whole: string, code: number): string =>
+    Number.isSafeInteger(code) && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : whole
 
-  const decode = (text: string): string => text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (whole, body: string) => {
-    if (body.startsWith('#x')) return String.fromCodePoint(Number.parseInt(body.slice(2), 16))
-    if (body.startsWith('#')) return String.fromCodePoint(Number.parseInt(body.slice(1), 10))
+  const decode = (text: string): string => text.replace(XML_CHARACTER_REFERENCE, (whole, body: string) => {
+    if (body.startsWith('#x')) return character(whole, Number.parseInt(body.slice(2), 16))
+    if (body.startsWith('#')) return character(whole, Number.parseInt(body.slice(1), 10))
 
-    return entities[body] ?? whole
+    return XML_ENTITIES[body] ?? whole
   })
 
-  // eslint-disable-next-line no-control-regex
-  const stripAnsi = (text: string): string => text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '')
+  const stripAnsi = textUtils.stripAnsi
 
   const attrsOf = (source: string): Map<string, string> => {
     const attrs = new Map<string, string>()
@@ -29,10 +32,9 @@ export const createJunitHelper = (): JunitHelper => {
   const treeOf = (xml: string): XmlTree => {
     const root: XmlNode = { name: '#document', attrs: new Map(), children: [], text: '' }
     const stack: XmlNode[] = [root]
-    const token = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<!DOCTYPE[^>]*>|<(\/?)([A-Za-z_][\w:.-]*)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g
     let at = 0
     let fault: string | undefined
-    for (const match of xml.matchAll(token)) {
+    for (const match of xml.matchAll(XML_TOKEN)) {
       const top = stack[stack.length - 1]
       top.text += decode(xml.slice(at, match.index))
       at = match.index + match[0].length

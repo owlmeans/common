@@ -81,8 +81,9 @@ export interface RequirementsHelper {
    * previous item's quote or `alsoQuoted` — same id prefix, each previous item matched once — keeps that
    * item's id. An item no exact quote matched then falls back to span containment: one quote inside the
    * other as whole words, edge punctuation ignored (an advice round quoting a little more or a little less
-   * of the same sentence), same prefix, a previous item no other item kept — the closest in length wins,
-   * then the earlier; items are taken in input order. Every other incoming item gets the next number of its
+   * of the same sentence), same prefix, a previous item no other item kept, the shorter quote at least
+   * `REQUIREMENT_RECONCILE_MIN_SHARE` of the longer — decided over every such pair at once, the largest share
+   * first (then the earlier incoming, then the earlier previous item). Every other incoming item gets the next number of its
    * prefix past every previous, reserved and kept id, in input (text) order. Previous ids nothing matched
    * are answered as `withdrawn`. Pure.
    */

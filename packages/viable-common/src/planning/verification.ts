@@ -1,3 +1,4 @@
+import { recordUtils } from '../utils/record.js'
 import {
   VIABLE_E2E_DEFAULT, VIABLE_TEST_FROM_STATUSES, VIABLE_TEST_PHASE_OF, ViableWorkcardStatus, ViableWorkcardTransition,
 } from './consts.js'
@@ -6,8 +7,7 @@ import type { ViableTestFrom, ViableWorkTally } from './types.js'
 import type { ViableVerificationSource, WorkVerificationHelper } from './verification/types.js'
 
 export const createWorkVerificationHelper = (): WorkVerificationHelper => {
-  const isObject = (value: unknown): value is Record<string, unknown> =>
-    value != null && typeof value === 'object' && !Array.isArray(value)
+  const isObject = recordUtils.isRecord
 
   const isTestFrom = (status: unknown): status is ViableTestFrom =>
     typeof status === 'string' && (VIABLE_TEST_FROM_STATUSES as readonly string[]).includes(status)

@@ -50,6 +50,29 @@ describe('viable-common - test run report', () => {
     expect(load.cases[1]).toMatchObject({ name: TEST_REPORT_CASE_NAMES.load, file: 'tests/integration/b.test.ts', id: `tests/integration/b.test.ts > ${TEST_REPORT_CASE_NAMES.load}` })
   })
 
+  test('an error block whose file header is lost is never read as a load error while files reported cases', () => {
+    const file = 'tests/integration/a.test.ts'
+    const headless = '\n# Unhandled error between tests\n-------------------------------\nerror: late\n'
+      + `      at <anonymous> (/w/tree/${file}:7:3)\n-------------------------------\n`
+    // The stack names a reported file: the error is that file's, thrown between its tests.
+    const named = testReportHelper.compose(input({ junit: junit(file, passing('one', file)), log: headless, exitCode: 1 }))
+    expect([named.status, named.setupError]).toEqual(['failed', undefined])
+    expect(named.cases[1]).toMatchObject({ name: TEST_REPORT_CASE_NAMES.unhandled, file })
+    // A console line read as a header, the stack naming the reported file: still that file's.
+    const misread = testReportHelper.compose(input({
+      junit: junit(file, passing('one', file)), log: `loading config.ts:\n${headless}`, exitCode: 1,
+    }))
+    expect([misread.status, misread.cases[1]?.file]).toEqual(['failed', file])
+    // No file named at all, with cases reported: one thrown between tests of an unknown file.
+    const unknown = testReportHelper.compose(input({ junit: junit(file, passing('one', file)), log: block('', 'late').replace('\n:\n', '\n'), exitCode: 1 }))
+    expect([unknown.status, unknown.setupError]).toEqual(['failed', undefined])
+    expect(unknown.cases[1]).toMatchObject({ name: TEST_REPORT_CASE_NAMES.unhandled, file: '' })
+    // No case reported: nothing loaded, so it is the load error it always was.
+    const none = testReportHelper.compose(input({ junit: null, log: block('', 'boom').replace('\n:\n', '\n'), exitCode: 1 }))
+    expect(none.status).toBe('error')
+    expect(none.setupError).toContain('error: boom')
+  })
+
   test('status rules: stopped, deadline, no case, a failing case, a quiet failing exit, passed', () => {
     const file = 'tests/integration/a.test.ts'
     expect(testReportHelper.compose(input({ stopped: true, exitCode: null })).status).toBe('stopped')
@@ -98,12 +121,14 @@ describe('viable-common - test run report', () => {
         { name: 'two', file: 'tests/e2e/b.test.ts', kind: 'log', path: '/w/tree/b.log' },
         { name: 'two', file, kind: 'network', path: '/w/tree/../elsewhere.har' },
         { name: 'two', file, kind: 'video', path: '/w/tree/v.webm' },
+        { name: 'two', file, kind: 'aria', path: '/w/tree/.viable/tests/r1/artifacts/aria.yaml' },
       ],
     }
     expect(testReportHelper.attachArtifacts(cases, sidecar, '/w/tree/')[0].artifacts).toEqual([
       { kind: 'screenshot', path: '.viable/tests/r1/artifacts/a.png' },
       { kind: 'console', path: '.viable/tests/r1/artifacts/c.log' },
       { kind: 'trace', path: 't.zip' },
+      { kind: 'aria', path: '.viable/tests/r1/artifacts/aria.yaml' },
     ])
     // A host may resolve paths its own way (the Node executors pass theirs).
     const custom = createTestReportHelper({ relativeTo: (_root, path) => `rel:${path}` })

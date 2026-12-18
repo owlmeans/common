@@ -3,7 +3,7 @@ name: verification
 description: "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its reference and diagnostics-script rules (targetTestTreeHelper)."
 metadata:
   purposes: test, ops, agent
-  mentions: testReportHelper, TEST_STACK_ON, testCommandHelper, junitHelper, reportBoundHelper, criteriaTagHelper, targetPortsHelper, targetTestTreeHelper, TestLevel, CheckJobKind, CheckJobStartArgs, CheckJobAnswer, TestRunReport, TestRunSummary, TestEnv, TEST_ENV_TABLE, TestStackUpArgs, BrowserOpenArgs, BROWSER_SESSION_LIMITS, TestIdentity, TestArtifactsSidecar, TargetPortPlan, TARGET_PORT_BLOCK, TargetTestKind, TARGET_TEST_KIT_PACKAGE, TARGET_DIAG_SCRIPT, IntegrityRule
+  mentions: testReportHelper, TEST_STACK_ON, testCommandHelper, checkJobAnswerHelper, junitHelper, reportBoundHelper, criteriaTagHelper, targetPortsHelper, targetTestTreeHelper, TestLevel, CheckJobKind, CheckJobStartArgs, CheckJobAnswer, TestRunReport, TestRunSummary, TestEnv, TEST_ENV_TABLE, TestStackUpArgs, BrowserOpenArgs, BROWSER_SESSION_LIMITS, TestIdentity, TestArtifactsSidecar, TargetPortPlan, TARGET_PORT_BLOCK, TargetTestKind, TARGET_TEST_KIT_PACKAGE, TARGET_DIAG_SCRIPT, IntegrityRule
 ---
 
 # @owlmeans/viable-common — Verification
@@ -18,7 +18,7 @@ the same whichever host ran it.
 
 - **`TestLevel`** (`unit`, `integration`, `e2e`; `TEST_LEVELS` in the order a card verifies them) is
   a folder under `tests/` and the preload the executor passes. **`CheckJobKind`** is a level or
-  `diagnostics` (the target's `viable:diag` script).
+  `diagnostics` (the target's `viable:diag` script); each kind's word is its level's.
 - **`CheckJobStartArgs`** `{ kind, app?, files?, names?, criteria?, stackId?, ai?, baseline?,
   deadlineAt, request? }` → **`CheckJobAnswer`** `{ jobId, started?, running, done?, exitCode?,
   timedOut?, summary?, reportRef?, logTail?, error? }`. The executor composes `bun test --reporter=junit
@@ -26,6 +26,20 @@ the same whichever host ran it.
   `.viable/diag/<id>.request.json`), so a tampered script never runs. `deadlineAt` (epoch ms) bounds
   the job; the command deadlines below bound only its start, status and stop. `criteria` selects by
   tag (below); `baseline` asks for a run on the tree before the change.
+- **`testCommandHelper.checkStart(args, { apps, idOf, now? })`** reads a start once for every executor:
+  a `CheckJobStartRefusal { jobId, error: CheckJobError.Invalid, reason }` (no arguments, an unknown
+  kind, a missing or passed deadline, an unknown `ai`, `proxied` off e2e, an app the tree does not
+  serve, `files` not a list or outside the scope, empty names, a malformed criteria ref or pattern, a
+  stack on a unit or diagnostics job, a request outside the project) or a `CheckJobStartPlan` (the
+  normalized kind, level, scope, files, pattern, request, stack). The executor launches the plan; it
+  never re-validates. The executors' shared wire words live here too: `CheckJobError`,
+  `TestStackError`, `CHECK_JOB_MARKER` / `CHECK_JOB_DIR` / `DIAG_JOB_DIR` / `CHECK_JOB_FILES`,
+  `TEST_STACK_MARKER` / `TEST_STACK_DIR`; each executor keeps its own stack file map.
+- **A refusal is text, read once.** Every executor answers a refused check-job, test-stack or browser
+  command with `error` = `<domain>:<code>: <reason>` (`${CheckJobError.Busy}: …`); the codes are
+  shared across domains. A caller reads it only with `checkJobAnswerHelper.parse(error)` →
+  `{ domain, code, reason } | null` and keys its own mapping by `checkJobAnswerHelper.codeOf(CheckJobError.X)`
+  — never a regex of its own.
 - **`TestAiMode`**: `scripted` (the fake model) or `proxied` (the per-run relay of a dev preview).
 - **`TestEnv`** — the names a test process receives, provider-neutral; **`TEST_ENV_TABLE`** says which
   levels get each: `VIABLE_MODEL_URL` / `VIABLE_MODEL_KEY` (the fake or the relay and its per-run
@@ -39,6 +53,15 @@ the same whichever host ran it.
   `TEST_LOG_TAIL_BYTES` (4 KB), `TEST_REPORT_CASE_NAMES` (the synthetic cases), `TEST_PROBE_TICKET_FILE`
   (`viable-probe.json` in the test api's `TMPDIR`), `BROWSER_SESSION_LIMITS` (2 sessions, 5 min idle,
   30 min in all, 30 s per wait).
+- What the target's test kit (`@owlmeans/viable-test-kit`, connect) and the platform's IAM mock
+  (`@owlmeans/test-iam`, internal) must agree on, defined here once and imported by both:
+  `TEST_IAM_PERSONA_COOKIE` (`'test-iam-persona'`, the cookie that signs a browser in without the
+  picker), `TEST_OWNER_PERSONA` (`'owner'`, the owner the kit derives and the mock makes owner),
+  `TEST_DISPATCHER_PATH` (`'/dispatcher'`, the sign-in screen and the OIDC callback), the dispatcher's
+  selectors (`TEST_LOGIN_METHOD_SELECTOR`, `TEST_LOGIN_TERMS_SELECTOR`, `TEST_REQUIRE_AUTH_SELECTOR`,
+  `TEST_MARKETING_CONSENT_SELECTOR` — also what viable-browser-session's dispatcher sign-in presses),
+  `ADMIN_PERMISSION` (the owner marker) and the `TestIdentity` / `TestIdentityCookie` shape of the
+  `VIABLE_TEST_IDENTITIES` file. Neither package carries its own copy.
 
 ## The slot commands and their capabilities
 
@@ -66,12 +89,16 @@ the same whichever host ran it.
   reporter, preload, pattern, marker and every path `./`-prefixed: a bare `tests/unit` is a substring
   FILTER to bun and would run any `<somewhere>/tests/unit/**` too.
 - **`junitHelper.parse(xml)`** never throws: a fault is `malformed` and the cases before it are kept;
-  the suite path comes from bun's nesting; a repeated case gets `#<n>`. A file that fails to load is
+  the suite path comes from bun's nesting; a repeated case gets `#<n>`; a character reference naming no
+  character (past U+10FFFF, a surrogate, too large to count) stays as written. A file that fails to load is
   absent from bun's JUnit output, and a run whose only file failed writes none.
 - **`testReportHelper.compose(input)`** → `TestRunReport` (`createTestReportHelper({ relativeTo })`
   for another path resolution). Every "Unhandled error between tests" block of the log becomes a
   synthetic `error` case — `(file failed to load)` for a file missing from the JUnit output,
   `(unhandled error between tests)` for one that loaded — and artifacts are attached from the sidecar.
+  A block is placed under its header file when that file reported cases, else under the longest
+  reported file its text names (a lost or misread header), else under its header; a block naming no
+  file is a load error only when no case was reported.
   **The status rule**, in order:
   1. `stopped` when stopped;
   2. `error` when the job passed its deadline, a file failed to load, no case reported and the exit
@@ -106,7 +133,9 @@ tag (a ledger, a prompt) rather than failing; `parseRef`, `refsOf(text)` (in ord
 - **`TestArtifactsSidecar`** `{ version: TEST_ARTIFACTS_SIDECAR_VERSION, artifacts: [{ name, file?,
   kind, path }] }` — `TEST_ARTIFACTS_SIDECAR` (`artifacts.json`) inside `VIABLE_TEST_ARTIFACTS`,
   written by the kit; `testReportHelper.attachArtifacts` joins an entry to its case by id, or by name
-  and file, and reports the path project-relative.
+  and file, and reports the path project-relative. Kinds (`TEST_ARTIFACT_KINDS`): `screenshot`, `trace`,
+  `console`, `network`, `log`, `aria` (the page's accessibility tree at the failure, YAML); an entry of
+  another kind is dropped.
 
 ## The port plan (`./slot`)
 
@@ -129,11 +158,15 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
   git-ignored) holds reports and diagnostics.
 - `TARGET_TEST_KIT_PACKAGE` (`@owlmeans/viable-test-kit`) is a ROOT dev dependency only.
   **`IntegrityRule.TestReference`**: an application file under the packages directory importing the
-  test tree or the kit (any import form; comments stripped first), or a package manifest declaring
+  test tree or the kit (any import form; comments stripped first by a scanner that reads strings,
+  templates and regex literals as text, so `'./pages/*.tsx'` opens no comment), or a package manifest declaring
   the kit — the application never reaches its tests, so no bundle carries them.
 - **`IntegrityRule.DiagScript`**: the root `viable:diag` script (`TARGET_DIAG_SCRIPT_NAME`), when
   declared, is exactly `TARGET_DIAG_SCRIPT` (`bun ./scripts/viable-diag.ts`) — it is spawned by name,
-  like a build script. Absent passes, so a tree no migration brought current still verifies. Its file
+  like a build script. Absent passes, so a tree no migration brought current still verifies.
+  **`IntegrityRule.LifecycleScript`** also refuses the hooks Bun runs around a pinned script
+  (`TARGET_SCRIPT_HOOK_PREFIXES`: `pre<name>`, `post<name>`) — `previable:diag` / `postviable:diag` at the
+  root (declared or not), `prebuild` / `postbuild` wherever `build` is pinned. Its file
   and parts (`TARGET_DIAG_SCRIPT_FILE`, `TARGET_DIAG_SCRIPT_PARTS`) are protected in the current
   layout and never required.
 - `targetTestTreeHelper` (pure): `scopeOf(level, app?)`, `kindOf(path)` (`null` outside `tests/` and
@@ -149,4 +182,4 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
 passed reading `error`) · `testing-bound.spec.ts` · `testing-tags.spec.ts` (`tagOf` / `refOf` null
 where `tag` / `ref` throw) · `target-ports.spec.ts` (offset 0 = today, blocks disjoint) ·
 `integrity-test-tree.spec.ts` (vocabulary, scopes, the reference rule, identities and sidecar) ·
-`integrity-tests.spec.ts` (`DiagScript`, the test tree never a workspace).
+`integrity-tests.spec.ts` (`DiagScript`, pre/post hooks of pinned scripts, the test tree never a workspace).

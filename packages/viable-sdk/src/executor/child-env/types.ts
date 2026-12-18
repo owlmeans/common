@@ -11,8 +11,10 @@ export type ChildEnvExtra = Record<string, string | undefined>
 export interface ChildEnvHelper {
   /**
    * The allow-listed variables of `parent` (default `process.env`): `TEST_CHILD_ENV_KEYS` by name and
-   * `TEST_CHILD_ENV_PREFIXES` by prefix, minus every name `TEST_CHILD_ENV_DENIED` matches — then `extra`
-   * over them, as given (the caller's own values pass whatever their names).
+   * `TEST_CHILD_ENV_PREFIXES` by prefix, minus every name `TEST_CHILD_ENV_DENIED` matches; the outbound proxy
+   * (`CHILD_ENV_PROXY_KEYS`, each with any user and password cut out of its value, dropped when the rest reads
+   * as no host) and its bypass list (`CHILD_ENV_NO_PROXY_KEYS`, as set) — then `extra` over them, as given (the
+   * caller's own values pass whatever their names).
    */
   compose: (extra?: ChildEnvExtra, parent?: NodeJS.ProcessEnv) => Record<string, string>
   /**

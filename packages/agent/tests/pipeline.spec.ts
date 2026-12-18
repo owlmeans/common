@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { PipelineRunStatus } from '@owlmeans/agent-common'
 import type { PipelineSpec } from '@owlmeans/agent-common'
 import { addLogPlugin, memoryPlugin, type LogRecord } from '@owlmeans/log'
-import { createMemoryPipelineRunStore, isPipelineStop, makePipeline, pipelineStopHelper } from '../src/index.js'
+import { PIPELINE_STOP_SIGNAL, createMemoryPipelineRunStore, makePipeline, pipelineStopHelper } from '../src/index.js'
 import type { PipelineStep } from '../src/index.js'
 
 /**
@@ -543,9 +543,34 @@ describe('agent — cooperative stop', () => {
     const signal = pipelineStopHelper.signal()
 
     expect(pipelineStopHelper.is(signal)).toBe(true)
-    expect(isPipelineStop(signal)).toBe(true)
     expect(pipelineStopHelper.reasonOf(signal)).toBe('stop')
     expect(pipelineStopHelper.reasonOf(new Error('pipeline-stop:stop'))).toBeNull()
+  })
+
+  test('the stop is read through `pipelineStopHelper` alone — no second public name', async () => {
+    const barrel: Record<string, unknown> = await import('../src/index.js')
+
+    expect(barrel.pipelineStopHelper).toBe(pipelineStopHelper)
+    expect('isPipelineStop' in barrel).toBe(false)
+  })
+
+  test('a stop signal thrown through another copy of the package ends the run as a stop, never as a step failure', async () => {
+    const runs = createMemoryPipelineRunStore()
+    const log: string[] = []
+    // What another copy's `pipelineStopHelper.signal()` throws: the runner's name and a reason, not this copy's class.
+    const foreign = Object.assign(new Error('pipeline-stop:stop'), { name: PIPELINE_STOP_SIGNAL, reason: 'stop' })
+    const pipeline = makePipeline<State, Deps>(spec([{ step: 'a' }, { step: 'b', after: ['a'] }]), {
+      steps: [step('a'), step('b', async () => { throw foreign })],
+      runs,
+    })
+
+    const result = await pipeline.invoke({}, args(log))
+
+    expect(result.status).toBe(PipelineRunStatus.Aborted)
+    expect(result.stopped).toBe('stop')
+    expect(result.completed).toEqual(['a'])
+    expect(result.error).toBeUndefined()
+    expect((await runs.load('run-1'))?.note).toBe('stopped: stop')
   })
 
   test('an expired budget names its reason on the result', async () => {

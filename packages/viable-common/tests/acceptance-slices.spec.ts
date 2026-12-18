@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { AcceptanceSlicesInvalid } from '../src/acceptance/errors.js'
 import { AcceptanceDocumentSchema } from '../src/acceptance/schemas.js'
-import { acceptanceHelper } from '../src/acceptance/slices.js'
+import { makeAcceptanceModel } from '../src/acceptance/slices.js'
 import type { AcceptanceCriterion, AcceptanceDocument, AcceptanceFlow } from '../src/acceptance/types.js'
 import * as barrel from '../src/index.js'
 
@@ -16,17 +16,18 @@ const flow = (id: string, patch: Partial<AcceptanceFlow> = {}): AcceptanceFlow =
 
 const doc = (...flows: AcceptanceFlow[]): AcceptanceDocument => ({ version: 1, flows })
 
-const order = (value: AcceptanceDocument): string[] => acceptanceHelper.slicesOf(value).slices.map(slice => slice.flow)
+const order = (value: AcceptanceDocument): string[] => makeAcceptanceModel(value).slicePlan().slices.map(slice => slice.flow)
 
 describe('viable-common - acceptance slices', () => {
-  test('the barrel exports the helper, the error and the pattern', () => {
-    expect(barrel.acceptanceHelper).toBe(acceptanceHelper)
+  test('the barrel exports the model, the error and the pattern', () => {
+    expect(barrel.makeAcceptanceModel).toBe(makeAcceptanceModel)
+    expect('acceptanceHelper' in barrel).toBe(false)
     expect(barrel.AcceptanceSlicesInvalid).toBe(AcceptanceSlicesInvalid)
     expect(barrel.ACCEPTANCE_SLICE_FLOW_PATTERN).toBe('^F[0-9]+$')
   })
 
   test('a story card: one slice F1 with its C<n> criteria', () => {
-    const plan = acceptanceHelper.slicesOf(doc(flow('F1', { requirements: ['R1'], criteria: [criterion('C1', ['R2']), criterion('C2')] })))
+    const plan = makeAcceptanceModel(doc(flow('F1', { requirements: ['R1'], criteria: [criterion('C1', ['R2']), criterion('C2')] }))).slicePlan()
     expect(plan.slices).toEqual([{
       flow: 'F1', order: 1, title: 'F1 title', after: [], creates: [], reads: [], requirements: ['R1', 'R2'],
       criteria: ['C1', 'C2'], rules: [],
@@ -44,7 +45,7 @@ describe('viable-common - acceptance slices', () => {
       flow('F2', { creates: ['order'] }),
       flow('F3', { reads: ['Customer'] }),
     )
-    const plan = acceptanceHelper.slicesOf(value)
+    const plan = makeAcceptanceModel(value).slicePlan()
     expect(plan.slices.map(slice => slice.flow)).toEqual(['F2', 'F1', 'F3'])
     expect(plan.slices.find(slice => slice.flow === 'F1')?.after).toEqual(['F2'])
     // an entity nobody creates (a seeded one) adds no edge
@@ -57,7 +58,7 @@ describe('viable-common - acceptance slices', () => {
       flow('F2', { creates: ['Task'], reads: ['Task'] }),
       flow('F3', { reads: ['Task'] }),
     )
-    const plan = acceptanceHelper.slicesOf(value)
+    const plan = makeAcceptanceModel(value).slicePlan()
     expect(plan.slices.map(slice => slice.flow)).toEqual(['F1', 'F2', 'F3'])
     expect(plan.slices[2].after).toEqual(['F1', 'F2'])
   })
@@ -79,7 +80,7 @@ describe('viable-common - acceptance slices', () => {
       flow('X', { criteria: [criterion('X.C1', ['R2']), criterion('X.C2', ['R9']), criterion('X.C3', ['R1', 'R2'])] }),
       flow('admin', { criteria: [criterion('admin.C1')] }),
     )
-    const plan = acceptanceHelper.slicesOf(value)
+    const plan = makeAcceptanceModel(value).slicePlan()
     expect(plan.slices.map(slice => [slice.flow, slice.rules])).toEqual([['F1', ['X.C3']], ['F2', ['X.C1', 'X.C3']]])
     expect(plan.unsliced).toEqual(['X.C2', 'admin.C1'])
   })
@@ -90,7 +91,7 @@ describe('viable-common - acceptance slices', () => {
       flow('F2', { area: 'admin', app: 'admin', dependsOn: ['F3'], reads: ['Order'] }),
       flow('F3', { step: 2 }),
     )
-    const [first, second, third] = acceptanceHelper.slicesOf(value).slices
+    const [first, second, third] = makeAcceptanceModel(value).slicePlan().slices
     expect(first).toMatchObject({ flow: 'F1', order: 1, area: 'user', app: 'web', step: 1 })
     expect(second).toMatchObject({ flow: 'F3', order: 2, step: 2 })
     expect(third).toMatchObject({ flow: 'F2', order: 3, area: 'admin', app: 'admin', after: ['F1', 'F3'] })
@@ -103,8 +104,8 @@ describe('viable-common - acceptance slices', () => {
       flow('F1', { creates: ['Project'], reads: ['Task'] }),
       flow('F2', { creates: ['Task'], reads: ['Project'] }),
     )
-    expect(acceptanceHelper.issuesOf(value)).toEqual([])
-    const plan = acceptanceHelper.slicesOf(value)
+    expect(makeAcceptanceModel(value).sliceIssues()).toEqual([])
+    const plan = makeAcceptanceModel(value).slicePlan()
     // The inferred edge that agrees with the document order wins; the one closing the circle is dropped.
     expect(plan.slices.map(slice => [slice.flow, slice.after])).toEqual([['F1', []], ['F2', ['F1']]])
   })
@@ -116,8 +117,8 @@ describe('viable-common - acceptance slices', () => {
       flow('F3', { creates: ['Invoice'], dependsOn: ['F1'] }),
       flow('F4'),
     )
-    expect(acceptanceHelper.issuesOf(value)).toEqual([])
-    const plan = acceptanceHelper.slicesOf(value)
+    expect(makeAcceptanceModel(value).sliceIssues()).toEqual([])
+    const plan = makeAcceptanceModel(value).slicePlan()
     expect(plan.slices.map(slice => slice.flow)).toEqual(['F2', 'F1', 'F3', 'F4'])
     // F2 reads what F3 creates, but F3 already waits for F2 (through F1): the soft edge is dropped.
     expect(plan.slices.find(slice => slice.flow === 'F2')?.after).toEqual([])
@@ -129,8 +130,8 @@ describe('viable-common - acceptance slices', () => {
       flow('F2', { creates: ['B'], reads: ['A'] }),
       flow('F3', { creates: ['C'], reads: ['B'] }),
     )
-    expect(acceptanceHelper.issuesOf(value)).toEqual([])
-    const plan = acceptanceHelper.slicesOf(value)
+    expect(makeAcceptanceModel(value).sliceIssues()).toEqual([])
+    const plan = makeAcceptanceModel(value).slicePlan()
     expect(plan.slices.map(slice => [slice.flow, slice.after])).toEqual([['F1', []], ['F2', ['F1']], ['F3', ['F2']]])
   })
 
@@ -141,10 +142,10 @@ describe('viable-common - acceptance slices', () => {
       flow('F3', { creates: ['Invoice'], dependsOn: ['F1'] }),
       flow('F4', { reads: ['Invoice'] }),
     )
-    expect(acceptanceHelper.issuesOf(value)).toEqual([{ kind: 'cycle', flows: ['F1', 'F2', 'F3'] }])
+    expect(makeAcceptanceModel(value).sliceIssues()).toEqual([{ kind: 'cycle', flows: ['F1', 'F2', 'F3'] }])
     let thrown: unknown
     try {
-      acceptanceHelper.slicesOf(value)
+      makeAcceptanceModel(value).slicePlan()
     } catch (error) {
       thrown = error
     }
@@ -154,12 +155,12 @@ describe('viable-common - acceptance slices', () => {
   })
 
   test('a flow waiting for itself is a cycle; a dangling dependsOn is an issue', () => {
-    expect(acceptanceHelper.issuesOf(doc(flow('F1', { dependsOn: ['F1'] })))).toEqual([{ kind: 'cycle', flows: ['F1'] }])
-    expect(acceptanceHelper.issuesOf(doc(flow('F1', { dependsOn: ['F7', 'X'] })))).toEqual([
+    expect(makeAcceptanceModel(doc(flow('F1', { dependsOn: ['F1'] }))).sliceIssues()).toEqual([{ kind: 'cycle', flows: ['F1'] }])
+    expect(makeAcceptanceModel(doc(flow('F1', { dependsOn: ['F7', 'X'] }))).sliceIssues()).toEqual([
       { kind: 'dangling', flows: ['F1'], missing: 'F7' },
       { kind: 'dangling', flows: ['F1'], missing: 'X' },
     ])
-    expect(() => acceptanceHelper.slicesOf(doc(flow('F1', { dependsOn: ['F7'] })))).toThrow(AcceptanceSlicesInvalid)
+    expect(() => makeAcceptanceModel(doc(flow('F1', { dependsOn: ['F7'] }))).slicePlan()).toThrow(AcceptanceSlicesInvalid)
   })
 
   test('two separate circles are two issues, in build-order key order', () => {
@@ -167,11 +168,11 @@ describe('viable-common - acceptance slices', () => {
       flow('F4', { dependsOn: ['F5'] }), flow('F5', { dependsOn: ['F4'] }),
       flow('F1', { dependsOn: ['F2'] }), flow('F2', { dependsOn: ['F1'] }),
     )
-    expect(acceptanceHelper.issuesOf(value)).toEqual([{ kind: 'cycle', flows: ['F1', 'F2'] }, { kind: 'cycle', flows: ['F4', 'F5'] }])
+    expect(makeAcceptanceModel(value).sliceIssues()).toEqual([{ kind: 'cycle', flows: ['F1', 'F2'] }, { kind: 'cycle', flows: ['F4', 'F5'] }])
   })
 
   test('a valid document has no issues; the error survives marshalling as its type', () => {
-    expect(acceptanceHelper.issuesOf(doc(flow('F1'), flow('F2', { dependsOn: ['F1'] })))).toEqual([])
+    expect(makeAcceptanceModel(doc(flow('F1'), flow('F2', { dependsOn: ['F1'] }))).sliceIssues()).toEqual([])
     const error = new AcceptanceSlicesInvalid([{ kind: 'cycle', flows: ['F1'] }])
     const rebuilt = AcceptanceSlicesInvalid.ensure(new Error(error.marshal().message))
     expect(rebuilt).toBeInstanceOf(AcceptanceSlicesInvalid)

@@ -1,4 +1,5 @@
-import type { TestLevel } from '../consts.js'
+import type { CheckJobError, CheckJobKind, TestLevel } from '../consts.js'
+import type { TestAiMode } from '../types.js'
 
 /** One `bun test` run as an executor composes it — never read from the target's scripts. */
 export interface TestCommandInput {
@@ -14,6 +15,40 @@ export interface TestCommandInput {
   files: readonly string[]
   /** The level's folder (`TestCommandHelper.scope`). */
   scope: string
+}
+
+/** What the executor needs to read a check-job start against its own tree. */
+export interface CheckJobStartContext {
+  /** The apps the tree serves (`main` alone for a one-app project). */
+  apps: readonly string[]
+  /** A fresh job id for a known kind: `<kind>-<12 hex>` (the executor's own randomness). */
+  idOf: (kind: CheckJobKind) => string
+  /** Now, in epoch milliseconds; default `Date.now()`. */
+  now?: number
+}
+
+/** A start every executor refuses before it looks at its tree: the job id (`''` before the kind is known) and why. */
+export interface CheckJobStartRefusal {
+  jobId: string
+  error: CheckJobError
+  reason: string
+}
+
+/** A start that passed: what the executor runs, before its own checks (busy, the level's folder, stack, model, integrity). */
+export interface CheckJobStartPlan {
+  jobId: string
+  kind: CheckJobKind
+  deadlineAt: number
+  ai?: TestAiMode
+  /** Diagnostics: the request file, normalized and inside the project (its existence is the executor's to check). */
+  request?: string
+  /** A test level's level, scope, files and `-t` pattern; absent for diagnostics. */
+  level?: TestLevel
+  app?: string
+  scope?: string
+  files: string[]
+  pattern: string | null
+  stackId?: string
 }
 
 /**
@@ -43,4 +78,12 @@ export interface TestCommandHelper {
    * would also run any `<somewhere>/tests/unit/**` of the tree.
    */
   argv: (input: TestCommandInput) => string[]
+  /**
+   * A check-job start's arguments read as every executor reads them, before it looks at its tree — a refusal
+   * (`CheckJobError.Invalid`), or the plan: the kind is a known one, `deadlineAt` a finite time still ahead, `ai`
+   * a known mode; for diagnostics the request file inside the project; for a level a proxied model only at e2e,
+   * an app the tree serves, every file inside the level's scope, non-empty name patterns, well-formed criteria
+   * refs whose combined pattern compiles, and no stack for a unit job. Never throws.
+   */
+  checkStart: (args: unknown, context: CheckJobStartContext) => CheckJobStartRefusal | CheckJobStartPlan
 }

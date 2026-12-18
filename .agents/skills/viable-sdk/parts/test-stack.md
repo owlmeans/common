@@ -1,0 +1,89 @@
+---
+name: test-stack
+description: The hermetic test stack a target's integration and browser tests run against, on a developer's machine or another host's ports — TestStackUp/Status/Down, the stack's level, apps and lead app, its database, Valkey prefix, IAM mock and model, its life and what the hosting process hands over (LocalTestOptions).
+metadata:
+  purposes: test, ops
+  mentions: makeTestStackHelper, makeTestStackSupervisor, TestStackError, TEST_STACK_MARKER, LocalTestOptions, LocalTestStackUpArgs, TestStackUp, TestStackStatus, TestStackDown
+---
+
+# @owlmeans/viable-sdk — The test stack
+
+The test stack's core is the one `./test-host` exports (part [test-commands](test-commands.md) — one core,
+two hosts; the port blocks; the check jobs that run against it).
+
+## The test stack: `TestStackUp`, `TestStackStatus`, `TestStackDown`
+
+`LocalTestStackUpArgs` is the wire body plus an optional `level`: scripted stacks default to `integration`, proxied ones to `e2e`; a unit level
+is refused and a proxied stack serves e2e only. `apps` defaults to every app of the tree. `app` names the
+app a run is about: it comes up with the others (added to `apps` when they leave it out) and is listed
+FIRST in the stack's apps — the app a test that names none reaches (the kit's `env.app()`); an unknown
+`app` is `test-stack:invalid`. Every app keeps its own test port and mount whatever the order.
+
+- **Up validates, answers at once** (`{ started: true, ready: false }`) and brings the stack up in the
+  background, reusing what the preview already trusts:
+  1. the host's server build (locally the regular Build; in a slot the libraries, apis and worker under
+     the heavy lock);
+  2. each chosen app's browser bundle rebuilt for the stack's web port (`buildWeb` — the bundle bakes its
+     backend port at build time) into `.viable/stacks/<stackId>/web/<app>/`, the preview's own kept
+     (locally its `dist` is parked and put back untouched);
+  3. a probe ticket (`{ secret, expiresAt }`, mode 0600) in the stack's own `TMPDIR`, admitting nothing
+     past the stack's maximum age;
+  4. the host's sign-in when it has one (`iam`: the publisher's IAM mock, its probe identities
+     `SLOT_STACK_PROBE_IDENTITIES_FILE` written beside the ticket, mode 0600);
+  5. every chosen app's api on its test api port and the worker on the test worker port, each
+     `bun dist/index.js --viable-test=<stackId>:<part>` with the allow-list, the host's `apiEnv(app)` /
+     `workerEnv()`, `DATABASE_SCHEMA=test_<level>`, the queue store of `valkeyEnv` (locally the tree's own
+     store with `VALKEY_PREFIX=<runId or stackId>:<level>:`; in a slot a database 1–15 of its own, the
+     slot's prefix kept), `HTTP_ERROR_EXPOSURE=development` (the probe identity), `TMPDIR`, the ports,
+     the sign-in's variables, the model variables and the stack marker `VIABLE_TEST_STACK=1` — what an
+     application reads to stay inside the stack (a bot connection on the mock transport);
+  6. one web server (`server()`, `createLocalServer`) on the test web port, routing by mount.
+  **The integrity gate is asked again immediately before each server spawn** — the builds ran long since
+  `up` was admitted — and a refusal fails the stack `test-stack:refused: Refused to start the test stack: …`
+  with nothing of the tree started.
+  It is `ready` when every process's health answers ready for its boot id within `readyWindowMs`
+  (default `TEST_STACK_READY_WINDOW`, 120 s).
+- **A port must be free or reclaimed** from a process carrying `dist/index.js` and `--viable-test=` that
+  holds its listening socket; a port any other process holds fails the stack.
+- **One stack per directory** — `building`, `starting`, `ready`, or still winding down is
+  `test-stack:busy`. The stack claims the directory BEFORE its integrity check, so two `up`s at once
+  never both start (a refused one gives the directory back). While a stack is `building`, the regular
+  `Build` command is refused (`Build refused: test stack <id> is building this tree …`) — two builds
+  never write one `dist`.
+- **Fail tears down first, then reports** `test-stack:failed: <reason>` — a build, a missing build
+  output, a process that exited (with its log's tail), a terminal health answer, the ready window — so a
+  caller reading the error finds every process gone and the directory free.
+- **A stack lives at most `maxAgeMs`** (default `TEST_STACK_MAX_AGE`, 4 h): a stack nobody takes down
+  (its run's agent was redeployed) is cancelled, torn down and failed `test-stack:failed: it outlived its
+  maximum age …`.
+- **Status** fails a ready stack whose process exited; a live phase a gone process recorded is
+  `test-stack:unknown`. **Down** is idempotent: it cancels a bring-up, kills every process, closes the
+  server and the sign-in, removes the ticket, sweeps the marker and **removes the stack's folder**; `up`
+  stays refused until the bring-up winds down. A new `up` prunes earlier stack folders to the newest
+  `keep`, never the live one. A
+  bring-up checks the cancel after every await (the relay, the build, the ticket) and tears down what it
+  started before it records `down` — a cancelled stack never goes on to `starting`.
+- **What a job against a READY stack receives** (`envOf`): the model URL and key, `VIABLE_TEST_APPS`
+  (each app's `{ name, webUrl, apiUrl }` as JSON, the lead `app` first), the probe ticket's path, the
+  scratch schema, the stack marker, the sign-in's identities file and its `jobEnv` in `env`; the first
+  app's queue store in `backend`. `personaCookies(stackId, persona)` are the sign-in's.
+- **Proxied:** the model comes from the relay port (`tests.relay(stackId)` locally, the agent's relay in
+  the command's arguments in a slot; none offered → `test-stack:unavailable`) and a token the host can
+  release dies with the stack — `release(stackId)` once, at down or at failure.
+
+## `LocalTestOptions` — what the hosting process hands over
+
+| Member | Meaning |
+|---|---|
+| `preload(level)` | the module a level's `bun test` preloads (default the test kit's) |
+| `relay(scope)` | the per-run model relay a proxied stack or job reaches; scope = the stack or job id |
+| `release(scope)` | gives back the relay token of `scope` — at a proxied job's end, a proxied stack's down or failure |
+| `identities` | the file of the personas' sign-in identities (the IAM mock's), handed to e2e runs |
+| `chromiumArgs` | the Chromium flags of e2e runs (default `TEST_CHROMIUM_ARGS`) |
+| `runId` | the run a stack's key prefix names (default the stack id) |
+| `readyWindowMs` | how long a stack may take to answer ready (default 120 s) |
+
+Without them a scripted run works and a proxied one is unavailable.
+
+Specs: `executor-check-jobs`, `executor-test-stack`, `executor-test-host` (the core on fake ports),
+`check-report`, `executor-ports`, `executor-child-env` (`tests/*.spec.ts`).

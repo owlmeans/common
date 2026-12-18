@@ -91,7 +91,8 @@ export const REQUIREMENTS_VERSION = 1
 /**
  * The most requirements one prompt was split into.
  *
- * @deprecated No longer applied anywhere: nothing a requester stated is cut. Kept exported for old importers.
+ * @deprecated The engine no longer applies it: nothing a requester stated is cut. Kept exported for old
+ * importers; a caller that still refuses or cuts at it diverges from the engine.
  */
 export const REQUIREMENTS_CAP = 40
 /**
@@ -102,7 +103,8 @@ export const REQUESTED_USER_STORY_CAP = 12
 /**
  * The most stories a person's typed story was split into.
  *
- * @deprecated No longer applied anywhere: every separate story the text asks for is kept.
+ * @deprecated The engine no longer applies it: every separate story the text asks for is kept. A caller that
+ * still cuts at it diverges from the engine.
  */
 export const USER_STORY_SPLIT_CAP = 3
 /**

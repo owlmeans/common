@@ -22,7 +22,7 @@ import { makeSplitTreeFixture } from './split-tree-fixture.js'
  */
 const { oneAppTree, splitTree, materialize, cleanup } = makeSplitTreeFixture('sdk-stack-spec', 'viable-sdk-stack-')
 
-const OFFSET = targetPortsHelper.blockOffset(41)
+const OFFSET = targetPortsHelper.blockOffset(20)
 const PLAN = targetPortsHelper.plan(OFFSET)
 const WEB = PLAN.test.web.base
 
@@ -117,6 +117,15 @@ const settle = async (executor: LocalSlotExecutor, stackId: string): Promise<Tes
     await new Promise(resolve => setTimeout(resolve, 200))
     const answer = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackStatus, { stackId })
     if (answer.ready || answer.error != null || Date.now() > deadline) return answer
+  }
+}
+
+/** Polls until `check` holds. */
+const until = async (check: () => boolean, ms = 30_000): Promise<void> => {
+  const deadline = Date.now() + ms
+  while (!check()) {
+    if (Date.now() > deadline) throw new Error('timed out waiting')
+    await new Promise(resolve => setTimeout(resolve, 50))
   }
 }
 
@@ -262,6 +271,55 @@ describe('viable-sdk — the local test stack', () => {
     const failed = await settle(executor, up.stackId)
     expect(failed.error).toStartWith(TestStackError.Failed)
     expect(released).toEqual([up.stackId])
+  }, 90_000)
+
+  test('a down while the relay answers gives the token back once it exists, and leaves the directory free', async () => {
+    const root = await stackTree()
+    const released: string[] = []
+    let hand: (() => void) | undefined
+    const executor = executorOf(root, {
+      relay: scope => new Promise(resolve => { hand = () => { resolve({ url: 'http://127.0.0.1:9/v1', key: `relay-${scope}` }) } }),
+      release: scope => { released.push(scope) },
+    })
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'proxied' })
+    expect(up.error).toBeUndefined()
+    await until(() => hand != null)
+    await command(executor, SlotShellCommand.TestStackDown, { stackId: up.stackId })
+    // Nothing was handed out yet, so nothing was given back.
+    expect(released).toEqual([])
+
+    hand!()
+    await until(() => released.length > 0)
+    expect(released).toEqual([up.stackId])
+    expect(await command<TestStackAnswer>(executor, SlotShellCommand.TestStackStatus, { stackId: up.stackId })).toMatchObject({ ready: false })
+    expect((await command<TestStackAnswer>(executor, SlotShellCommand.TestStackStatus, { stackId: up.stackId })).error).toBeUndefined()
+    // The cancelled bring-up ended `down`: the next stack is not refused as busy.
+    const again = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted' })
+    expect(again.error).toBeUndefined()
+    live.push({ executor, stackId: again.stackId })
+    expect((await settle(executor, again.stackId)).error).toBeUndefined()
+  }, 90_000)
+
+  test('one stack per directory holds for two ups at once; a Build waits while a stack builds the tree', async () => {
+    const root = await stackTree()
+    // The web build takes a while, so the stack is still building when the Build arrives.
+    await writeFile(path.join(root, 'sources/web/rollup.build.mjs'),
+      `await new Promise(resolve => setTimeout(resolve, 1500))\n${writer('dist/index.html', '`<html>port=${process.env.BACKEND_PORT}</html>`')}`)
+    const executor = executorOf(root)
+    const both = await Promise.all([
+      command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted' }),
+      command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted' }),
+    ])
+    const started = both.filter(answer => answer.error == null)
+    expect(started).toHaveLength(1)
+    expect(both.find(answer => answer.error != null)?.error).toStartWith(TestStackError.Busy)
+    live.push({ executor, stackId: started[0].stackId })
+
+    const build = await executor.execute({ type: SlotCommandType.Shell, command: SlotShellCommand.Build }) as { result: string | null }
+    expect(build.result).toContain(`test stack ${started[0].stackId} is building this tree`)
+    expect((await settle(executor, started[0].stackId)).error).toBeUndefined()
+    // Up, the tree is the preview's again: a Build runs.
+    expect((await executor.execute({ type: SlotCommandType.Shell, command: SlotShellCommand.Build }) as { result: string | null }).result).toBeNull()
   }, 90_000)
 
   test('an api that dies at boot fails the stack with its log, and leaves no process behind', async () => {

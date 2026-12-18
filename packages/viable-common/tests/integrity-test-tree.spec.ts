@@ -88,6 +88,19 @@ describe('viable-common - integrity, the reference rule', () => {
     expect(rules('sources/api/src/app/items.ts', "const url = 'https://example.com/tests' // import from '../../../../tests'\n")).toEqual([])
   })
 
+  test('a comment opener inside a string, a template or a regex hides no import of the test tree', () => {
+    const glob = "const pages = import.meta.glob('./pages/*.tsx')\nconst seed = await import('../../../tests/kit/seed.js')\n/** Routes. */\n"
+    expect(rules('sources/web/src/routes.ts', glob)).toEqual([IntegrityRule.TestReference])
+    const routes = "const api = '/api/*'\nimport { kit } from '../../../../tests/kit/index.js'\nconst re = /\\/*x/\n/* end */\n"
+    expect(rules('sources/api/src/app/items.ts', routes)).toEqual([IntegrityRule.TestReference])
+    const template = "const at = `${base}//x`\nimport { kit } from '../../../../tests/kit/index.js'\n"
+    expect(rules('sources/api/src/app/items.ts', template)).toEqual([IntegrityRule.TestReference])
+    const regex = "const re = /[/*]/g\nimport { kit } from '../../../../tests/kit/index.js'\n// */\n"
+    expect(rules('sources/api/src/app/items.ts', regex)).toEqual([IntegrityRule.TestReference])
+    // A division stays code, and a real comment still hides prose.
+    expect(rules('sources/api/src/app/items.ts', "const half = total / 2 /* import x from '../../../../tests/kit' */\n")).toEqual([])
+  })
+
   test('a package manifest declaring the kit is refused; the root manifest and the test tree are not judged', () => {
     const declared = JSON.stringify({ name: 'shop-api', devDependencies: { [TARGET_TEST_KIT_PACKAGE]: '^0.2.8' } })
     expect(rules('sources/api/package.json', declared)).toEqual([IntegrityRule.TestReference])

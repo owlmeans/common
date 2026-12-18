@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-auth-identity",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.1",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -29,18 +29,25 @@
       "default": "./build/index.js",
       "module": "./build/index.js",
       "types": "./build/index.d.ts"
+    },
+    "./keys": {
+      "import": "./build/keys/index.js",
+      "require": "./build/keys/index.js",
+      "default": "./build/keys/index.js",
+      "module": "./build/keys/index.js",
+      "types": "./build/keys/index.d.ts"
     }
   },
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
-    "@owlmeans/auth-common": "^0.2.8",
+    "@owlmeans/auth-common": "^0.2.9-rc.1",
     "@owlmeans/basic-ids": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/log": "^0.2.8",
-    "@owlmeans/mongo-resource": "^0.2.8",
-    "@owlmeans/oidc": "^0.2.8",
+    "@owlmeans/log": "^0.2.9-rc.0",
+    "@owlmeans/mongo-resource": "^0.2.9-rc.1",
+    "@owlmeans/oidc": "^0.2.9-rc.1",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.8",
+    "@owlmeans/server-context": "^0.2.9-rc.0",
     "@scure/base": "^2.4.0"
   },
   "peerDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/redis-resource",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -37,9 +37,9 @@
   "dependencies": {
     "@owlmeans/basic-ids": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/log": "^0.2.8",
+    "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.8"
+    "@owlmeans/server-context": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

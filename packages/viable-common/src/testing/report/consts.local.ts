@@ -1,7 +1,3 @@
-/** A terminal colour sequence: stripped before the log is read. */
-// eslint-disable-next-line no-control-regex
-export const ANSI_SEQUENCE = /\x1b\[[0-9;]*[A-Za-z]/g
-
 /** A file header bun prints before a file's output: the path, a colon, nothing else. */
 export const LOG_FILE_HEADER = /^(\S.*\.(?:[cm]?[jt]sx?)):$/
 

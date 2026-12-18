@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/mongo-resource",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.1",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -37,13 +37,13 @@
   },
   "dependencies": {
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/log": "^0.2.8",
+    "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.8"
+    "@owlmeans/server-context": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/test-integration": "^0.2.8",
+    "@owlmeans/test-integration": "^0.2.9-rc.1",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
     "mongodb": "^7.7.0",

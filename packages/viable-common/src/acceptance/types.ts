@@ -110,4 +110,22 @@ export interface AcceptanceDocument {
    * them, keeping their ids.
    */
   specificationHash?: string
+  /**
+   * The highest ids ever given in this document, so a removed id is never handed out again
+   * (`acceptanceIdHelper`). Absent on a document written before it: the ids it names stand in.
+   */
+  issued?: AcceptanceIssued
+}
+
+/**
+ * The high-water marks of an acceptance document's ids: the highest number ever given per kind of id,
+ * kept after the flow or criterion that carried it is removed.
+ */
+export interface AcceptanceIssued {
+  /** The highest `F<n>`. */
+  flows?: number
+  /** The highest `C<n>` of a story card's criteria (no flow prefix). */
+  criteria?: number
+  /** Per flow id, the highest `<flow>.C<n>` of a monolithic spec's criteria. */
+  flowCriteria?: Record<string, number>
 }

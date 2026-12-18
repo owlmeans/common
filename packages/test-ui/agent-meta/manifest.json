@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/test-ui",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-14T20:56:07.744Z",
+  "version": "0.2.9-rc.2",
+  "generatedAt": "2026-12-17T00:10:05.088Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -10,28 +10,7 @@
       "name": "testing-ui",
       "category": "package-specific",
       "file": "skills/testing-ui/SKILL.md",
-      "canonicalPath": ".agents/skills/testing-ui/SKILL.md",
-      "parts": [
-        {
-          "name": "session",
-          "file": "skills/testing-ui/parts/session.md",
-          "description": "Agent-driven browser sessions of @owlmeans/test-ui — browserSessionHelper, snapshot refs, role and label addressing, bounded actions with deadlines, tabs, captures and the BrowserAct envelope.",
-          "purposes": [
-            "test"
-          ],
-          "mentions": [
-            "browserSessionHelper",
-            "createBrowserSessionHelper",
-            "BrowserSession",
-            "BrowserTarget",
-            "BrowserAction",
-            "BrowserSessionError",
-            "BROWSER_SESSION_LIMITS",
-            "BROWSER_SESSION_BOUNDS",
-            "uploadRoot"
-          ]
-        }
-      ]
+      "canonicalPath": ".agents/skills/testing-ui/SKILL.md"
     }
   ]
 }

@@ -8,6 +8,15 @@ export type LogFormat = 'text' | 'json'
 export type LogConsoleMode = 'override' | 'native'
 
 /**
+ * Which stream a server sink writes a line to. `level` — each level through its own console method: on a server
+ * `debug` and `info` reach stdout, `warn` and `error` stderr. `stderr` — every level through `console.error`, so nothing
+ * reaches stdout: for a process whose stdout is a protocol channel (a stdio MCP server) or the data a caller pipes.
+ * A browser sink ignores it: there every level keeps its own method, and `console.error` stays what error reporters
+ * hook on.
+ */
+export type LogStream = 'level' | 'stderr'
+
+/**
  * What a deployment decides about logging.
  *
  * Every field also accepts the raw string a config file resolves to (`'info'`, `'a,b'`), so the
@@ -21,6 +30,17 @@ export interface LogConfig {
   debug?: string | string[]
   format?: LogFormat | string
   console?: LogConsoleMode | string
+  /** The stream the server sink writes to; default `level`. */
+  stream?: LogStream | string
+}
+
+/** What one logger decides for itself, over the process's {@link LogConfig}. */
+export interface LoggerOptions {
+  /**
+   * The stream its lines (and its children's) reach, whatever the process's `stream` is — a library whose lines must
+   * never touch stdout pins `stderr` here.
+   */
+  stream?: LogStream
 }
 
 declare module '@owlmeans/context' {
@@ -89,7 +109,7 @@ export interface Logger {
   info: LogMethod
   warn: LogMethod
   error: LogMethod
-  /** A logger of `<scope>:<name>` that adds `data` to every call. */
+  /** A logger of `<scope>:<name>` that adds `data` to every call and keeps this logger's {@link LoggerOptions}. */
   child: (name: string, data?: Record<string, unknown>) => Logger
   /** Whether a record at `level` would be written now — guard a costly argument with it. */
   enabled: (level?: LogLevel) => boolean
@@ -113,6 +133,8 @@ export interface LogState {
   debugScopes: string[]
   format: LogFormat
   consoleMode: LogConsoleMode
+  /** The stream the server sink writes to unless a logger pins its own. */
+  stream: LogStream
   plugins: LogPlugin[]
   /** The console as it was before anything of ours touched it. */
   native: NativeConsole

@@ -60,10 +60,15 @@ export interface AcceptanceSlicePlan {
   unsliced: string[]
 }
 
-/** The acceptance document read as a build order. Pure. */
-export interface AcceptanceHelper {
+/**
+ * One acceptance document read as a build order — `makeAcceptanceModel(doc)`, built where it is needed and
+ * never stored. Pure: every member reads the document it was built over, and none changes it.
+ */
+export interface AcceptanceModel {
+  /** The document the model reads. */
+  readonly doc: AcceptanceDocument
   /**
-   * The flows of `doc` in build order: topological on `dependsOn` (hard) plus creator-before-reader per
+   * The flows in build order: topological on `dependsOn` (hard) plus creator-before-reader per
    * entity (soft: `creates` / `reads`, names compared trimmed and case-blind; a flow that creates an
    * entity waits for no other creator of it; an inferred edge that would close a circle is dropped —
    * those agreeing with the build-order key are kept first, so of two flows that create and read each
@@ -71,13 +76,13 @@ export interface AcceptanceHelper {
    * without one last), then the lower flow number, then the id. Only `F<n>` flows are slices — the cross-flow `X`
    * and an app's own criteria are carried as `rules` or left `unsliced`.
    *
-   * Throws `AcceptanceSlicesInvalid` (its `issues` the same as `issuesOf(doc)`) when the flows cannot
+   * Throws `AcceptanceSlicesInvalid` (its `issues` the same as {@link sliceIssues}) when the flows cannot
    * be ordered.
    */
-  slicesOf: (doc: AcceptanceDocument) => AcceptanceSlicePlan
+  slicePlan: () => AcceptanceSlicePlan
   /**
-   * Why `doc` has no build order — every circle of explicit `dependsOn` and every dangling `dependsOn` — or `[]`. Never
+   * Why the document has no build order — every circle of explicit `dependsOn` and every dangling `dependsOn` — or `[]`. Never
    * throws: the approval (G1) lists these as open.
    */
-  issuesOf: (doc: AcceptanceDocument) => AcceptanceSliceIssue[]
+  sliceIssues: () => AcceptanceSliceIssue[]
 }

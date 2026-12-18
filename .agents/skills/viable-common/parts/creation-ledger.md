@@ -47,7 +47,9 @@ criteria, with their status from `criterionStatusHelper`.
   contract step's `criteria` or `designRefs`), `tests` (the last report's tagged cases), the open
   `gaps`, the status recomputed by `criterionStatusHelper`.
 - **Row status**, furthest first: a person's decision (`withdrawn`, or `not-planned` / `waived` with a
-  reason) → `verified` (every criterion met) → `gap` → `designed` → `specified` → `placed` → `open`.
+  reason) → `gap` (an open gap names it — on one of its criteria or on the requirement alone, so a
+  requirement never reads `verified` while one is open) → `verified` (every criterion met) → `designed` →
+  `specified` → `placed` → `open`.
 - **Gates** (`LedgerGate { gate, ok, open: LedgerGateIssue[], advice? }`): `approval` (G1) — every
   `story` and `rule` requirement placed or decided away by the person; at
   `REQUIREMENTS_REVIEW_THRESHOLD` (80) or more of them not decided away it advises `split-project`,

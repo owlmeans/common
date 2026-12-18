@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-context",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -41,7 +41,7 @@
     "@owlmeans/client-config": "^0.2.8",
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/log": "^0.2.8",
+    "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/route": "^0.2.8",
     "@owlmeans/server-config": "^0.2.8"
   },

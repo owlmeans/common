@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/mailer-smtp",
-  "version": "0.2.8",
-  "generatedAt": "2026-12-12T19:15:35.772Z",
+  "version": "0.2.9-rc.1",
+  "generatedAt": "2026-12-17T00:10:05.093Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

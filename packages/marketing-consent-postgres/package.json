@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/marketing-consent-postgres",
-  "version": "0.2.9-rc.0",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "description": "Postgres-backed resources for @owlmeans/marketing-consent — the state and log tables of a generated target project, compiled from the shared AJV schema in @owlmeans/server-marketing-consent.",
   "homepage": "https://owlmeans.com/docs/",
@@ -34,10 +34,10 @@
   },
   "dependencies": {
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/marketing-consent": "^0.2.8",
-    "@owlmeans/postgres-resource": "^0.2.9-rc.0",
+    "@owlmeans/marketing-consent": "^0.2.9-rc.1",
+    "@owlmeans/postgres-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-marketing-consent": "^0.2.8"
+    "@owlmeans/server-marketing-consent": "^0.2.9-rc.1"
   },
   "peerDependencies": {
     "ajv": "*",
@@ -45,8 +45,8 @@
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/test": "^0.2.8",
-    "@owlmeans/test-integration": "^0.2.8",
+    "@owlmeans/test": "^0.2.9-rc.1",
+    "@owlmeans/test-integration": "^0.2.9-rc.1",
     "@types/bun": "^1.4.4",
     "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",

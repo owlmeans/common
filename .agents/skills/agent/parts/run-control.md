@@ -1,9 +1,9 @@
 ---
 name: run-control
-description: Bounding and steering an agent run and scheduling units of work — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, absolute deadlines handed down (deadlineHelper), and the ready queue that starts work by dependencies and write sets (readyQueueHelper).
+description: Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).
 metadata:
   purposes: agent, job
-  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, fallbacks, deadlineHelper, readyQueueHelper, ReadyItem, ReadyOutcome, ReadyQueueOptions, ReadyQueueError, READY_WRITES_ALL, DEFAULT_READY_CONCURRENCY
+  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, fallbacks, deadlineHelper
 ---
 
 # @owlmeans/agent — Run control
@@ -15,15 +15,17 @@ Every option here is optional; absent, a run behaves exactly as one without it.
 `AgentOptions.deadlineAt` and `invoke(input, { deadlineAt })` are wall clocks in epoch milliseconds;
 the EARLIER of the two applies (`deadlineHelper.earliest`).
 
-- It is checked between rounds: no model call starts after it.
-- Every model call but a stop summary gets an `AbortSignal.timeout` for what is left as its stream
-  signal, so a call still answering at the deadline is cut. The cut is caught inside the round — it
-  never fails the run (unlike an abort from the person's `stop`, which is why `stop` is never handed
-  to a model call).
+- It is checked between rounds: no model call starts after it — nor a fallback after a failed call.
+- A model call is NEVER cut: no signal (neither the deadline nor the person's `stop`) reaches it. The
+  provider charges a call whatever aborts it, and an aborted call would reach no spectator, so it would
+  be neither billed nor traced. A call that started before the deadline answers in full and is
+  spectated like any other; a run may therefore end up to one call's length past its deadline.
+- An answer that arrives past the deadline is kept, but nothing it asks for starts: each of its tool
+  calls is answered unrun with `AGENT_EXPIRED_TOOL_RESULT`, and the run ends.
 - A run that meets it ends with what it did so far: `AgentResult.expired: true`, `message` = the
-  last answer that arrived before it, and `autoFinish` finalizes with `AGENT_EXPIRED_NOTE`. Tools
-  already running finish; an answer without tool calls at the deadline ends the run without reading
-  the inbox (nothing would answer it).
+  last answer that arrived, and `autoFinish` finalizes with `AGENT_EXPIRED_NOTE`. Tools already
+  running finish; an answer without tool calls at the deadline ends the run without reading the inbox
+  (nothing would answer it).
 - A run inside a pipeline step takes the step's deadline: `deadlineHelper.of(ctx)`.
 
 ## The idle hook — `onIdle`
@@ -63,31 +65,5 @@ means the same instant to every step, child run, tool and port it reaches. All m
 | `remaining(deadlineAt?)` | milliseconds left, never negative |
 | `passed(deadlineAt?)` | whether it has passed — never without one |
 
-## The ready queue — `readyQueueHelper`
-
-`run(items, work, options?)` starts an item as soon as every key in its `after` finished `done`
-and no running item writes where it writes, within `concurrency` (default
-`DEFAULT_READY_CONCURRENCY`, 1 — serial) — never in fixed waves that wait for their slowest member.
-
-- **Write sets.** `writes` lists repository-relative files or folders. Two items whose entries
-  overlap (`overlaps`: the same path, or a folder holding the other — never a shared name prefix)
-  never run together. An item without `writes` conflicts with nothing — except an item holding
-  `READY_WRITES_ALL` (`*`), which runs ALONE, beside nothing at all. `.` and the empty path overlap
-  every write entry, but unlike `*` not an item without writes. `options.conflicts` replaces the
-  overlap rule (the `*` rule stays).
-- **Order.** Of several ready items the one given first starts first; `outcomes` come back in the
-  given order whatever order they ran in, so a caller merging them merges deterministically.
-  `started` lists keys in start order; `readyAt`/`startedAt` show how long a conflict or the cap held
-  an item back.
-- **Failures are outcomes.** A work that throws (even synchronously) is `failed` with its `error`;
-  everything waiting on it is `skipped` (`dependency`, `blockedBy`), transitively, and every
-  independent item still runs.
-- **Deadline and stop.** Past `deadlineAt`, or once `stop` aborted, no item starts; the rest are
-  `skipped` (`deadline` / `stop`) and `stopped` says which. Running items finish. Each work receives
-  `{ deadlineAt, stop }` to pass on.
-- **A wrong list throws before anything starts.** `validate` (also run by `run`) throws
-  `ReadyQueueError` naming EVERY fault: duplicate keys, unknown dependencies, cycles. An empty list is
-  nothing to do.
-
 Specs: `agent-deadline.spec.ts`, `agent-idle.spec.ts`, `agent-fallbacks.spec.ts`,
-`pipeline-deadline.spec.ts` (the helper too), `ready-queue.spec.ts`.
+`pipeline-deadline.spec.ts` (the helper too).

@@ -345,6 +345,13 @@ export const createCardsToolHelper = (): CardsToolHelper => {
           : `run_card { ${card} } designs and builds it again`
       case ViableWorkcardStatus.Completed:
         return 'nothing — this card is built'
+      // The test stage: the card is built, so neither design nor a rebuild is its next move.
+      case ViableWorkcardStatus.Developed:
+        return `run_card { ${card} } continues it with its tests — it is built, not tested yet`
+      case ViableWorkcardStatus.InTesting:
+        return `card_status { ${card} } — its test run is working`
+      case ViableWorkcardStatus.Gaps:
+        return `run_card { ${card} } fixes its open gaps and tests it again`
       default:
         return `design_card { ${card} } designs it (it stops at designed) — or run_card { ${card} } designs and develops it`
     }

@@ -29,6 +29,3 @@ export const createPipelineStopHelper = (): PipelineStopHelper => {
 }
 
 export const pipelineStopHelper = createPipelineStopHelper()
-
-/** Whether `e` is the runner's stop signal — {@link PipelineStopHelper.is}. */
-export const isPipelineStop = pipelineStopHelper.is

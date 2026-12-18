@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-flow",
-  "version": "0.2.9-rc.0",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -32,11 +32,11 @@
     }
   },
   "dependencies": {
-    "@owlmeans/auth-common": "^0.2.8",
-    "@owlmeans/client": "^0.2.9-rc.0",
-    "@owlmeans/client-context": "^0.2.8",
-    "@owlmeans/client-entrypoint": "^0.2.8",
-    "@owlmeans/client-resource": "^0.2.8",
+    "@owlmeans/auth-common": "^0.2.9-rc.1",
+    "@owlmeans/client": "^0.2.9-rc.2",
+    "@owlmeans/client-context": "^0.2.9-rc.1",
+    "@owlmeans/client-entrypoint": "^0.2.9-rc.1",
+    "@owlmeans/client-resource": "^0.2.9-rc.1",
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",

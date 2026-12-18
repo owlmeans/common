@@ -23,7 +23,7 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 
 | Export | Description |
 |--------|-------------|
-| `makeSdkContext({ apiUrl, token, service?, timeout?, llm?, client?, onRejected? })` | A client context authenticated by one token — a literal or a thunk — with the connector protocols and the planning tree bound, the planning client registered (`timeout` is its HTTP deadline) and the call-collect transport in front of the API client (`llm: ConnectLlm.Local` turns collection on; `client` is the edition every request names, `sdk` when absent) |
+| `makeSdkContext({ apiUrl, token, service?, timeout?, llm?, client?, onRejected? })` | A client context authenticated by one token — a literal or a thunk — with the connector protocols and the planning tree bound, the planning client registered (`timeout` is its HTTP deadline) and the call-collect transport in front of the API client (`llm: ConnectLlm.Local` turns collection on; `client` is the edition every request names, `sdk` when absent); its process's log goes to stderr (`cfg.log.stream`) |
 | `createCallCollectTransport({ delegated, client? })` → `CallCollectTransport` (`.client` — the header value) · `appendCallCollectTransport(context, opts)` · `CallCollectOptions` · `CollectedCall` | The context's HTTP transport (`transport:http`): request now, collect later in the delegated mode |
 | `makeRemoteConnectorApi(context, { timeout? })` · `RemoteConnectorOptions` | `ConnectorApi` over HTTP; its `planning` is the context's planning client facade; `timeout` bounds every request but the session verbs' (one request — a collected call's hops carry their own) |
 | `openSession(opts)` → `SessionRuntime` (`nextTask(waitMs, signal?)`, `taskAvailable(waitMs, signal?)`, …) | One attached session: the pull loop, the serial worker, the task queue, `stats`; `modelTasks: false` refuses model tasks instead of queueing them |
@@ -43,7 +43,8 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `materialsToolHelper` (`inputsOf`/`precheck`/`send`/`renderOutcomes`/`renderCatalogue`/`renderText`/`reasonPhrase`) · `MaterialOutcome` · `MaterialsUploadOptions` | A new project's files: the disk read, the precheck against `MATERIALS_UPLOAD_POLICY`, the send-and-seal, the words |
 | `batchesToolHelper` (`prepare`/`send`/`renderOutcomes`/`renderBatch`/`pathOf`/`fileOf`) | The files of a work card, a request or a steering message (a batch): the precheck against the kind's policy, send then seal, the card batch's rendering — part [materials](parts/materials.md) |
 | `./executor`: `makeLocalSlotExecutor(dir, { log?, ports?, tests? })` (`LocalPortOptions`, `LocalTestOptions`), `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper(files, subproject?, { ports? })` (`buildWeb(app?, env?)` beside the slot commands), `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir, { ports? })` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` (`reclaimPort`, `killGroupAndWait`/`killPidGroupAndWait`, …), `childEnvHelper` (`compose`/`composeCommand`) · `TEST_CHILD_ENV_KEYS` · `TEST_CHILD_ENV_PREFIXES` · `TEST_CHILD_ENV_DENIED` · `CHILD_ENV_REGISTRY_KEYS` | The publisher's workload, on somebody's laptop |
-| `./executor` (tests): `makeCheckJobHelper(dir, deps)` · `makeTestStackHelper(dir, deps)` (`LocalTestStackUpArgs`, `TestStackEnv`) · `checkReportHelper` · `CheckJobError` · `TestStackError` · `CHECK_JOB_MARKER` · `TEST_STACK_MARKER` · `CHECK_JOB_DIR` · `DIAG_JOB_DIR` · `CHECK_JOB_FILES` · `TEST_STACK_DIR` · `TEST_STACK_FILES` · `TEST_CHROMIUM_ARGS` · `TEST_KIT_PRELOAD` · `TEST_STACK_READY_WINDOW` | The check jobs and the hermetic test stack — part [test-commands](parts/test-commands.md) |
+| `./executor` (tests): `makeCheckJobHelper(dir, deps)` · `makeTestStackHelper(dir, deps)` (`LocalTestStackUpArgs`, `TestStackEnv`) · the core `makeCheckJobSupervisor` / `makeTestStackSupervisor` (`CheckJobPorts`, `TestStackPorts`, `TestHostPorts`) · `testRunRegistry` · `makeDetachedRecordUtils` · `checkReportHelper` · `CheckJobError` · `TestStackError` · `CHECK_JOB_MARKER` · `TEST_STACK_MARKER` · `CHECK_JOB_DIR` · `DIAG_JOB_DIR` · `CHECK_JOB_FILES` · `TEST_STACK_DIR` · `TEST_STACK_FILES` · `TEST_CHROMIUM_ARGS` · `TEST_KIT_PRELOAD` · `TEST_STACK_READY_WINDOW` | The check jobs — part [test-commands](parts/test-commands.md); the hermetic test stack — part [test-stack](parts/test-stack.md) |
+| `./test-host`: the test commands' core alone (`makeCheckJobSupervisor`, `makeTestStackSupervisor`, their consts and types, `createTestRunRegistry`, `makeDetachedRecordUtils`, `childEnvHelper`) — node built-ins and viable-common only, bundleable | What a host other than the local executor (a slot's publisher) runs the check jobs and the test stack with, on its own ports — part [test-commands](parts/test-commands.md) |
 | `./run`: `makeLocalRunHelper(dir, { ports? })` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir, { ports? })` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
 | `makeMarkerHelper(dir)` (`readMarker`/`writeMarker`/`discoverProject`/`isViableTree`) · `makeProjectEnvHelper(dir)` (`readEnv`/`writeEnv`/`envStatus`) · `dotenvHelper.replaceManagedBlock` | The `.viable/connect.json` marker and the managed `.env` block |
 | `SdkError`, `SdkAuthError`, `SdkMisconfigured`, `SdkUnsupported` | Registered `ResilientError` classes |
@@ -432,7 +433,9 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   `CONTAINER_SUMMARY_VERSION` the overview (children, integration requirements met / unmet / not checked);
   a body that does not parse reads as absent. `renderDesign` caps each name list at `CARD_DESIGN_NAMES_MAX`
   (12, then `+n more`) and ends with its own `next:` by status (`designNextOf`: in design → wait,
-  designed → `run_card` or `design_card`, planned → `design_card` or `run_card`).
+  designed → `run_card` or `design_card`, planned → `design_card` or `run_card`, developed → `run_card`
+  continues it with its tests, in testing → `card_status` while the test run works, gaps → `run_card`
+  fixes the open gaps and tests again).
 - **`create_card` and `update_card` mark the card's references** (`cardsToolHelper.markReferences`): when
   `referenceScanHelper.scan(title + description)` finds a link or a research cue, `cards.references { readReferences:
   true }` after the write, so the platform reads them at the card's Start (`CARD_REFERENCES_READ` in the
@@ -1329,9 +1332,20 @@ It also answers the test commands — `CheckJobStart`/`Status`/`Stop` (a test le
 `viable:diag` script) and `TestStackUp`/`Status`/`Down` (the hermetic stack a job runs against) — with
 the answers a test-enabled publisher gives, composing every command itself (a target's `test:*` scripts
 never run); `opts.tests` is what the hosting process hands over (preload, model relay and its release,
-identities). Their rules: part [test-commands](parts/test-commands.md).
+identities). Their rules: parts [test-commands](parts/test-commands.md) and [test-stack](parts/test-stack.md).
 
 Rules for the local executor:
+
+- **Its own lines never reach stdout.** A stdio MCP server's stdout is the protocol. The executor's
+  lines (a command executed at `debug`, a job or a stack started, ended, failed at `info`/`warn`) are
+  structured — a message and its fields, a failure as the `error` field (the `Error` itself, never
+  its string) — and go to the host's line callback (`opts.log`, one `message name=value …` line each,
+  an error by its redacted message) when one is given, else through `@owlmeans/log` under scope
+  `viable-sdk:executor`, pinned to stderr (`logger(scope, base, { stream: 'stderr' })`) whatever the
+  process's stream. `makeSdkContext` puts the whole connector process on stderr (`cfg.log.stream:
+  'stderr'`), so the console override and every library's `info` line stay off stdout too
+  (`tests/executor-log.spec.ts` runs a connector process and asserts an empty stdout). Never write
+  `console.*` or `process.stdout`/`process.stderr` for a diagnostic.
 
 - **The local browser environment defaults `APP_UNSECURE` to `true`** so its generated client
   calls the HTTP web proxy. The web `.env` can override this default; root backend secrets never
@@ -1343,7 +1357,7 @@ Rules for the local executor:
   keys; a generated app, its tests and the model they reach see none of them. `compose(extra)` takes
   `TEST_CHILD_ENV_KEYS` by name (`PATH`, `HOME`, `USER`, `SHELL`, `TERM`, `TMPDIR`, `TZ`, `LANG`, `CI`,
   the TLS trust locations, `NODE_ENV`, `NODE_OPTIONS`, …) and `TEST_CHILD_ENV_PREFIXES` (`LC_`, `BUN_`,
-  `XDG_`, `PLAYWRIGHT_`), drops every name `TEST_CHILD_ENV_DENIED` matches (`LLM_PROXY_*`,
+  `XDG_`, `PLAYWRIGHT_`), drops every name `TEST_CHILD_ENV_DENIED` matches (`LLM_PROXY_*`, `OPENAI_PROXY_*`,
   `BUN_CONFIG_*`, `NPM_CONFIG_*`, secrets, passwords, tokens, `*_KEY`, credentials, `*_AUTH`), then lays
   the caller's values over them as given (`undefined` removes one). The boot check, the run state's api,
   app and worker children, the test stack's servers and the check jobs use it. Every shell command run
@@ -1351,7 +1365,10 @@ Rules for the local executor:
   uses `composeCommand(options.env)`, which also passes the registry's location
   (`CHILD_ENV_REGISTRY_KEYS`: `BUN_CONFIG_REGISTRY`, `NPM_CONFIG_REGISTRY`, `npm_config_registry`) while
   its value is an http(s) URL with no user or password — an install still resolves through a local
-  registry, and every other registry setting stays denied. What a child needs beyond the allow-list is
+  registry, and every other registry setting stays denied. Both pass the proxy settings
+  (`CHILD_ENV_PROXY_KEYS`: `HTTP_PROXY`, `HTTPS_PROXY` and their lower-case forms; `CHILD_ENV_NO_PROXY_KEYS`:
+  `NO_PROXY`, `no_proxy`) — a proxy's `user[:pass]@` is stripped, a value with no host left is dropped —
+  so a child behind a proxy still reaches the network without its credentials. What a child needs beyond the allow-list is
   handed over on purpose: `backendEnv` (the tree's `.env`), the stack's and the test variables, and a
   command's `options.env` (a runtime probe's input; `options.subproject` picks the working directory,
   and the parent process is never changed). Git commands are the one exception: they keep the
@@ -1569,8 +1586,9 @@ identity and no registration carries `outputSchema`; `listing-profile.spec.ts` t
 instructions, the text rewrite and its notification); `profile-presentation-{work,platform}.spec.ts`
 that every presenter's output validates against its schema.
 The executor's test commands, port blocks and child environment: `executor-check-jobs.spec.ts`,
-`executor-test-stack.spec.ts` and `check-report.spec.ts` (real `bun test` children and target processes
-on loopback test ports), `executor-ports.spec.ts`, `executor-child-env.spec.ts`.
+`executor-test-stack.spec.ts`, `executor-test-host.spec.ts` (the shared core on fake host ports) and
+`check-report.spec.ts` (real `bun test` children and target processes on loopback test ports),
+`executor-ports.spec.ts`, `executor-child-env.spec.ts`.
 
 ## Depends On
 
@@ -1621,4 +1639,5 @@ is authoritative for installed custom registries. Read it before proposing a pro
 | Part | Load it when |
 |---|---|
 | [materials](parts/materials.md) | creating a project with files from a connector, reading a project's materials, or a work card's, a request's or a steering message's files (`create_project_with_files`, `list_materials`, `read_material`, `attach_card_files`, `card_materials`, `remove_card_file`, `modify_project_with_files`, `steer_agent_with_files`, `ConnectorApi.materials` / `.batches`) |
-| [test-commands](parts/test-commands.md) | running a target's tests, diagnostics or a test stack through the local executor (`CheckJobStart`/`Status`/`Stop`, `TestStackUp`/`Status`/`Down`, `makeCheckJobHelper`, `makeTestStackHelper`, `LocalTestOptions`), or giving a local run its own port block (`ports`, `targetPortsHelper.plan`) |
+| [test-commands](parts/test-commands.md) | running a target's tests or diagnostics through the local executor (`CheckJobStart`/`Status`/`Stop`, `makeCheckJobHelper`) or another host's ports (`./test-host`, `makeCheckJobSupervisor`, `makeTestStackSupervisor`), or giving a local run its own port block (`ports`, `targetPortsHelper.plan`) |
+| [test-stack](parts/test-stack.md) | bringing up, reading or taking down a hermetic test stack (`TestStackUp`/`Status`/`Down`, `makeTestStackHelper`, `LocalTestStackUpArgs`) and what the hosting process hands over (`LocalTestOptions`) |

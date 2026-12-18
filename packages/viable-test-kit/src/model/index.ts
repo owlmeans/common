@@ -1,7 +1,0 @@
-export type * from './types.js'
-export * from './consts.js'
-export * from '../model.js'
-export * from './remote.js'
-export * from './relay.js'
-export * from './fixture.js'
-export { FakeModelError, FakeModelScriptError } from '../errors.js'

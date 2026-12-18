@@ -6,7 +6,7 @@ import * as z from 'zod'
 import { ExecutionLevel } from '@owlmeans/llm-common'
 import type { Execution } from '@owlmeans/llm'
 import { AgentRunStatus } from '@owlmeans/agent-common'
-import { AGENT_EXPIRED_NOTE, makeAgentModel } from '../src/index.js'
+import { AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, makeAgentModel } from '../src/index.js'
 import type { AgentPlugin, AgentRunOutcome, AgentToolSet } from '../src/index.js'
 import { scriptedModel } from './_tools/model.js'
 
@@ -20,7 +20,7 @@ const execution = (): Execution => ({
 
 const sleep = async (ms: number): Promise<void> => await new Promise(resolve => setTimeout(resolve, ms))
 
-/** A model whose every answer takes `delayMs` — and that stops answering when its call's signal aborts, as a provider client does. */
+/** A model whose every answer takes `delayMs` — and that would stop answering if its call's signal aborted, as a provider client does. */
 const slowModel = (delayMs: number) => {
   let asked = 0
   const signals: Array<AbortSignal | undefined> = []
@@ -57,24 +57,75 @@ const slowTool = (ms: number) => tool(
 ) as unknown as AgentToolSet[string]
 
 describe('agent — the run deadline (deadlineAt)', () => {
-  test('a model call still answering at the deadline is cut, and the run ends expired with what it did', async () => {
-    const slow = slowModel(5_000)
+  test('a model call still answering at the deadline is never cut: it answers in full, is spectated, and the run ends expired', async () => {
+    const slow = slowModel(150)
     const { plugin, seen } = outcomes()
+    const billed: string[] = []
     const agent = makeAgentModel({
-      exec: execution(), agentModel: slow.model, tools: {}, plugins: [plugin], deadlineAt: Date.now() + 60,
+      exec: execution(), agentModel: slow.model, tools: {}, plugins: [plugin], deadlineAt: Date.now() + 40,
+      spectate: async (_input, message) => { billed.push(String(message.content)) },
     })
 
     const startedAt = Date.now()
     const result = await agent.invoke('take your time')
 
-    expect(Date.now() - startedAt).toBeLessThan(2_000)
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(140)
     expect(result.expired).toBe(true)
     expect(result.stopped).toBeUndefined()
     expect(slow.asked()).toBe(1)
-    expect(slow.signals()[0]).toBeInstanceOf(AbortSignal)
-    // Nothing answered before the deadline: the transcript is the opening alone.
-    expect(result.messages).toHaveLength(1)
+    // No signal reaches the model: the provider charges a call whatever cuts it, so none is cut.
+    expect(slow.signals()[0]).toBeUndefined()
+    // The call that started before the deadline is billed and kept.
+    expect(billed).toEqual(['late answer'])
+    expect(result.messages).toHaveLength(2)
+    expect(result.message.content).toBe('late answer')
     expect(seen).toEqual([{ status: AgentRunStatus.Ok, note: AGENT_EXPIRED_NOTE }])
+  })
+
+  test('an answer that arrives after the deadline is billed, and none of its tool calls runs', async () => {
+    let ran = 0
+    const counted = tool(
+      async () => {
+        ran += 1
+        return 'tool done'
+      },
+      { name: 'slow', description: 'Counts its runs.', schema: z.object({}) },
+    ) as unknown as AgentToolSet[string]
+    const scripted = scriptedModel([
+      { toolCalls: [{ name: 'slow', args: {} }], before: async () => await sleep(120) },
+      { content: 'never asked' },
+    ])
+    const billed: number[] = []
+    const agent = makeAgentModel({
+      exec: execution(), agentModel: scripted.model, tools: { slow: counted }, deadlineAt: Date.now() + 40,
+      spectate: async (_input, _message, _action, turn) => { billed.push(turn) },
+    })
+
+    const result = await agent.invoke('use the slow tool')
+
+    expect(scripted.turns()).toBe(1)
+    expect(billed).toEqual([0])
+    expect(ran).toBe(0)
+    expect(result.expired).toBe(true)
+    expect(result.message.tool_calls?.[0]?.name).toBe('slow')
+    const last = result.messages.at(-1)
+    expect(last).toBeInstanceOf(ToolMessage)
+    expect((last as ToolMessage).content).toBe(AGENT_EXPIRED_TOOL_RESULT)
+    expect((last as ToolMessage).tool_call_id).toBe(result.message.tool_calls?.[0]?.id)
+  })
+
+  test('a call that fails past the deadline goes to no fallback: the run ends expired', async () => {
+    const failing = scriptedModel([{ error: 'provider down', before: async () => await sleep(80) }])
+    const fallback = scriptedModel([{ content: 'never asked' }])
+    const agent = makeAgentModel({
+      exec: execution(), agentModel: failing.model, fallbacks: [fallback.model], tools: {}, deadlineAt: Date.now() + 30,
+    })
+
+    const result = await agent.invoke('anything')
+
+    expect(failing.turns()).toBe(1)
+    expect(fallback.turns()).toBe(0)
+    expect(result.expired).toBe(true)
   })
 
   test('no model call starts after the deadline: a tool that outlives it finishes, and the run ends there', async () => {
@@ -111,15 +162,17 @@ describe('agent — the run deadline (deadlineAt)', () => {
   })
 
   test('the earlier of the agent\'s and the invoke\'s deadline applies', async () => {
-    const slow = slowModel(5_000)
+    const scripted = scriptedModel([
+      { toolCalls: [{ name: 'slow', args: {} }] },
+      { content: 'never asked' },
+    ])
     const agent = makeAgentModel({
-      exec: execution(), agentModel: slow.model, tools: {}, deadlineAt: Date.now() + 60_000,
+      exec: execution(), agentModel: scripted.model, tools: { slow: slowTool(120) }, deadlineAt: Date.now() + 60_000,
     })
 
-    const startedAt = Date.now()
-    const result = await agent.invoke('take your time', { deadlineAt: Date.now() + 50 })
+    const result = await agent.invoke('use the slow tool', { deadlineAt: Date.now() + 40 })
 
-    expect(Date.now() - startedAt).toBeLessThan(2_000)
+    expect(scripted.turns()).toBe(1)
     expect(result.expired).toBe(true)
   })
 
@@ -138,7 +191,7 @@ describe('agent — the run deadline (deadlineAt)', () => {
     expect(seen).toEqual([{ status: AgentRunStatus.Ok }])
   })
 
-  test('a deadline far ahead is handed to every model call as its signal and changes no answer', async () => {
+  test('a deadline far ahead changes no answer and reaches no model call as a signal', async () => {
     const scripted = scriptedModel([{ toolCalls: [{ name: 'slow', args: {} }] }, { content: 'finished' }])
     const agent = makeAgentModel({
       exec: execution(), agentModel: scripted.model, tools: { slow: slowTool(1) }, deadlineAt: Date.now() + 60_000,
@@ -149,6 +202,6 @@ describe('agent — the run deadline (deadlineAt)', () => {
     expect(result.message.content).toBe('finished')
     expect(result.expired).toBeUndefined()
     expect(scripted.options()).toHaveLength(2)
-    expect(scripted.options().every(options => options.signal instanceof AbortSignal)).toBe(true)
+    expect(scripted.options().every(options => options.signal == null)).toBe(true)
   })
 })

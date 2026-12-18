@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AppType, makeBasicContext, type BasicConfig } from '@owlmeans/context'
-import { AssigneeKind, type PlanningService } from '@owlmeans/planning'
+import { AssigneeKind, FieldsInvalid, mentionHelper, TYPE_MAX, type PlanningService } from '@owlmeans/planning'
 import { appendPlanningService, makeMemoryPlanningStore } from '@owlmeans/server-planning'
 import { makePlanningAuth, makePlanningAuthPlugin } from '../src/index.js'
 
@@ -92,5 +92,34 @@ describe('@owlmeans/planning-auth — optional identity integration', () => {
     // Without the option the subject nickname stays the default.
     const bare = makePlanningAuth({ planning: () => p })
     expect((await p.assignees.get((await bare.scopeFor({ entityId: 'organization-1', profileId: 'app:bare' })).assigneeId!)).nickname).toBe('user-app:bare')
+  })
+  test('a name is cut until its key fits too; a name the store refuses falls back to the subject', async () => {
+    const planning = await boot(), p = planning.for({ entityId: 'organization-1' })
+    const answers: Record<string, string> = {
+      // NFKC spells each as 18 characters, lower-casing each as 2: the key outgrows the name.
+      'app:ligature': '\uFDFA'.repeat(TYPE_MAX), 'app:dotted': '\u0130'.repeat(TYPE_MAX), 'app:refused': 'Refused name',
+    }
+    const facade = { ...p, assignees: { ...p.assignees, create: async (draft: Parameters<typeof p.assignees.create>[0]) => {
+      if (draft.nickname === 'Refused name') throw new FieldsInvalid('nickname:refused')
+      return await p.assignees.create(draft)
+    } } } as typeof p
+    const adapter = makePlanningAuth({ planning: () => facade, nicknameOf: scope => answers[scope.profileId!] })
+    const assigneeOf = async (profileId: string) =>
+      await p.assignees.get((await adapter.scopeFor({ entityId: 'organization-1', profileId })).assigneeId!)
+    const ligature = await assigneeOf('app:ligature')
+    expect([...ligature.nickname].length).toBe(7)
+    expect([...ligature.nicknameKey].length).toBeLessThanOrEqual(TYPE_MAX)
+    const dotted = await assigneeOf('app:dotted')
+    expect([...mentionHelper.nicknameKey(dotted.nickname)].length).toBeLessThanOrEqual(TYPE_MAX)
+    expect([...dotted.nickname].length).toBe(TYPE_MAX / 2)
+    expect((await assigneeOf('app:refused')).nickname).toBe('user-app:refused')
+    // A long subject and its namesake both fit, each under its own subject.
+    const long = `app:${'x'.repeat(200)}`
+    const subject = await makePlanningAuth({ planning: () => p }).assigneeFor({ externalId: long, nickname: `user-${long}` })
+    expect([...subject.nickname].length).toBe(TYPE_MAX)
+    const namesake = await makePlanningAuth({ planning: () => p }).assigneeFor({ externalId: `${long}y`, nickname: subject.nickname })
+    expect(namesake.id).not.toBe(subject.id)
+    expect([...namesake.nickname].length).toBeLessThanOrEqual(TYPE_MAX)
+    expect(namesake.nickname.endsWith('xxy')).toBe(true)
   })
 })

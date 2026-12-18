@@ -108,7 +108,7 @@ describe('viable-sdk — the ports option', () => {
   })
 
   test('the executor\'s boot check binds the plan\'s boot-check port', async () => {
-    const offset = targetPortsHelper.blockOffset(42)
+    const offset = targetPortsHelper.blockOffset(21)
     const plan = targetPortsHelper.plan(offset)
     const root = await withServers(await materialize(oneAppTree()), ['api'])
     const executor = makeLocalSlotExecutor(root, { ports: offset })
@@ -126,7 +126,7 @@ describe('viable-sdk — the ports option', () => {
   }, 60_000)
 
   test('the run state starts the api and the worker on the plan\'s ports', async () => {
-    const offset = targetPortsHelper.blockOffset(43)
+    const offset = targetPortsHelper.blockOffset(22)
     const plan = targetPortsHelper.plan(offset)
     const root = await withServers(await materialize(oneAppTree()), ['api', 'worker'])
     const state = makeRunStateHelper(root, { ports: offset })
@@ -150,7 +150,7 @@ describe('viable-sdk — the ports option', () => {
   }, 60_000)
 
   test('a local run of a split tree serves every app on the plan\'s ports', async () => {
-    const offset = targetPortsHelper.blockOffset(44)
+    const offset = targetPortsHelper.blockOffset(23)
     const plan = targetPortsHelper.plan(offset)
     const root = await withServers(await materialize(splitTree()), ['api', 'admin-api', 'backoffice-api', 'worker'])
     const run = makeLocalRunHelper(root, { ports: offset })
@@ -178,7 +178,7 @@ describe('viable-sdk — the ports option', () => {
     // Composed at runtime, so this file's own text never matches a search for it — and no real lane's
     // process carries it either.
     const marker = ['--viable', 'ports', 'spec', process.pid].join('-')
-    const [zero, one] = [45, 46].map(block => targetPortsHelper.plan(targetPortsHelper.blockOffset(block)).bootCheck)
+    const [zero, one] = [24, 9].map(block => targetPortsHelper.plan(targetPortsHelper.blockOffset(block)).bootCheck)
     const root = await withServers(await materialize(oneAppTree()), ['api'])
     const cwd = path.join(root, 'sources', 'api')
     const start = (port: number) => spawn('bun', ['dist/index.js', marker], {

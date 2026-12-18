@@ -1,6 +1,6 @@
 ---
 name: testing-ui
-description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages, and the @owlmeans/test-ui helpers they use — the shared chromium, mountComponent, the page helper's consent and sign-in drivers, and agent-driven browser sessions (browserSessionHelper — snapshot refs, role and label addressing, bounded actions with deadlines, the BrowserAct envelope). Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages or when importing @owlmeans/test-ui.
+description: Category-D component-level acceptance tests for OwlMeans Common UI packages (web-panel, web-client, web-consent, web-router, mui-panel, client-panel, client-wl, web-flow, web-wl, client, client-i18n) and shadcn UI + Tailwind v4 packages, and the @owlmeans/test-ui helpers they use — the shared chromium, mountComponent, the page helper's consent and sign-in drivers, and the bounded console/network capture (makeBrowserCapture). test-ui depends on no viable package; viable's agent-driven browser sessions are internal's @owlmeans/viable-browser-session. Run under bun test, drive a real chromium via Playwright as a library — not the Playwright runner. Auto-invoked when writing tests in those packages or when importing @owlmeans/test-ui.
 ---
 
 # UI Acceptance Tests — Category D (bun test + Playwright as a library)
@@ -59,8 +59,31 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 | `makePageHelper(page).acceptConsent({ timeout? })` | Wait up to `timeout` (default 5s) for the consent store to SETTLE — `[data-consent-dialog]` up (bar or window), or `<html data-consent="decided">` — then accept all and wait for it to detach. Returns whether it answered one; a decision made without UI returns `false` at once. |
 | `consentGeoTestHelper.mockConsentGeo(pageOrContext, geo)` / `.traceCalls(page)` | Pin where the visitor is: an init script answering the same-origin `/cdn-cgi/trace` (`'US'`, or `{ country?, fail?: true \| 'hang', delayMs?, gpc? }`), installed for the NEXT navigation; counts the calls in the page. `mountComponent({ …, consentGeo })` installs it before the first one. |
 | `makePageHelper(page).saveScreenshot(dir, name)` | Full-page PNG to `<dir>/<name>.png`, creating `dir`. Returns the absolute path. |
-| `browserSessionHelper` / `createBrowserSessionHelper(opts?)` | Agent-driven browser sessions within `BROWSER_SESSION_LIMITS` (`@owlmeans/viable-common`): elements by snapshot ref, role and name, or label — never CSS — and every action answering with a bounded snapshot. The [session](parts/session.md) part. |
-| Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator` | Playwright types — no direct `playwright` import needed. |
+| `BROWSER_SESSION_DEFAULTS` | The fixed context a kit opens: 1280×800, `en-US`, `UTC`, light, reduced motion — so runs compare. |
+| `makeBrowserCapture(page, { bounds?, bareUrls?, cut? })` | A page's (and its attached tabs') console and network in bounded buffers — see "Browser capture" below. |
+| Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator`, `Route` | Playwright types — no direct `playwright` import needed; a package outside this repo that also passes pages to test-ui takes them from here, so both name ONE Playwright. |
+
+### Browser capture
+
+`makeBrowserCapture(page, options?)` records a page and every page `attach(page)` adds (follow a
+context's tabs with `context.on('page', capture.attach)`) into ring buffers bounded by
+`BROWSER_CAPTURE_BOUNDS` (`consoleEntries` 200, `networkEntries` 300, `listLimit` 50, `textBytes` 2 KB,
+`urlChars` 500; `options.bounds` overrides any): `mark()` / `since(mark)` (console errors and failed
+requests since), `console({ level?, limit? })` and `network({ urlPattern?, failedOnly?, includeStatic?,
+limit? })` → a `BrowserCaptureList` (the newest matching `entries`, `more` older matches, `dropped`
+evictions), `entries()` (everything kept, oldest first, each console entry with its console method
+`type`) and `detach()`. Console levels run `error` → `warning` → `info` → `debug` (`BrowserConsoleLevel`;
+a filter keeps its level and the more severe, default `info`); uncaught page errors are entries of kind
+`pageerror`; images, styles, fonts, scripts and media are left out of the network list unless asked or
+failed (`BROWSER_STATIC_RESOURCES`); `data:` requests are never recorded. `bareUrls` drops queries and
+fragments (a `data:` location reads `data:…`). A text is cut to `textBytes` by `options.cut`
+(`BrowserTextCut`), by default at a whole character ending `…`; a kit whose reports carry their own
+truncation mark passes its cut. An unknown level or a `urlPattern` that is no regular expression
+throws `BrowserCaptureError`.
+
+The browser sessions an agent drives (snapshot refs, the `BrowserAct` envelope, viable's limits) are
+not here: they are `@owlmeans/viable-browser-session` of the `internal` repo, built on this capture
+and launcher. Nothing in test-ui may import a viable package.
 
 ### Authenticated specs
 
@@ -412,9 +435,3 @@ on purpose, so there is no fallback and no honest way to report success). Short 
 `[data-marketing-consent-skip]` after a save error on an optional-only screen (logged as a console
 warning, never thrown) — the step is "answered" either way, so a spec is never permanently blocked
 behind a flaky save.
-
-## Parts
-
-| Part | Load it when |
-|---|---|
-| [session](parts/session.md) | driving a page through a browser session — `browserSessionHelper`, snapshot refs, the `BrowserAct` envelope, tabs, captures |

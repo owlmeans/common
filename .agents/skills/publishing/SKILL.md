@@ -14,9 +14,12 @@ description: How to cut a release of the OwlMeans Common monorepo — detect whi
   deploy of viable, g0 or static packs the public packages of the common, connect and closed repos
   linked under that checkout's `libraries/` — this repo's included — and publishes them into the release's registry (library-manager
   `dev-registry`). The deploy request covers that publish.
-- **Every development change here still steps the rc** (`set-versions.ts --project common --bump rc`):
-  an environment registry replaces same-version bytes, and a lock or cache holding the old bytes keeps
-  serving them, so new content gets a new version.
+- **Every dev deploy is a release of what changed here** (operator rule). Before it,
+  library-manager's environment release (`owlmeans-publishing` → "Environment release") runs the flow
+  below with the rc step (`publish.ts --bump rc`), judged against that environment's registry instead
+  of npm: the changed packages and their dependents step their prerelease, the consumers are swept,
+  and pins, agent-meta and locks follow. A version an environment holds never changes bytes — a lock
+  or cache holding the old bytes would keep serving them or fail its integrity check.
 
 ## The affected dependency closure is the release unit
 
@@ -33,8 +36,10 @@ The release runs in this order, once:
    their transitive dependents (`publish.ts --bump patch`);
 2. **update dependencies and pins** — consumer manifests, template trees and their overrides,
    fixtures (`bump-deps.ts --consumers-of common`);
-3. **update reference versions** in skills, docs, READMEs and install snippets
-   (`bump-deps.ts --pins-only --fix`);
+3. **update reference versions** in skills, docs, READMEs and install snippets to each package's
+   latest stable — the version this release publishes (`bump-deps.ts --pins-only --fix`); a
+   document names no prerelease at any time (`versions`), and change detection ignores the versions
+   a markdown file names, so this step republishes nothing;
 4. **update the injected skills** — the package-delivered `agent-meta` in **common and internal**
    and the viable-agent template seed (`sync-agent-meta.ts`), then rebuild from clean output;
 5. **stage everything that was bumped** (`publish.ts --all --stable`), with fresh operator approval,
@@ -45,7 +50,8 @@ rule): the sweep moves the template's manifests, fixtures and overrides, and `SE
 version-quoting tests and the skills that name a version move by hand in the same release —
 `^0.1.19` never admits `0.1.20-rc.0`, so a template left behind never receives it. A development rc
 step of a package that already carries the next patch's stable version (`0.1.20`) goes to
-`0.1.21-rc.0`, at any level of dependency — a manifest range, an embedded skill, a doc pin. Details:
+`0.1.21-rc.0`, at any level of dependency — a manifest range or a code literal on the rc line. A
+markdown document never follows an rc step: it keeps naming the latest stable. Details:
 library-manager `owlmeans-publishing`.
 
 Steps 2–4 write only into packages that step 1 bumped (their content ships with them) and into
@@ -268,7 +274,8 @@ only to override every row at once (a `release-<v>` tag the operator moves later
 
 Development steps the rc: `0.1.18-rc.7` → `0.1.18-rc.8` (`set-versions.ts --bump rc`), an alpha or
 beta line keeping its counter, a stable version opening the next patch's `-rc.0`. Environments
-receive it from their registries at the next deploy.
+receive it from their registries at the next deploy, whose environment release steps whatever was
+not stepped yet.
 
 ## Ordering, cycles and ranges
 

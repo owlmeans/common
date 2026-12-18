@@ -84,10 +84,11 @@ export interface AgentOptions {
    */
   readOnly?: AgentReadOnlyOptions
   /**
-   * The run's wall clock, in epoch milliseconds. Checked between rounds — no model call starts after it — and
-   * handed to every model call but a stop summary as its stream signal, so a call still answering at the
-   * deadline is cut. A run that meets it ends `expired` (`AgentResult.expired`) with what it did so far;
-   * tools already running finish. Absent: no deadline, exactly as before.
+   * The run's wall clock, in epoch milliseconds. Checked between rounds: no model call — nor a fallback after a
+   * failed one — starts after it. A call is never cut: one that started before it answers in full and is
+   * spectated (billed) like any other, and when that answer arrives past the deadline its tool calls are
+   * answered unrun (`AGENT_EXPIRED_TOOL_RESULT`). A run that meets it ends `expired` (`AgentResult.expired`)
+   * with what it did so far; tools already running finish. Absent: no deadline, exactly as before.
    */
   deadlineAt?: number
   /**
@@ -221,7 +222,8 @@ export interface AgentResult {
   stopped?: boolean
   /**
    * `true` when the loop ended on its deadline (`AgentOptions.deadlineAt`); `message` is then the last answer
-   * that arrived before it. Absent on a run that ended otherwise.
+   * that arrived — possibly after the deadline, from a call that started before it. Absent on a run that ended
+   * otherwise.
    */
   expired?: boolean
 }

@@ -1,4 +1,5 @@
 import { ACCEPTANCE_CROSS_FLOW, CRITERION_MET_STATUSES } from '../acceptance/consts.js'
+import { ACCEPTANCE_SLICE_FLOW_PATTERN } from '../acceptance/slices/consts.js'
 import { criterionStatusHelper } from '../acceptance/status.js'
 import type { AcceptanceFlow, CriterionEvidence } from '../acceptance/types.js'
 import { CRITERIA_REF_SEPARATOR } from '../testing/consts.js'
@@ -46,10 +47,12 @@ export const createLedgerHelper = (): LedgerHelper => {
 
   const isPlatform = (row: LedgerRow): boolean => platformKinds.includes(row.kind)
 
+  const sliceFlow = new RegExp(ACCEPTANCE_SLICE_FLOW_PATTERN)
+
   /** Where a monolithic spec's flow places what it carries: a flow, the cross-flow rules, or an app's sub-spec. */
   const placementOf = (card: string, flow: AcceptanceFlow): LedgerPlacement => {
     if (flow.id === ACCEPTANCE_CROSS_FLOW) return { kind: 'rule', ref: flow.id, card }
-    if (/^F[0-9]+$/.test(flow.id)) return { kind: 'flow', ref: flow.id, card }
+    if (sliceFlow.test(flow.id)) return { kind: 'flow', ref: flow.id, card }
 
     return { kind: 'sub-spec', ref: flow.id, card }
   }
@@ -166,13 +169,14 @@ export const createLedgerHelper = (): LedgerHelper => {
       if (row.decision.kind === 'withdrawn') return 'withdrawn'
       if (row.decision.reason.trim() !== '') return row.decision.kind
     }
+    // An open gap keeps a requirement from reading verified: one on a criterion of it, or one naming the
+    // requirement alone (it blocks no criterion, so every criterion may pass beside it).
+    if (row.gaps.length > 0) return 'gap'
     if (mine.length > 0) {
       if (mine.every(item => CRITERION_MET_STATUSES.includes(item.status))) return 'verified'
-      if (row.gaps.length > 0) return 'gap'
 
       return row.design ? 'designed' : 'specified'
     }
-    if (row.gaps.length > 0) return 'gap'
 
     return row.placements.length > 0 ? 'placed' : 'open'
   }

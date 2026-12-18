@@ -5,8 +5,12 @@
  */
 export const TARGET_PORT_BLOCK = 1000
 
-/** The highest port a plan may bind. */
-export const TARGET_PORT_MAX = 65_535
+/**
+ * The highest port a plan may bind: just under Linux's ephemeral range (32768–60999, `ip_local_port_range`), where
+ * any outgoing connection on the host may hold a port first — a block planned there clashed at random. Blocks
+ * 0…24 fit (the highest base port is 8089).
+ */
+export const TARGET_PORT_MAX = 32_767
 
 /** The test stack's api of main at offset 0; each further app adds the app map's api step. */
 export const TARGET_TEST_API_PORT = 3200

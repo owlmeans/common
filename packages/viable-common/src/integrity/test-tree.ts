@@ -2,9 +2,7 @@ import { TestLevel } from '../testing/consts.js'
 import { projectStructureHelper } from '../topology/structure.js'
 import { IntegrityRule, TARGET_PACKAGES_DIR, TARGET_TEST_DIR, TARGET_TEST_KIT_PACKAGE, TargetTestKind } from './consts.js'
 import { DEPENDENCY_FIELDS } from './consts.local.js'
-import {
-  BLOCK_COMMENT, DYNAMIC_IMPORT, LINE_COMMENT, PACKAGE_MANIFEST, SOURCE_FILE, STATIC_IMPORT,
-} from './test-tree/consts.local.js'
+import { DYNAMIC_IMPORT, PACKAGE_MANIFEST, REGEX_PRECEDERS, SOURCE_FILE, STATIC_IMPORT } from './test-tree/consts.local.js'
 import type { TargetTestTreeHelper } from './test-tree/types.js'
 import type { IntegrityViolation } from './types.js'
 
@@ -40,8 +38,67 @@ export const createTargetTestTreeHelper = (): TargetTestTreeHelper => {
     return specifier.startsWith('/') ? normalize(specifier) : specifier
   }
 
+  /**
+   * The source with its comments taken out, read token by token: a `/*` or `//` inside a string, a template or a
+   * regular expression literal is text, not a comment (`import.meta.glob('./pages/*.tsx')` opens none). A block
+   * comment leaves a space, so the tokens around it stay apart.
+   */
+  const stripComments = (text: string): string => {
+    let out = ''
+    let at = 0
+    /** The last character of code before `at` that is not white space — what tells a regex `/` from a division. */
+    let last = ''
+    const copyQuoted = (close: string): void => {
+      const start = at++
+      while (at < text.length && text[at] !== close) {
+        if (text[at] === '\\') at++
+        else if (close !== '`' && text[at] === '\n') break
+        at++
+      }
+      at++
+      out += text.slice(start, at)
+      last = close
+    }
+    const copyRegex = (): void => {
+      const start = at++
+      let inClass = false
+      while (at < text.length && text[at] !== '\n') {
+        const char = text[at]
+        if (char === '\\') at++
+        else if (char === '[') inClass = true
+        else if (char === ']') inClass = false
+        else if (char === '/' && !inClass) break
+        at++
+      }
+      at++
+      out += text.slice(start, at)
+      last = '/'
+    }
+    while (at < text.length) {
+      const char = text[at]!
+      const next = text[at + 1]
+      if (char === '/' && next === '/') {
+        while (at < text.length && text[at] !== '\n') at++
+      } else if (char === '/' && next === '*') {
+        const end = text.indexOf('*/', at + 2)
+        at = end < 0 ? text.length : end + 2
+        out += ' '
+      } else if (char === '\'' || char === '"' || char === '`') {
+        copyQuoted(char)
+      } else if (char === '/' && (last === '' || REGEX_PRECEDERS.includes(last))) {
+        copyRegex()
+      } else {
+        out += char
+        if (!/\s/.test(char)) last = char
+        at++
+      }
+    }
+
+    return out
+  }
+
   const specifiersOf = (text: string): string[] => {
-    const code = text.replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '$1')
+    const code = stripComments(text)
 
     return [...code.matchAll(STATIC_IMPORT), ...code.matchAll(DYNAMIC_IMPORT)].map(match => match[1]!)
   }

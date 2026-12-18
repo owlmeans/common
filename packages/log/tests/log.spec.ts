@@ -170,6 +170,80 @@ describe('sink', () => {
   })
 })
 
+describe('stream', () => {
+  test('parseLogStream trims, lowercases and rejects unknown values', () => {
+    expect(logLevelHelper.parseLogStream(' STDERR\n')).toBe('stderr')
+    expect(logLevelHelper.parseLogStream('level')).toBe('level')
+    expect(logLevelHelper.parseLogStream('stdout')).toBeUndefined()
+    expect(logLevelHelper.parseLogStream('/etc/app-config/log-stream')).toBeUndefined()
+  })
+
+  test('by default each level keeps its own console method', () => {
+    configureLog({ level: 'debug' })
+    const log = logger('t')
+    log.debug('d')
+    log.info('i')
+    log.warn('w')
+    log.error('e')
+    expect(captured.map(w => w.method)).toEqual(['debug', 'info', 'warn', 'error'])
+    expect(logConfig().stream).toBe('level')
+  })
+
+  test('stream stderr writes every level through console.error; an invalid value leaves it, resetLog restores it', () => {
+    configureLog({ level: 'debug', stream: 'stderr' })
+    configureLog({ stream: 'stdout' })
+    expect(logConfig().stream).toBe('stderr')
+    const log = logger('t')
+    log.debug('d')
+    log.info('i', { id: 1 })
+    log.warn('w')
+    log.error('e')
+    expect(captured.map(w => w.method)).toEqual(['error', 'error', 'error', 'error'])
+    expect(captured[1].args[0] as string).toMatch(/INFO  \[t\] i id=1$/)
+    resetLog()
+    expect(logConfig().stream).toBe('level')
+  })
+
+  test('a logger pinned to stderr writes there whatever the process stream is, and so do its children', () => {
+    const pinned = logger('sdk', { host: 'local' }, { stream: 'stderr' })
+    pinned.info('pinned')
+    pinned.child('executor').info('child')
+    logger('other').info('free')
+    expect(captured.map(w => w.method)).toEqual(['error', 'error', 'info'])
+    expect(captured[1].args[0] as string).toMatch(/\[sdk:executor\] child host=local$/)
+  })
+
+  test('the overridden console follows the process stream', () => {
+    configureLog({ stream: 'stderr' })
+    overrideConsole()
+    console.info('from a library')
+    expect(captured.map(w => w.method)).toEqual(['error'])
+  })
+
+  test('cfg.log.stream is applied by appendLog', () => {
+    appendLog(makeBasicContext({ ready: false, service: 'x', type: AppType.Backend, log: { stream: 'stderr' } } as BasicConfig))
+    expect(logConfig().stream).toBe('stderr')
+  })
+
+  test('nothing reaches the real stdout of a process on stream stderr', async () => {
+    const script = [
+      `import { configureLog, logger, overrideConsole } from ${JSON.stringify(`${import.meta.dir}/../src/index.ts`)}`,
+      `configureLog({ level: 'debug', stream: 'stderr' })`,
+      `overrideConsole()`,
+      `const log = logger('stdio')`,
+      `log.debug('debug line'); log.info('info line', { id: 1 }); log.warn('warn line'); log.error('error line', new Error('boom'))`,
+      `console.log('console log'); console.info('console info')`,
+    ].join('\n')
+    const proc = Bun.spawn([process.execPath, '-e', script], { stdout: 'pipe', stderr: 'pipe' })
+    const [stdout, stderr] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()])
+    expect(await proc.exited).toBe(0)
+    expect(stdout).toBe('')
+    for (const line of ['debug line', 'info line id=1', 'warn line', 'error line', 'console log', 'console info']) {
+      expect(stderr).toContain(line)
+    }
+  })
+})
+
 describe('redaction', () => {
   test('secret-looking keys are replaced, strings clipped, cycles cut', () => {
     const cyclic: Record<string, unknown> = { name: 'a' }

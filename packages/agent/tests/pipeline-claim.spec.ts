@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { PipelineClaimLost, PipelineRunStatus } from '@owlmeans/agent-common'
 import type { PipelineRun, PipelineSpec } from '@owlmeans/agent-common'
 import { createMemoryPipelineRunStore, makePipeline } from '../src/index.js'
-import type { PipelineModel, PipelineRunStore, PipelineStep } from '../src/index.js'
+import type { PipelineModel, PipelinePlugin, PipelineRunStore, PipelineStep } from '../src/index.js'
 
 /**
  * Who holds a run.
@@ -28,7 +28,7 @@ const linear: PipelineSpec = {
   steps: [{ step: 'a' }, { step: 'b', after: ['a'] }],
 }
 
-const build = (runs: PipelineRunStore): PipelineModel<State, Deps> => {
+const build = (runs: PipelineRunStore, plugins?: PipelinePlugin<State, Deps>[]): PipelineModel<State, Deps> => {
   const steps: PipelineStep<State, Deps>[] = linear.steps.map(declared => ({
     step: declared.step,
     run: async (state, ctx) => {
@@ -45,7 +45,7 @@ const build = (runs: PipelineRunStore): PipelineModel<State, Deps> => {
     },
   }))
 
-  return makePipeline<State, Deps>(linear, { steps, runs })
+  return makePipeline<State, Deps>(linear, { steps, runs, ...(plugins != null ? { plugins } : {}) })
 }
 
 const deps = (fail: string[] = [], hold?: Deps['hold']): Deps => ({ calls: {}, fail: new Set(fail), ...(hold != null ? { hold } : {}) })
@@ -279,6 +279,30 @@ describe('agent — a run is claimed before its first step', () => {
     expect(after?.owner).toBe('fresh')
     expect(after?.status).toBe(PipelineRunStatus.Done)
     expect(after?.attempts).toBe(2)
+  })
+
+  test('a displaced invocation still runs the plugins\' exit once, with the refusal, before it is told it lost', async () => {
+    const runs = createMemoryPipelineRunStore()
+    await build(runs).invoke({}, { runId: 'exited', deps: deps(['b']), scope: 's' })
+    const seen: string[] = []
+    const plugins: PipelinePlugin<State, Deps>[] = [
+      {
+        alias: 'ledger',
+        enter: ({ runId }) => { seen.push(`enter:${runId}`) },
+        exit: ({ runId, result }) => { seen.push(`exit:${runId}:${result.error instanceof PipelineClaimLost}`) },
+      },
+      // An exit that fails on the way out never replaces the refusal the caller receives.
+      { alias: 'broken', order: 60, exit: () => { throw new Error('exit failed') } },
+    ]
+
+    const slow = parked('b')
+    const displaced = build(runs, plugins).invoke({}, { runId: 'exited', deps: deps([], slow.hold), scope: 's', owner: 'slow' })
+    await slow.running
+    await build(runs).resume('exited', { deps: deps(), owner: 'fresh' })
+
+    slow.release()
+    await expect(displaced).rejects.toBeInstanceOf(PipelineClaimLost)
+    expect(seen).toEqual(['enter:exited', 'exit:exited:true'])
   })
 
   test('a claim refused on the stored row raises before the caller pays for any step', async () => {

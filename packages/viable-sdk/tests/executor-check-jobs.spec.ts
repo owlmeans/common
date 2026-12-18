@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
   CheckJobKind, SlotCommandType, SlotShellCommand, TARGET_DIAG_SCRIPT, TestEnv,
@@ -333,6 +333,68 @@ describe('viable-sdk — local check jobs', () => {
     expect(done.summary).toMatchObject({ status: 'passed' })
     await waitFor(() => released.length > 0, 5_000)
     expect(released).toEqual([started.jobId])
+  }, 60_000)
+
+  test('a proxied job that never launches gives its own relay token back', async () => {
+    const root = await tree()
+    // The jobs' directory is a file: the job's own folder cannot be made after the relay handed out its token.
+    await mkdir(path.join(root, '.viable'), { recursive: true })
+    await writeFile(path.join(root, '.viable', 'tests'), 'not a directory')
+    const released: string[] = []
+    const tests: LocalTestOptions = {
+      relay: scope => ({ url: 'http://127.0.0.1:9/v1', key: `relay-${scope}` }),
+      release: scope => { released.push(scope) },
+    }
+    await expect(command(root, SlotShellCommand.CheckJobStart, { kind: CheckJobKind.E2e, ai: 'proxied', deadlineAt: Date.now() + 60_000 }, tests))
+      .rejects.toThrow()
+    expect(released).toHaveLength(1)
+    expect(released[0]).toStartWith('e2e-')
+  })
+
+  test('a deadline further ahead than one timer reaches runs the job, never kills it at once', async () => {
+    const root = await tree()
+    const answer = await run(root, { kind: CheckJobKind.Unit, files: ['tests/unit/pass.test.ts'], deadlineAt: Date.now() + 30 * 24 * 60 * 60_000 })
+
+    expect(answer.timedOut).toBeUndefined()
+    expect(answer.summary?.status).toBe('passed')
+  }, 60_000)
+
+  test('a job a gone process started is killed past its persisted deadline, and frees the directory', async () => {
+    const root = await tree()
+    // Another process starts the job and exits: its deadline timer dies with it, the detached job keeps running.
+    const script = `
+import { makeLocalSlotExecutor } from ${JSON.stringify(path.join(import.meta.dir, '../src/executor/index.ts'))}
+const executor = makeLocalSlotExecutor(${JSON.stringify(root)}, { tests: { preload: () => './tests/preload.ts' } })
+const answer = await executor.execute({ type: 'shell', command: ${JSON.stringify(SlotShellCommand.CheckJobStart)}, args: {
+  kind: 'unit', files: ['tests/unit/hang.test.ts'], deadlineAt: Date.now() + 3_000,
+} })
+console.log(JSON.stringify(answer))
+process.exit(0)
+`
+    const first = await new Promise<CheckJobAnswer>((resolve, reject) => {
+      const child = spawn('bun', ['-e', script], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] })
+      let out = ''
+      child.stdout.on('data', chunk => { out += String(chunk) })
+      child.once('exit', () => {
+        try { resolve(JSON.parse(out.trim().split('\n').pop()!) as CheckJobAnswer) } catch (error) { reject(error) }
+      })
+    })
+    expect(first).toMatchObject({ started: true, running: true })
+    const pidFile = path.join(root, `.viable/tests/${first.jobId}/artifacts/child.pid`)
+    try {
+      await waitFor(() => existsSync(pidFile))
+      const grandchild = Number(await readFile(pidFile, 'utf8'))
+      await new Promise(resolve => setTimeout(resolve, 3_500))
+      expect((await spawnHelper.findProcesses(`${CHECK_JOB_MARKER}${first.jobId}`)).length).toBeGreaterThan(0)
+
+      // The next start finds it past its deadline: killed, answered timed out, the directory free.
+      const second = await run(root, { kind: CheckJobKind.Unit, files: ['tests/unit/pass.test.ts'] })
+      expect(second.summary?.status).toBe('passed')
+      expect(await command(root, SlotShellCommand.CheckJobStatus, { jobId: first.jobId })).toMatchObject({ running: false, done: true, timedOut: true })
+      await waitFor(() => !alive(grandchild), 5_000)
+    } finally {
+      await command(root, SlotShellCommand.CheckJobStop, { jobId: first.jobId })
+    }
   }, 60_000)
 
   test('one test job per directory holds across a restart of the executor\'s process', async () => {

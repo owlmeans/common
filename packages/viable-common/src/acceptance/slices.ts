@@ -1,10 +1,11 @@
 import { ACCEPTANCE_CROSS_FLOW } from './consts.js'
 import { AcceptanceSlicesInvalid } from './errors.js'
 import { ACCEPTANCE_SLICE_FLOW_PATTERN } from './slices/consts.js'
-import type { AcceptanceHelper, AcceptanceSlice, AcceptanceSliceIssue } from './slices/types.js'
+import type { AcceptanceModel, AcceptanceSlice, AcceptanceSliceIssue } from './slices/types.js'
+import type { Graph, InferredEdge } from './slices/types.local.js'
 import type { AcceptanceDocument, AcceptanceFlow } from './types.js'
 
-export const createAcceptanceHelper = (): AcceptanceHelper => {
+export const makeAcceptanceModel = (doc: AcceptanceDocument): AcceptanceModel => {
   const sliceFlow = new RegExp(ACCEPTANCE_SLICE_FLOW_PATTERN)
 
   const entityKey = (name: string): string => name.trim().toLowerCase()
@@ -19,20 +20,6 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
     if (number !== 0) return number
 
     return left.id < right.id ? -1 : left.id > right.id ? 1 : 0
-  }
-
-  interface Graph {
-    flows: AcceptanceFlow[]
-    byId: Map<string, AcceptanceFlow>
-    /** flow id → the flows it waits for, in build-order key order, each once. */
-    before: Map<string, string[]>
-    dangling: AcceptanceSliceIssue[]
-  }
-
-  /** A creator-before-reader edge, before it is known to close no circle. */
-  interface InferredEdge {
-    reader: AcceptanceFlow
-    creator: AcceptanceFlow
   }
 
   /** Whether `to` is reached from `from` by following the waits recorded so far. */
@@ -56,7 +43,7 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
    * circle). Inferred edges that agree with the build-order key (the creator's key comes first) are tried
    * before those against it, each group by the creator's key, then the reader's.
    */
-  const graphOf = (doc: AcceptanceDocument): Graph => {
+  const buildGraph = (): Graph => {
     const byId = new Map<string, AcceptanceFlow>()
     for (const flow of doc.flows) {
       if (sliceFlow.test(flow.id) && !byId.has(flow.id)) byId.set(flow.id, flow)
@@ -154,16 +141,16 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
       .map(flows => ({ kind: 'cycle' as const, flows }))
   }
 
-  const issuesOf: AcceptanceHelper['issuesOf'] = doc => {
-    const graph = graphOf(doc)
+  const sliceIssues: AcceptanceModel['sliceIssues'] = () => {
+    const graph = buildGraph()
 
     return [...cyclesOf(graph), ...graph.dangling]
   }
 
-  const slicesOf: AcceptanceHelper['slicesOf'] = doc => {
-    const graph = graphOf(doc)
-    const issues = [...cyclesOf(graph), ...graph.dangling]
-    if (issues.length > 0) throw new AcceptanceSlicesInvalid(issues)
+  const slicePlan: AcceptanceModel['slicePlan'] = () => {
+    const graph = buildGraph()
+    const found = [...cyclesOf(graph), ...graph.dangling]
+    if (found.length > 0) throw new AcceptanceSlicesInvalid(found)
 
     const waiting = new Map<string, number>()
     const after = new Map<string, string[]>()
@@ -188,7 +175,7 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
     const position = new Map(order.map((flow, at) => [flow.id, at]))
 
     const placedOn = new Map<string, string[]>()
-    const slices: AcceptanceSlice[] = order.map((flow, at) => {
+    const plan: AcceptanceSlice[] = order.map((flow, at) => {
       const requirements = [...new Set([...flow.requirements, ...flow.criteria.flatMap(item => item.requirements)])]
       for (const id of requirements) placedOn.set(id, [...placedOn.get(id) ?? [], flow.id])
       const slice: AcceptanceSlice = {
@@ -209,7 +196,7 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
       return slice
     })
 
-    const bySlice = new Map(slices.map(slice => [slice.flow, slice]))
+    const bySlice = new Map(plan.map(slice => [slice.flow, slice]))
     const unsliced: string[] = []
     for (const flow of doc.flows) {
       if (sliceFlow.test(flow.id)) continue
@@ -225,10 +212,8 @@ export const createAcceptanceHelper = (): AcceptanceHelper => {
       }
     }
 
-    return { slices, unsliced }
+    return { slices: plan, unsliced }
   }
 
-  return { slicesOf, issuesOf }
+  return { doc, slicePlan, sliceIssues }
 }
-
-export const acceptanceHelper = createAcceptanceHelper()

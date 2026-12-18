@@ -112,3 +112,6 @@ export const LAYOUT_MARKER_PATHS: Array<[TargetLayout, string]> = LAYOUT_MARKERS
  * overflow under Node, a silent no-match under Bun), which refused valid media of a few megabytes.
  */
 export const BASE64_PAYLOAD = /^[A-Za-z0-9+/]*={0,2}$/
+
+/** How the local executor names itself and its tree in the test commands' answers. */
+export const LOCAL_TEST_TERMS = Object.freeze({ place: 'this directory', host: 'executor' })

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from '@langchain/core/messages'
 import { SpectatorContentType } from '@owlmeans/llm-common'
 import type { AttributedSpectatorArgument, SpectatorArgument, SpectatorEntryLogged } from '@owlmeans/llm-common'
-import { createSpectateMemo, spectate } from '../src/index.js'
+import { spectate } from '../src/index.js'
 import type { LlmSpectator } from '../src/index.js'
 import { recordingSpectator } from './context.js'
 
@@ -60,7 +60,7 @@ describe('helpers/spectate — without a memo', () => {
 describe('helpers/spectate — with a memo', () => {
   test('repeated content is emitted once; later calls carry a reference by fingerprint', async () => {
     const spectator = recordingSpectator()
-    const memo = createSpectateMemo()
+    const memo = new Set<string>()
     const { system, question, call, result } = turns()
 
     await spectate(spectator, 'ask', { memo })([system, question], call, 'review', 0)
@@ -94,7 +94,7 @@ describe('helpers/spectate — with a memo', () => {
 
   test('the same content in one entry is emitted once', async () => {
     const spectator = recordingSpectator()
-    await spectate(spectator, 'ask', { memo: createSpectateMemo() })(
+    await spectate(spectator, 'ask', { memo: new Set<string>() })(
       [new HumanMessage('again'), new HumanMessage('again')], new AIMessage('ok'), 'twice', 0,
     )
 
@@ -105,7 +105,7 @@ describe('helpers/spectate — with a memo', () => {
 
   test('the fingerprint tells messages with the same text apart by what else they carry', async () => {
     const spectator = recordingSpectator()
-    const memo = createSpectateMemo()
+    const memo = new Set<string>()
     const callA = new AIMessage({ content: '', tool_calls: [{ id: 'a', name: 'read', args: { paths: ['a.ts'] } }] })
     const callB = new AIMessage({ content: '', tool_calls: [{ id: 'b', name: 'read', args: { paths: ['b.ts'] } }] })
     await spectate(spectator, 'ask', { memo })([callA], new AIMessage('1'), 'x', 0)
@@ -120,14 +120,14 @@ describe('helpers/spectate — with a memo', () => {
   test('the fingerprint is stable: a new memo and new message objects give the same one', async () => {
     const one = recordingSpectator()
     const two = recordingSpectator()
-    await spectate(one, 'ask', { memo: createSpectateMemo() })([new HumanMessage('same')], new AIMessage('a'), 'x', 0)
-    await spectate(two, 'invoke', { memo: createSpectateMemo() })([new HumanMessage('same')], new AIMessage('b'), 'y', 3)
+    await spectate(one, 'ask', { memo: new Set<string>() })([new HumanMessage('same')], new AIMessage('a'), 'x', 0)
+    await spectate(two, 'invoke', { memo: new Set<string>() })([new HumanMessage('same')], new AIMessage('b'), 'y', 3)
 
     expect(seen(two)[0]!.messages[0]!.fingerprint).toBe(seen(one)[0]!.messages[0]!.fingerprint!)
   })
 
   test('nothing a sink refused is remembered: the next call emits it in full', async () => {
-    const memo = createSpectateMemo()
+    const memo = new Set<string>()
     const kept = recordingSpectator()
     let refuse = true
     const flaky: LlmSpectator = {

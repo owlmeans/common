@@ -3,7 +3,9 @@ import { MAX_TEXT_ERROR_CAUSE } from './consts.local.js'
 import { logLevelHelper } from './level.js'
 import { redactHelper } from './redact.js'
 import { logStateHelper } from './state.js'
-import type { ConsoleMethod, AnalyticsEvent, LogConfig, LogLevel, LogOptions, LogPlugin, LogRecord, Logger, LogMethod } from './types.js'
+import type {
+  ConsoleMethod, AnalyticsEvent, LogConfig, LogLevel, LogOptions, LogPlugin, LogRecord, LogStream, Logger, LoggerOptions, LogMethod,
+} from './types.js'
 import type { Severity } from './types.local.js'
 
 /**
@@ -31,12 +33,19 @@ export const configureLog = (config: LogConfig | undefined): void => {
   if (mode != null) {
     current.consoleMode = mode
   }
+  const stream = logLevelHelper.parseLogStream(config.stream)
+  if (stream != null) {
+    current.stream = stream
+  }
 }
 
 /** The effective configuration, as written back by `configureLog`. */
-export const logConfig = (): Required<Pick<LogConfig, 'level' | 'format' | 'console'>> & { debug: string[] } => {
+export const logConfig = (): Required<Pick<LogConfig, 'level' | 'format' | 'console' | 'stream'>> & { debug: string[] } => {
   const current = logStateHelper.state()
-  return { level: current.level, format: current.format, console: current.consoleMode, debug: [...current.debugScopes] }
+  return {
+    level: current.level, format: current.format, console: current.consoleMode, stream: current.stream ?? 'level',
+    debug: [...current.debugScopes],
+  }
 }
 
 const scopeMatches = (scopes: string[], scope: string): boolean =>
@@ -134,8 +143,19 @@ const withoutError = (data: unknown, error: Error | undefined): unknown => {
   return Object.keys(rest).length === 0 ? undefined : rest
 }
 
-const sinkMethod = (level: Severity): ConsoleMethod =>
-  level === 'debug' ? (logStateHelper.isBrowser() ? 'log' : 'debug') : level
+/**
+ * The console method a record is written with. A browser keeps each level's own; a server writes every level through
+ * `error` (stderr) when the stream is `stderr` — the logger's pinned one, else the process's.
+ */
+const sinkMethod = (level: Severity, pinned: LogStream | undefined): ConsoleMethod => {
+  if (logStateHelper.isBrowser()) {
+    return level === 'debug' ? 'log' : level
+  }
+  if ((pinned ?? logStateHelper.state().stream) === 'stderr') {
+    return 'error'
+  }
+  return level
+}
 
 const flat = (value: unknown): string => {
   if (value == null || typeof value !== 'object' || Array.isArray(value)) {
@@ -148,9 +168,9 @@ const flat = (value: unknown): string => {
 }
 
 /** The built-in console sink. Writes only through the captured natives — it can never recurse. */
-const write = (record: LogRecord): void => {
+const write = (record: LogRecord, pinned: LogStream | undefined): void => {
   const current = logStateHelper.state()
-  const method = sinkMethod(record.level)
+  const method = sinkMethod(record.level, pinned)
   const out = current.native[method]
 
   if (logStateHelper.isBrowser()) {
@@ -194,7 +214,7 @@ const write = (record: LogRecord): void => {
 
 const dispatch = (
   level: Severity, scope: string, rawMessage: string | Error, rawData: unknown, options: LogOptions | undefined,
-  base: Record<string, unknown> | undefined,
+  base: Record<string, unknown> | undefined, pinned: LogStream | undefined,
 ): void => {
   const toConsole = options?.console !== false
   const toAnalytics = options?.analytics !== undefined && options.analytics !== false
@@ -215,7 +235,7 @@ const dispatch = (
 
   if (writes) {
     const record: LogRecord = { level, scope, message, time, data, event, error }
-    write(record)
+    write(record, pinned)
     for (const plugin of plugins) {
       if (plugin.log != null) guarded(plugin, () => plugin.log!(record))
     }
@@ -231,22 +251,24 @@ const dispatch = (
 
 /**
  * The logger of a scope — a stable name for where a line comes from (`agent`, `jobs:queue`,
- * `http`). Cheap to create; keep one per module.
+ * `http`). Cheap to create; keep one per module. `options.stream` pins the stream its lines reach
+ * whatever the process's is (a stdio server's library: `{ stream: 'stderr' }`).
  *
  * ```ts
  * const log = logger('billing')
  * log.info('Subscription started', { plan }, { event: 'subscription.started', analytics: true })
  * ```
  */
-export const logger = (scope: string, base?: Record<string, unknown>): Logger => {
-  const method = (level: Severity): LogMethod => (message, data, options) => dispatch(level, scope, message, data, options, base)
+export const logger = (scope: string, base?: Record<string, unknown>, options?: LoggerOptions): Logger => {
+  const pinned = options?.stream
+  const method = (level: Severity): LogMethod => (message, data, call) => dispatch(level, scope, message, data, call, base, pinned)
   return {
     scope,
     debug: method('debug'),
     info: method('info'),
     warn: method('warn'),
     error: method('error'),
-    child: (name, data) => logger(`${scope}:${name}`, { ...base, ...data }),
+    child: (name, data) => logger(`${scope}:${name}`, { ...base, ...data }, options),
     enabled: level => logEnabled(level ?? 'debug', scope),
   }
 }
@@ -320,5 +342,6 @@ export const resetLog = (): void => {
   current.debugScopes = []
   current.format = 'text'
   current.consoleMode = 'override'
+  current.stream = 'level'
   current.throttles.clear()
 }

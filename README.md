@@ -12,13 +12,13 @@ Create a complete starter application:
 ```sh
 npx @owlmeans/create-app@^0.2.8 my-app
 # or
-npm create @owlmeans/app@^0.2.7-alpha.0 my-app
+npm create @owlmeans/app@^0.2.8 my-app
 # or
-bun create @owlmeans/app@^0.2.7-alpha.0 my-app
+bun create @owlmeans/app@^0.2.8 my-app
 ```
 
 With `npm create`, put `--` before the scaffolder's flags:
-`npm create @owlmeans/app@^0.2.7-alpha.0 my-app -- --bare`.
+`npm create @owlmeans/app@^0.2.8 my-app -- --bare`.
 
 The generated app has a shared contract package, a Fastify API and a shadcn/Tailwind web app. For
 the scaffolded and manual paths, see [Getting started](docs/getting-started.md).

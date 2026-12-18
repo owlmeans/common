@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/agent",
-  "version": "0.2.9-rc.0",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -76,7 +76,7 @@
     "typescript": "^7.0.2",
     "zod": "^4.6.7",
     "@langchain/langgraph-checkpoint": "^1.2.1",
-    "@owlmeans/test": "^0.2.8"
+    "@owlmeans/test": "^0.2.9-rc.1"
   },
   "dependencies": {
     "@owlmeans/agent-common": "^0.2.9-rc.0",
@@ -84,9 +84,9 @@
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/flow": "^0.2.8",
-    "@owlmeans/llm": "^0.2.9-rc.0",
+    "@owlmeans/llm": "^0.2.9-rc.2",
     "@owlmeans/llm-common": "^0.2.9-rc.0",
-    "@owlmeans/log": "^0.2.8",
+    "@owlmeans/log": "^0.2.9-rc.0",
     "ajv": "^8.20.0"
   },
   "publishConfig": {

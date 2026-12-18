@@ -96,11 +96,11 @@ Full map, build order and SCCs: [`tree.md`](tree.md) via `/dependency-tree`.
 | AI/LLM | `llm-common`, `llm`, `agent-common`, `agent`, `bot-agent`, `llm-reader`, `llm-reader-playwright`, `web-research`, `viable-common`, `viable-log`, `viable-sdk` |
 | Mail | `mailer` (transport host), `mailer-smtp` |
 | Domain | `oidc`, `iam`, `payment`, `consent`, `marketing-consent`, `common-inquiry`, `auth-otp`, `flow`, `wled`, `queue`, `job`, `planning`, `planning-auth`, `bot`, `upload`, `package-inspector` |
-| Not framework | `_tpl`, `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui`, `test-iam`, `viable-test-kit` |
+| Not framework | `_tpl`, `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui` (general test packages: none depends on a viable package; viable's test packages live in `connect` — `viable-test-kit` — and `internal` — `test-iam`, `viable-browser-session`) |
 
 ## Key Facts
 
-- 150 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
+- 152 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
 - **Provider split:** packages here are provider-agnostic — contracts, plugin hosts, generic UI, test
   helpers. A package that integrates one external provider (a chat platform, reCAPTCHA, Stripe, Mailgun,
   the Google tag) is a plugin in the `connect` monorepo; common never depends on connect, and no provider

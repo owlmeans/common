@@ -103,6 +103,23 @@ describe('viable-sdk — children start from the allow-list', () => {
     expect(childEnvHelper.composeCommand({ PATH: undefined }, parent)).toEqual({ BUN_CONFIG_REGISTRY: 'https://registry.example/' })
   })
 
+  test('the outbound proxy passes to every child, its credential cut out; the bypass list as set', () => {
+    const parent = {
+      PATH: '/bin', HTTPS_PROXY: 'http://someone:hunter2@proxy.corp:3128', http_proxy: 'proxy.corp:3128',
+      HTTP_PROXY: 'http://user@proxy.corp:8080/', https_proxy: 'http://:@', NO_PROXY: 'localhost,127.0.0.1,.corp', no_proxy: '.internal',
+      ALL_PROXY_TOKEN: 'secret', PROXY_PASSWORD: 'secret',
+    }
+    const expected = {
+      PATH: '/bin', HTTPS_PROXY: 'http://proxy.corp:3128', http_proxy: 'proxy.corp:3128', HTTP_PROXY: 'http://proxy.corp:8080/',
+      NO_PROXY: 'localhost,127.0.0.1,.corp', no_proxy: '.internal',
+    }
+    // A test stack's servers and a check job (`compose`) as an install (`composeCommand`): both reach the network.
+    expect(childEnvHelper.compose({}, parent)).toEqual(expected)
+    expect(childEnvHelper.composeCommand({}, parent)).toEqual(expected)
+    // The caller's own value still wins.
+    expect(childEnvHelper.compose({ HTTPS_PROXY: undefined }, parent)).not.toHaveProperty('HTTPS_PROXY')
+  })
+
   test('the boot check starts the backend with the allow-list and its own env only', async () => {
     let seen: NodeJS.ProcessEnv | undefined
     const spawn = ((_command: string, _args: string[], options: { env?: NodeJS.ProcessEnv }) => {
@@ -113,7 +130,7 @@ describe('viable-sdk — children start from the allow-list', () => {
       return child
     }) as unknown as typeof nodeSpawn
     const report = await runBootCheck({
-      port: targetPortsHelper.plan(targetPortsHelper.blockOffset(47)).bootCheck, marker: '--viable-child-env-spec', cwd: process.cwd(),
+      port: targetPortsHelper.plan(targetPortsHelper.blockOffset(6)).bootCheck, marker: '--viable-child-env-spec', cwd: process.cwd(),
       env: { DATABASE_URL: 'postgres://spec@127.0.0.1:5999/spec', APP_SECRET: 'the-target-own' }, bootId: 'boot-1', spawn, ddlWindowMs: 0,
       readHealth: async () => ({ ready: true, terminal: false, reason: '', foreign: false, dbOk: true }),
     })
@@ -126,7 +143,7 @@ describe('viable-sdk — children start from the allow-list', () => {
   })
 
   test('the run state starts the api, another app\'s api and the worker with the allow-list and the target\'s own .env', async () => {
-    const offset = targetPortsHelper.blockOffset(48)
+    const offset = targetPortsHelper.blockOffset(7)
     const root = await materialize(splitTree())
     await writeFile(path.join(root, '.env'), 'DATABASE_URL=postgres://run@127.0.0.1:5999/run\nAPP_SECRET=the-target-own\n')
     for (const pkg of ['api', 'admin-api', 'worker']) {

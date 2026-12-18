@@ -19,10 +19,11 @@ export const TEST_CHILD_ENV_PREFIXES: readonly string[] = Object.freeze(['LC_', 
 
 /**
  * A name that reads as a credential never passes from the host, whatever list admits it: the LLM
- * proxy's settings (D4: the proxy secret never enters a target process), secrets, passwords, keys,
- * tokens and the registry configuration (`BUN_CONFIG_*`, `NPM_CONFIG_*`, whose URLs may carry one).
+ * proxy's and the OpenAI proxy's settings (D4: the proxy secret never enters a target process), secrets,
+ * passwords, keys, tokens and the registry configuration (`BUN_CONFIG_*`, `NPM_CONFIG_*`, whose URLs may
+ * carry one).
  */
-export const TEST_CHILD_ENV_DENIED = /^LLM_PROXY_|^BUN_CONFIG_|^NPM_CONFIG_|SECRET|PASSWORD|PASSWD|_API_KEY$|_KEY$|TOKEN|CREDENTIAL|_AUTH$/i
+export const TEST_CHILD_ENV_DENIED = /^LLM_PROXY_|^OPENAI_PROXY_|^BUN_CONFIG_|^NPM_CONFIG_|SECRET|PASSWORD|PASSWD|_API_KEY$|_KEY$|TOKEN|CREDENTIAL|_AUTH$/i
 
 /**
  * Where an install resolves packages — what a shell command run in the tree (`bun install`, `bun add`, a
@@ -31,3 +32,14 @@ export const TEST_CHILD_ENV_DENIED = /^LLM_PROXY_|^BUN_CONFIG_|^NPM_CONFIG_|SECR
  * setting (a token, an auth line, a scope) stays denied.
  */
 export const CHILD_ENV_REGISTRY_KEYS: readonly string[] = Object.freeze(['BUN_CONFIG_REGISTRY', 'NPM_CONFIG_REGISTRY', 'npm_config_registry'])
+
+/**
+ * The outbound proxy a host behind one sets — what every child takes beside the allow-list (an install reaches
+ * its registry, the target's servers and tests reach the network), by these exact names, with any user and
+ * password cut out of the value (`childEnvHelper`): the proxy's location passes, its credential never does. A
+ * value that does not read as a location stays behind.
+ */
+export const CHILD_ENV_PROXY_KEYS: readonly string[] = Object.freeze(['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy'])
+
+/** The hosts the proxy is bypassed for — a host list, never a credential: passed as set beside {@link CHILD_ENV_PROXY_KEYS}. */
+export const CHILD_ENV_NO_PROXY_KEYS: readonly string[] = Object.freeze(['NO_PROXY', 'no_proxy'])

@@ -83,6 +83,12 @@ export interface WorkcardDesignHelper {
   validateEdit: (before: WorkcardDesign, after: unknown, options?: WorkcardDesignEditOptions) => WorkcardDesignEditCheck
 }
 
+/** A person's edit of a whole design, checked without the engine. */
+export interface WorkcardDesignEditHelper {
+  /** See `WorkcardDesignHelper.validateEdit`. */
+  validate: (before: WorkcardDesign, after: unknown, options?: WorkcardDesignEditOptions) => WorkcardDesignEditCheck
+}
+
 /** What a person's edit of a design is checked against. */
 export interface WorkcardDesignEditOptions {
   /** The project's app map (`fields.apps`); absent is the legacy one app over the four standard areas. */

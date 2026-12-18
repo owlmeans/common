@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/job",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.1",
   "license": "MIT",
   "description": "Browser-safe application job projections, schemas and entrypoint contracts.",
   "homepage": "https://owlmeans.com/docs/",
@@ -32,7 +32,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/auth-common": "^0.2.8",
+    "@owlmeans/auth-common": "^0.2.9-rc.1",
     "@owlmeans/entrypoint": "^0.2.8",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/route": "^0.2.8"

@@ -3,7 +3,7 @@ name: work-documents
 description: "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading and the build order of slices, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type."
 metadata:
   purposes: planning, agent, data
-  mentions: AcceptanceDocument, AcceptanceCriterion, AcceptanceFlow, criterionStatusHelper, acceptanceHelper, AcceptanceSlicesInvalid, CardGapsDocument, GapKind, TestReportDocument, RunReportDocument, RunOutcome, CardOutcome, Unavailability, FlowContract, FlowContractStep, WorkcardDesignTypeAttribute
+  mentions: AcceptanceDocument, AcceptanceCriterion, AcceptanceFlow, criterionStatusHelper, makeAcceptanceModel, AcceptanceModel, AcceptanceSlicesInvalid, CardGapsDocument, GapKind, TestReportDocument, RunReportDocument, RunOutcome, CardOutcome, Unavailability, FlowContract, FlowContractStep, WorkcardDesignTypeAttribute
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -40,6 +40,14 @@ service refuses a document in an undeclared slot.
   criteria `C<n>`; a monolithic spec has flows `F<n>` with `F<n>.C<m>`, the cross-flow rules `X`
   (`ACCEPTANCE_CROSS_FLOW`) with `X.C<m>`, and an app's own criteria under the app's name
   (`<app>.C<m>`).
+- **A new id is never one given before** — a tagged test written for a removed criterion must not prove
+  its successor. Every writer mints through **`acceptanceIdHelper`**: `nextCriterionId(doc, flow?, taken?)`
+  (`C<n>` without `flow`, `<flow>.C<n>` inside a monolith's flow) and `nextFlowId(doc, taken?)` answer
+  past the document's optional high-water marks `issued?: AcceptanceIssued { flows?, criteria?,
+  flowCriteria? }` and every id it names anywhere (ids, `dependsOn`, strings ending `/<id>`) plus `taken`;
+  `mintCriterionId` / `mintFlowId` also record the id; **`carry(previous, next)` on every write** keeps
+  the previous marks, so a removed id stays given. A document without marks falls back to the highest
+  id it names; marks only rise.
 - **`AcceptanceCriterion`** `{ id, statement, kind: CriterionKind (rule | api | ui | integration),
   requirements, verify: VerifyMethod[] (unit | integration | e2e | exploration | manual), status,
   evidence?, origin? (analyst | design | person | restore), assumption? }`. `requirements` is `[]` only
@@ -61,8 +69,9 @@ waived gap names it); every method of `verify` passing → `passing` (no method 
 `waived` when a waived gap names it; else `unverified`. `CRITERION_MET_STATUSES` (`passing`,
 `waived`) is what completion counts as met.
 
-**The build order.** `acceptanceHelper.slicesOf(doc)` → `{ slices, unsliced }`; `issuesOf(doc)` never
-throws. Only `F<n>` flows are slices (`ACCEPTANCE_SLICE_FLOW_PATTERN`).
+**The build order.** A model over one document, built where it is needed and never stored:
+`makeAcceptanceModel(doc).slicePlan()` → `{ slices, unsliced }` (throws `AcceptanceSlicesInvalid`);
+`.sliceIssues()` never throws. Only `F<n>` flows are slices (`ACCEPTANCE_SLICE_FLOW_PATTERN`).
 
 - An explicit `dependsOn` is a HARD edge. Creator-before-reader is SOFT: a flow reading an entity
   waits for the flows creating it (names trimmed, case-blind; a flow creating the entity itself waits
@@ -151,7 +160,8 @@ never `required` (core: a model-answer property is never named like a schema key
 
 ## Tests
 
-`acceptance.spec.ts` (the status order, ids, the schema) · `acceptance-slices.spec.ts` (hard and soft
+`acceptance.spec.ts` (the status order, ids, the schema) · `acceptance-ids.spec.ts` (marks, minting,
+carry across a removal, ids named anywhere, the optional schema field) · `acceptance-slices.spec.ts` (hard and soft
 edges, no cycle from creator-before-reader, ties, rules and unsliced, the typed error) ·
 `documents.spec.ts` (the seven categories, every version 1, gaps, reports, outcome, creation plan, an
 optional flow contract) · `flow-contract.spec.ts` · `design-type-attributes.spec.ts`.

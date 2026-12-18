@@ -12,8 +12,8 @@ export type TestCaseStatus = 'passed' | 'failed' | 'skipped' | 'todo' | 'error' 
  */
 export type TestRunStatus = 'passed' | 'failed' | 'error' | 'unavailable' | 'stopped'
 
-/** What a failing case left behind. */
-export type TestArtifactKind = 'screenshot' | 'trace' | 'console' | 'network' | 'log'
+/** What a failing case left behind; `aria` is the page's accessibility tree (YAML) at the failure. */
+export type TestArtifactKind = 'screenshot' | 'trace' | 'console' | 'network' | 'log' | 'aria'
 
 /** What answers the model in a test stack: the scripted fake, or the per-run relay (dev preview only). */
 export type TestAiMode = 'scripted' | 'proxied'

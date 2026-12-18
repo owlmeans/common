@@ -99,6 +99,17 @@ describe('viable-common - requirement ledger', () => {
     expect(new Ajv({ allErrors: true, strict: false }).compile(RequirementLedgerSchema)(ledger)).toBe(true)
   })
 
+  test('an open gap naming the requirement alone keeps it from reading verified, though every criterion passes', () => {
+    const gapped = ledgerHelper.derive(source({ a: { gaps: [{ id: 'G7', requirement: 'R1', kind: 'capability', evidence: [], status: 'open' }] } }))
+    const row = gapped.rows.find(one => one.requirement === 'R1')!
+    expect(gapped.criteria.find(item => item.ref === 'US-AAAAA/C1')?.status).toBe('passing')
+    expect(row).toMatchObject({ status: 'gap', gaps: ['US-AAAAA/G7'] })
+    expect(ledgerHelper.summary(gapped).gaps).toBe(2)
+    // Fixed, it reads verified again.
+    const fixed = ledgerHelper.derive(source({ a: { gaps: [{ id: 'G7', requirement: 'R1', kind: 'capability', evidence: [], status: 'fixed' }] } }))
+    expect(fixed.rows.find(one => one.requirement === 'R1')?.status).toBe('verified')
+  })
+
   test('placements: story codes, the monolith\'s flows and rules, the platform by itself, extra placements', () => {
     const rows = new Map(ledgerHelper.derive({ ...source(), placements: [{ requirement: 'R5', kind: 'sub-spec', ref: 'shop', card: 'SPEC-MMMMM' }] })
       .rows.map(row => [row.requirement, row]))

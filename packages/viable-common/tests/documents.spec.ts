@@ -164,6 +164,7 @@ describe('viable-common - stored documents of the verification surface', () => {
       'CardGapsDocumentSchema', 'TestReportDocumentSchema', 'RunReportDocumentSchema', 'UnavailabilitySchema', 'CreationPlanSchema',
       'FlowContractSchema', 'RequirementLedgerSchema', 'RequirementDecisionSchema', 'AcceptanceDocumentSchema', 'CreationMode',
       'TestLevel', 'CheckJobKind', 'TestEnv', 'TEST_ENV_TABLE', 'TEST_STACK_ON', 'BROWSER_SESSION_LIMITS', 'CARD_GAPS_VERSION', 'RUN_OUTCOME_VERSION',
+      'TEST_IAM_PERSONA_COOKIE', 'TEST_OWNER_PERSONA', 'TEST_DISPATCHER_PATH',
       'TEST_REPORT_VERSION', 'RUN_REPORT_VERSION', 'CREATION_PLAN_VERSION',
     ]) {
       expect((barrel as Record<string, unknown>)[name]).toBeDefined()

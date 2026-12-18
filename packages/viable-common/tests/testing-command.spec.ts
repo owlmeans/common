@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { TestLevel } from '../src/testing/consts.js'
+import { CheckJobError, CheckJobKind, TestLevel } from '../src/testing/consts.js'
 import { testCommandHelper } from '../src/testing/command.js'
 import * as barrel from '../src/index.js'
 
@@ -43,5 +43,42 @@ describe('viable-common - test command', () => {
     ])
     expect(testCommandHelper.argv({ junit: 'j.xml', preload: 'p', files: [], scope: 'tests/e2e/admin' }))
       .toEqual(['test', '--reporter=junit', '--reporter-outfile', 'j.xml', '--preload', 'p', './tests/e2e/admin'])
+  })
+
+  test('a check-job start is read once for every executor: each refusal, then the plan', () => {
+    const now = 1_000
+    const context = { apps: ['main', 'admin'], idOf: (kind: CheckJobKind) => `${kind}-000000000001`, now }
+    const reason = (args: unknown): string | null => {
+      const plan = testCommandHelper.checkStart(args, context)
+
+      return 'error' in plan ? `${plan.jobId}|${plan.error}|${plan.reason}` : null
+    }
+    expect(reason(null)).toBe(`|${CheckJobError.Invalid}|no arguments`)
+    expect(reason({ kind: 'lint', deadlineAt: 2_000 })).toStartWith(`|${CheckJobError.Invalid}|kind must be one of unit, integration, e2e, diagnostics`)
+    expect(reason({ kind: 'unit' })).toBe(`unit-000000000001|${CheckJobError.Invalid}|deadlineAt must be a time in epoch milliseconds`)
+    expect(reason({ kind: 'unit', deadlineAt: now })).toContain('deadlineAt has already passed')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, ai: 'live' })).toContain('ai must be one of scripted, proxied')
+    expect(reason({ kind: 'integration', deadlineAt: 2_000, ai: 'proxied' })).toContain('a proxied model serves the e2e level only')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, app: 'shop' })).toContain('the tree serves no app named shop')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, files: ['tests/e2e/a.test.ts'] })).toContain('is not inside tests/unit/')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, files: 'tests/unit/a.test.ts' })).toContain('files must be a list')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, names: [''] })).toContain('names must be non-empty')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, criteria: ['nope'] })).toContain('not <card>/<criterion> refs: nope')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, names: ['(unclosed'] })).toContain('not a test-name pattern')
+    expect(reason({ kind: 'unit', deadlineAt: 2_000, stackId: 'stack-000000000000' })).toContain('a unit job runs without a test stack')
+    expect(reason({ kind: 'diagnostics', deadlineAt: 2_000, request: '../outside.json' })).toContain('is outside the project')
+
+    expect(testCommandHelper.checkStart({
+      kind: 'e2e', deadlineAt: 2_000, ai: 'proxied', app: 'admin', files: ['./tests/e2e/admin/a.test.ts'], names: ['adds'],
+      stackId: 'stack-000000000000',
+    }, context)).toEqual({
+      jobId: 'e2e-000000000001', kind: CheckJobKind.E2e, deadlineAt: 2_000, ai: 'proxied', level: TestLevel.E2e, app: 'admin',
+      scope: 'tests/e2e/admin', files: ['tests/e2e/admin/a.test.ts'], pattern: '(?:adds)', stackId: 'stack-000000000000',
+    })
+    expect(testCommandHelper.checkStart({ kind: 'diagnostics', deadlineAt: 2_000, request: './.viable/diag/r.json' }, context)).toEqual({
+      jobId: 'diagnostics-000000000001', kind: CheckJobKind.Diagnostics, deadlineAt: 2_000, request: '.viable/diag/r.json', files: [], pattern: null,
+    })
+    // A level's kind is the level's own word.
+    expect(Object.values(TestLevel).every(level => (Object.values(CheckJobKind) as string[]).includes(level))).toBe(true)
   })
 })

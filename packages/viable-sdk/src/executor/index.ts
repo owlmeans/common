@@ -8,8 +8,9 @@ import { integrityHelper } from './integrity.js'
 import { makeLayoutHelper } from './layout.js'
 import { createLocalShellHelper } from './shell.js'
 import { spawnHelper } from './spawn.js'
-import { makeTestStackHelper } from './stack.js'
-import { makeCheckJobHelper } from './tests.js'
+import { makeTestStackHelper } from './local-stack.js'
+import { makeCheckJobHelper } from './local-tests.js'
+import { makeExecutorLog } from './log.js'
 import type { LocalTestStackUpArgs } from './stack/types.js'
 import type { LocalSlotExecutor, LocalSlotExecutorOptions } from './types.js'
 
@@ -44,6 +45,14 @@ export type * from './tests/types.js'
 export * from './stack.js'
 export * from './stack/consts.js'
 export type * from './stack/types.js'
+export * from './local-tests.js'
+export * from './local-stack.js'
+export * from './local-test-ports.js'
+export * from './test-registry.js'
+export type * from './test-registry/types.js'
+export * from './detached.js'
+export type * from './detached/types.js'
+export * from './detached/consts.js'
 
 /**
  * Answer the platform's slot commands against a directory on this machine.
@@ -57,7 +66,7 @@ export type * from './stack/types.js'
  * Everything is resolved per call rather than closed over: a re-initialization replaces the tree
  * under a running connector, and a remembered layout would then resolve every path into a
  * directory that no longer exists. The check jobs and the test stack outlive the call that started
- * them, so their state is process-wide, keyed by the directory.
+ * them, so their state is process-wide (`testRunRegistry`), keyed by the directory.
  *
  * `opts.ports` shifts every port a command binds by one offset (`targetPortsHelper.plan`); absent or
  * `0`, every answer is today's.
@@ -66,15 +75,15 @@ export const makeLocalSlotExecutor = (
   dir: string, opts: LocalSlotExecutorOptions = {}
 ): LocalSlotExecutor => {
   const root = p.resolve(dir)
-  const log = opts.log ?? (() => undefined)
+  const log = makeExecutorLog(opts.log)
 
   const execute = async ({ type, command, args }: SlotCommandPayload): Promise<unknown> => {
     const fileHelper = createLocalFileHelper(root)
     const shellHelper = createLocalShellHelper(fileHelper, args?.subproject as SubProject | undefined, { ports: opts.ports })
-    const stackHelper = () => makeTestStackHelper(root, { shell: shellHelper, ports: opts.ports, tests: opts.tests, log })
-    const checkJobHelper = () => makeCheckJobHelper(root, { stack: stackHelper(), ports: opts.ports, tests: opts.tests, log })
+    const stackHelper = () => makeTestStackHelper(root, { shell: shellHelper, ports: opts.ports, tests: opts.tests, log: opts.log })
+    const checkJobHelper = () => makeCheckJobHelper(root, { stack: stackHelper(), ports: opts.ports, tests: opts.tests, log: opts.log })
 
-    log(`Executing command [${type}]: ${command}`)
+    log.debug('Executing command', { type, command })
 
     return await spawnHelper.withDeadline(`${type}:${command}`, slotCommandHelper.commandDeadline(type, command), async () => {
       switch (type) {
@@ -197,6 +206,12 @@ export const makeLocalSlotExecutor = (
               return { result: await shellHelper.validateWithRenderer(args?.app) }
 
             case SlotShellCommand.Build: {
+              // A stack's bring-up moves each app's `dist/` aside while it builds its own bundle: a second build
+              // of the same tree then would race it.
+              const building = stackHelper().building()
+              if (building != null) {
+                return { result: `Build refused: test stack ${building} is building this tree — build again once it is up or down.` }
+              }
               const result = await shellHelper.build(args?.app)
               // The tree changed, so the next spawn re-reads it rather than trusting the verdict
               // this build was admitted on.

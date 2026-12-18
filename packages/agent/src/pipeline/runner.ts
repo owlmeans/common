@@ -13,6 +13,7 @@ import type { StepResults } from './results/types.js'
 import { DEFAULT_PIPELINE_PLUGIN_ORDER, MAX_INQUIRY_ROUNDS, OWNER_TOKEN_LENGTH } from './consts.local.js'
 import type { LooseGraph } from './runner/types.local.js'
 import { PipelineStopSignal } from './stop/signal.js'
+import { pipelineStopHelper } from './stop.js'
 
 const log = logger('agent:pipeline')
 
@@ -35,8 +36,11 @@ const seatPlugins = <S extends PipelineState, C>(
     .map(seat => seat.plugin)
 }
 
-/** The runner's stop signal — its own, a parked question's, a stopped child's, or a step's that ended itself at the stop. */
-const isStop = (e: unknown): e is PipelineStopSignal => e instanceof PipelineStopSignal
+/**
+ * The runner's stop signal — its own, a parked question's, a stopped child's, or a step's that ended itself at the
+ * stop — by name, so a signal thrown through another copy of the package is a stop too, never a step failure.
+ */
+const isStop = (e: unknown): boolean => pipelineStopHelper.is(e)
 
 /** A lost claim, by class or by its registered type — the error may come from another copy of the package. */
 const isLost = (e: unknown): e is PipelineClaimLost => e instanceof PipelineClaimLost
@@ -550,7 +554,7 @@ export const makePipeline = <S extends PipelineState, C>(
             // Its own boundary check, a question parked, a composed child that stopped short, or the
             // step ending itself at the cooperative stop (`pipelineStopHelper.check`) — uncommitted, so
             // a resume runs it again. The reason travels up so the row's note names it.
-            outcome.stopped ??= e.reason
+            outcome.stopped ??= pipelineStopHelper.reasonOf(e) ?? 'stop'
             throw e
           }
           if (options.fatal?.(e) === true) {
@@ -658,12 +662,19 @@ export const makePipeline = <S extends PipelineState, C>(
       }
     }
 
-    /** The refusal the caller receives once a newer claim displaced this invocation — logged once. */
-    const lostOf = (lost: PipelineClaimLost): PipelineClaimLost => {
+    /**
+     * The refusal the caller receives once a newer claim displaced this invocation — logged once. The plugins'
+     * `exit` still runs, as an escaping exit (nothing more may escape): their `enter` did, and what a plugin
+     * holds per run is released only there.
+     */
+    const lostOf = async (lost: PipelineClaimLost): Promise<PipelineClaimLost> => {
       log.warn('Pipeline claim lost', {
         alias: spec.alias, runId: row.runId, ms: Date.now() - startedAt, completed: row.completed.length,
         steps: total, message: asError(lost).message,
       })
+      if (hooked) {
+        await exiting(resultOf(asError(lost)), true)
+      }
 
       return lost
     }
@@ -754,7 +765,7 @@ export const makePipeline = <S extends PipelineState, C>(
           if (!isLost(saveError)) log.error('Pipeline could not record a fatal outcome', saveError)
         })
         if (outcome.lost != null) {
-          throw lostOf(outcome.lost)
+          throw await lostOf(outcome.lost)
         }
         const reason = expectedOf(outcome.fatal)
         if (reason != null) {
@@ -784,7 +795,7 @@ export const makePipeline = <S extends PipelineState, C>(
           if (!isLost(saveError)) log.error('Pipeline could not record a failure', saveError)
         })
         if (outcome.lost != null) {
-          throw lostOf(outcome.lost)
+          throw await lostOf(outcome.lost)
         }
         log.warn('Pipeline failed', {
           alias: spec.alias, runId: row.runId, step: outcome.failedAt ?? '', ms: Date.now() - startedAt,
@@ -796,7 +807,7 @@ export const makePipeline = <S extends PipelineState, C>(
     }
 
     if (outcome.lost != null) {
-      throw lostOf(outcome.lost)
+      throw await lostOf(outcome.lost)
     }
 
     const result = resultOf()

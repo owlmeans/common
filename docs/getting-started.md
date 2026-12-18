@@ -43,13 +43,13 @@ Option B.
 ```sh
 npx @owlmeans/create-app@^0.2.8 my-app
 # or
-npm create @owlmeans/app@^0.2.7-alpha.0 my-app
+npm create @owlmeans/app@^0.2.8 my-app
 # or
-bun create @owlmeans/app@^0.2.7-alpha.0 my-app
+bun create @owlmeans/app@^0.2.8 my-app
 ```
 
 With `npm create`, put `--` before the scaffolder's flags:
-`npm create @owlmeans/app@^0.2.7-alpha.0 my-app -- --bare`.
+`npm create @owlmeans/app@^0.2.8 my-app -- --bare`.
 
 This copies the three-workspace project below, runs `git init` and installs dependencies. By
 default it deploys agent guidance into `.agents/skills/` by running

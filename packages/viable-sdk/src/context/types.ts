@@ -1,5 +1,9 @@
 import type { ConnectClient, ConnectLlm } from '@owlmeans/viable-common'
 
+/**
+ * What a connector's context is built from. The context also puts its process's log on stderr (`cfg.log.stream`): a
+ * stdio MCP server's stdout is its protocol channel.
+ */
 export interface SdkContextOptions {
   apiUrl: string
   /**

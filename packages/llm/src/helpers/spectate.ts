@@ -103,16 +103,6 @@ const memoized = (
   return { messages: [...messages, { ...completion, fingerprint: answer }], fresh }
 }
 
-/** A memo for one conversation — see {@link SpectateMemo}. */
-export const createSpectateMemo = (): SpectateMemo => {
-  const emitted = new Set<string>()
-
-  return {
-    has: fingerprint => emitted.has(fingerprint),
-    add: fingerprint => { emitted.add(fingerprint) },
-  }
-}
-
 /**
  * Log a completed model call: every prompt message plus the completion, as one entry.
  * A tool-calling completion carries its arguments rather than its (empty) content.

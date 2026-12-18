@@ -1,7 +1,8 @@
-import { TEST_ARTIFACT_KINDS, TEST_FAILING_STATUSES, TEST_LOG_TAIL_BYTES, TEST_REPORT_CASE_NAMES } from './consts.js'
+import { textUtils } from '../utils/text.js'
+import { TEST_ARTIFACT_KINDS, TEST_LOG_TAIL_BYTES, TEST_REPORT_CASE_NAMES } from './consts.js'
 import { reportBoundHelper } from './bound.js'
 import { junitHelper } from './junit.js'
-import { ANSI_SEQUENCE, LOG_FILE_HEADER, LOG_RULE, LOG_UNHANDLED_HEADING } from './report/consts.local.js'
+import { LOG_FILE_HEADER, LOG_RULE, LOG_UNHANDLED_HEADING } from './report/consts.local.js'
 import type { TestLogError, TestReportHelper, TestReportOptions, TestReportRelativePath } from './report/types.js'
 import type { TestArtifact, TestArtifactKind, TestCaseResult, TestRunStatus } from './types.js'
 
@@ -29,7 +30,7 @@ export const createTestReportHelper = (options: TestReportOptions = {}): TestRep
   const relativeTo = options.relativeTo ?? posixRelative
 
   const logErrors: TestReportHelper['logErrors'] = log => {
-    const lines = log.replace(ANSI_SEQUENCE, '').split(/\r?\n/)
+    const lines = textUtils.stripAnsi(log).split(/\r?\n/)
     const found: TestLogError[] = []
     let file = ''
     for (let at = 0; at < lines.length; at++) {
@@ -52,9 +53,6 @@ export const createTestReportHelper = (options: TestReportOptions = {}): TestRep
     return found
   }
 
-  /** The UTF-8 width of one UTF-16 code unit that is not part of a surrogate pair. */
-  const unitBytes = (code: number): number => code < 0x80 ? 1 : code < 0x800 ? 2 : 3
-
   const tail: TestReportHelper['tail'] = (text, bytes = TEST_LOG_TAIL_BYTES) => {
     let size = 0
     let start = text.length
@@ -66,7 +64,8 @@ export const createTestReportHelper = (options: TestReportOptions = {}): TestRep
         const high = text.charCodeAt(at - 1)
         if (high >= 0xd800 && high <= 0xdbff) at--
       }
-      const width = start - at === 2 ? 4 : unitBytes(code)
+      // A pair reads as its code point (4 bytes); anything else as its own unit (a lone surrogate counts 3).
+      const width = textUtils.utf8Width(start - at === 2 ? text.codePointAt(at) ?? code : code)
       if (size + width > bytes) break
       size += width
       start = at
@@ -115,19 +114,35 @@ export const createTestReportHelper = (options: TestReportOptions = {}): TestRep
     artifacts: [],
   })
 
-  const isFailing = (item: TestCaseResult): boolean => TEST_FAILING_STATUSES.includes(item.status)
+  const isFailing = reportBoundHelper.isFailing
+
+  /**
+   * The file an error block belongs to: its own header's when that file reported cases; else the reported file its
+   * stack names (the header lost past the log's tail, or a console line read as one), the longest name first;
+   * else its header's as read (`''` when none was).
+   */
+  const placeOf = (error: TestLogError, reported: ReadonlySet<string>): string => {
+    if (reported.has(error.file)) return error.file
+    const named = [...reported].filter(file => file !== '' && error.message.includes(file))
+      .sort((left, right) => right.length - left.length)[0]
+
+    return named ?? error.file
+  }
 
   const compose: TestReportHelper['compose'] = input => {
     const parsed = input.junit != null ? junitHelper.parse(input.junit) : null
     const real = parsed?.cases ?? []
     const reported = new Set(real.map(item => item.file))
-    const errors = logErrors(input.log)
+    const errors = logErrors(input.log).map(error => ({ ...error, file: placeOf(error, reported) }))
 
     // A file that never reached the JUnit file failed to load; an error under a file that did is one
-    // thrown between its tests. Both fail the run, and both are cases so a summary names them.
-    const loadErrors = errors.filter(error => !reported.has(error.file))
+    // thrown between its tests. Both fail the run, and both are cases so a summary names them. An error
+    // whose file is unknown (no header left in the log) is a load error only when no file reported a case:
+    // with cases reported, the files loaded, and it is one thrown between tests of an unknown file.
+    const loadErrors = errors.filter(error => !reported.has(error.file) && (error.file !== '' || real.length < 1))
+    const isLoad = (error: TestLogError): boolean => loadErrors.includes(error)
     const extra = errors.map(error => synthetic(
-      error.file, reported.has(error.file) ? TEST_REPORT_CASE_NAMES.unhandled : TEST_REPORT_CASE_NAMES.load, error.message
+      error.file, isLoad(error) ? TEST_REPORT_CASE_NAMES.load : TEST_REPORT_CASE_NAMES.unhandled, error.message
     ))
 
     const setup: string[] = loadErrors.map(error => error.file === '' ? error.message : `${error.file}: ${error.message}`)
@@ -136,7 +151,7 @@ export const createTestReportHelper = (options: TestReportOptions = {}): TestRep
     const unexplained = !input.stopped && !input.timedOut && input.exitCode !== 0
       && [...real, ...extra].every(item => !isFailing(item))
     if (unexplained) {
-      const why = `bun test exited ${input.exitCode ?? 'by a signal'} with no failing case:\n${tail(input.log.replace(ANSI_SEQUENCE, ''), 2048).trim()}`
+      const why = `bun test exited ${input.exitCode ?? 'by a signal'} with no failing case:\n${tail(textUtils.stripAnsi(input.log), 2048).trim()}`
       setup.push(why)
       extra.push(synthetic('', TEST_REPORT_CASE_NAMES.run, why))
     }

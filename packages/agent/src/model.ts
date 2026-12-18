@@ -25,8 +25,8 @@ import { compactionHelper } from './helpers/compaction.js'
 import { deadlineHelper } from './helpers/deadline.js'
 import { loopMediaUtils } from './utils/media.js'
 import type { AnsweringRung } from './utils/media/types.js'
-import { AGENT_EXPIRED_NOTE, AGENT_IDLE_NUDGES } from './model/consts.js'
-import { createAgentRungs } from './model/rungs.js'
+import { AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, AGENT_IDLE_NUDGES } from './model/consts.js'
+import { makeRungUtils } from './utils/rungs.js'
 
 export * from './model/consts.js'
 
@@ -103,9 +103,9 @@ const inboxTurn = (
   return new HumanMessage({ content })
 }
 
-/** The answer to a tool call the loop did not run, because the person stopped it. */
-const unrunResult = (toolCall: ToolCall): ToolMessage => new ToolMessage({
-  tool_call_id: toolCall.id!, name: toolCall.name, content: AGENT_STOPPED_TOOL_RESULT, status: 'error',
+/** The answer to a tool call the loop did not run — the person stopped it, or the run met its deadline. */
+const unrunResult = (toolCall: ToolCall, content: string = AGENT_STOPPED_TOOL_RESULT): ToolMessage => new ToolMessage({
+  tool_call_id: toolCall.id!, name: toolCall.name, content, status: 'error',
 })
 
 /** The text of an answer without its tool calls — what is kept of a summary that asked for tools anyway. */
@@ -269,7 +269,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const cached = composed?.cache.enabled !== false
 
       // The opening's rung answers until a call of it fails; then each fallback in turn, and the run stays on it.
-      const rungs = createAgentRungs({ opening: rung, primaryProvider, fallbacks: options.fallbacks ?? [], tools: toolSet })
+      const rungs = makeRungUtils({ opening: rung, primaryProvider, fallbacks: options.fallbacks ?? [], tools: toolSet })
 
       const stop = args.stop
       const halted = (): boolean => stop?.aborted === true
@@ -345,11 +345,11 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             ? marker?.loopCache?.(wire, current.model, hints)
             : undefined
 
-          // Never the person's stop: an abort inside this task fails the whole run, an aborted call is
-          // never billed, and a client watching the stream would be left showing an open run. The run's
-          // deadline cuts a call instead, and the cut is caught right here.
-          const left = summary ? undefined : deadlineHelper.remaining(deadlineAt)
-          const cut = left != null ? AbortSignal.timeout(left) : undefined
+          // No signal at all — neither the person's stop nor the run's deadline: an abort inside this task
+          // fails the whole run, an aborted call is never billed or traced although the provider charges for
+          // it, and a client watching the stream would be left showing an open run. The deadline is met
+          // between calls instead: none starts after it (above), and one that started before it answers in
+          // full and is spectated like any other.
           const callOptions = {
             ...patch?.options,
             runName: action,
@@ -359,7 +359,6 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             ...(summary
               ? { ...(choosable ? { tool_choice: 'none' } : {}), timeout: AGENT_STOP_SUMMARY_TIMEOUT_MS }
               : {}),
-            ...(cut != null ? { signal: cut } : {}),
           } as Parameters<typeof tooled.stream>[1]
 
           let final: AIMessageChunk | undefined
@@ -369,22 +368,22 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
               final = final != null ? final.concat(chunk) : chunk
             }
           } catch (e) {
-            if (cut?.aborted === true || expired()) {
-              // The wall clock, not the provider: the run ends with what it did so far.
-              loop.expired = true
-
-              return null
+            if (options.fatal?.(e) === true) {
+              throw e
             }
             if (summary) {
-              if (options.fatal?.(e) === true) {
-                throw e
-              }
               // Narration about work already done: a failed summary costs the summary, never the run.
               log.warn('Agent stop summary failed', { action, error: e })
 
               return new AIMessage({ content: '' })
             }
-            if (options.fatal?.(e) === true || !rungs.next(round)) {
+            if (expired()) {
+              // A fallback would be a call started after the deadline: the run ends with what it did so far.
+              loop.expired = true
+
+              return null
+            }
+            if (!rungs.next(round)) {
               throw e
             }
             // The client's own retries are spent: the same round goes to the next fallback, and the run stays there.
@@ -469,6 +468,14 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             continue
           }
 
+          if (!halted() && expired()) {
+            // The answer came in after the deadline: it is kept — it was billed — but nothing it asks for
+            // starts. Each of its calls is answered unrun, so the transcript stays one a provider accepts.
+            messages = addMessages(messages, calls.map(toolCall => unrunResult(toolCall, AGENT_EXPIRED_TOOL_RESULT)))
+            loop.expired = true
+            break
+          }
+
           if (++turn > maxTurns) {
             throw new AgentLoopExhaustedError(`${maxTurns}`)
           }
@@ -477,7 +484,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
           // Checked as the answer arrives — the model call itself is never aborted. A stopped run
           // answers every call of the answer instead of running it; tools already running finish.
           const skipped = halted()
-          const results = skipped ? calls.map(unrunResult) : await Promise.all(calls.map(async toolCall => {
+          const results = skipped ? calls.map(toolCall => unrunResult(toolCall)) : await Promise.all(calls.map(async toolCall => {
             let output: unknown = null
             let error: string | null = null
             try {

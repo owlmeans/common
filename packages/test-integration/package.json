@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/test-integration",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.1",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -31,8 +31,8 @@
     }
   },
   "dependencies": {
-    "@owlmeans/log": "^0.2.8",
-    "@owlmeans/test": "^0.2.8"
+    "@owlmeans/log": "^0.2.9-rc.0",
+    "@owlmeans/test": "^0.2.9-rc.1"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

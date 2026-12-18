@@ -18,11 +18,11 @@ the framework shape is [[getting-started]].
 
 ```sh
 npx @owlmeans/create-app@^0.2.8 my-app
-npm create @owlmeans/app@^0.2.7-alpha.0 my-app
-bun create @owlmeans/app@^0.2.7-alpha.0 my-app
+npm create @owlmeans/app@^0.2.8 my-app
+bun create @owlmeans/app@^0.2.8 my-app
 ```
 
-With `npm create`, flags go after `--`: `npm create @owlmeans/app@^0.2.7-alpha.0 my-app -- --bare`.
+With `npm create`, flags go after `--`: `npm create @owlmeans/app@^0.2.8 my-app -- --bare`.
 
 By default it copies the template, runs `git init`, installs dependencies, and **deploys agent
 guidance** into the project (`.agents/skills/`). `@owlmeans/agent-skills` is a dependency of the

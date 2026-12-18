@@ -118,6 +118,18 @@ describe('viable-common - JUnit reader', () => {
     expect(unclosed.cases).toHaveLength(1)
   })
 
+  test('never throws on a character reference that names no character: it stays as written', () => {
+    const xml = `<testsuites><testsuite name="tests/a.test.ts" file="tests/a.test.ts">
+  <testcase name="big &#x110000; huge &#99999999; pair &#xD800; ok &#x41;" classname="" time="0" file="tests/a.test.ts" line="1">
+    <failure message="&#99999999999999999999;">x</failure>
+  </testcase>
+</testsuite></testsuites>`
+    const parsed = junitHelper.parse(xml)
+    expect(parsed.malformed).toBeUndefined()
+    expect(parsed.cases[0]?.name).toBe('big &#x110000; huge &#99999999; pair &#xD800; ok A')
+    expect(parsed.cases[0]?.message).toBe('&#99999999999999999999;')
+  })
+
   test('exported through the barrel', () => {
     expect(barrel.junitHelper).toBe(junitHelper)
   })

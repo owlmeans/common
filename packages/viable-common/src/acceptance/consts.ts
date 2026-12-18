@@ -1,3 +1,4 @@
+import { APP_NAME_PATTERN } from '../topology/apps/consts.js'
 import type {
   CriterionKind, CriterionOrigin, CriterionStatus, EvidenceKind, EvidenceVerdict, VerifyMethod,
 } from './types.js'
@@ -11,11 +12,14 @@ export const ACCEPTANCE_STORY_FLOW = 'F1'
 /** The pseudo-flow of a monolithic spec's cross-flow rules: criteria `X.C<m>`. */
 export const ACCEPTANCE_CROSS_FLOW = 'X'
 
+/** A flow id's alternatives, unanchored: `F<n>`, the cross-flow `X`, or an app's name (`APP_NAME_PATTERN`'s body). */
+const FLOW_ID = `F[0-9]+|${ACCEPTANCE_CROSS_FLOW}|${APP_NAME_PATTERN.source.replace(/^\^|\$$/g, '')}`
+
 /** A flow's id: `F<n>`, the cross-flow `X`, or an app's name (its own criteria). */
-export const ACCEPTANCE_FLOW_ID_PATTERN = '^(?:F[0-9]+|X|[a-z][a-z0-9]{1,15})$'
+export const ACCEPTANCE_FLOW_ID_PATTERN = `^(?:${FLOW_ID})$`
 
 /** A criterion's id: `C<n>` on a story card; `F<n>.C<m>`, `X.C<m>` or `<app>.C<m>` in a monolithic spec. */
-export const ACCEPTANCE_CRITERION_ID_PATTERN = '^(?:(?:F[0-9]+|X|[a-z][a-z0-9]{1,15})\\.)?C[0-9]+$'
+export const ACCEPTANCE_CRITERION_ID_PATTERN = `^(?:(?:${FLOW_ID})\\.)?C[0-9]+$`
 
 /** Every {@link CriterionKind}, for a schema's `enum`. */
 export const CRITERION_KINDS: readonly CriterionKind[] = Object.freeze(['rule', 'api', 'ui', 'integration'])

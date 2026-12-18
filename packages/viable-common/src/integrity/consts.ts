@@ -136,6 +136,12 @@ export const TARGET_TEST_DIR = 'tests'
 /** Where a target keeps what verifying it produced — test reports, diagnostics. Git-ignored. */
 export const TARGET_VERIFY_DIR = '.viable'
 
+/**
+ * What Bun runs around a script it is asked to run by name: `bun run build` runs `prebuild` and `postbuild` too. A
+ * pinned script (a package's `build`, the root's diagnostics) is pinned only while neither hook is declared beside it.
+ */
+export const TARGET_SCRIPT_HOOK_PREFIXES: readonly string[] = Object.freeze(['pre', 'post'])
+
 /** The root script the platform spawns BY NAME for diagnostics, so its value is pinned ({@link TARGET_DIAG_SCRIPT}). */
 export const TARGET_DIAG_SCRIPT_NAME = 'viable:diag'
 

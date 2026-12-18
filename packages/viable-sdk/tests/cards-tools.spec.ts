@@ -606,6 +606,21 @@ describe('viable-sdk — the cards tool group', () => {
     expect(old.calls.filter(([name, query]) => name === 'list' && (query as { category?: string }).category === ViableSpecCategory.Summary)).toEqual([])
   })
 
+  test('card_design names a test-stage card\'s own move — never a design or a rebuild of built code', async () => {
+    const next = async (status: ViableWorkcardStatus): Promise<string> => {
+      const { api } = fake({ cards: [card({ id: 'c1', status })] })
+      const { text } = await tool('card_design').run({ cardId: 'c1' }, depsOf(api))
+
+      return text.slice(text.indexOf('next: '))
+    }
+    expect(await next(ViableWorkcardStatus.Developed)).toContain('next: run_card { "projectId": "p1", "cardId": "c1" } continues it with its tests')
+    expect(await next(ViableWorkcardStatus.InTesting)).toContain('next: card_status { "projectId": "p1", "cardId": "c1" } — its test run is working')
+    expect(await next(ViableWorkcardStatus.Gaps)).toContain('next: run_card { "projectId": "p1", "cardId": "c1" } fixes its open gaps')
+    for (const status of [ViableWorkcardStatus.Developed, ViableWorkcardStatus.InTesting, ViableWorkcardStatus.Gaps]) {
+      expect(await next(status)).not.toContain('design_card')
+    }
+  })
+
   test('update_card decides proposals by changing their status alone', async () => {
     const proposals = JSON.stringify({ version: 1, items: [
       { id: 'p-1', kind: WorkProposalKind.Focus, title: 'Move refunds out', status: WorkProposalStatus.Open },

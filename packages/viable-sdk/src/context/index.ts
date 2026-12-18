@@ -11,7 +11,7 @@ import { connect, connectProtocols, CONNECT_TOKEN_PREFIX, ConnectLlm } from '@ow
 import { appendCallCollectTransport } from '../api/collect.js'
 import { COMMIT_POLL_SEC, SDK_SERVICE, TOOL_DEADLINE_MS } from '../consts.js'
 import { SdkAuthError, SdkMisconfigured } from '../errors.js'
-import { PLANNING_BASE_ALIAS, PLANNING_BASE_PATH, UPDATE_BASE } from './consts.local.js'
+import { PLANNING_BASE_ALIAS, PLANNING_BASE_PATH, SDK_LOG_CONFIG, UPDATE_BASE } from './consts.local.js'
 import type { SdkContextOptions } from './types.js'
 
 const updateBase = openProtocol(route(UPDATE_BASE, '/update'))
@@ -69,6 +69,9 @@ export const makeSdkContext = async (opts: SdkContextOptions): Promise<ClientCon
     service: SDK_SERVICE,
     type: AppType.Frontend,
     layer: undefined,
+    // The process's log on stderr (`appendLog`, inside `makeClientContext`, applies it): this is a connector's
+    // process, and a stdio MCP server's stdout carries nothing but the protocol.
+    log: { ...SDK_LOG_CONFIG },
     services: {
       [service]: {
         service,

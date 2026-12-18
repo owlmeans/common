@@ -119,6 +119,21 @@ describe('viable-common - requirementsHelper.reconcileIds', () => {
     expect(split.withdrawn).toEqual([])
   })
 
+  test('containment is decided over every pair, the largest share first, and a fragment keeps no id', () => {
+    // "a priority" comes first in the text, yet the real successor covers far more of R1's quote.
+    const previous = [item('R1', 'Every task carries a due date and a priority set by its owner')]
+    const { items, withdrawn } = requirementsHelper.reconcileIds(previous, [
+      item('R1', 'a priority'), item('R2', 'every task carries a due date'),
+    ])
+    expect(Object.fromEntries(items.map(entry => [entry.quote, entry.id]))).toEqual({ 'a priority': 'R2', 'every task carries a due date': 'R1' })
+    expect(withdrawn).toEqual([])
+
+    // A fragment alone (less than a third of the earlier quote) is a new ask, and the earlier one is withdrawn.
+    const fragment = requirementsHelper.reconcileIds(previous, [item('R1', 'a priority')])
+    expect(fragment.items.map(entry => entry.id)).toEqual(['R2'])
+    expect(fragment.withdrawn).toEqual(['R1'])
+  })
+
   test('containment never crosses prefixes and never takes a reserved id', () => {
     const previous = [item('M1', 'members borrow tools for a week')]
     const { items, withdrawn } = requirementsHelper.reconcileIds(previous, [item('R1', 'members borrow tools'), item('M1', 'borrow tools for a week')], {

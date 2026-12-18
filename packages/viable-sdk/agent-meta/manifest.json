@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-sdk",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-14T20:56:07.899Z",
+  "version": "0.2.9-rc.3",
+  "generatedAt": "2026-12-17T11:16:33.390Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -43,26 +43,44 @@
         {
           "name": "test-commands",
           "file": "skills/viable-sdk/parts/test-commands.md",
-          "description": "Tests, diagnostics and the hermetic test stack on a developer's machine — the local executor's check jobs (CheckJobStart/Status/Stop) and test stack (TestStackUp/Status/Down), the port blocks (the ports offset and the port plan), the test environment, the model a run reaches (scripted fake or the host's relay) and what the hosting process hands over (LocalTestOptions).",
+          "description": "Tests and diagnostics on a developer's machine or another host's ports — one core for two hosts (./test-host), the local executor's check jobs (CheckJobStart/Status/Stop), the port blocks (the ports offset and the port plan), the test environment and the model a run reaches (scripted fake or the host's relay); the test stack itself is part test-stack.",
           "purposes": [
             "test",
             "ops"
           ],
           "mentions": [
             "makeCheckJobHelper",
-            "makeTestStackHelper",
+            "makeCheckJobSupervisor",
+            "makeTestStackSupervisor",
+            "TestHostPorts",
+            "test-host",
             "CheckJobError",
-            "TestStackError",
             "CHECK_JOB_MARKER",
-            "TEST_STACK_MARKER",
-            "LocalTestOptions",
             "LocalPortOptions",
-            "LocalTestStackUpArgs",
             "checkReportHelper",
             "targetPortsHelper",
             "CheckJobStart",
-            "TestStackUp",
             "buildWeb"
+          ]
+        },
+        {
+          "name": "test-stack",
+          "file": "skills/viable-sdk/parts/test-stack.md",
+          "description": "The hermetic test stack a target's integration and browser tests run against, on a developer's machine or another host's ports — TestStackUp/Status/Down, the stack's level, apps and lead app, its database, Valkey prefix, IAM mock and model, its life and what the hosting process hands over (LocalTestOptions).",
+          "purposes": [
+            "test",
+            "ops"
+          ],
+          "mentions": [
+            "makeTestStackHelper",
+            "makeTestStackSupervisor",
+            "TestStackError",
+            "TEST_STACK_MARKER",
+            "LocalTestOptions",
+            "LocalTestStackUpArgs",
+            "TestStackUp",
+            "TestStackStatus",
+            "TestStackDown"
           ]
         }
       ]

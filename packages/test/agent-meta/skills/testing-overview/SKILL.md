@@ -1,6 +1,6 @@
 ---
 name: testing-overview
-description: Decision matrix for which testing strategy to use per package in the OwlMeans Common monorepo (unit no-mocks / unit with auth-mocks / env-gated integration / Playwright acceptance) plus the eight invariants that apply to every package. Auto-invoked when "tests" or "testing" is mentioned.
+description: Decision matrix for which testing strategy to use per package in the OwlMeans Common monorepo (unit no-mocks / unit with auth-mocks / env-gated integration / Playwright acceptance), the harness packages behind each (test, test-auth, test-integration, test-ui, test-payment) — none of which depends on a viable package — and where the viable test packages live (viable-test-kit in connect, test-iam and viable-browser-session in internal), plus the eight invariants that apply to every package. Auto-invoked when "tests" or "testing" is mentioned.
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -16,7 +16,19 @@ category's helpers on top of it:
 | `@owlmeans/test` | `loadEnv`, `requireEnv`, `hasEnv`, `makeGates`, `loadFixture` | `testing-unit` |
 | `@owlmeans/test-auth` | `makeFixtureKeyPair`, `makeMemoryTrustedResource`, `makeMockGuard`, `withAuth`, `signMockEnvelope`, `makeBearer`, fixtures `SUPERUSER`/`USER`/`SERVICE` | `testing-auth-unit` |
 | `@owlmeans/test-integration` | `mongoGate`, `redisGate`, `s3Gate`, `kubeGate`, `randomNamespace`, `registerCleanup`, `runCleanups` | `testing-integration` |
-| `@owlmeans/test-ui` | `launchBrowser`, `closeBrowser`, `withPage`, `mountComponent`, `makePageHelper` (consent, supervisor and e-mail sign-in), `supervisorAuthHelper`, `makeEmailTechClient`, starter `harness/index.html` — on the `playwright` library, not `@playwright/test` | `testing-ui` |
+| `@owlmeans/test-ui` | `browserHelper` (`launchBrowser`, `closeBrowser`, `withPage`), `mountComponent`, `makePageHelper` (consent, supervisor and e-mail sign-in), `supervisorAuthHelper`, `makeEmailTechClient`, `makeBrowserCapture` (bounded console and network), `BROWSER_SESSION_DEFAULTS`, starter `harness/index.html` — on the `playwright` library, not `@playwright/test` | `testing-ui` |
+
+These general harness packages (and `test-payment`) depend on no viable package — `viable-common`
+included. The viable test packages live outside this repo, each by who installs it:
+
+| Package | Repo | Who uses it | Skill |
+|---|---|---|---|
+| `@owlmeans/viable-test-kit` | `connect` (public) | every generated project (`tests/<level>`, the level preloads, the fake model, api, probe, data, browser and bot kits) | `viable-test-kit` |
+| `@owlmeans/test-iam` | `internal` (private) | the viable platform and the viable-agent test host: a loopback OIDC provider and runtime IAM API over personas, on the integrated IAM's own rules | `test-iam` |
+| `@owlmeans/viable-browser-session` | `internal` (private) | the platform's browser driver and the agent's test host: agent-driven browser sessions on test-ui | `viable-browser-session` |
+
+What the kit and the IAM mock must agree on is `viable-common`'s (`testing/consts.ts`), the one
+package both reach.
 
 New auth mocks belong in `@owlmeans/test-auth`, never in a package's own `tests/`.
 

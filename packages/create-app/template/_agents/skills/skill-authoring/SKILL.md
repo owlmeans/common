@@ -96,7 +96,8 @@ A package skill that grows past what one call should carry is split. `SKILL.md` 
 **core**, loaded whenever the package is chosen; each `parts/<part>.md` holds ONE purpose, loaded
 only for a call that needs it (selection: the `agent-skills` skill).
 
-- **The core** keeps the frontmatter, the `**Install:**` line, the exports, the wiring, any
+- **The core** keeps the frontmatter, the `**Install:**` line (`^<latest stable>`, never a
+  prerelease — `versions`), the exports, the wiring, any
   `## Target wiring` section (an adoption reads it from the core alone) and the rules every use
   needs. Target ≤ 12 000 chars. It ENDS with a Parts table linking every part:
 

@@ -1,11 +1,13 @@
 /** The source files whose imports the reference rule reads. */
 export const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/
 
-/** Block comments, removed before imports are read — prose mentioning an import is no import. */
-export const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g
-
-/** Line comments (not the `//` of a URL in a string), removed before imports are read. */
-export const LINE_COMMENT = /(^|[^:'"`\\])\/\/[^\n]*/g
+/**
+ * The characters after which a `/` opens a regular expression literal rather than a division — an operator or an
+ * opening bracket, never the end of an operand. Read while comments are taken out, so a `/*` inside a regex is no comment.
+ */
+export const REGEX_PRECEDERS: readonly string[] = Object.freeze([
+  '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^',
+])
 
 /** `import … from 'x'`, `import 'x'`, `export … from 'x'` — the specifier is the first group. */
 export const STATIC_IMPORT = /\b(?:import|export)\s+(?:type\s+)?(?:[^'"`;]*?\s+from\s+)?['"]([^'"\n]+)['"]/g

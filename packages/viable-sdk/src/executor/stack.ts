@@ -1,65 +1,57 @@
-import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import p from 'node:path'
 
-import fse from 'fs-extra'
 import {
-  MAIN_APP, TEST_AI_MODES, TestEnv, TestLevel, appMapHelper, targetPortsHelper,
-  type AppDescriptor, type TestAiMode, type TestStackAnswer, type TestStackRef,
+  TEST_AI_MODES, TEST_STACK_ON, TestEnv, TestLevel, appMapHelper, targetPortsHelper,
+  type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef,
 } from '@owlmeans/viable-common'
 
-import { createLocalServer } from '../run/serve.js'
 import { childEnvHelper } from './child-env.js'
 import { makeDetachedRecordUtils } from './detached.js'
 import { TARGET_SCRIPT } from './consts.local.js'
-import { makeTargetEnvHelper } from './env.js'
 import { healthHelper } from './health.js'
-import { integrityHelper } from './integrity.js'
-import { makeLayoutHelper } from './layout.js'
 import { spawnHelper } from './spawn.js'
 import { checkReportHelper } from './tests/report.js'
 import {
-  TEST_PROBE_TICKET_FILE, TEST_STACK_DIR, TEST_STACK_FILES, TEST_STACK_MARKER, TEST_STACK_READY_WINDOW, TestStackError,
+  TEST_PROBE_TICKET_FILE, TEST_STACK_DIR, TEST_STACK_FILES, TEST_STACK_MARKER, TEST_STACK_MAX_AGE, TEST_STACK_READY_WINDOW,
+  TestStackError,
 } from './stack/consts.js'
 import {
-  TEST_PROBE_SECRET_BYTES, TEST_PROBE_TICKET_TTL, TEST_STACK_ENV, TEST_STACK_ENV_ON, TEST_STACK_ID_PATTERN, TEST_STACK_SECRET_ENV, TEST_STACK_SECRET_FILE,
-  TEST_STACK_LIVE_PHASES, TEST_STACK_POLL_MS, TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
+  TEST_PROBE_SECRET_BYTES, TEST_STACK_EXIT_LOG_TAIL, TEST_STACK_ID_PATTERN, TEST_STACK_LIVE_PHASES, TEST_STACK_POLL_MS,
+  TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
 } from './stack/consts.local.js'
-import type { LocalTestStackUpArgs, TestStackDeps, TestStackHelper } from './stack/types.js'
+import type { TestProbeTicket, TestStackHelper, TestStackPorts } from './stack/types.js'
 import type { TestStackPhase, TestStackProcess, TestStackRecord, TestStackState } from './stack/types.local.js'
 import type { TestModelEndpoint } from './types.js'
 
-/** The stack of each directory, process-wide: the executor is rebuilt per call, the stack outlives it. */
-const _stacks = new Map<string, TestStackRecord>()
-
 /**
- * The hermetic test stack of a target on this machine.
+ * The hermetic test stack of a tree, on any host: the one core a laptop's local executor (`makeTestStackHelper`) and a
+ * slot's publisher run, each supplying its ports — the builds, the servers' environment, the queue store, the sign-in,
+ * the relay, the integrity gate, the web server and where its stacks live between calls.
  *
- * It reuses what the preview already trusts — the Build job, the target's own `dist/index.js`, the
- * local web server — and changes only what makes it hermetic: the ports (the plan's test block), the
- * schema, the key prefix, the temp directory, the model. Each app's browser bundle bakes its backend
- * port at build time, so the stack builds its own copy for its web port and puts the preview's bundle
- * back untouched.
+ * It changes only what makes a stack hermetic: the ports (the plan's test block), the schema, the queue store, the temp
+ * directory, the sign-in and the model. Each app's browser bundle bakes its backend address at build time, so the stack
+ * builds its own copy for its web port while the preview keeps its own. A `down` (or the stack's maximum age) cancels a
+ * bring-up at its next step, and everything started meanwhile is taken down too.
  */
-export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStackHelper => {
+export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): TestStackHelper => {
   const root = p.resolve(dir)
-  const log = deps.log ?? (() => undefined)
+  const { log, terms } = ports
   const records = makeDetachedRecordUtils(log)
-  const plan = targetPortsHelper.plan(deps.ports ?? 0)
-  const layout = makeLayoutHelper(root)
-  const targetEnv = makeTargetEnvHelper(root, { ports: deps.ports })
+  const stacks = ports.registry.stacks
+  const plan = targetPortsHelper.plan(ports.portOffset ?? 0)
   const webPort = plan.test.web.base
+  const webs = [`http://localhost:${webPort}`, `http://127.0.0.1:${webPort}`]
+  const maxAge = ports.maxAgeMs ?? TEST_STACK_MAX_AGE
 
   const refuse = (stackId: string, code: TestStackError, reason: string): TestStackAnswer =>
     ({ stackId, ready: false, error: `${code}: ${reason}` })
 
-  const isMain = (app: AppDescriptor): boolean => app.name === MAIN_APP
-  const scopeOf = (app: AppDescriptor): string | undefined => isMain(app) ? undefined : app.name
-  const testApiPort = (app: AppDescriptor): number => targetPortsHelper.appPorts(plan, app).testApi
+  const testApiPort = (app: SlotAppClaim): number => targetPortsHelper.appPorts(plan, app).testApi
   const stackDir = (stackId: string): string => p.join(root, TEST_STACK_DIR, stackId)
-  const ownWeb = (record: TestStackRecord, app: AppDescriptor): string => p.join(record.dir, TEST_STACK_FILES.web, app.name)
+  const ownWeb = (record: TestStackRecord, app: SlotAppClaim): string => p.join(record.dir, TEST_STACK_FILES.web, app.name)
+  const built = async (cwd: string): Promise<boolean> => await fsp.stat(p.join(cwd, TARGET_SCRIPT)).then(() => true, () => false)
 
   const stateOf = (record: TestStackRecord): TestStackState => ({
     stackId: record.stackId,
@@ -86,98 +78,99 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     ...(record.error != null ? { error: record.error } : {}),
   })
 
-  /** Every process, the web server, the ticket and the relay token — on every exit path. */
+  /**
+   * Every process and whatever its group still holds (a server a crashed api left on a test port), the web server, the
+   * sign-in, the ticket and the relay token — on every exit path.
+   */
   const teardown = async (record: TestStackRecord): Promise<void> => {
-    await Promise.all(record.processes.map(async proc => await spawnHelper.killGroupAndWait(proc.child)))
+    if (record.watchdog != null) clearTimeout(record.watchdog)
+    record.watchdog = null
+    await Promise.all(record.processes.map(async proc => {
+      // A leader still running is killed by its pid; an exited one's pid may be another's by now: its group only.
+      if (!proc.exited) await records.killGroup(proc.pid)
+      records.reapGroup(proc.pid)
+    }))
     if (record.server != null) {
       await record.server.close().catch(() => undefined)
       record.server = null
     }
+    if (record.iam != null) {
+      await record.iam.stop().catch(error => { log.warn('A test stack sign-in did not stop', { stackId: record.stackId, error }) })
+      record.iam = null
+    }
     await fsp.rm(record.ticket, { force: true }).catch(() => undefined)
     // The token dies with the stack (§3.6), once.
-    if (record.relayed === true && record.released !== true) {
+    if (record.relayed === true && record.released !== true && ports.relay.release != null) {
       record.released = true
-      try {
-        await deps.tests?.release?.(record.stackId)
-      } catch (error) {
-        log(`test stack ${record.stackId}: the relay token was not released: ${String(error)}`)
-      }
+      await ports.relay.release(record.stackId).catch(error => {
+        log.warn('A test stack relay token was not released', { stackId: record.stackId, error })
+      })
     }
   }
 
-  /** What a previous process of this directory left behind under this stack's marker. */
+  /** What a previous process of this host left behind under this stack's marker. */
   const sweep = async (stackId: string): Promise<number> => await records.sweep([TARGET_SCRIPT, `${TEST_STACK_MARKER}${stackId}:`])
 
+  /** A stack's whole folder — its web bundles, logs, ticket and state (D5). */
+  const removeDir = async (stackId: string): Promise<void> => {
+    await fsp.rm(stackDir(stackId), { recursive: true, force: true }).catch(error => {
+      log.warn('A test stack folder was not removed', { stackId, error })
+    })
+  }
+
   /**
-   * Tear the stack down, THEN say it failed: a caller that reads the error finds every process gone and
-   * the directory free for another `up`. Every bring-up step that fails returns right after this, so
-   * the bring-up is over here too.
+   * Tear the stack down, THEN say it failed: a caller that reads the error finds every process gone and the tree free
+   * for another `up`. Every bring-up step that fails returns right after this, so the bring-up is over here too.
    */
-  const fail = async (record: TestStackRecord, reason: string): Promise<void> => {
+  const fail = async (record: TestStackRecord, reason: string, code: TestStackError = TestStackError.Failed): Promise<void> => {
     if (record.phase === 'down' || record.phase === 'failed') return
-    log(`test stack ${record.stackId} failed: ${reason}`)
+    log.warn('Test stack failed', { stackId: record.stackId, reason: checkReportHelper.tail(reason, TEST_STACK_EXIT_LOG_TAIL) })
     await teardown(record)
     // `down` may have come while the processes were being stopped.
     if ((record.phase as TestStackPhase) === 'down') return
     record.phase = 'failed'
-    record.error = `${TestStackError.Failed}: ${reason}`
+    record.error = `${code}: ${reason}`
     record.active = false
+    await persist(record)
+  }
+
+  /**
+   * A bring-up that was cancelled: everything it started since the cancel's own teardown is taken down too (a process,
+   * the web server, the sign-in, a ticket written after `down` removed it, the relay token handed over meanwhile), and
+   * the stack ends `down` (or `failed`, when its maximum age cancelled it) — never left in a live phase that refuses
+   * every later `up`.
+   */
+  const halt = async (record: TestStackRecord): Promise<void> => {
+    await teardown(record)
+    if (record.phase === 'down' || record.phase === 'failed') return
+    record.phase = 'down'
+    record.error = undefined
     await persist(record)
   }
 
   /** A process that exited, as a reason: its code and its log's tail. */
   const exitReason = async (proc: TestStackProcess): Promise<string> => {
-    const text = await fsp.readFile(proc.log, 'utf8').catch(() => '')
+    const text = await records.readTail(proc.log, TEST_STACK_EXIT_LOG_TAIL)
 
-    return `${proc.part} exited (${proc.exitCode ?? 'signal'}) — its log ends:\n${checkReportHelper.tail(text, 2048).trim()}`
+    return `${proc.part} exited (${proc.exitCode ?? 'signal'}) — its log ends:\n${text.trim()}`
   }
 
   /**
-   * One app's browser bundle built for the stack's web port, moved into the stack's directory, and the
-   * preview's bundle put back where it was.
+   * Spawn one server of the stack — the integrity gate asked IMMEDIATELY before, as every other spawn out of the tree
+   * is (the stack's builds ran long since its `up` was admitted); the refusal text, or `null` once it is spawned.
    */
-  const buildOwnWeb = async (record: TestStackRecord, app: AppDescriptor): Promise<string | null> => {
-    const dist = p.join(layout.webPath(scopeOf(app)), 'dist')
-    const parked = p.join(record.dir, TEST_STACK_FILES.parked, app.name)
-    const own = ownWeb(record, app)
-    await fse.remove(parked)
-    await fse.remove(own)
-    const hadPreview = await fse.pathExists(dist)
-    if (hadPreview) await fse.move(dist, parked)
-    try {
-      const error = await deps.shell.buildWeb(scopeOf(app), { FRONTEND_PORT: `${webPort}`, BACKEND_PORT: `${webPort}` })
-      if (error != null) return `the web build of ${app.name} failed:\n${error}`
-      if (!await fse.pathExists(dist)) return `the web build of ${app.name} left no dist/`
-      await fse.move(dist, own)
-
-      return null
-    } finally {
-      await fse.remove(dist)
-      if (hadPreview) await fse.move(parked, dist)
-    }
-  }
-
-  const start = (
+  const start = async (
     record: TestStackRecord, part: string, cwd: string, port: number, healthPath: string, env: Record<string, string>
-  ): TestStackProcess => {
+  ): Promise<string | null> => {
+    const refused = await ports.integrity('Refused to start the test stack')
+    if (refused != null) return refused
     const bootId = randomBytes(8).toString('hex')
     const logFile = p.join(record.dir, `${part}${TEST_STACK_FILES.logSuffix}`)
-    const fd = fs.openSync(logFile, 'a')
-    let child
-    try {
-      // `bun dist/index.js <marker>` exactly like the preview's processes, so `reclaimPort` recognizes a
-      // leftover; the marker names the stack and the part.
-      child = spawn('bun', [TARGET_SCRIPT, `${TEST_STACK_MARKER}${record.stackId}:${part}`], {
-        cwd,
-        detached: true,
-        shell: true,
-        stdio: ['ignore', fd, fd],
-        // Allow-listed: the host's proxy secret, registry passwords and provider keys never reach a server.
-        env: childEnvHelper.compose({ ...env, BACKEND_BOOT_ID: bootId }),
-      })
-    } finally {
-      fs.closeSync(fd)
-    }
+    // `bun dist/index.js <marker>` exactly like the preview's processes, so a leftover is recognized; the marker names
+    // the stack and the part. Allow-listed: the host's own secrets never reach a server.
+    const child = records.spawnLogged([TARGET_SCRIPT, `${TEST_STACK_MARKER}${record.stackId}:${part}`], {
+      cwd, log: logFile, env: childEnvHelper.compose({ ...ports.childEnv?.(), ...env, BACKEND_BOOT_ID: bootId }),
+    })
     const proc: TestStackProcess = {
       part, child, pid: child.pid, port, bootId, healthPath, log: logFile, exited: false, exitCode: null,
     }
@@ -189,103 +182,115 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     child.unref()
     record.processes.push(proc)
 
-    return proc
+    return null
   }
 
-  /** The key prefix of the stack's queues and cached records — its servers', and the jobs' run against it. */
-  const valkeyPrefixOf = (record: TestStackRecord): string => `${deps.tests?.runId ?? record.stackId}:${record.level}:`
-
-  /** The variables every server of the stack runs with, beyond its own port. */
-  /**
-   * The stacks' own sealing secret — one per tree, kept beside the stacks (`.viable/stacks/app-secret`, mode 600) so
-   * credentials a stack sealed into the level's schema stay readable by the next stack (F4.0-192, F4.0-195). Never
-   * the tree's `.env` value: the stacks are scratch.
-   */
-  const stackSecret = async (): Promise<string> => {
-    const file = p.join(root, TEST_STACK_DIR, TEST_STACK_SECRET_FILE)
-    const kept = await fsp.readFile(file, 'utf8').then(value => value.trim(), () => '')
-    if (kept !== '') return kept
-    const secret = randomBytes(32).toString('hex')
-    await fsp.mkdir(p.dirname(file), { recursive: true })
-    await fsp.writeFile(file, secret, { mode: 0o600, flag: 'wx' }).catch(() => undefined)
-
-    return (await fsp.readFile(file, 'utf8')).trim()
-  }
-
-  const serverEnv = (record: TestStackRecord, model: TestModelEndpoint, secret: string): Record<string, string> => ({
+  /** The variables every server of the stack runs with, over its own environment and beside its port. */
+  const serverEnv = (record: TestStackRecord, model: TestModelEndpoint): Record<string, string> => ({
+    BACKEND_HOST: 'localhost',
+    FRONTEND_HOST: 'localhost',
     FRONTEND_PORT: `${webPort}`,
     WORKER_PORT: `${plan.test.worker}`,
     DATABASE_SCHEMA: `test_${record.level}`,
-    VALKEY_PREFIX: valkeyPrefixOf(record),
     HTTP_ERROR_EXPOSURE: 'development',
     // The stack speaks plain HTTP on localhost: the api builds its URLs (the sign-in redirect) as `http://`.
     APP_UNSECURE: 'true',
     TMPDIR: p.dirname(record.ticket),
+    ...(record.iam?.env ?? {}),
     [TestEnv.ModelUrl]: model.url,
     [TestEnv.ModelKey]: model.key,
     // What the application reads to stay inside the stack (a bot connection on the mock transport).
-    [TEST_STACK_ENV]: TEST_STACK_ENV_ON,
-    // The stacks' own sealing secret: the platform injects one into a slot, a tree's `.env` may hold none, and
-    // server-bot refuses to save a connection without it (4.3-22-A-r10).
-    [TEST_STACK_SECRET_ENV]: secret,
+    [TestEnv.Stack]: TEST_STACK_ON,
+  })
+
+  /** What each app's browser bundle is built with: the stack's web port, behind which its api answers. */
+  const webEnv = (): Record<string, string> => ({
+    BACKEND_HOST: 'localhost',
+    BACKEND_PORT: `${webPort}`,
+    FRONTEND_PORT: `${webPort}`,
+    APP_UNSECURE: 'true',
+    APP_PUBLIC_ORIGIN: webs[0],
   })
 
   const bringUp = async (record: TestStackRecord): Promise<void> => {
     const model = record.ai === 'scripted'
       ? { url: `http://127.0.0.1:${plan.test.model}/v1`, key: `scripted-${record.stackId}` }
-      : await deps.tests!.relay!(record.stackId)
+      : await ports.relay.take(record.stackId, record.args)
+    // Marked once the token exists: a `down` that came while the relay answered released nothing, and the cancel check
+    // right below gives the token back.
     record.relayed = record.ai === 'proxied'
     record.model = model
-    if (record.cancelled) return
+    if (record.cancelled) return await halt(record)
 
-    const built = await deps.shell.build()
-    if (built != null) return await fail(record, `the build failed:\n${built}`)
+    const serverBuilt = await ports.buildServer(record.apps.map(app => app.name))
+    if (serverBuilt != null) return await fail(record, `the build failed:\n${serverBuilt}`)
     for (const app of record.apps) {
-      if (record.cancelled) return
-      const error = await buildOwnWeb(record, app)
-      if (error != null) return await fail(record, error)
+      if (record.cancelled) return await halt(record)
+      const error = await ports.buildWeb(app, webEnv(), ownWeb(record, app))
+      if (error != null) return await fail(record, `the web build of ${app.name} failed:\n${error}`)
     }
-    if (record.cancelled) return
+    if (record.cancelled) return await halt(record)
 
     await fsp.mkdir(p.dirname(record.ticket), { recursive: true })
-    await fsp.writeFile(record.ticket, JSON.stringify({
+    const ticket: TestProbeTicket = {
       secret: randomBytes(TEST_PROBE_SECRET_BYTES).toString('hex'),
-      expiresAt: Date.now() + TEST_PROBE_TICKET_TTL,
-    }), { mode: 0o600 })
+      // The ticket admits nothing past the stack's own life.
+      expiresAt: Date.parse(record.startedAt) + maxAge,
+    }
+    await fsp.writeFile(record.ticket, JSON.stringify(ticket), { mode: 0o600 })
+    // A `down` during the write: its teardown ran before the ticket landed, and the phase stays `down`.
+    if (record.cancelled) return await halt(record)
     record.phase = 'starting'
     await persist(record)
 
-    const worker = layout.hasWorker() ? layout.workerPath() : null
-    const ports = [...record.apps.map(testApiPort), ...(worker != null ? [plan.test.worker] : []), webPort]
-    for (const port of ports) {
+    const worker = ports.workerDir()
+    const bound = [
+      ...record.apps.map(testApiPort), ...(worker != null ? [plan.test.worker] : []), webPort,
+      ...(ports.iam != null ? [plan.test.iam] : []),
+    ]
+    for (const port of bound) {
       if (!await spawnHelper.waitForPortFree(port, 1_000) && !await spawnHelper.reclaimPort(port, TEST_STACK_MARKER)) {
-        return await fail(record, `port ${port} is in use by a process this executor did not start`)
+        return await fail(record, `port ${port} is in use by a process this ${terms.host} did not start`)
       }
     }
 
-    const env = serverEnv(record, model, await stackSecret())
-    for (const app of record.apps) {
-      const cwd = layout.apiPath(scopeOf(app))
-      if (!await fse.pathExists(p.join(cwd, TARGET_SCRIPT))) {
-        return await fail(record, `the api of ${app.name} has no build output (${TARGET_SCRIPT})`)
-      }
-      start(record, app.name, cwd, testApiPort(app), appMapHelper.healthPath(app), {
-        ...await targetEnv.backendEnv(app), ...env, BACKEND_PORT: `${testApiPort(app)}`,
+    if (ports.iam != null) {
+      record.iam = await ports.iam.open({
+        stackId: record.stackId, port: plan.test.iam, webs, apps: record.apps, tmp: p.dirname(record.ticket), ticket,
+        args: record.args,
       })
+    }
+    if (record.cancelled) return await halt(record)
+
+    const env = serverEnv(record, model)
+    const identity = { stackId: record.stackId, level: record.level }
+    for (const app of record.apps) {
+      const cwd = ports.apiDir(app)
+      if (cwd == null || !await built(cwd)) return await fail(record, `the api of ${app.name} has no build output (${TARGET_SCRIPT})`)
+      const base = await ports.apiEnv(app)
+      const store = ports.valkeyEnv(identity, base)
+      // A job against the stack reaches the worker through the store the first app's api uses.
+      if (Object.keys(record.backend).length < 1) record.backend = store
+      const refused = await start(record, app.name, cwd, testApiPort(app), appMapHelper.healthPath(app), {
+        ...base, ...env, ...store, BACKEND_PORT: `${testApiPort(app)}`,
+      })
+      if (refused != null) return await fail(record, refused, TestStackError.Refused)
     }
     if (worker != null) {
-      if (!await fse.pathExists(p.join(worker, TARGET_SCRIPT))) {
-        return await fail(record, `the worker has no build output (${TARGET_SCRIPT})`)
-      }
-      start(record, TEST_WORKER_PART, worker, plan.test.worker, TEST_WORKER_HEALTH_PATH, {
-        ...await targetEnv.backendEnv(), ...env, BACKEND_PORT: `${plan.test.worker}`,
+      if (!await built(worker)) return await fail(record, `the worker has no build output (${TARGET_SCRIPT})`)
+      const base = await ports.workerEnv()
+      const refused = await start(record, TEST_WORKER_PART, worker, plan.test.worker, TEST_WORKER_HEALTH_PATH, {
+        ...base, ...env, ...ports.valkeyEnv(identity, base), BACKEND_PORT: `${plan.test.worker}`,
       })
+      if (refused != null) return await fail(record, refused, TestStackError.Refused)
     }
-    if (record.cancelled) return await teardown(record)
+    if (record.cancelled) return await halt(record)
 
+    const createServer = await ports.server()
+    if (createServer == null) return await fail(record, 'the local server could not be loaded')
     const [first] = record.apps
-    // Always the apps: the server itself decides whether they are routed by mount (`createLocalServer`).
-    const server = createLocalServer(() => ownWeb(record, first), {
+    // Always the apps: the server itself decides whether they are routed by mount.
+    const server = createServer(() => ownWeb(record, first), {
       apiPort: testApiPort(first),
       apps: record.apps.map(app => ({
         name: app.name, mount: app.mount, apiPort: testApiPort(app), webDir: () => ownWeb(record, app),
@@ -295,10 +300,10 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     record.server = server
     await persist(record)
 
-    const windowMs = deps.tests?.readyWindowMs ?? TEST_STACK_READY_WINDOW
+    const windowMs = ports.readyWindowMs ?? TEST_STACK_READY_WINDOW
     const deadline = Date.now() + windowMs
     for (;;) {
-      if (record.cancelled) return await teardown(record)
+      if (record.cancelled) return await halt(record)
       const exited = record.processes.find(proc => proc.exited)
       if (exited != null) return await fail(record, await exitReason(exited))
       const readings = await Promise.all(record.processes.map(async proc =>
@@ -314,23 +319,23 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
       }
       await spawnHelper.delay(TEST_STACK_POLL_MS)
     }
-    if (record.cancelled) return await teardown(record)
+    if (record.cancelled) return await halt(record)
 
     record.stack = {
       stackId: record.stackId,
       ai: record.ai,
       apps: record.apps.map(app => ({
         name: app.name,
-        webUrl: `http://localhost:${webPort}/${app.mount === '' ? '' : `${app.mount}/`}`,
+        webUrl: `${webs[0]}/${app.mount === '' ? '' : `${app.mount}/`}`,
         apiUrl: `http://localhost:${testApiPort(app)}/${appMapHelper.apiBase(app)}`,
       })),
     }
     record.phase = 'ready'
-    log(`test stack ${record.stackId} ready on web ${webPort}`)
+    log.info('Test stack ready', { stackId: record.stackId, web: webPort })
     await persist(record)
   }
 
-  const up: TestStackHelper['up'] = async (args: LocalTestStackUpArgs) => {
+  const up: TestStackHelper['up'] = async args => {
     const stackId = `stack-${randomBytes(6).toString('hex')}`
     if (args == null || typeof args !== 'object') return refuse('', TestStackError.Invalid, 'no arguments')
     if (!TEST_AI_MODES.includes(args.ai)) {
@@ -344,7 +349,7 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     if (args.ai === 'proxied' && level !== TestLevel.E2e) {
       return refuse('', TestStackError.Invalid, `a proxied stack serves the e2e level only, not ${level}`)
     }
-    const all = layout.apps()
+    const all = ports.apps()
     const names = args.apps ?? all.map(app => app.name)
     if (!Array.isArray(names) || names.length < 1 || names.some(name => typeof name !== 'string')) {
       return refuse('', TestStackError.Invalid, 'apps must be a non-empty list of app names')
@@ -357,17 +362,15 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     }
     const chosen = all.filter(app => names.includes(app.name) || app.name === lead)
 
-    const existing = _stacks.get(root)
+    const existing = stacks.get(root)
     if (existing != null && (TEST_STACK_LIVE_PHASES.has(existing.phase) || existing.active)) {
       return refuse(existing.stackId, TestStackError.Busy, existing.active && !TEST_STACK_LIVE_PHASES.has(existing.phase)
-        ? `stack ${existing.stackId} is still winding down in this directory — try again in a moment`
-        : `stack ${existing.stackId} is ${existing.phase} in this directory — bring it down first`)
+        ? `stack ${existing.stackId} is still winding down in ${terms.place} — try again in a moment`
+        : `stack ${existing.stackId} is ${existing.phase} in ${terms.place} — bring it down first`)
     }
-    if (args.ai === 'proxied' && deps.tests?.relay == null) {
-      return refuse('', TestStackError.Unavailable, 'a proxied stack needs the per-run model relay, and this host offers none')
+    if (args.ai === 'proxied' && !ports.relay.offers(args)) {
+      return refuse('', TestStackError.Unavailable, `a proxied stack needs the per-run model relay, and this ${terms.host} has none`)
     }
-    const refused = await integrityHelper.integrityRefusal(root, 'Refused to bring the test stack up')
-    if (refused != null) return refuse('', TestStackError.Refused, refused)
 
     const record: TestStackRecord = {
       stackId,
@@ -376,21 +379,59 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
       level,
       // The app a run is about first: the stack's first app is the one a test that names none reaches.
       apps: lead == null ? chosen : [...chosen.filter(app => app.name === lead), ...chosen.filter(app => app.name !== lead)],
+      args,
       phase: 'building',
       processes: [],
       server: null,
+      iam: null,
       dir: stackDir(stackId),
       ticket: p.join(stackDir(stackId), TEST_STACK_FILES.tmp, TEST_PROBE_TICKET_FILE),
       startedAt: new Date().toISOString(),
       cancelled: false,
       active: true,
       persisting: Promise.resolve(),
+      backend: {},
+      watchdog: null,
     }
-    _stacks.set(root, record)
+    // Claimed before the first await: a second `up` of this tree is refused as busy from here on.
+    stacks.set(root, record)
+    const unclaim = (): void => {
+      if (stacks.get(root) !== record) return
+      if (existing != null) stacks.set(root, existing)
+      else stacks.delete(root)
+    }
+    // The stack's web server is the host's to provide: a runtime that does not carry one has no stack.
+    if (await ports.server() == null) {
+      unclaim()
+
+      return refuse('', TestStackError.Unavailable, 'this runtime carries no test stack server (@owlmeans/viable-sdk)')
+    }
+    const refused = await ports.integrity('Refused to bring the test stack up')
+    if (refused != null) {
+      unclaim()
+
+      return refuse('', TestStackError.Refused, refused)
+    }
+    // The folders of earlier stacks (each with its own web bundles): the newest kept, a live one never touched (D5).
+    await records.prune(p.join(root, TEST_STACK_DIR), ports.keep - 1, {
+      idOf: name => TEST_STACK_ID_PATTERN.test(name) ? name : null,
+      exclude: new Set(existing != null ? [stackId, existing.stackId] : [stackId]),
+    })
+    // A stack nobody takes down (its run's agent was redeployed) still ends: its ticket admits nothing past this age.
+    record.watchdog = setTimeout(() => {
+      record.cancelled = true
+      void fail(record, `it outlived its maximum age (${Math.round(maxAge / 60_000)} min)`)
+    }, maxAge)
+    record.watchdog.unref?.()
     await persist(record)
+    log.info('Test stack coming up', { stackId, ai: record.ai, apps: record.apps.map(app => app.name) })
     void bringUp(record)
       .catch(async error => await fail(record, String(error)))
-      .finally(() => { record.active = false })
+      .finally(async () => {
+        record.active = false
+        // Taken down while it came up: a web build may have written its folder again after `down` removed it.
+        if (record.phase === 'down') await removeDir(record.stackId)
+      })
 
     return { stackId, started: true, ready: false }
   }
@@ -400,7 +441,7 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
   const status: TestStackHelper['status'] = async ref => {
     const stackId = validRef(ref)
     if (stackId == null) return refuse(String(ref?.stackId ?? ''), TestStackError.Invalid, 'not a stack id')
-    const record = _stacks.get(root)
+    const record = stacks.get(root)
     if (record?.stackId === stackId) {
       if (record.phase === 'ready') {
         const exited = record.processes.find(proc => proc.exited)
@@ -411,10 +452,9 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     }
 
     const state = await readState(stackId)
-    if (state == null) return refuse(stackId, TestStackError.Unknown, `no stack ${stackId} in this directory`)
+    if (state == null) return refuse(stackId, TestStackError.Unknown, `no stack ${stackId} in ${terms.place}`)
     if (TEST_STACK_LIVE_PHASES.has(state.phase)) {
-      return refuse(stackId, TestStackError.Unknown,
-        `stack ${stackId} was started by a process that is gone — bring it down and up again`)
+      return refuse(stackId, TestStackError.Unknown, `stack ${stackId} was started by a process that is gone — bring it down and up again`)
     }
 
     return { stackId, ready: false, ...(state.error != null ? { error: state.error } : {}) }
@@ -423,52 +463,72 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
   const down: TestStackHelper['down'] = async ref => {
     const stackId = validRef(ref)
     if (stackId == null) return refuse(String(ref?.stackId ?? ''), TestStackError.Invalid, 'not a stack id')
-    const record = _stacks.get(root)
-    if (record?.stackId === stackId) {
+    const record = stacks.get(root)
+    const held = record?.stackId === stackId
+    if (held) {
       // Kept in memory while its bring-up winds down: `up` stays refused until no build writes the tree.
       record.cancelled = true
       await teardown(record)
       record.phase = 'down'
       record.error = undefined
-      await persist(record)
+      await record.persisting
+      log.info('Test stack down', { stackId })
     }
     const swept = await sweep(stackId)
-    await fsp.rm(p.join(stackDir(stackId), TEST_STACK_FILES.tmp, TEST_PROBE_TICKET_FILE), { force: true }).catch(() => undefined)
-
-    if (record?.stackId !== stackId) {
-      const state = await readState(stackId)
-      if (state == null && swept < 1) return refuse(stackId, TestStackError.Unknown, `no stack ${stackId} in this directory`)
-      if (state != null && state.phase !== 'down') {
-        await records.write(p.join(stackDir(stackId), TEST_STACK_FILES.state), { ...state, phase: 'down' })
-      }
-    }
+    const state = held ? null : await readState(stackId)
+    // Nothing of a stack outlives its down: its folder holds a web bundle per app (D5).
+    await removeDir(stackId)
+    if (!held && state == null && swept < 1) return refuse(stackId, TestStackError.Unknown, `no stack ${stackId} in ${terms.place}`)
 
     return { stackId, ready: false }
   }
 
-  const envOf: TestStackHelper['envOf'] = async stackId => {
-    const record = _stacks.get(root)
-    if (record == null || record.stackId !== stackId) return `${TestStackError.Unknown}: no stack ${stackId} is up in this directory`
+  /** The stack of this tree when it is `stackId` and ready; the refusal text otherwise. */
+  const ready = async (stackId: string): Promise<TestStackRecord | string> => {
+    const record = stacks.get(root)
+    if (record == null || record.stackId !== stackId) return `${TestStackError.Unknown}: no stack ${stackId} is up in ${terms.place}`
     const exited = record.processes.find(proc => proc.exited)
     if (record.phase === 'ready' && exited != null) await fail(record, await exitReason(exited))
     if (record.phase !== 'ready' || record.stack == null || record.model == null) {
       return record.error ?? `${TestStackError.Unavailable}: stack ${stackId} is not ready (${record.phase})`
     }
 
+    return record
+  }
+
+  const envOf: TestStackHelper['envOf'] = async stackId => {
+    const record = await ready(stackId)
+    if (typeof record === 'string') return record
+
     return {
       ai: record.ai,
       level: record.level,
       env: {
-        [TestEnv.ModelUrl]: record.model.url,
-        [TestEnv.ModelKey]: record.model.key,
-        [TestEnv.Apps]: JSON.stringify(record.stack.apps),
+        [TestEnv.ModelUrl]: record.model!.url,
+        [TestEnv.ModelKey]: record.model!.key,
+        [TestEnv.Apps]: JSON.stringify(record.stack!.apps),
         [TestEnv.ProbeTicket]: record.ticket,
         [TestEnv.DbSchema]: `test_${record.level}`,
-        [TEST_STACK_ENV]: TEST_STACK_ENV_ON,
+        [TestEnv.Stack]: TEST_STACK_ON,
+        ...(record.iam?.identities != null ? { [TestEnv.Identities]: record.iam.identities } : {}),
+        ...(record.iam?.jobEnv ?? {}),
       },
-      backend: { VALKEY_PREFIX: valkeyPrefixOf(record) },
+      backend: { ...record.backend },
     }
   }
 
-  return { up, status, down, envOf }
+  const personaCookies: TestStackHelper['personaCookies'] = async (stackId, persona) => {
+    const record = await ready(stackId)
+    if (typeof record === 'string' || record.iam == null) return null
+
+    return record.iam.cookies(persona)
+  }
+
+  const building: TestStackHelper['building'] = () => {
+    const record = stacks.get(root)
+
+    return record != null && record.active && record.phase === 'building' ? record.stackId : null
+  }
+
+  return { up, status, down, envOf, personaCookies, building }
 }

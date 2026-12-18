@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/package-inspector",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "description": "Registry-agnostic package verification: whether a named package is the genuine one or a lookalike, security-holding, abandoned or risky one, judged from registry facts behind a PackageRegistry port; with its documentation links.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -35,7 +35,7 @@
   "dependencies": {
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/log": "^0.2.8"
+    "@owlmeans/log": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

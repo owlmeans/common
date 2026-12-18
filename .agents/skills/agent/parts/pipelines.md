@@ -3,7 +3,7 @@ name: pipelines
 description: Resumable pipelines over a checkpointed StateGraph — steps and edges, the PipelinePlugin seam, and the rules for run rows, claims (one holder per run, attempts counted before the first step, PipelineClaimLost), deadlines, composed children (finished-child reuse on a parent resume), the stop signal, step guards, state size, failures and retries.
 metadata:
   purposes: agent, job, state
-  mentions: makePipeline, PipelineSpec, PipelinePlugin, asStep, skipWhen, nonIdempotent, makeCheckpointSaver, PipelineRunStore, PipelineRunClaim, PipelineClaimLost, claim, owner, deadlineAt, reuseChildrenSince, reuseDoneSince, pipelineStopHelper, isPipelineStop, CheckpointStore, maxStateChars, ctx.mark, ctx.stop, PipelineStopReason, PipelineOptions.fatal, PipelineOptions.expected, @owlmeans/agent/pipeline
+  mentions: makePipeline, PipelineSpec, PipelinePlugin, asStep, skipWhen, nonIdempotent, makeCheckpointSaver, PipelineRunStore, PipelineRunClaim, PipelineClaimLost, claim, owner, deadlineAt, reuseChildrenSince, reuseDoneSince, pipelineStopHelper, PIPELINE_STOP_SIGNAL, CheckpointStore, maxStateChars, ctx.mark, ctx.stop, PipelineStopReason, PipelineOptions.fatal, PipelineOptions.expected, @owlmeans/agent/pipeline
 ---
 
 # @owlmeans/agent — Pipelines
@@ -53,7 +53,7 @@ interface PipelinePlugin<S, C> {
   beforeStep?: (event) => { results?: StepResults } | void   // the step WILL run; may hand it ctx.results
   afterStep?: (event) => void    // patch merged into state, BEFORE the row commit marks the step done
   passStep?: (event) => void     // reason: 'skipped' (guard) | 'failed' (optional step, run goes on)
-  exit?: (event) => void         // once, with the result the caller is about to receive
+  exit?: (event) => void         // once, with the result the caller is about to receive (a lost claim's too)
 }
 ```
 
@@ -65,6 +65,8 @@ than leaving a done step with nothing recorded about it.
 **A plugin that throws costs a warning, never the run** — unless `options.fatal` calls the error
 fatal: then it takes the exact path a fatal step error takes, the row written `Failed` first and the
 error rethrown (from `enter`, `passStep` and `exit` too). The runner's stop signal passes through.
+`exit` runs on every way out once `enter` ran — a fatal error and a lost claim included, there as an
+escaping exit whose own failure is only logged — so what a plugin holds per run is always released.
 
 **Seating nothing changes nothing.** Every hook site is guarded, so a pipeline without plugins awaits
 nothing it did not await before — its parallel steps interleave identically and its step context
@@ -169,8 +171,10 @@ step of it (non-idempotent ones included) runs again (`job.reuse`). `restart`, o
 parks the run, a composing step throws it when its child stopped short, and a step throws it to end
 itself at the cooperative stop (`pipelineStopHelper.signal()`, or `check(ctx)`). A step that catches it
 and goes on is committed complete and a resume skips it. An adapter that must turn it into a value (a
-person port answering "parked") recognizes it with `pipelineStopHelper.is(e)` / `isPipelineStop`
-(by name, `PIPELINE_STOP_SIGNAL`, so a signal from another copy of the package counts too), reads
+person port answering "parked") recognizes it with `pipelineStopHelper.is(e)` (by name,
+`PIPELINE_STOP_SIGNAL`, so a signal from another copy of the package counts too — the runner itself
+matches it the same way — a stop thrown through another copy ends the run `Aborted`, never as a step
+failure; `pipelineStopHelper` is its only public name), reads
 `reasonOf(e)` (`PIPELINE_STOP_REASONS`), keeps it, and rethrows it once its step has ended.
 
 **A pipeline state is scalars and KEYS.** Ids, revisions, markers, lists of codes — never an

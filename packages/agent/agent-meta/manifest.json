@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-14T20:56:05.207Z",
+  "version": "0.2.9-rc.2",
+  "generatedAt": "2026-12-17T00:10:05.114Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -72,7 +72,7 @@
             "reuseChildrenSince",
             "reuseDoneSince",
             "pipelineStopHelper",
-            "isPipelineStop",
+            "PIPELINE_STOP_SIGNAL",
             "CheckpointStore",
             "maxStateChars",
             "ctx.mark",
@@ -86,7 +86,7 @@
         {
           "name": "run-control",
           "file": "skills/agent/parts/run-control.md",
-          "description": "Bounding and steering an agent run and scheduling units of work — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, absolute deadlines handed down (deadlineHelper), and the ready queue that starts work by dependencies and write sets (readyQueueHelper).",
+          "description": "Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).",
           "purposes": [
             "agent",
             "job"
@@ -95,19 +95,13 @@
             "deadlineAt",
             "AgentResult.expired",
             "AGENT_EXPIRED_NOTE",
+            "AGENT_EXPIRED_TOOL_RESULT",
             "onIdle",
             "AgentIdleHook",
             "idleNudges",
             "AGENT_IDLE_NUDGES",
             "fallbacks",
-            "deadlineHelper",
-            "readyQueueHelper",
-            "ReadyItem",
-            "ReadyOutcome",
-            "ReadyQueueOptions",
-            "ReadyQueueError",
-            "READY_WRITES_ALL",
-            "DEFAULT_READY_CONCURRENCY"
+            "deadlineHelper"
           ]
         },
         {

@@ -21,8 +21,11 @@ than repointing an existing identity. Concurrent creation rereads the stable ide
 `defaultAssigneeId`. A person's assignee is created as `user-<externalId>` unless the host passes
 `nicknameOf(scope)` — the person's display name (a generated app's organization member name from its
 IAM). It is asked only when no assignee holds the subject yet, never on a resolved one, so an existing
-nickname stays; a failure, a non-string or a blank answer falls back to `user-<externalId>`, a name is
-cut to 128 characters, and the collision rule applies to it. Creation attribution
+nickname stays; a failure, a non-string or a blank answer falls back to `user-<externalId>`. Every
+name — the answer, the identity's nickname, `user-<externalId>` and a namesake's `<name>-<subject end>` —
+is cut by whole characters until both it and its `nicknameKey` (NFKC + lower case, which may lengthen it)
+fit `TYPE_MAX` (128), and the collision rule applies to it. A name the store still refuses
+(`FieldsInvalid`) falls back once to `user-<externalId>`; any other refusal stands. Creation attribution
 (`PlanningAuthPluginOptions`) does not take it. Use only trusted authenticated scope, never
 caller-supplied organization ids or creator claims. `teamFor({ externalId, name })` resolves a provider-qualified external group
 link into a reusable planning team. It neither writes permission grants nor synchronizes group

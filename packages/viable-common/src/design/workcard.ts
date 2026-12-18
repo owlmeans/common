@@ -2,7 +2,7 @@ import { SpecCategory } from '../ba/consts.js'
 import type { Entity, UserStoryComponent, UserStoryScreen, UserStory } from '../ba/types.js'
 import { DesignStaleness, WORKCARD_DESIGN_VERSION } from './consts.js'
 import type { WorkcardDesign } from './types.js'
-import { validateDesignEdit } from './workcard/edit.js'
+import { workcardDesignEditHelper } from './workcard/edit.js'
 import type { WorkcardDesignHelper } from './workcard/types.js'
 
 export const createWorkcardDesignHelper = (): WorkcardDesignHelper => {
@@ -227,7 +227,7 @@ export const createWorkcardDesignHelper = (): WorkcardDesignHelper => {
 
   return {
     userStoryOfDesign, screenMapOf, designPaths, designStaleness, designHash, emptyWorkcardDesign, designDigest,
-    amendWorkcardDesign, validateEdit: validateDesignEdit,
+    amendWorkcardDesign, validateEdit: workcardDesignEditHelper.validate,
   }
 }
 
