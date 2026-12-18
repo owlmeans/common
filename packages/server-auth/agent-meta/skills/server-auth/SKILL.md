@@ -30,6 +30,7 @@ An ordinary service imports the root. Only the auth manager imports `./manager`.
 | `AUTH_CACHE` | `'auth-cache'` — the single-use challenge store |
 | `AUTH_SRV_KEY` | `'auth-service'` — the TRUSTED record whose key signs credential envelopes |
 | `AUTHEN_TIMEFRAME` | `15 * 60 * 1000` — challenge lifetime and anti-replay window, in ms |
+| `AuthService.switchOrganization(current, entitySlug, service)` | Exchange a live browser session for a bearer in another organization entity of the same account and app. Resolve the slug and check the target profile. The original session expiry caps the new one. Supply the app key on the server. Resolver, identity store and session registry outages raise `AuthUnavailable` (503). |
 | `AuthService`, `AuthServiceAppend`, `AuthSpent` | Types |
 | `makeRelyModel`, `makeProviderRely`, `makeConsumerRely`, `RelyOptions` | The rely (wallet handshake) models |
 | `makeCaptchaGuard(alias = CAPTCHA_GUARD)` | The guard of a route a captcha guest calls once — see "Captcha guests" |

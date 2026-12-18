@@ -88,6 +88,7 @@ export const makeRedisAuthSessionManager = (
         // A successful revalidation acknowledges that version without extending the absolute TTL.
         const current = await resource(ctx).load(session.id)
         if (current == null || current.record !== 'session') throw error
+        if (current.version <= (subject.revokedThrough ?? 0)) return { state: 'revoked' }
         await resource(ctx).save({ ...stored, expiresAt: current.expiresAt }, { ttl: new Date(current.expiresAt) })
       }
       return { state: 'active', version: subject.version, expiresAt }
@@ -101,7 +102,7 @@ export const makeRedisAuthSessionManager = (
       const subject = await resource(ctx).load(subjectId(session))
       if (subject == null || subject.record !== 'subject' || subject.expiresAt <= at) return missing
       if (subject.state === 'pending') return { state: 'pending' }
-      if (subject.state === 'revoked') return { state: 'revoked' }
+      if (subject.state === 'revoked' || session.version <= (subject.revokedThrough ?? 0)) return { state: 'revoked' }
       return { state: subject.version > session.version ? 'refresh' : 'active', version: subject.version, expiresAt: session.expiresAt }
     },
     fence: async (selector, operationId) => {

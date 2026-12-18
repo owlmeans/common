@@ -17,6 +17,9 @@ local operation = ARGV[5]
 if tonumber(subject.expiresAt) <= now then
   subject = cjson.decode(ARGV[1])
 end
+if state == 'revoked' or subject.state == 'revoked' then
+  subject.revokedThrough = tonumber(subject.version)
+end
 if state == 'pending' then
   subject.state = 'pending'
   subject.operationId = operation

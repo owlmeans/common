@@ -30,6 +30,8 @@ serves the deployment's own app and every app it hosts (a platform's generated t
 | `makeIdentityLinkingService({ service? })` | The `IdentityLinkingService` for one app |
 | `makeEntityResolverService(alias?)` | The `EntityResolverService`, cached 30 s per resolved value (slim references only) |
 | `makeIdentityEventsService(alias?)`, `identityEvents(ctx, alias?)` | The lazy events service; the registered one or `null` |
+| `identityHydrationOf(ctx).accounts(ids)` and `.organizations(ids)` | Read distinct ids in a single unpaginated query per resource and return a map keyed by record id |
+| `withSessionChange(changes, selector, completion, write)` | Fence the subject, await the durable write, then publish `refresh` or `revoke`. A failure leaves the fence pending for retry. |
 | `accountStateOf(ctx)` — `.setDisabled(accountId, disabled)`, `.isDisabled(accountId)`, `.touchSignIn({ accountId, profileId, entityId })`, `.refusalOf(row, account?)` | The ban, the last sign-in and the refusal they imply (§ Account state) |
 | `IDENTITY_ACCOUNT_DISABLED`, `IDENTITY_PROFILE_DISABLED`, `IdentityRefusal` | `'account:disabled'` (a banned account), `'profile:disabled'` (the app's PRIMARY row disabled) — the refusal codes |
 | `AUTH_IDENTITY_ORG_ENTITY` / `_ACCOUNT` / `_PROFILE` / `_CREDENTIALS` | Resource aliases `'auth-identity:…'` (lookup keys, not collection names) |

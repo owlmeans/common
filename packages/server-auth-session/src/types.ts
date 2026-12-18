@@ -27,6 +27,8 @@ export interface AuthSessionSubject extends ResourceRecord, AuthSessionSelector 
   state: AuthSessionState
   version: number
   expiresAt: number
+  /** Sessions issued before this version stay revoked after the subject is reactivated. */
+  revokedThrough?: number
   operationId?: string
 }
 

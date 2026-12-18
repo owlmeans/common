@@ -1,3 +1,7 @@
+export * from './changes.js'
+export type * from './changes/types.js'
+export * from './hydration.js'
+export type * from './hydration/types.js'
 export * from './consts.js'
 export type * from './types.js'
 export type * from './keys/types.js'
