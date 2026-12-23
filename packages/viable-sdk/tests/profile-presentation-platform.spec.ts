@@ -3,8 +3,9 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { ApiStatusError } from '@owlmeans/api'
 import {
-  ConnectHarness, ConnectLlm, ConnectTarget, VIABLE_USER_STORY_TYPE, WorkloadKind, type ConnectGitState, type ConnectProductionDomain,
+  ConnectHarness, ConnectLlm, ConnectTarget, FileOperationKind, FileWriteBuild, FileWriteState, VIABLE_USER_STORY_TYPE, WorkloadKind, type ConnectGitState, type ConnectProductionDomain,
   type ConnectProjectBranding, type ConnectProjectConfig, type ConnectSlotView,
 } from '@owlmeans/viable-common'
 import { catalogue } from '../src/tools/catalogue.js'
@@ -28,7 +29,7 @@ const SCOPE_TOOLS = [
   'backfill_project_branding', 'list_access_tokens', 'revoke_access_token', 'privacy_choices',
   'withdraw_marketing_consent', 'pickup_intent', 'create_project_with_files', 'list_materials', 'read_material',
   'attach_card_files', 'card_materials', 'remove_card_file', 'modify_project_with_files', 'steer_agent_with_files',
-  'list_files', 'read_file', 'write_file', 'delete_file',
+  'list_files', 'read_file', 'write_file', 'delete_file', 'file_operation_status',
   'preview_control', 'project_apps', 'restart_project_app', 'add_app', 'add_area', 'bind_area',
   'project_structure', 'update_project_structure', 'accept_project_structure', 'git_status', 'git_history', 'git_commit', 'git_discard', 'git_revert', 'connect_github',
   'publish_to_github', 'github_sync', 'disconnect_github', 'github_repositories', 'link_github_origin',
@@ -66,6 +67,8 @@ const fakeApi = (answers: Record<string, unknown>): unknown => {
     apply: async () => {
       const key = path.join('.')
       if (!(key in answers)) throw new Error(`unexpected platform call ${key}`)
+      // A fixture that is an error is the call's refusal — a 404 naming no incident is an older platform.
+      if (answers[key] instanceof Error) throw answers[key]
 
       return answers[key]
     },
@@ -141,6 +144,13 @@ const APPS = {
 
 const STACKED_WARNING = 'Build failed: cannot resolve ./missing\n    at resolve (/var/sandbox/node_modules/rollup/dist/rollup.js:10:3)'
   + '\n    at build (/var/sandbox/node_modules/rollup/dist/rollup.js:20:5)'
+
+/** A write the platform started, and the same one saved — as `connect.files.write` and `.operation` answer them. */
+const OPERATION = {
+  operation: 'op7Kq2', kind: FileOperationKind.Write, path: 'sources/web/src/a.ts', state: FileWriteState.Queued,
+  updatedAt: '2026-12-22T10:00:00.000Z',
+}
+const SAVED = { ...OPERATION, state: FileWriteState.Saved, written: true, build: FileWriteBuild.Built }
 
 const SLOT = {
   id: 'slot-7f3a', kind: 'ephemeral', status: 'ready', slug: 'shop-p1', host: 'shop-p1.preview.owlmeans.app',
@@ -527,20 +537,68 @@ const CASES: Case[] = [
   },
   {
     tool: 'write_file', args: { path: 'sources/web/src/a.ts', content: 'export const a = 1' },
-    answers: { 'files.save': { path: 'sources/web/src/a.ts' } },
+    answers: { 'files.write': OPERATION, 'files.operation': SAVED },
     check: presented => expect(presented).toEqual({ projectId: 'p1', path: 'sources/web/src/a.ts', previewRebuilt: true }),
   },
   {
     tool: 'write_file', args: { path: 'sources/web/src/a.ts', content: 'broken' },
-    answers: { 'files.save': { path: 'sources/web/src/a.ts', buildWarning: STACKED_WARNING } },
+    answers: {
+      'files.write': OPERATION,
+      'files.operation': { ...SAVED, build: FileWriteBuild.Failed, buildWarning: STACKED_WARNING },
+    },
     check: presented => {
       expect(presented.previewRebuilt).toBe(false)
       expect(presented.buildWarning).toBe('Build failed: cannot resolve ./missing')
     },
   },
   {
+    // An older platform: the released save, answered exactly as before.
+    tool: 'write_file', args: { path: 'sources/web/src/a.ts', content: 'export const a = 1' },
+    answers: { 'files.write': new ApiStatusError(404), 'files.save': { path: 'sources/web/src/a.ts' } },
+    check: presented => expect(presented).toEqual({ projectId: 'p1', path: 'sources/web/src/a.ts', previewRebuilt: true }),
+  },
+  {
+    tool: 'write_file', args: { path: 'sources/web/src/a.ts', content: 'export const a = 1' },
+    answers: { 'files.write': OPERATION, 'files.operation': { ...OPERATION, state: FileWriteState.Lost, written: true } },
+    check: presented => expect(presented).toEqual({
+      projectId: 'p1', path: 'sources/web/src/a.ts', previewRebuilt: false, state: 'lost', operation: 'op7Kq2', written: true,
+    }),
+  },
+  {
     tool: 'delete_file', args: { path: 'sources/web/src/a.ts', confirm: true },
-    answers: { 'files.remove': { path: 'sources/web/src/a.ts' } },
+    answers: { 'files.removal': { ...OPERATION, kind: FileOperationKind.Delete }, 'files.operation': { ...SAVED, kind: FileOperationKind.Delete } },
+  },
+  {
+    tool: 'delete_file', args: { path: 'sources/web/src/a.ts', confirm: true },
+    answers: { 'files.removal': new ApiStatusError(404), 'files.remove': { path: 'sources/web/src/a.ts' } },
+  },
+  {
+    tool: 'file_operation_status', args: { operation: 'op7Kq2', wait: 20 },
+    answers: { 'files.operation': { ...SAVED, build: FileWriteBuild.Failed, buildWarning: STACKED_WARNING } },
+    check: presented => expect(presented).toEqual({
+      projectId: 'p1', operation: 'op7Kq2', state: 'saved', kind: 'write', path: 'sources/web/src/a.ts', written: true,
+      previewRebuilt: false, buildWarning: 'Build failed: cannot resolve ./missing',
+    }),
+  },
+  {
+    tool: 'file_operation_status', args: { operation: 'op7Kq2' },
+    answers: { 'files.operation': { ...OPERATION, state: FileWriteState.Building, written: true } },
+    check: presented => expect(presented).toEqual({
+      projectId: 'p1', operation: 'op7Kq2', state: 'building', kind: 'write', path: 'sources/web/src/a.ts', written: true,
+    }),
+  },
+  {
+    tool: 'file_operation_status', args: { operation: 'op7Kq2' },
+    answers: { 'files.operation': { ...OPERATION, state: FileWriteState.Failed, written: false, error: 'ContentRefused|||content-refused:gambling|||' } },
+    check: (presented, json) => {
+      expect(presented).toEqual({ projectId: 'p1', operation: 'op7Kq2', state: 'failed', kind: 'write', path: 'sources/web/src/a.ts', written: false })
+      expect(json).not.toContain('content-refused')
+    },
+  },
+  {
+    tool: 'file_operation_status', args: { operation: 'op7Kq2' },
+    answers: { 'files.operation': { operation: 'op7Kq2', state: FileWriteState.Expired } },
+    check: presented => expect(presented).toEqual({ projectId: 'p1', operation: 'op7Kq2', state: 'expired' }),
   },
   ...PREVIEW_ACTIONS.map((action): Case => ({
     tool: 'preview_control', args: { action },

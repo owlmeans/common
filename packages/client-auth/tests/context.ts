@@ -6,6 +6,8 @@ import { makeClientContext } from '@owlmeans/client'
 import type { ClientContext } from '@owlmeans/client'
 import type { ClientConfig } from '@owlmeans/client-context'
 import { bindScreen, stab } from '@owlmeans/client-entrypoint'
+import { openProtocol } from '@owlmeans/entrypoint'
+import { frontend, route } from '@owlmeans/route'
 import { appendWebRouter } from '@owlmeans/web-router'
 import { AUTH_RESOURCE, DEFAULT_ALIAS } from '../src/consts.js'
 import { makeAuthService } from '../src/service.js'
@@ -59,4 +61,13 @@ export const makeBrowserTestContext = (base?: string): ClientContext => {
   ])
 
   return context
+}
+
+/**
+ * Bind plain screens — `[alias, path]`, a path with `:param` segments included — the way an
+ * application binds its own: the landing reads whether a screen exists and which parameters its
+ * path asks for from these, never from a stand-in.
+ */
+export const registerScreens = (context: BasicContext<BasicConfig>, screens: Array<[string, string]>): void => {
+  context.registerEntrypoints(screens.map(([alias, path]) => bindScreen(openProtocol(route(alias, path, frontend())), stab)))
 }

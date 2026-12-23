@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-iam",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.5",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -36,11 +36,11 @@
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/iam": "^0.2.9-rc.1",
+    "@owlmeans/iam": "^0.2.9-rc.2",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/oidc": "^0.2.9-rc.1",
     "@owlmeans/server-context": "^0.2.9-rc.0",
-    "@owlmeans/server-oidc-rp": "^0.2.9-rc.1"
+    "@owlmeans/server-oidc-rp": "^0.2.9-rc.3"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

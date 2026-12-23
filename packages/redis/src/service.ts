@@ -8,6 +8,8 @@ import type { Config, Context } from './types.local.js'
 
 export const makeRedisService = (alias: string = DEFAULT_ALIAS): RedisDbService => {
   const location = `redis:${alias}`
+  /** The connection being opened per config alias — callers that arrive while it opens share the one attempt. */
+  const opening = new Map<string, Promise<void>>()
 
   const service: RedisDbService = createDbService<RedisDb, RedisClient, RedisDbService>(
     alias, {
@@ -36,26 +38,37 @@ export const makeRedisService = (alias: string = DEFAULT_ALIAS): RedisDbService 
     },
 
     initialize: async configAlias => {
-      configAlias = service.ensureConfigAlias(configAlias)
-      const config = service.config(configAlias)
+      const key = service.ensureConfigAlias(configAlias)
+      const config = service.config(key)
 
-      if (service.clients[configAlias] != null) {
+      if (service.clients[key] != null) {
         return
       }
 
-      let client = await createClient(config)
+      // Two first users of one alias at once (two queues counted together, say) open ONE client.
+      let attempt = opening.get(key)
+      if (attempt == null) {
+        attempt = (async () => {
+          const client = await createClient(config)
 
-      // we need to check all hosts for replication consistancy
+          // we need to check all hosts for replication consistancy
 
-      if (service.clients[configAlias] != null) {
-        throw new SyntaxError(`Cannot replace existing redis client: ${configAlias} - ${service.alias}`)
+          if (service.clients[key] != null) {
+            throw new SyntaxError(`Cannot replace existing redis client: ${key} - ${service.alias}`)
+          }
+
+          process.on('SIGTERM', () => {
+            client.quit()
+          })
+
+          service.clients[key] = client
+        })().finally(() => {
+          opening.delete(key)
+        })
+        opening.set(key, attempt)
       }
 
-      process.on('SIGTERM', () => {
-        client.quit()
-      })
-
-      service.clients[configAlias] = client
+      await attempt
     }
   }, service => async () => {
     const context = assertContext<Config, Context>(service.ctx as Context, location)

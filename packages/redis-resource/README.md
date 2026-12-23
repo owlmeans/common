@@ -141,11 +141,12 @@ clustered deployment, use the by-id operations only.
 
 | `opts.ttl` | Meaning | Command |
 |---|---|---|
-| `number` | seconds from now | `EXPIRE` |
-| `Date` | the absolute instant to expire at | `PEXPIREAT` (milliseconds, which is what `Date.getTime()` gives) |
-| omitted | persistent (`PTTL` reports `-1`) | none |
+| `number` | seconds from now | `SET … EX` |
+| `Date` | the absolute instant to expire at | `SET … PXAT` (milliseconds, which is what `Date.getTime()` gives) |
+| omitted | persistent (`PTTL` reports `-1`) | plain `SET` |
 
-A `Date` already in the past drops the record immediately. `update` and `save` rewrite the key, so
+The value and its lifetime travel in one `SET` command (Redis 6.2+, Valkey), so a record is never
+stored without the expiry it was given. A `Date` already in the past drops the record immediately. `update` and `save` rewrite the key, so
 a renewal has to pass its TTL again. Otherwise the record becomes persistent.
 
 ## API

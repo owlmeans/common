@@ -112,7 +112,7 @@ model factory service, the generic execution service. Related: [[versioning]].
 - `@langchain/anthropic` 1.5.8 validates its UNSENT `thinking: disabled` default: Opus 5/5.5 at `xhigh`/`max`
   threw locally (retried to exhaustion); `withLocalThinking` sets it to `adaptive` on the 5 family (the
   SDK type lacks `between_tools`, langchain forwards the object unchanged).
-- Sonnet 5.5, Opus 5.5 and Fable/Mythos 5.1 answer a pinned `tool_choice` with a 400, and Opus 5.5 /
+- Opus 5.6, Sonnet 5.6, Sonnet 5.5, Opus 5.5 and Fable/Mythos 5.1 answer a pinned `tool_choice` with a 400, and Opus 5.6 / Sonnet 5.6 / Opus 5.5 /
   Fable 5 / Mythos 5 refuse every thinking off switch. The per-family table allows Sonnet 5.5
   to use `between_tools` with `auto` and `strict`.
 - `@langchain/openai` 1.5.x sends constructor `reasoning` only for `o*` and `gpt-5*`.

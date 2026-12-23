@@ -45,6 +45,8 @@ describe('@owlmeans/llm — anthropic thinking off switch per family', () => {
     ['claude-opus-5', ThinkingOff.Disabled],
     ['claude-opus-4-8', ThinkingOff.Disabled],
     ['claude-opus-5-5', undefined],
+    ['claude-opus-5-6', undefined],
+    ['claude-sonnet-5-6', undefined],
     ['claude-fable-5', undefined],
     ['claude-fable-5-1', undefined],
     ['claude-mythos-5-1', undefined],
@@ -131,6 +133,26 @@ describe('@owlmeans/llm — anthropic effort beside the off switch', () => {
     expect(anthropicSupportHelper.anthropicSupportOf(model)?.cacheMinTokens).toBe(512)
   })
 
+  // Opus 5.6 and Sonnet 5.6: thinking cannot be turned off, so nothing caps the effort and nothing is sent.
+  test('the 5.6 models take every level, default to medium and never carry a thinking or sampling field', () => {
+    for (const model of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+      const config = { provider: ModelProvider.Anthropic, model, disableThinking: true }
+      expect(llmPluginRegistry.effortSupportOf(config)?.levels).toContain(ModelEffort.Max)
+      expect([model, llmPluginRegistry.effortSupportOf(config)?.default]).toEqual([model, ModelEffort.Medium])
+      expect(anthropicSupportHelper.rejectsSampling(model)).toBe(true)
+      expect(anthropicSupportHelper.anthropicSupportOf(model)?.cacheMinTokens).toBe(512)
+
+      const base = build({ model, disableThinking: true, effort: ModelEffort.Medium })
+      expect(wireOf(base, { model }).output_config).toEqual({ effort: 'medium' })
+      const climbed = anthropicPlugin.refine({ base, attempt: 2, rungAttempt: 2, maxOutputCap: 64000 }) as ChatAnthropic
+      expect(wireOf(climbed, { model }).output_config).toEqual({ effort: 'xhigh' })
+      for (const wire of [wireOf(base, { model }), wireOf(climbed, { model })]) {
+        expect(wire).not.toHaveProperty('temperature')
+        expect(wire.thinking).toBeUndefined()
+      }
+    }
+  })
+
   test('Sonnet 5 is unchanged: disabled, every level', () => {
     const wire = wireOf(build({ model: 'claude-sonnet-5', disableThinking: true, effort: ModelEffort.XHigh }), {})
     expect(wire.thinking).toEqual({ type: 'disabled' })
@@ -139,7 +161,7 @@ describe('@owlmeans/llm — anthropic effort beside the off switch', () => {
 })
 
 describe('@owlmeans/llm — anthropic structured output per family', () => {
-  const refusing = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1', 'claude-mythos-5-1']
+  const refusing = ['claude-sonnet-5-6', 'claude-opus-5-6', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1', 'claude-mythos-5-1']
   const pinning = ['claude-sonnet-5', 'claude-opus-5', 'claude-fable-5', 'claude-haiku-4-5', 'claude-haiku-5-5', undefined]
 
   test('a model that refuses a pinned tool is asked with auto and a strict tool', () => {
@@ -319,6 +341,23 @@ describe('@owlmeans/llm — structured output on a model that refuses a pinned t
 
     expect(JSON.parse(`${message.content}`)).toEqual({ title: 'saws', count: 2 })
     expect(calls.map(call => call.choice)).toEqual([{ type: 'auto' }, { type: 'auto' }])
+  })
+
+  // HTTP 200, and the provider says the output never matched: a parseable-looking call must not be used.
+  test('a completion that failed schema enforcement is discarded and retried', async () => {
+    const failed = (args: Tally): AIMessageChunk => new AIMessageChunk({
+      content: JSON.stringify(args), additional_kwargs: { stop_reason: 'schema_enforcement_failed' },
+      tool_call_chunks: [{ name: 'tally', args: JSON.stringify(args), id: 'call-0', index: 0 }],
+    })
+    const invoked = scripted('claude-sonnet-5-6', [failed({ title: 'cut', count: 9 }), toolCall({ title: 'nails', count: 4 })])
+    expect(await quiet(() => makeLlmModel({ model: invoked.fake, retries: 3 }, spectator)
+      .invoke('Count the nails.', schema, { action: 'spec' }))).toEqual({ title: 'nails', count: 4 })
+    expect(invoked.calls).toHaveLength(2)
+
+    const requested = scripted('claude-opus-5-6', [failed({ title: 'cut', count: 9 }), toolCall({ title: 'nails', count: 4 })])
+    const message = await quiet(() => makeLlmModel({ model: requested.fake, retries: 3 }, spectator)
+      .request('Count the nails.', schema, { action: 'spec' }))
+    expect(JSON.parse(`${message.content}`)).toEqual({ title: 'nails', count: 4 })
   })
 
   test('a model that takes the pin gets it, and no instruction', async () => {

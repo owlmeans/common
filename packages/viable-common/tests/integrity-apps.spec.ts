@@ -11,6 +11,7 @@ import { DEFAULT_TOPOLOGY } from '../src/topology/consts.js'
 import { topologyHelper } from '../src/topology/resolve.js'
 import type { TopologyDescriptor } from '../src/topology/types.js'
 import { SubProject } from '../src/slot/consts.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * The manifest follows the topology record: a tree whose record splits it into apps, or names a
@@ -64,8 +65,8 @@ const baseTree = (): TargetFileMap => {
   return files
 }
 
-/** A staged tree of the default split: main + admin + backoffice, the record naming all three. */
-const splitTree = (map: AppMap = appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])): TargetFileMap => {
+/** A staged tree of three apps: main + admin + backoffice, the record naming all three. */
+const splitTree = (map: AppMap = threeApps()): TargetFileMap => {
   const files = baseTree()
   files[TOPOLOGY_FILE] = recordOf({ ...topologyOf(map), version: 1, updatedAt: AT })
   for (const app of map.apps) {
@@ -164,13 +165,13 @@ describe('viable-common - integrity, a tree split into apps', () => {
     const files = splitTree()
     const yaml = [
       '---', 'id: owlmeans-fullstack', 'dir: sources', 'packages:',
-      ...topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])).packages.flatMap(pkg => [
+      ...topologyOf(threeApps()).packages.flatMap(pkg => [
         `  - name: ${pkg.name}`, '    roles:', ...pkg.roles.map(role => `      - ${role}`), `    kind: ${pkg.kind}`,
         pkg.dependsOn.length === 0 ? '    dependsOn: []' : '    dependsOn:', ...pkg.dependsOn.map(dep => `      - ${dep}`),
         ...(pkg.app != null ? [`    app: ${pkg.app}`, `    mount: ${pkg.mount}`] : []),
       ]),
       'apps:',
-      ...appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator']).apps.flatMap(app => [
+      ...threeApps().apps.flatMap(app => [
         `  - name: ${app.name}`, `    mount: "${app.mount}"`, '    areas:', ...app.areas.map(area => `      - ${area}`),
         `    web: ${app.web}`, `    api: ${app.api}`, `    index: ${app.index}`,
       ]),
@@ -268,7 +269,7 @@ describe('viable-common - integrity, a tree split into apps', () => {
 describe('viable-common - integrity, the app-map rule', () => {
   const withRecord = (mutate: (topology: TopologyDescriptor & { apps: unknown[] }) => void): TargetIntegrityReport => {
     const files = splitTree()
-    const topology = { ...topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])), version: 1, updatedAt: AT } as
+    const topology = { ...topologyOf(threeApps()), version: 1, updatedAt: AT } as
       TopologyDescriptor & { apps: unknown[] }
     mutate(topology)
     files[TOPOLOGY_FILE] = recordOf(topology)
@@ -352,7 +353,7 @@ describe('viable-common - integrity, the workspace-package rule', () => {
 
   test('a package the record names (an adopted one) passes, and no listing means no check', () => {
     const files = splitTree()
-    const topology = topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator']))
+    const topology = topologyOf(threeApps())
     files[TOPOLOGY_FILE] = recordOf({ ...topology, packages: [...topology.packages, { name: 'tools', roles: ['common'], kind: 'library', dependsOn: [] }] })
     files['sources/tools/package.json'] = libraryManifest('tools')
     expect(lines(targetIntegrityHelper.verifyTargetShape(files, { workspaceDirs: [...SPLIT_DIRS, 'tools'] }))).toEqual([])
@@ -367,7 +368,7 @@ describe('viable-common - integrity, protected files follow the record', () => {
   })
 
   test('a split record adds each app package\'s manifest, compiler and rollup files', () => {
-    const files = targetIntegrityHelper.protectedFilesOf(topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])))
+    const files = targetIntegrityHelper.protectedFilesOf(topologyOf(threeApps()))
     const added = files.filter(path => !TARGET_PROTECTED_FILES.includes(path))
     expect(added).toHaveLength(16)
     expect(added).toContain('sources/admin-web/package.json')
@@ -487,7 +488,7 @@ describe('viable-common - integrity, a one-app tree verified against its record'
 
   test('a split tree verifies the other packages the record names as well', () => {
     const files = splitTree()
-    const topology = topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator']))
+    const topology = topologyOf(threeApps())
     files[TOPOLOGY_FILE] = recordOf({ ...topology, packages: [...topology.packages, { name: 'tools', roles: ['common'], kind: 'library', dependsOn: [] }] })
     files['sources/tools/package.json'] = libraryManifest('tools', { build: 'tsc -b; sh x' })
     expect(targetIntegrityHelper.readPlan(files).extraFiles).toHaveLength(33)
@@ -512,7 +513,7 @@ describe('viable-common - integrity, what the platform builds of a record', () =
   })
 
   test('the app packages of a split record build like main\'s', () => {
-    const topology = topologyOf(appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator']))
+    const topology = topologyOf(threeApps())
     expect(build(topology)).toEqual(topologyHelper.resolveTopology(topology).build)
     expect(build(topology)).toContain('admin-web')
     // The same packages with no valid map are no app's: never built.

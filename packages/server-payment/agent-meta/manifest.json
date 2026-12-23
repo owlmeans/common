@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-payment",
-  "version": "0.2.9-rc.1",
-  "generatedAt": "2026-12-17T00:10:05.117Z",
+  "version": "0.2.9-rc.4",
+  "generatedAt": "2026-12-22T21:59:26.227Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

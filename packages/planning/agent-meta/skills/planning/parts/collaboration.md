@@ -3,7 +3,7 @@ name: collaboration
 description: Assignees, comments with stable mentions, teams across projects, card hierarchy rules, the resources protocol branches, and PlanningReply's organization-free records.
 metadata:
   purposes: detail, view
-  mentions: Assignee, Team, Comment, CommentMention, mentionHelper, PlanningResourceKind, PLANNING_PROJECT_TEAM, planningResourceAliases, planningReplyHelper, PlanningReply, teams.addMember, reporter, assignee
+  mentions: Assignee, Team, Comment, CommentMention, mentionHelper, PlanningResourceKind, PLANNING_PROJECT_TEAM, PLANNING_TEAM_MEMBER, planningResourceAliases, planningReplyHelper, PlanningReply, teams.addMember, reporter, assignee
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -44,6 +44,12 @@ attachment; `teams.assignees(project)` reads effective assignees. Read project t
 `relationships.list({ from: project, type: PLANNING_PROJECT_TEAM, toKind: PlanningResourceKind.Team })`;
 project assignees are the deduplicated union of attached teams. Team `externalId` may name an
 external permission group; links do not mutate authentication group membership.
+Under a project-narrowed scope each end of a listed relationship is visible by its own kind: a card
+end by the card hierarchy, a team or assignee end by the organization (both are organization-wide,
+never project-scoped). So a narrowed member still lists every team-member edge of the organization —
+`relationships.list({ from: team, type: PLANNING_TEAM_MEMBER, fromKind: PlanningResourceKind.Team,
+toKind: PlanningResourceKind.Assignee })` — while an edge to a missing or another organization's end
+stays hidden, and a link with a card end is decided by its card ends alone.
 
 Hierarchy uses existing `parent` and direct `parents`, with optional derived `parentType`.
 Declare compatible `parents: { types?, required? }` and `children: { types }` on card schemas.

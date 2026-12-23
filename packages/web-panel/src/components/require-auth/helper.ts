@@ -7,7 +7,7 @@ import type { ClientEntrypoint } from '@owlmeans/client-entrypoint'
 import { flowLandingOf } from '@owlmeans/client-flow'
 import { memoHelper } from '@owlmeans/context'
 import { logger } from '@owlmeans/log'
-import type { RequireAuthHelper } from './types.js'
+import type { RequireAuthHelper, RequireAuthLanding } from './types.js'
 
 const log = logger('web-panel:require-auth')
 
@@ -30,20 +30,24 @@ export const makeRequireAuthHelper = (context: ClientContext & AuthServiceAppend
     }
   }
 
-  const park = async (target: string): Promise<void> => {
+  const park = async (landing: RequireAuthLanding): Promise<void> => {
     try {
-      await flowLandingOf(context).suspendLanding(
-        { entrypoint: target, query: {} }, { expiresAt: Date.now() + LOGIN_TARGET_TTL }
-      )
+      await flowLandingOf(context).suspendLanding({
+        entrypoint: landing.entrypoint,
+        ...(landing.params != null ? { params: { ...landing.params } } : {}),
+        query: { ...landing.query },
+      }, { expiresAt: Date.now() + LOGIN_TARGET_TTL })
     } catch (error) {
-      // Signing in matters more than where it lands: the ordinary landing still applies.
-      log.warn('Could not park the screen to land on after sign-in', { target, error })
+      // Signing in matters more than where it lands: the ordinary landing still applies. An error,
+      // not a warning — the visitor loses the screen they asked for.
+      log.error('Could not park the screen to land on after sign-in', { target: landing.entrypoint, error })
     }
   }
 
   const toSignIn: RequireAuthHelper['toSignIn'] = async target => {
-    if (target != null && target !== '') {
-      await park(target)
+    const landing = typeof target === 'string' ? { entrypoint: target } : target
+    if (landing != null && landing.entrypoint !== '') {
+      await park(landing)
     }
     // The dispatcher's path as declared at the root, with the application's base in front — the
     // address `useLogin` renders. It leaves the router, so it carries the base itself.

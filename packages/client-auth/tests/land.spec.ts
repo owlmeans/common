@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { makeTestContext } from './context.js'
+import { makeTestContext, registerScreens } from './context.js'
+import { addLogPlugin, memoryPlugin } from '@owlmeans/log'
 import { makeFixtureKeyPair } from '@owlmeans/test-auth'
 import { EnvelopeKind, makeEnvelopeModel } from '@owlmeans/basic-envelope'
 import { AuthroizationType, AuthRole, DISPATCHER, type Auth } from '@owlmeans/auth'
@@ -49,13 +50,16 @@ const makeBearer = async (auth: Partial<Auth>): Promise<string> => {
 }
 
 const bootstrap = async (opts?: {
-  authenticated?: boolean, withFlowState?: boolean
+  authenticated?: boolean, withFlowState?: boolean, screens?: Array<[string, string]>
 }): Promise<[BasicContext<BasicConfig>, LoginService]> => {
   const context = makeTestContext()
   if (opts?.withFlowState) {
     context.registerResource(
       createStaticResource<SuspendedLandingRecord>(FLOW_STATE, 'client-auth-land-tests')
     )
+  }
+  if (opts?.screens != null) {
+    registerScreens(context, opts.screens)
   }
   context.configure()
   await context.init()
@@ -85,6 +89,72 @@ describe('continueLogin — no steps registered', () => {
     const [context] = await bootstrap({ authenticated: true })
 
     expect(await makeLoginLandingHelper(context).continueLogin()).toEqual({ alias: HOME })
+  })
+})
+
+describe('continueLogin — the resumed landing', () => {
+  const SCREENS: Array<[string, string]> = [['record-screen', '/records/:id'], ['guarded-screen', '/guarded']]
+  const park = async (context: BasicContext<BasicConfig>, record: Partial<SuspendedLandingRecord>): Promise<Resource<SuspendedLandingRecord>> => {
+    const resource = context.resource<Resource<SuspendedLandingRecord>>(FLOW_STATE)
+    await resource.save({ id: RESUME_FLOW, query: {}, expiresAt: Date.now() + 60_000, ...record })
+
+    return resource
+  }
+  const warnings = () => {
+    const memory = memoryPlugin('land-spec')
+    const remove = addLogPlugin(memory)
+
+    return { remove, dropped: () => memory.records.filter(line => line.level === 'warn' && line.scope === 'client-auth:land') }
+  }
+
+  test('a screen with path parameters lands with its parameters and its query', async () => {
+    const [context] = await bootstrap({ authenticated: true, withFlowState: true, screens: SCREENS })
+    await park(context, { entrypoint: 'record-screen', params: { id: 'r-7' }, query: { tab: 'notes' } })
+
+    expect(await makeLoginLandingHelper(context).continueLogin())
+      .toEqual({ alias: 'record-screen', params: { id: 'r-7' }, query: { tab: 'notes' } })
+  })
+
+  test('a landing on an alias this application does not have is dropped: HOME, with a warning naming it', async () => {
+    const [context] = await bootstrap({ authenticated: true, withFlowState: true, screens: SCREENS })
+    const resource = await park(context, { entrypoint: 'web:projects-projects' })
+    const log = warnings()
+    try {
+      expect(await makeLoginLandingHelper(context).continueLogin()).toEqual({ alias: HOME })
+      expect(log.dropped().map(line => line.data)).toEqual([{ alias: 'web:projects-projects', reason: 'unknown-entrypoint' }])
+    } finally {
+      log.remove()
+    }
+    // Consumed, like any other: it never comes back on a later sign-in.
+    expect(await resource.load(RESUME_FLOW)).toBeNull()
+  })
+
+  test('a landing that lacks a parameter its screen\'s path asks for is dropped: HOME', async () => {
+    const [context] = await bootstrap({ authenticated: true, withFlowState: true, screens: SCREENS })
+    await park(context, { entrypoint: 'record-screen', params: { other: 'x' } })
+    const log = warnings()
+    try {
+      expect(await makeLoginLandingHelper(context).continueLogin()).toEqual({ alias: HOME })
+      expect(log.dropped().map(line => line.data)).toEqual([{ alias: 'record-screen', reason: 'missing-params:id' }])
+    } finally {
+      log.remove()
+    }
+
+    await park(context, { entrypoint: 'record-screen', params: { id: '' } })
+    expect(await makeLoginLandingHelper(context).continueLogin({ fallback: { alias: 'guarded-screen' } }))
+      .toEqual({ alias: 'guarded-screen' })
+  })
+
+  test('the sign-in completes over an unopenable landing: the whole landing decision answers the ordinary landing', async () => {
+    stubStorage()
+    const [context] = await bootstrap({ authenticated: true, withFlowState: true, screens: SCREENS })
+    await park(context, { entrypoint: 'web:projects-projects' })
+
+    const helper = makeLoginLandingHelper(context)
+    const landing = await helper.landAfterLogin()
+    expect(landing).toEqual({ alias: HOME })
+    // What the dispatcher navigates to next resolves too — nothing on the way throws.
+    expect(context.hasEntrypoint(landing.alias) || landing.alias === HOME).toBe(true)
   })
 })
 

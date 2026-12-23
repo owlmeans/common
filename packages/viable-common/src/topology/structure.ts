@@ -5,13 +5,13 @@ import type { AreaDescriptor, AreaKey } from '../areas/types.js'
 import { SubProject } from '../slot/consts.js'
 import { appMapHelper } from './apps.js'
 import {
-  APP_API_SUFFIX, APP_NAME_PATTERN, APP_WEB_SUFFIX, MAIN_APP_API, MAIN_APP_WEB, RESERVED_MOUNTS, TARGET_APP_MOUNT_PATTERN,
+  APP_API_SUFFIX, APP_BACK_OFFICE, APP_NAME_PATTERN, APP_WEB_SUFFIX, MAIN_APP_API, MAIN_APP_WEB, RESERVED_MOUNTS, TARGET_APP_MOUNT_PATTERN,
 } from './apps/consts.js'
 import type { AppDescriptor, AppMap, ViableAppsDecision } from './apps/types.js'
 import { topologyHelper } from './resolve.js'
 import type { TargetPackageDescriptor, TopologyDescriptor } from './types.js'
 import {
-  STRUCTURE_APPS_BY, STRUCTURE_APPS_MAX, STRUCTURE_AREA_KINDS, STRUCTURE_AREAS_MAX, STRUCTURE_CALLABLE_KINDS,
+  STRUCTURE_APPS_BY, STRUCTURE_APPS_MAX, STRUCTURE_AREA_KINDS, STRUCTURE_AREAS_MAX, STRUCTURE_BACK_OFFICE_PURPOSE, STRUCTURE_CALLABLE_KINDS,
   STRUCTURE_CHANGE_LIST_SEPARATOR, STRUCTURE_CHANGE_OPS, STRUCTURE_COMMON_PART, STRUCTURE_EDGE_RULES, STRUCTURE_INDEX_MAX, STRUCTURE_KIND_PURPOSES, STRUCTURE_LIBRARY_KINDS,
   STRUCTURE_MAIN_PART, STRUCTURE_MOUNTED_KINDS, STRUCTURE_PARTS_MAX, STRUCTURE_PURPOSE_MAX, STRUCTURE_PURPOSE_PATTERN,
   STRUCTURE_QUEUE_MAX, STRUCTURE_QUEUE_PATTERN, STRUCTURE_QUEUES_MAX, STRUCTURE_REQUIRED_EDGES, STRUCTURE_RESERVED_NAMES,
@@ -62,7 +62,9 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     [...parts].sort((a, b) => (a.index ?? Number.MAX_SAFE_INTEGER) - (b.index ?? Number.MAX_SAFE_INTEGER))
 
   const defaultPurposeOf: ProjectStructureHelper['defaultPurposeOf'] = part =>
-    isStock(part) ? STRUCTURE_STOCK_PURPOSES[part.name] : STRUCTURE_KIND_PURPOSES[part.kind] ?? ''
+    isStock(part) ? STRUCTURE_STOCK_PURPOSES[part.name]
+      : part.kind === StructurePartKind.Pair && part.name === APP_BACK_OFFICE.name ? STRUCTURE_BACK_OFFICE_PURPOSE
+        : STRUCTURE_KIND_PURPOSES[part.kind] ?? ''
 
   const packagesOf: ProjectStructureHelper['packagesOf'] = part => {
     switch (part.kind) {
@@ -327,7 +329,8 @@ export const createProjectStructureHelper = (): ProjectStructureHelper => {
     return derived.parts.every(expected => {
       const part = byName.get(expected.name)
 
-      return part != null && sameKeys(part, expected) && (part.purpose == null || part.purpose === defaultPurposeOf(part))
+      return part != null && sameKeys(part, expected) && (part.purpose == null
+        || part.purpose === defaultPurposeOf(part) || part.purpose === STRUCTURE_KIND_PURPOSES[part.kind])
     })
   }
 

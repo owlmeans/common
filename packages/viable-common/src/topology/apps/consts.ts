@@ -77,11 +77,14 @@ export const TARGET_HEALTH_ROUTE = 'healtz'
 /** The argv token prefix telling an app's api from its siblings: `--viable-app=<name>`. */
 export const TARGET_APP_MARKER_PREFIX = '--viable-app='
 
+/** The back-office app of the default split: the people who run the product work in it, apart from its users. */
+export const APP_BACK_OFFICE: AppSplitTarget = Object.freeze({ name: 'admin', mount: 'admin' })
+
 /**
- * The default split for a new project: the signed-in back-of-house areas each get an app of their
- * own; guest and user stay in `main`.
+ * The default split for a new project: the signed-in back-of-house areas share ONE app of their own, its home the
+ * admin area; guest and user stay in `main`. An operator area with an app of its own is the structure step's decision.
  */
 export const APP_DEFAULT_SPLIT: Readonly<Partial<Record<ProjectArea, AppSplitTarget>>> = Object.freeze({
-  [ProjectArea.Admin]: Object.freeze({ name: 'admin', mount: 'admin' }),
-  [ProjectArea.Operator]: Object.freeze({ name: 'backoffice', mount: 'backoffice' }),
+  [ProjectArea.Admin]: APP_BACK_OFFICE,
+  [ProjectArea.Operator]: APP_BACK_OFFICE,
 })

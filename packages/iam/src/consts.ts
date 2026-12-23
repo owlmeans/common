@@ -190,13 +190,20 @@ export const IAM_RUNTIME_ROUTES = {
 } as const
 
 /**
- * The runtime IAM API's owner-only leaf paths, under the same base as {@link IAM_RUNTIME_ROUTES}. The
- * provider declares them beside that frozen tree; a static segment, so `/organizations/all` never reads
- * as the organization slugged `all`.
+ * The runtime IAM API's leaf paths for the app owner's administration, under the same base as
+ * {@link IAM_RUNTIME_ROUTES}. The provider declares them beside that frozen tree, never inside it; a
+ * static segment, so `/organizations/all` never reads as the organization slugged `all`.
  */
 export const IAM_RUNTIME_ADMIN_ROUTES = {
   /** Every organization of the calling app — its owner's alone. */
   organizationsAll: '/organizations/all',
+  /**
+   * One organization of the calling app with the frozen key its own people's requests carry
+   * (`IamRuntimeOrganizationEntity`): answered for a member of it, or for the app's owner (the
+   * marker, unbound); anyone else — and an organization that is not the app's — reads the
+   * organization refusal alike.
+   */
+  organizationEntity: '/organizations/:entitySlug/entity',
 } as const
 
 /**

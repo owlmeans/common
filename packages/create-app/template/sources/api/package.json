@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@owlmeans/log": "^0.2.9-rc.0",
-    "@owlmeans/server-app": "^0.2.9-rc.1",
+    "@owlmeans/server-app": "^0.2.9-rc.2",
     "@owlmeans/static-resource": "^0.2.8",
     "__APP_SLUG__-common": "workspace:^"
   },

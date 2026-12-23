@@ -9,6 +9,7 @@ import {
   type WorkcardBatchView, type ConnectActivityQuery, type ConnectFeedQuery, type ConnectLlm,
   type ConnectProjectSettings, type ConnectAgentLock, type ConnectConfigSaveBody, type ConnectConfigScope,
   type ConnectOrganizationBrandingSave, type ConnectFileContent, type ConnectFileMetaQuery, type ConnectFileWritten,
+  type ConnectFileOperation, type ConnectFileOperationQuery,
   type ConnectSlotView, type ConnectConvertCreateBody, type ConnectConvertProceedBody,
   type ConnectConvertStartBody, type ConnectKitApplyBody, type ConnectKitApplyResult, type ConnectKitDescribe,
   type ConnectOp, type ConnectOpResult, type ConnectOpSubmission, type ConnectPipelineState,
@@ -25,7 +26,7 @@ import {
   type MaterialsBatchView, type ConnectProposalResult, type ConnectProposalsAcceptBody, type ConnectProposalsView,
 } from '@owlmeans/viable-common'
 import { TOOL_DEADLINE_MS } from '../consts.js'
-import { APPS_CHANGE_TIMEOUT_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
+import { APPS_CHANGE_TIMEOUT_MS, FILE_OPERATION_HOP_MARGIN_MS, MATERIALS_FILE_TIMEOUT_MS, NOT_FOUND } from './consts.local.js'
 import type { ConnectorApi, MaterialsUploadOptions, OpenSessionArgs, ProjectEdits, ProjectImplementEdits } from '../types.js'
 import type { Ctx } from './types.local.js'
 import type { RemoteConnectorOptions } from './types.js'
@@ -430,6 +431,19 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.files.save).call({ params: { id }, body: { path, content }, timeout }),
       remove: async (id: string, path: string): Promise<ConnectFileWritten> => await context
         .entrypoint(connectRef.files.remove).call({ params: { id }, query: { path }, timeout }),
+      write: async (id: string, path: string, content: string): Promise<ConnectFileOperation> => await context
+        .entrypoint(connectRef.files.write).call({ params: { id }, body: { path, content }, timeout }),
+      removal: async (id: string, path: string): Promise<ConnectFileOperation> => await context
+        .entrypoint(connectRef.files.removal).call({ params: { id }, body: { path }, timeout }),
+      // A held read is bounded by its own hold plus the round trip — never the whole tool deadline, so the
+      // tool that follows an operation can plan each read to end inside its answer bound. The query is a
+      // closed shape: `wait` crosses only when given.
+      operation: async (id: string, operation: string, query?: ConnectFileOperationQuery): Promise<ConnectFileOperation> => await context
+        .entrypoint(connectRef.files.operation).call({
+          params: { id, operation },
+          query: query?.wait != null ? { wait: query.wait } : {},
+          timeout: (query?.wait ?? 0) * 1000 + FILE_OPERATION_HOP_MARGIN_MS,
+        }),
       // Only the category the caller named crosses the wire: the query is a closed shape.
       meta: async (id: string, query: ConnectFileMetaQuery): Promise<string[]> => await context
         .entrypoint(connectRef.files.meta).call({

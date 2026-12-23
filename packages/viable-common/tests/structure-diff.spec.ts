@@ -4,6 +4,7 @@ import { ProjectArea } from '../src/areas/consts.js'
 import { projectStructureHelper as structureHelper } from '../src/topology/structure.js'
 import { STRUCTURE_CHANGE_OPS, StructurePartKind as Kind } from '../src/topology/structure/consts.js'
 import type { ProjectStructure, StructurePart } from '../src/topology/structure/types.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * What the platform lists as "what the agent changed" between the person's structure and an advised
@@ -12,7 +13,7 @@ import type { ProjectStructure, StructurePart } from '../src/topology/structure/
  */
 const ALL = [ProjectArea.User, ProjectArea.Admin, ProjectArea.Operator]
 
-const base = (): ProjectStructure => structureHelper.defaultFor(ALL)
+const base = (): ProjectStructure => structureHelper.fromApps(threeApps())
 
 const partOf = (structure: ProjectStructure, name: string): StructurePart => structure.parts.find(part => part.name === name)!
 

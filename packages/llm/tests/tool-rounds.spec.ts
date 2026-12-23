@@ -464,6 +464,7 @@ describe('@owlmeans/llm — tool rounds: invoke', () => {
 describe('@owlmeans/llm — tool rounds: through real provider clients', () => {
   const service = makeLlmService({
     models: () => [
+      { alias: 'sonnet', provider: ModelProvider.Anthropic, model: 'claude-sonnet-5-6', secret: 'sk-ant' },
       { alias: 'claude', provider: ModelProvider.Anthropic, model: 'claude-haiku-4-5-20251001', secret: 'sk-ant' },
       { alias: 'chat', provider: ModelProvider.OpenAI, model: 'gpt-4.1-mini', secret: 'sk-oa' },
     ],
@@ -509,6 +510,87 @@ describe('@owlmeans/llm — tool rounds: through real provider clients', () => {
   afterEach(() => {
     llmTransportRegistry.detach(ModelProvider.OpenAI)
     llmTransportRegistry.detach(ModelProvider.Anthropic)
+  })
+
+  /** A Sonnet 5.6 turn: an empty-text thinking block with its signature, then a tool call. */
+  const thoughtful = (sig: string, name: string, args: Record<string, unknown>, stop = 'tool_use'): string =>
+    event('message_start', {
+      message: {
+        id: `msg_${sig}`, type: 'message', role: 'assistant', model: 'claude-sonnet-5-6', content: [],
+        stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 },
+      },
+    })
+    + event('content_block_start', { index: 0, content_block: { type: 'thinking', thinking: '', signature: '' } })
+    + event('content_block_delta', { index: 0, delta: { type: 'signature_delta', signature: sig } })
+    + event('content_block_stop', { index: 0 })
+    + event('content_block_start', { index: 1, content_block: { type: 'tool_use', id: `call_${sig}`, name, input: {} } })
+    + event('content_block_delta', { index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify(args) } })
+    + event('content_block_stop', { index: 1 })
+    + event('message_delta', { delta: { stop_reason: stop }, usage: { output_tokens: 5 } })
+    + event('message_stop', {})
+
+  type WireBlock = { type: string, signature?: string, text?: string }
+  type WireMessage = { role: string, content: string | WireBlock[] }
+  /** The history as the provider's check reads it: `cache_control` does not count. */
+  const history = (request: Record<string, unknown>): { system: unknown, tools: unknown, messages: WireMessage[] } =>
+    JSON.parse(JSON.stringify(
+      { system: request.system, tools: request.tools, messages: request.messages },
+      (key, value: unknown) => key === 'cache_control' ? undefined : value,
+    )) as { system: unknown, tools: unknown, messages: WireMessage[] }
+  const signatures = (request: Record<string, unknown>): string[] => history(request).messages.flatMap(message =>
+    Array.isArray(message.content) ? message.content.flatMap(block => block.type === 'thinking' ? [block.signature!] : []) : [])
+  const good = { title: 'T', summary: 'S' }
+
+  test('Sonnet 5.6: a round is replayed with its thinking behind an unchanged history', async () => {
+    const { read } = reader()
+    const sent = sseScript(ModelProvider.Anthropic, [
+      thoughtful('A', 'read', { path: 'a.md' }), thoughtful('B', 'read', { path: 'b.md' }), thoughtful('C', 'Specified', good),
+    ])
+    expect(await realLlm('sonnet').invoke('Describe it.', SpecifiedSchema, { action: 'think', tools: { tools: [read] } })).toEqual(good)
+
+    expect(sent.map(signatures)).toEqual([[], ['A'], ['A', 'B']])
+    const [first, second, third] = sent.map(history)
+    expect(second!.system).toEqual(first!.system)
+    expect(second!.tools).toEqual(first!.tools)
+    expect(JSON.stringify(second!.messages[0])).toBe(JSON.stringify(third!.messages[0]))
+    expect(third!.messages.slice(0, second!.messages.length)).toEqual(second!.messages)
+  })
+
+  test('Sonnet 5.6: rounds that followed guidance are carried without thinking, and so are those before them', async () => {
+    const { read, runs } = reader()
+    const sent = sseScript(ModelProvider.Anthropic, [
+      thoughtful('A', 'read', { path: 'a.md' }), thoughtful('B', 'Specified', { title: 'T' }),
+      thoughtful('C', 'read', { path: 'b.md' }), thoughtful('D', 'Specified', { title: 'x', summary: 1 }),
+      thoughtful('E', 'read', { path: 'c.md' }), thoughtful('F', 'Specified', good),
+    ])
+    const llm = makeLlmModel({ model: service.getModel('sonnet', {}, true), purpose: { type: 'tool-spec' }, retries: 3 }, nullSpectator)
+    let refusals = 0
+    expect(await llm.invoke('Describe it.', SpecifiedSchema, {
+      action: 'think-guided', tools: { tools: [read] }, guide: () => `Correction ${++refusals}.`,
+      filter: value => {
+        if ((value as { summary?: unknown }).summary === 'S') return value
+        throw new LlmOutputRejection('incomplete', {})
+      },
+    })).toEqual(good)
+
+    expect(runs).toEqual(['a.md', 'b.md', 'c.md'])
+    // Attempt 1 replays A before its guidance. C came after that guidance, which attempt 2 replaces: A and C go bare.
+    expect(sent.map(signatures)).toEqual([[], ['A'], ['A'], ['A', 'C'], [], ['E']])
+    const last = history(sent[5]!)
+    expect(last.messages.filter(message => Array.isArray(message.content)
+      && message.content.some(block => block.type === 'tool_use'))).toHaveLength(3)
+  })
+
+  test('Sonnet 5.6: a turn that failed schema enforcement runs none of its calls and is asked again', async () => {
+    const { read, runs } = reader()
+    const sent = sseScript(ModelProvider.Anthropic, [
+      thoughtful('A', 'read', { path: 'a.md' }, 'schema_enforcement_failed'), thoughtful('B', 'Specified', good),
+    ])
+    const llm = makeLlmModel({ model: service.getModel('sonnet', {}, true), purpose: { type: 'tool-spec' }, retries: 2 }, nullSpectator)
+    expect(await llm.invoke('Describe it.', SpecifiedSchema, { action: 'enforced', tools: { tools: [read] } })).toEqual(good)
+    expect(runs).toEqual([])
+    expect(sent).toHaveLength(2)
+    expect(signatures(sent[1]!)).toEqual([])
   })
 
   test('chat completions: the look tools are declared, the round goes back as assistant tool calls and a tool message', async () => {

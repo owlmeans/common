@@ -62,6 +62,7 @@ the browser.
 | `IamGroup`, `IamGroupArgs`, `IamGroupBundle` | type | `{ entitySlug, key, title?, managed?, members?, bundles }`; `{ title?, bundles? }`; `{ filter?, permissions? }` |
 | `IamStaffSyncArgs`, `IamStaffSyncReport` | type | `{ bundles }` and `{ added, removed }` (profile ids) of `syncStaff` |
 | `IamSubject`, `IamSignInArgs`, `IamSignInResult` | type | `{ profileId, email?, name?, organizations, permissions }` (claims input); `{ email, name? }`; `{ accountId, profileId }` |
+| `IamOrganizationEntity` | type | `{ entitySlug, entityKey, title? }` — `organizations.entity`'s answer: the current slug and the frozen key the claims carry, never the record id |
 | `IamOrganizationFacet`, `IamGroupFacet`, `IamSubjectFacet` | type | The three facets of `IamService` |
 | `unsupportedFacet<T>(what)` | fn | A facet whose every method throws `IamUnsupported(what)` — synchronously |
 | `IAM_MEMBERS_GROUP` | const | `'members'` — the managed staff group `syncStaff` keeps (structure the sync's, permissions the operator's) |
@@ -70,8 +71,8 @@ the browser.
 | `HasPermissionOptions` | type | `{ scope?, resourceId?, entitySlug? }` |
 | `makeIamRuntimeProtocols({ service, path? })` | fn | The runtime IAM API's protocol tree — see "Runtime IAM API" in the `tenancy` part |
 | `IAM_RUNTIME_GUARD`, `IAM_RUNTIME_PATH`, `IAM_RUNTIME_ROUTES` | const | Its guard alias, default base path (`'/runtime'`) and leaf-path table |
-| `IAM_RUNTIME_ADMIN_ROUTES`, `ADMIN_REFUSAL` | const | The owner-only leaf paths beside that table (`organizationsAll` = `'/organizations/all'`) and their `AuthForbidden` reason (`'permission'`) — one value for every provider that serves them and the relying-party client (`server-iam` re-exports both) |
-| `IamRuntime*` | type/schema | Its wire shapes and closed schemas (`IamRuntimeOrganization`, `IamRuntimeMember`, `IamRuntimePermission`, `IamRuntimeGrant`, `IamRuntimeGrantRequest`, … and `*Schema`) |
+| `IAM_RUNTIME_ADMIN_ROUTES`, `ADMIN_REFUSAL` | const | The owner's leaf paths beside that table (`organizationsAll` = `'/organizations/all'`, `organizationEntity` = `'/organizations/:entitySlug/entity'` — a member or the owner) and the owner-only refusal reason (`'permission'`) — one value for every provider that serves them and the relying-party client (`server-iam` re-exports both) |
+| `IamRuntime*` | type/schema | Its wire shapes and closed schemas (`IamRuntimeOrganization`, `IamRuntimeOrganizationEntity`, `IamRuntimeMember`, `IamRuntimePermission`, `IamRuntimeGrant`, `IamRuntimeGrantRequest`, … and `*Schema`) |
 | Gate grammar | fn/type | `parseGateParam`, `parseGateSelector`, `formatGateParam`, `resolveGateResource`, `validateGateParams`, `routeParamsOf`, plus `RESOURCE_*_SEPARATOR`, `GateParamSource`, `DEFAULT_GATE_PARAM_SOURCES`, `GateParamErrorCode`, `GateResolutionFailure` and the `Gate*` types. The syntax itself is documented in the `server-iam` skill |
 | `DEFAULT_ALIAS` | const | Default service alias `'iam-service'` |
 | `IAM_MODE_KEYCLOAK` | const | `'keycloak'` |

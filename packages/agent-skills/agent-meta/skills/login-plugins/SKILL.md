@@ -168,8 +168,11 @@ replace it with a throw.
   screen (`confirmsTerms`, `loginTermsHelper.termsDeferred` — see `login-methods`) is the shipped
   case, and a broken read there must show the step, never wave the confirmation through), else a
   landing parked with `flowLandingOf(ctx).suspendFlow` or by `useLogin(target)`
-  (`@owlmeans/client-flow`, read back once via `.resumeSuspendedFlow`), else `HOME`. A step whose
-  `entrypoint` is not bound in this tree is skipped, never thrown. `landAfterLogin` also runs every
+  (`@owlmeans/client-flow`, read back once via `.resumeSuspendedFlow` — this application's record
+  only), else `HOME`. A step whose `entrypoint` is not bound in this tree is skipped, never thrown;
+  a resumed landing this app cannot open — an alias it does not have, or a `:param` of the route
+  without a value — is dropped with a warn naming the alias, and `HOME` (the fallback) applies, so a
+  saved target never fails a sign-in. `landAfterLogin` also runs every
   registered `LoginLandingHook` once per distinct authenticated token (tracked in `localStorage`
   under `LOGIN_LANDED_STORAGE`, by the raw token string) before delegating to `continueLogin` for
   the landing itself — each hook is independently bounded and swallowed, so one hook's failure never

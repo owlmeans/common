@@ -3,7 +3,10 @@ import Ajv from 'ajv'
 import addFormats from 'ajv-formats'
 import { protocols } from '@owlmeans/entrypoint'
 import type { EntrypointProtocol, EntrypointTree } from '@owlmeans/entrypoint'
-import { IAM_RUNTIME_GUARD, IAM_RUNTIME_PATH, IAM_RUNTIME_ROUTES, makeIamRuntimeProtocols } from '@owlmeans/iam'
+import {
+  IAM_RUNTIME_ADMIN_ROUTES, IAM_RUNTIME_GUARD, IAM_RUNTIME_PATH, IAM_RUNTIME_ROUTES, IamRuntimeOrganizationEntitySchema,
+  makeIamRuntimeProtocols,
+} from '@owlmeans/iam'
 
 const SERVICE = 'iam-api'
 const tree = makeIamRuntimeProtocols({ service: SERVICE })
@@ -97,5 +100,31 @@ describe('@owlmeans/iam — runtime IAM API declarations', () => {
     expect(names).not.toContain('entityId')
     expect(names).not.toContain('accountId')
     expect(names).not.toContain('entityKey')
+  })
+})
+
+describe('@owlmeans/iam — the organization entity route', () => {
+  test('an admin leaf beside the frozen tree, never inside it', () => {
+    expect(IAM_RUNTIME_ADMIN_ROUTES.organizationEntity).toBe('/organizations/:entitySlug/entity')
+    expect(Object.values(IAM_RUNTIME_ROUTES)).not.toContain(IAM_RUNTIME_ADMIN_ROUTES.organizationEntity)
+    expect(all.map(declaration => declaration.route.route.path)).not.toContain(IAM_RUNTIME_ADMIN_ROUTES.organizationEntity)
+    expect(all.length).toBe(12)
+  })
+
+  test('its answer is closed: the slug and the frozen key, never a record id', () => {
+    const schema = IamRuntimeOrganizationEntitySchema
+    expect(objectSchemas(schema).every(node => node.additionalProperties === false)).toBe(true)
+    expect(Object.keys(schema.properties).sort()).toEqual(['entityKey', 'entitySlug', 'title'])
+    expect(schema.required).toEqual(['entitySlug', 'entityKey'])
+    expect(Object.keys(schema.properties)).not.toContain('entityId')
+    expect(Object.keys(schema.properties)).not.toContain('id')
+
+    const ajv = new Ajv({ removeAdditional: true, useDefaults: true, coerceTypes: true, allErrors: true, strict: false })
+    addFormats(ajv)
+    const validate = ajv.compile(schema)
+    const answer: Record<string, unknown> = { entitySlug: 'acme', entityKey: 'Ab3xYz9QwErTyUiO', id: '0123456789abcdef01234567', entityId: 'x' }
+    expect(validate(answer)).toBe(true)
+    expect(answer).toEqual({ entitySlug: 'acme', entityKey: 'Ab3xYz9QwErTyUiO' })
+    expect(validate({ entitySlug: 'acme' })).toBe(false)
   })
 })

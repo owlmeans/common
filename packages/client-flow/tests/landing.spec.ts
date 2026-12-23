@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { makeFlowModel } from '@owlmeans/flow'
 import type { ShallowFlow } from '@owlmeans/flow'
+import type { Resource } from '@owlmeans/resource'
 import { flowLandingOf } from '../src/landing.js'
+import { FLOW_STATE, LANDING_CARRIES_PARAMS, RESUME_FLOW } from '../src/consts.js'
+import type { SuspendedLandingRecord } from '../src/types.js'
 import { makeTestContext } from './context.js'
 
 const testFlow: ShallowFlow = {
@@ -104,5 +107,106 @@ describe('suspendLanding / discardSuspendedLanding', () => {
     expect(await flowLandingOf(context).suspendLanding({ entrypoint: 'guarded-screen', query: {} }, { expiresAt: Date.now() + 60_000 })).toBe(false)
     await flowLandingOf(context).discardSuspendedLanding()
     expect(await flowLandingOf(context).resumeSuspendedFlow()).toBeNull()
+  })
+})
+
+describe('a landing with path parameters', () => {
+  test('parks and resumes the screen with its parameters and its query', async () => {
+    const context = makeTestContext(true, { store: 'client-flow-params' })
+    const landing = { entrypoint: 'record-screen', params: { id: 'r 7' }, query: { tab: 'notes' } }
+
+    expect(await flowLandingOf(context).suspendLanding(landing, { expiresAt: Date.now() + 60_000 })).toBe(true)
+
+    expect(await flowLandingOf(context).resumeSuspendedFlow()).toEqual(landing)
+    expect(await flowLandingOf(context).resumeSuspendedFlow()).toBeNull()
+  })
+
+  test('a landing without parameters resumes without a `params` member', async () => {
+    const context = makeTestContext(true, { store: 'client-flow-params' })
+    await flowLandingOf(context).suspendLanding({ entrypoint: 'guarded-screen', params: {}, query: {} }, { expiresAt: Date.now() + 60_000 })
+
+    const landing = await flowLandingOf(context).resumeSuspendedFlow()
+    expect(landing).toEqual({ entrypoint: 'guarded-screen', query: {} })
+    expect(landing != null && 'params' in landing).toBe(false)
+  })
+
+  test('an expired landing with parameters resumes to nothing', async () => {
+    const context = makeTestContext(true, { store: 'client-flow-params' })
+    await flowLandingOf(context).suspendLanding(
+      { entrypoint: 'record-screen', params: { id: 'r-1' }, query: {} }, { expiresAt: Date.now() - 1 }
+    )
+
+    expect(await flowLandingOf(context).resumeSuspendedFlow()).toBeNull()
+  })
+})
+
+describe('one record per application of an origin', () => {
+  const STORE = 'client-flow-origin'
+  const inFuture = (): { expiresAt: number } => ({ expiresAt: Date.now() + 60_000 })
+  const raw = (context: ReturnType<typeof makeTestContext>) =>
+    context.resource<Resource<SuspendedLandingRecord>>(FLOW_STATE)
+
+  test('the application at the root keeps the old record id; one under a base keeps its own', async () => {
+    const root = makeTestContext(true, { store: STORE })
+    const admin = makeTestContext(true, { store: STORE, base: '/admin' })
+    await flowLandingOf(root).suspendLanding({ entrypoint: 'web:projects', query: {} }, inFuture())
+    await flowLandingOf(admin).suspendLanding({ entrypoint: 'admin:backoffice', query: {} }, inFuture())
+
+    expect((await raw(root).load(RESUME_FLOW))?.entrypoint).toBe('web:projects')
+    expect((await raw(root).load(`${RESUME_FLOW}:/admin`))?.entrypoint).toBe('admin:backoffice')
+
+    await flowLandingOf(root).discardSuspendedLanding()
+    await flowLandingOf(admin).discardSuspendedLanding()
+    expect(await raw(root).load(RESUME_FLOW)).toBeNull()
+    expect(await raw(root).load(`${RESUME_FLOW}:/admin`)).toBeNull()
+  })
+
+  test('an application under a base never reads the root application\'s landing, and the root never reads its', async () => {
+    const root = makeTestContext(true, { store: STORE })
+    const admin = makeTestContext(true, { store: STORE, base: '/admin' })
+
+    await flowLandingOf(root).suspendLanding({ entrypoint: 'web:projects-projects', query: {} }, inFuture())
+    // The admin app's dispatcher finishes a sign-in: nothing of its own was parked.
+    expect(await flowLandingOf(admin).resumeSuspendedFlow()).toBeNull()
+    // …and the root app's landing is still there for the root app.
+    expect(await flowLandingOf(root).resumeSuspendedFlow()).toEqual({ entrypoint: 'web:projects-projects', query: {} })
+
+    await flowLandingOf(admin).suspendLanding({ entrypoint: 'admin:record', params: { id: '9' }, query: {} }, inFuture())
+    expect(await flowLandingOf(root).resumeSuspendedFlow()).toBeNull()
+    expect(await flowLandingOf(admin).resumeSuspendedFlow()).toEqual({ entrypoint: 'admin:record', params: { id: '9' }, query: {} })
+  })
+
+  test('each application discards only its own landing', async () => {
+    const root = makeTestContext(true, { store: STORE })
+    const admin = makeTestContext(true, { store: STORE, base: '/admin' })
+    await flowLandingOf(root).suspendLanding({ entrypoint: 'web:projects', query: {} }, inFuture())
+    await flowLandingOf(admin).suspendLanding({ entrypoint: 'admin:backoffice', query: {} }, inFuture())
+
+    await flowLandingOf(admin).discardSuspendedLanding()
+    expect(await flowLandingOf(admin).resumeSuspendedFlow()).toBeNull()
+    expect(await flowLandingOf(root).resumeSuspendedFlow()).toEqual({ entrypoint: 'web:projects', query: {} })
+  })
+
+  test('the base is read normalized — `admin/` and `/admin` are one application', async () => {
+    const written = makeTestContext(true, { store: STORE, base: 'admin/' })
+    const read = makeTestContext(true, { store: STORE, base: '/admin' })
+    await flowLandingOf(written).suspendLanding({ entrypoint: 'admin:backoffice', query: {} }, inFuture())
+
+    expect(await flowLandingOf(read).resumeSuspendedFlow()).toEqual({ entrypoint: 'admin:backoffice', query: {} })
+  })
+
+  test('a record a previous build saved under the shared id is read by the root application only', async () => {
+    const root = makeTestContext(true, { store: STORE })
+    const admin = makeTestContext(true, { store: STORE, base: '/admin' })
+    // What a build before per-application records left behind: one record, the old id, no `params`.
+    await raw(root).save({ id: RESUME_FLOW, entrypoint: 'web:projects-projects', query: {}, expiresAt: Date.now() + 60_000 })
+
+    expect(await flowLandingOf(admin).resumeSuspendedFlow()).toBeNull()
+    expect(await raw(root).load(RESUME_FLOW)).not.toBeNull()
+    expect(await flowLandingOf(root).resumeSuspendedFlow()).toEqual({ entrypoint: 'web:projects-projects', query: {} })
+  })
+
+  test('the marker says this line carries parameters and keeps a record per application', () => {
+    expect(LANDING_CARRIES_PARAMS).toBe(true)
   })
 })

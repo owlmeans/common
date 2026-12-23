@@ -15,7 +15,8 @@ import type {
   ConversionStatusView, ConvertCheck,
 } from './conversion/types.js'
 import type {
-  ConnectFileContent, ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
+  ConnectFileContent, ConnectFileMetaQuery, ConnectFileOperation, ConnectFileOperationParams, ConnectFileOperationQuery,
+  ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
 } from './files/types.js'
 import type {
   ConnectGitCommit, ConnectGitCommitBody, ConnectGitCommitResult, ConnectGitRevertBody, ConnectGitRevertResult,
@@ -290,6 +291,11 @@ export const connectRef: ConnectReferences = {
     changes: entrypointRef<{
       params: { id: string }, query?: ConnectFeedQuery
     }, ConnectFileChanges>(connect.files.changes),
+    write: entrypointRef<{ params: { id: string }, body: ConnectFileSaveBody }, ConnectFileOperation>(connect.files.write),
+    removal: entrypointRef<{ params: { id: string }, body: ConnectFileQuery }, ConnectFileOperation>(connect.files.removal),
+    operation: entrypointRef<{
+      params: ConnectFileOperationParams, query?: ConnectFileOperationQuery
+    }, ConnectFileOperation>(connect.files.operation),
   },
   sandbox: {
     run: entrypointRef<{ params: { id: string } }, ConnectSlotView>(connect.sandbox.run),

@@ -69,6 +69,12 @@ export interface AcceptanceCriterion {
   origin?: CriterionOrigin
   /** What the writer assumed where the requirement left a choice open, in the person's language. */
   assumption?: string
+  /**
+   * Induced from this person's gap (`G3`), which named no criterion: temporary — dropped with its gap, never counted in
+   * the card's tally (`workVerificationHelper.tallyOf`), counted by its outcome. A person may clear it ("Keep as a
+   * criterion"), never set it.
+   */
+  gap?: string
 }
 
 /**

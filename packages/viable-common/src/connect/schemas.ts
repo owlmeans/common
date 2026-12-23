@@ -13,6 +13,7 @@ import {
   CONNECT_CLIENT_RAW_MAX, CONNECT_CLIENT_VERSION_MAX, ConnectClientKind,
   ConnectSessionStatus, ConnectTarget, ConnectTransport, ModelTaskResultKind,
   CONNECT_FEED_CURSOR_MAX, CONNECT_FEED_CURSOR_PATTERN, CONNECT_FEED_LIMIT_MAX, CONNECT_FEED_WAIT_MAX_SEC, ConnectFeedDetail,
+  CONNECT_FILE_OPERATION_MAX, CONNECT_FILE_OPERATION_WAIT_SEC, FileOperationKind, FileWriteBuild, FileWriteState,
 } from './consts.js'
 import { WorkloadKind } from '../slot/consts.js'
 import { INTENT_REF_LENGTH, INTENT_REF_PATTERN } from '../intent/consts.js'
@@ -25,7 +26,10 @@ import type {
   ConnectCallCollectParams, ConnectCallCollectQuery, ConnectCallPending, ConnectCallResult
 } from './call/types.js'
 import type { ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody } from './conversion/types.js'
-import type { ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody } from './files/types.js'
+import type {
+  ConnectFileMetaQuery, ConnectFileOperation, ConnectFileOperationParams, ConnectFileOperationQuery, ConnectFileQuery,
+  ConnectFileSaveBody,
+} from './files/types.js'
 import type { ConnectActivityQuery, ConnectFeedQuery } from './feed/types.js'
 import type {
   ConnectGitCommitBody, ConnectGitRevertBody, ConnectGithubBranchQuery, ConnectGithubLinkBody, ConnectGithubPublishBody,
@@ -752,6 +756,48 @@ export const ConnectFileSaveBodySchema = {
   required: ['path', 'content'],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ConnectFileSaveBody>
+
+/** A file operation's id — base58 as the platform mints it: a path segment and a store key. */
+const fileOperation = { type: 'string', minLength: 1, maxLength: CONNECT_FILE_OPERATION_MAX, pattern: '^[A-Za-z0-9]+$' } as const
+
+export const ConnectFileOperationParamsSchema = {
+  type: 'object',
+  properties: { id: idValue, operation: fileOperation },
+  required: ['id', 'operation'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectFileOperationParams>
+
+/**
+ * How long an operation read may hold, in seconds. A query arrives as a string and the API server
+ * coerces it to the declared type; bounded on both ends.
+ */
+export const ConnectFileOperationQuerySchema = {
+  type: 'object',
+  properties: { wait: { type: 'integer', minimum: 0, maximum: CONNECT_FILE_OPERATION_WAIT_SEC, nullable: true } },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectFileOperationQuery>
+
+/**
+ * What a file operation's start and its read answer — closed. `error` is a typed refusal marshalled
+ * without its stack; `buildWarning` the head of the rebuild's errors as the slot records it.
+ */
+export const ConnectFileOperationSchema = {
+  type: 'object',
+  properties: {
+    operation: fileOperation,
+    kind: { type: 'string', enum: Object.values(FileOperationKind), nullable: true },
+    path: { ...filePath, nullable: true },
+    state: { type: 'string', enum: Object.values(FileWriteState) },
+    written: { type: 'boolean', nullable: true },
+    build: { type: 'string', enum: Object.values(FileWriteBuild), nullable: true },
+    buildWarning: { type: 'string', maxLength: 65_536, nullable: true },
+    error: { type: 'string', maxLength: 65_536, nullable: true },
+    updatedAt: { type: 'string', maxLength: 64, nullable: true },
+  },
+  required: ['operation', 'state'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectFileOperation>
 
 export const ConnectFileMetaQuerySchema = {
   type: 'object',

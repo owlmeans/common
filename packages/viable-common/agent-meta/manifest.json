@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.2.9-rc.3",
-  "generatedAt": "2026-12-17T11:16:33.396Z",
+  "version": "0.2.9-rc.11",
+  "generatedAt": "2026-12-22T19:23:17.143Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

@@ -130,6 +130,16 @@ describe('viable-common - acceptance document', () => {
       .toBe(false)
   })
 
+  test('an induced criterion: its gap\'s own id (G<n>, <flow>.G<n>) and the gap it came from, which only a gap id may name', () => {
+    const id = new RegExp(ACCEPTANCE_CRITERION_ID_PATTERN)
+    for (const good of ['G3', 'F2.G3', 'X.G1', 'shop.G10']) expect(id.test(good)).toBe(true)
+    for (const bad of ['g3', 'G', 'F2.G', 'F2.H3', 'G3.C1']) expect(id.test(bad)).toBe(false)
+    const flow = { id: 'F1', title: 'T', narrative: 'N', requirements: [], criteria: [criterion({ id: 'G3', gap: 'G3', origin: 'restore' })] }
+    expect(validate({ version: 1, flows: [flow] })).toBe(true)
+    expect(validate({ version: 1, flows: [{ ...flow, criteria: [criterion({ id: 'F2.G3', gap: null as unknown as string })] }] })).toBe(true)
+    expect(validate({ version: 1, flows: [{ ...flow, criteria: [criterion({ id: 'G3', gap: 'C3' })] }] })).toBe(false)
+  })
+
   test('exported through the barrel', () => {
     expect(barrel.criterionStatusHelper).toBe(criterionStatusHelper)
     expect(barrel.ACCEPTANCE_VERSION).toBe(1)

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/llm",
-  "version": "0.2.9-rc.2",
-  "generatedAt": "2026-12-17T00:10:05.101Z",
+  "version": "0.2.9-rc.3",
+  "generatedAt": "2026-12-21T20:35:35.335Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -159,6 +159,7 @@
             "config"
           ],
           "mentions": [
+            "thinkingHelper",
             "disableThinking",
             "suppressesThinking",
             "/no_think",

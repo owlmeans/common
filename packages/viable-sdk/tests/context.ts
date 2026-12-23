@@ -120,6 +120,8 @@ export interface CapturedCall {
   timeout?: number
   /** The request's headers, when it carried any. */
   headers?: Record<string, unknown>
+  /** The route's path parameters, when it has any. */
+  params?: Record<string, unknown>
 }
 
 const ANSWER = Symbol('captured-answer')
@@ -159,6 +161,7 @@ export const captureTransport = (
         ...(req.body !== undefined ? { body: req.body } : {}),
         ...(req.timeout != null ? { timeout: req.timeout } : {}),
         ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        ...(req.params != null && Object.keys(req.params).length > 0 ? { params: { ...req.params } } : {}),
       }
       calls.push(call)
       try {

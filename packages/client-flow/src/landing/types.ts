@@ -1,7 +1,14 @@
 import type { FlowModel } from '@owlmeans/flow'
 import type { SuspendedLanding } from '../types.js'
 
-/** A flow suspended across the platform's sign-in, and the landing it is resumed at. */
+/**
+ * A flow suspended across the platform's sign-in, and the landing it is resumed at.
+ *
+ * One record per application: `RESUME_FLOW` for the application at the root, `RESUME_FLOW:<base>`
+ * for one its host serves under a base (`clientBaseOf(context).base()`). Every application of an
+ * origin shares the storage, so a landing is written, read and discarded only under the record of
+ * the application that runs this helper — another application's landing is never seen.
+ */
 export interface FlowLandingHelper {
   /**
    * Suspend a flow that is about to leave for the platform's own sign-in dispatcher, so whichever
@@ -24,6 +31,8 @@ export interface FlowLandingHelper {
   /**
    * Suspend a landing whose destination is already known — an entrypoint alias, not a flow step —
    * into the same side-band record {@link suspendFlow} writes and {@link resumeSuspendedFlow} reads.
+   * `params` (a screen with path parameters, `/records/:id`) and `query` travel with it, so a deep
+   * address returns whole.
    *
    * For a caller that has no flow to derive a destination from: a sign-in control aimed at one
    * screen (`useLogin(target)` in `@owlmeans/client-auth`) parks that screen here and sends the person
@@ -47,6 +56,7 @@ export interface FlowLandingHelper {
    *
    * `null` covers every reason there is nothing to resume: no resource, no record, or a record
    * whose window has closed — the caller's own default landing is exactly as safe an answer.
+   * `params` is present only when the landing was suspended with some.
    */
   resumeSuspendedFlow: () => Promise<SuspendedLanding | null>
 }

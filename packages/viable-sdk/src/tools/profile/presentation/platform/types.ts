@@ -113,8 +113,10 @@ export interface WorkspacePresentHelper {
   files: Presenter
   /** read_file — the path and size; the content is the text's. */
   file: Presenter
-  /** write_file and delete_file — whether the preview was rebuilt, or why not. */
+  /** write_file and delete_file — whether the preview was rebuilt, or why not; a change not finished names its operation. */
   written: Presenter
+  /** file_operation_status — where one write or delete stands. */
+  operation: Presenter
   /** preview_control, every action. */
   preview: Presenter
 }

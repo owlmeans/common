@@ -27,7 +27,7 @@ const WATCH = (selectors: string[]) => {
   new MutationObserver(seen).observe(document, { childList: true, subtree: true, attributes: true })
 }
 
-const WATCHED = ['#guarded-shell', '#guarded-secret', '[data-require-auth]', '[data-login-screen]']
+const WATCHED = ['#guarded-shell', '#guarded-secret', '#landing-guarded-shell', '[data-require-auth]', '[data-login-screen]']
 
 const open = async () => {
   const browser = await browserHelper.launchBrowser()
@@ -43,6 +43,24 @@ type Page = Awaited<ReturnType<typeof open>>['page']
 
 const seen = async (page: Page, selector: string): Promise<string | null> =>
   await page.evaluate(key => sessionStorage.getItem(key), `seen:${selector}`)
+
+const parkedRecord = async (page: Page): Promise<unknown> =>
+  await page.evaluate(() => (globalThis as unknown as { __parkedRecord: () => Promise<unknown> }).__parkedRecord())
+
+/**
+ * Storage that refuses the flow state's writes — what a full quota or a blocked store does to the
+ * one record a gate parks. Everything else the page keeps (the session included) is written as ever.
+ */
+const REFUSE_FLOW_WRITES = () => {
+  const put = IDBObjectStore.prototype.put
+  IDBObjectStore.prototype.put = function (this: IDBObjectStore, value: unknown, key?: IDBValidKey) {
+    if (typeof key === 'string' && key.startsWith('state:flow:')) {
+      throw new DOMException('The flow state is refused', 'QuotaExceededError')
+    }
+
+    return put.call(this, value, key)
+  }
+}
 
 const forget = async (page: Page): Promise<void> => {
   await page.evaluate(keys => keys.forEach(key => sessionStorage.removeItem(`seen:${key}`)), WATCHED)
@@ -64,6 +82,8 @@ describe('@owlmeans/web-panel — RequireAuth', () => {
       // The screen the visitor asked for waits for them after sign-in.
       expect(await page.evaluate(() => (globalThis as unknown as { __parked: () => Promise<string | null> }).__parked()))
         .toBe('web-panel-test:web:guarded-home')
+      // An alias `target` parks exactly what it always did: the screen, no parameters, no query.
+      expect(await parkedRecord(page)).toEqual({ entrypoint: 'web-panel-test:web:guarded-home', params: null, query: {} })
 
       // Replaced, not pushed: Back returns to where the visitor was, not to a page that would only
       // send them to sign-in again.
@@ -71,6 +91,44 @@ describe('@owlmeans/web-panel — RequireAuth', () => {
       await page.waitForURL(url => url.pathname === '/prefs')
     } finally {
       await close()
+    }
+  }, TIMEOUT)
+
+  test('a whole `landing` is preferred over `target`: the screen, its parameter and its query wait for the visitor', async () => {
+    const { page, close } = await open()
+    try {
+      await page.goto(`${ORIGIN}/prefs`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('#prefs')
+      await page.goto(`${ORIGIN}/landing-guarded/r-7?tab=notes`, { waitUntil: 'domcontentloaded' })
+      await page.waitForURL(url => url.pathname === '/dispatcher')
+      await page.waitForSelector('[data-login-screen]')
+
+      expect(await seen(page, '#landing-guarded-shell')).toBeNull()
+      expect(await parkedRecord(page)).toEqual({
+        entrypoint: 'web-panel-test:web:landing-record', params: { id: 'r-7' }, query: { tab: 'notes' },
+      })
+    } finally {
+      await close()
+    }
+  }, TIMEOUT)
+
+  test('a park the storage refuses is logged as an error, and the visitor still leaves for sign-in', async () => {
+    const browser = await browserHelper.launchBrowser()
+    const context = await browser.newContext()
+    await context.addInitScript(REFUSE_FLOW_WRITES)
+    const page = await context.newPage()
+    page.setDefaultTimeout(30_000)
+    const errors: string[] = []
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+    try {
+      await page.goto(`${ORIGIN}/prefs`, { waitUntil: 'domcontentloaded' })
+      await page.waitForSelector('#prefs')
+      await page.goto(`${ORIGIN}/landing-guarded/r-7`, { waitUntil: 'domcontentloaded' })
+      await page.waitForURL(url => url.pathname === '/dispatcher')
+
+      expect(errors.some(text => text.includes('Could not park the screen to land on after sign-in'))).toBe(true)
+    } finally {
+      await context.close()
     }
   }, TIMEOUT)
 

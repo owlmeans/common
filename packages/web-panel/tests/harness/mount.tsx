@@ -57,6 +57,8 @@ const alias = {
   guardedHome: `${SERVICE}:web:guarded-home`,
   guardedOther: `${SERVICE}:web:guarded-other`,
   bareGuarded: `${SERVICE}:web:bare-guarded`,
+  landingGuarded: `${SERVICE}:web:landing-guarded`,
+  landingRecord: `${SERVICE}:web:landing-record`,
 }
 
 /** A harness id for the ONE tracked connection this screen simulates — a real `ws()`/`useWs()`
@@ -322,6 +324,19 @@ const GuardedLayout: FC<PropsWithChildren> = ({ children }) =>
     <div id="guarded-shell">guarded-shell{children}</div>
   </RequireAuth>
 
+/**
+ * A signed-in area whose screen has a path parameter: it hands `RequireAuth` the whole place — the
+ * screen, its parameter, the query — beside an alias `target`, as an application on any line does.
+ */
+const LandingGuardedLayout: FC<PropsWithChildren> = ({ children }) => {
+  const id = location.pathname.split('/').filter(segment => segment !== '').pop() ?? ''
+  const query = Object.fromEntries(new URLSearchParams(location.search))
+
+  return <RequireAuth target={alias.guardedHome} landing={{ entrypoint: alias.landingRecord, params: { id }, query }}>
+    <div id="landing-guarded-shell">landing-guarded-shell{children}</div>
+  </RequireAuth>
+}
+
 const GuardedHome: FC = () => {
   const nav = useNavigate()
 
@@ -345,6 +360,13 @@ const GuardedHome: FC = () => {
     .load(RESUME_FLOW)
 
   return record?.entrypoint ?? null
+}
+/** The whole landing a `RequireAuth` parked — read, never consumed. */
+;(globalThis as unknown as { __parkedRecord: () => Promise<unknown> }).__parkedRecord = async () => {
+  const record = await context.resource<ClientResource<ResourceRecord & { entrypoint?: string, params?: unknown, query?: unknown }>>(FLOW_STATE)
+    .load(RESUME_FLOW)
+
+  return record == null ? null : { entrypoint: record.entrypoint, params: record.params ?? null, query: record.query ?? null }
 }
 
 // The panel context registers the api-config middleware, which resolves the advertise
@@ -482,6 +504,8 @@ const protocols = {
   bareGuarded: openProtocol(route(alias.bareGuarded, '/bare-guarded', frontend()), { guards: DAUTH_GUARD }),
   guardedHome: openProtocol(route(alias.guardedHome, '/', frontend({ default: true, parent: alias.guarded }))),
   guardedOther: openProtocol(route(alias.guardedOther, '/other', frontend({ parent: alias.guarded }))),
+  landingGuarded: openProtocol(route(alias.landingGuarded, '/landing-guarded', frontend()), { guards: DAUTH_GUARD }),
+  landingRecord: openProtocol(route(alias.landingRecord, '/:id', frontend({ parent: alias.landingGuarded }))),
 }
 
 const entrypoints = [
@@ -511,6 +535,8 @@ const entrypoints = [
   bindScreen(protocols.guardedHome, handler(GuardedHome)),
   bindScreen(protocols.guardedOther, handler(screen('guarded-other', 'guarded-other-screen'))),
   bindScreen(protocols.bareGuarded, handler(screen('bare-guarded', 'bare-guarded-screen'))),
+  bindScreen(protocols.landingGuarded, handler(LandingGuardedLayout)),
+  bindScreen(protocols.landingRecord, handler(screen('landing-record', 'landing-record-screen'))),
 ]
 
 context.registerEntrypoints(entrypoints)

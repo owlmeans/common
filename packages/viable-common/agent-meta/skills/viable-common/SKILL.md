@@ -164,8 +164,8 @@ statuses (`isRunning` — `in-design`, `in-progress`, `in-testing`; `isDesignSta
 fields: a project's `fields.verification.e2e` default (`defaultOf`, else `VIABLE_E2E_DEFAULT` = true), a card's
 `fields.e2e` (`e2eOf`) and `fields.testFrom` (`testFromOf(status)`, `recordedTestFromOf`), a test start's
 phase (`phaseOf`), and the card's counters: `tallyOf(acceptance?, gaps?)` → `ViableWorkTally` (`criteria` — every
-criterion of every flow, `passing` — those met, `CRITERION_MET_STATUSES`: passing or waived, `gaps` — the open
-ones), which a run's terminal writes as the optional, nullable `fields.tally` of every work type, and
+criterion of every flow but those induced from a person's gap (`criterion.gap`), `passing` — those met, `CRITERION_MET_STATUSES`: passing or waived, `gaps` — the open
+ones, `questions` — those of them that ask the person, absent when none), which a run's terminal writes as the optional, nullable `fields.tally` of every work type, and
 `recordedTallyOf(card)` — the stored tally, `undefined` when absent or malformed (a reader then shows nothing).
 A project card's `fields.creationMode` (`CreationMode`, optional and nullable) is the person's choice of
 `creationModeHelper` (absent = `inForce`'s default). Pinned by `planning.spec.ts`, `work-flow.spec.ts`,
@@ -284,14 +284,18 @@ source reads through it.
 | every work card | `plan` | json | revisioned, keeps 3, body is a `WorkPlan` at `WORK_PLAN_VERSION` (`WorkPlanSchema`) |
 | every work card | `operations` | json | revisioned, keeps 3, body is a task's `TaskOperations` at `TASK_OPERATIONS_VERSION` — names, statuses, counts, backup ids; no field a value could travel in |
 | every work card | `proposals` | json | revisioned, keeps 3, body is `WorkProposals` at `WORK_PROPOSALS_VERSION` — a feature's focus split, a spec's derived members; a person changes only an item's `status` |
-| work card · project | `acceptance`, `gaps`, `test-report`, `run-report`, `sub-spec:<app>` · `ledger`, `creation-plan` | json (a sub-spec markdown) | categories only — the type schemas' slot sets do not declare them; a host that stores them seats the slots itself (part [work-documents](parts/work-documents.md)) |
+| work card · project | `acceptance`, `gaps`, `test-report`, `run-report`, `sub-spec` (one per app, by `ref`) · `ledger`, `creation-plan` | json (a sub-spec markdown) | categories only — the type schemas' slot sets do not declare them; a host that stores them seats the slots itself (part [work-documents](parts/work-documents.md)) |
+
+**A gap's id is given once** (`gapIdHelper`, `src/gaps/ids.ts`): `CardGapsDocument.issued` is the highest `G<n>` ever given;
+`nextId` numbers past it, `carry` keeps it over a removal, `removable` says which gap a person may take off (a fixed one).
 
 **The work exchange shapes** (`src/work/`): `WorkPlan` (`members`, `steps` and `helpers` — the engine's
 step catalogue keys —, `targets { unit, part, path?, change }`, `rationale`, `decisions`, `notes`,
 `outcomes` by `WorkOutcome`; the decisions its design records for the development — `batching`, `ownScope`,
 `covered`, `noOwn`, `combined`, `passUnits`, each batch's `units`, `designs` (`WorkPlanDesignOutcome` per member:
-`WorkDesignOutcome` `designed` | `dropped` + `reason`, `built`) and a task design's `answers` — all additive
-under `WORK_PLAN_VERSION`), `ContainerSummary { version, children: [{ code, type, title, summary }],
+`WorkDesignOutcome` `designed` | `dropped` + `reason`, `built`) and a task design's `answers`; the build's
+`slices` (`WorkPlanSlice`: card, flow, app, area, deps, criteria, reason, outcome) and `reworks` (`at`, `stage`, `reason`)
+— all additive under `WORK_PLAN_VERSION`), `ContainerSummary { version, children: [{ code, type, title, summary }],
 integration: [{ id, text, codes, met?, note? }], revisedAt? }` (a container's overview: written at design,
 refreshed by development's alignment, which marks each requirement met or unmet), `TaskOperation`
 (`TaskOperationKind`, `TaskOperationStatus`) /
@@ -799,15 +803,15 @@ ONE host, over the shared `common`, `backend` and `worker`. `AppMap { areas, app
   contract). `narrow(data)` reads untrusted data structurally and applies no rule — a writer validates.
 - **Addresses are computed, never stored**: `areaRouteOf` (inside the app's router: `/` for its home
   area, else `/<segment>`), `areaUrlOf` (public: `/` + join(mount, home ? '' : segment) — the legacy
-  map and the default split both give `AREA_PATHS`), ports `apiPort` = `3000 + 10·index`, `webPort` =
+  map gives `AREA_PATHS`; the default split's operator area is `/admin/backoffice`), ports `apiPort` = `3000 + 10·index`, `webPort` =
   `5173 + index` (preview) / `8080 + index` (production), `apiBase` (`api` / `<mount>/api`, no leading
   slash), `appBase` (the api's `BASE_URL`: `''` / `<mount>`), `webBuildBase` (`/` / `/<mount>`),
   `apiEnvOf` / `webEnvOf` (main's are exactly the publisher's single-app values), `healthPath`
   (`/<mount>/api/healtz`), `marker` (`--viable-app=<name>`, `null` for main), `routes(apps)` (longest
   prefix first), `servicePorts(apps, kind)` (`api-<i>` / `web-<i>`). Every runtime asks this one object,
   so a port or a route order is decided once.
-- **`defaultFor(areas)`** — the default split: guest + user → `main`, admin → `admin`, operator →
-  `backoffice` (`APP_DEFAULT_SPLIT`), only for the areas given; without admin and operator, one
+- **`defaultFor(areas)`** — the default split: guest + user → `main`, admin + operator → `admin`
+  (`APP_DEFAULT_SPLIT`), only for the areas given; without admin and operator, one
   legacy-shaped `main`.
 - **Records, one direction**: the project card's `fields.apps` (`ViableAppsDecision` — the map plus `by:
   default | request | owner`, the requester's verbatim `quote`, `at`) decides → `StackRef.apps` →

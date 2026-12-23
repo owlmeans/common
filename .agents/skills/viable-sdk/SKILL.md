@@ -150,7 +150,11 @@ tokens (`account.tokens.list()`, `.revoke(id)` — never a create), consents
 precheck —, `.remove(projectId, fileId)`, `.seal`, `.draft(projectId, force?)`, `.catalogue`, `.read(projectId,
 path)`; the tree has no `open` and no `abort`), files
 (`list`, `get(projectId, path)`, `save(projectId, path, content)`, `remove(projectId, path)`,
-`meta(projectId, { kind, category? })` — the category sent only when named), the preview's
+`meta(projectId, { kind, category? })` — the category sent only when named —, and the started change:
+`write?(projectId, path, content)` and `removal?(projectId, path)` → `ConnectFileOperation` (`queued`),
+`operation?(projectId, operation, { wait? })` — `wait` sent only when given, the read's HTTP deadline its
+hold plus `FILE_OPERATION_HOP_MARGIN_MS` (5 s) — optional, absent on an implementation written before
+them), the preview's
 `sandbox` (`run`, `restart`, `stop`, `rebuild` → `ConnectSlotView`; `restartApp(projectId, app, { api?, web? })`
 → `ConnectAppsView`, only the sides named), a project's applications (`project.apps(projectId)` →
 `ConnectAppsView`), the organization's `slot.list`,
@@ -296,7 +300,8 @@ ceiling without configuration. A tool that outlives its host's ceiling is report
 
 Anything that takes minutes returns the owning domain's status and continues server-side.
 `project_status`, `story_status`, `conversion_status` and `pipeline_status` compose the durable
-records and run state a parent needs. `registerCatalogue` enforces the deadline per call (the
+records and run state a parent needs; a cloud file write or delete is started and followed for at most
+`FILE_OPERATION_ANSWER_MS`, then answered with its operation, which `file_operation_status` reads. `registerCatalogue` enforces the deadline per call (the
 delegated mode's handover answers within `HANDOVER_WAIT_MS` instead) and
 converts a throw into an `isError` result the model can read and act on, because an exception
 crossing the transport tells it only that something went wrong somewhere. Each status renderer
@@ -608,11 +613,40 @@ process are on the user's machine, read and run directly.
   characters) with a note naming the full length; `structured` carries `path`, `length`, never the
   content twice.
 - **`write_file { path, content }`** replaces the whole file; **`delete_file { path, confirm }`**
-  refuses without `confirm: true` and makes no call. Both answer "the preview was rebuilt" or,
-  when `buildWarning` came back, that the rebuild FAILED and the last good build still serves — the
-  change stands either way. A protected file (manifests, build configuration) is refused by the
-  platform as `target-integrity:<path> … cannot be edited`, phrased as that one file
-  (`PROTECTED_FILE_DETAIL`), never as the tree failing its shape check.
+  refuses without `confirm: true` and makes no call. Both go through `fileOperationsToolOf(api)`
+  (`tools/file-operations.ts`, one per `ConnectorApi`): the change is STARTED (`files.write` /
+  `files.removal`, answered `queued` at once) and followed by held reads of `files.operation`
+  (`wait` ≤ `CONNECT_FILE_OPERATION_WAIT_SEC`) until a verdict or `FILE_OPERATION_ANSWER_MS` (35 s from
+  the call, under `HANDOVER_WAIT_MS` and `TOOL_DEADLINE_MS`). Every read is planned to END inside that
+  bound — its hold plus the hop margin —, an unheld or failed read rests `FILE_OPERATION_PAUSE_MS`
+  first, and a failed read keeps the last state known. What each outcome answers:
+  - `saved` — exactly the released answer, text and structure (`{ projectId, path, buildWarning? }`):
+    "the preview was rebuilt" or, when the rebuild failed, that it FAILED and the last good build still
+    serves (`build: failed` with no warning carries `FILE_BUILD_FAILED_UNSAID`) — the change stands.
+  - `failed` — the marshalled refusal is `ResilientError.ensure`d back into its class and THROWN, so
+    the tool boundary phrases it exactly as the released save's refusal (person refusals included);
+    an empty `error` is `isError` "Not written … gave no reason — the file is unchanged".
+  - still running at the bound — NOT an error: `written: true` "Wrote/Deleted X. The preview is still
+    rebuilding", otherwise "accepted but not written/done yet. Do not write/delete it again", each with
+    the exact `file_operation_status {"projectId",…,"operation",…,"wait":20}` call;
+    structured `{ projectId, path, operation, state, written? }`.
+  - `lost` (and `expired`, which a start cannot normally meet) — not an error: written → the rebuild's
+    outcome unknown; otherwise whether the file changed is unknown, `read_file` / `list_files` tell,
+    write or delete again only if needed.
+  - **An older platform keeps working**: a bare 404 with no incident id on the START (or an API without
+    the three members) → the released `files.save` / `files.remove` with the same arguments, remembered
+    per API (`supported()` → `false`). A start that answered is never repeated on the released route; a
+    decided refusal is thrown as it came.
+  A protected file (manifests, build configuration) is refused by the platform as
+  `target-integrity:<path> … cannot be edited`, phrased as that one file (`PROTECTED_FILE_DETAIL`),
+  never as the tree failing its shape check.
+- **`file_operation_status { operation, wait? }`** (read-only, cloud target) — one read of
+  `files.operation`, held up to `wait` seconds (0–20): the operation as structured output
+  (`{ projectId, ...ConnectFileOperation }`) and one sentence per state — queued, writing, building
+  (read again, the call printed), saved (+ the rebuild note), failed (the phrased refusal, or "gave no
+  reason"), lost, expired ("no record of this operation is kept — read the file"). A settled state is
+  never `isError`; a platform without the route (or an API without the member) answers
+  `FILE_OPERATIONS_UNSUPPORTED`.
 - **`preview_control { action: start | restart | stop | rebuild }`** → `sandbox.run` / `restart` /
   `stop` / `rebuild`, answered with the workload line (`statusTextHelper.renderSlot`); a rebuild
   goes on after the answer under the project lock. Never the production site.
@@ -1564,7 +1598,12 @@ and the plan and integration phrasings, the cloud-only file and preview tools on
 `list_slots` everywhere, `list_files`'s kind switch (the category only with `meta`), `write_file`
 attaching before its save and naming a failed rebuild, `delete_file` making no call without
 `confirm`, each `preview_control` action's member, and the protected-file and missing-workload
-phrasings; `conversion-confirmation.spec.ts` the proceed edits nested as
+phrasings; `file-write-tools.spec.ts` the started change over a fake API and a fake clock — the three
+routes' paths, bodies and deadlines, saved answered byte-identical to the released save, still building
+or queued at the bound (not an error, the operation named), every read ending inside the bound (held,
+unheld, dropped at its deadline, a slow start), a typed refusal phrased as the released save's, the
+unexplained failure, lost and expired, the 404 fallback asked once and never after a start, the delete
+twin, and `file_operation_status` per state; `conversion-confirmation.spec.ts` the proceed edits nested as
 `update` and repeated in the confirmed call; `remote.spec.ts` the delete route. `handover.spec.ts` drives the delegated
 `registerCatalogue` over a real task queue: a task first is the answer and the submit replies with
 the call's result, a call first answers as before, an identical repeat joins the running call, a

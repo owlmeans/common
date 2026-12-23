@@ -112,6 +112,34 @@ describe('@owlmeans/server-iam — iamRuntime', () => {
     })
   })
 
+  test('one organization\'s key: GET /organizations/:entitySlug/entity, the slug encoded, as the session subject', async () => {
+    const { client } = await runtimeOf('runtime-entity')
+    answer = () => Response.json({ entitySlug: 'gamma team', entityKey: 'gamma-key', title: 'Gamma' })
+
+    expect(IAM_RUNTIME_ADMIN_ROUTES.organizationEntity).toBe('/organizations/:entitySlug/entity')
+    expect(await client.organizations.entity('gamma team')).toEqual({ entitySlug: 'gamma team', entityKey: 'gamma-key', title: 'Gamma' })
+    expect(lastSeen()).toEqual({
+      method: 'GET', path: '/iam/api/runtime/organizations/gamma%20team/entity', query: {}, authorization: `Bearer ${ACCESS_TOKEN}`,
+    })
+  })
+
+  test('a bare 403 on the entity route is the organization refusal; an older provider\'s 404 an IAM error', async () => {
+    const { client } = await runtimeOf('runtime-entity-refused')
+    answer = () => new Response('incident-5', { status: 403, headers: { 'X-Incident-ID': 'incident-5' } })
+
+    const refused = client.organizations.entity('gamma')
+    await expect(refused).rejects.toBeInstanceOf(AuthForbidden)
+    await expect(refused).rejects.toThrow(`forbidden:${ORGANIZATION_REFUSAL}`)
+    await expect(refused.catch(error => (error as Error).message.includes(ORGANIZATION_OWNER_REFUSAL))).resolves.toBe(false)
+    await expect(refused.catch(error => (error as Error).message.includes(ADMIN_REFUSAL))).resolves.toBe(false)
+    await expect(refused.catch(error => error.incidentId)).resolves.toBe('incident-5')
+
+    answer = () => new Response('Not Found', { status: 404 })
+    const missing = client.organizations.entity('gamma')
+    await expect(missing).rejects.toBeInstanceOf(IamError)
+    await expect(missing).rejects.toThrow('runtime:status:404')
+  })
+
   test('a grant listing sends its filter as the query and answers the items', async () => {
     const { client } = await runtimeOf('runtime-3')
     const grant = { profileId: 'acme-preview:sub', permission: 'order--edit', origin: IamGrantOrigin.Group, through: 'staff' }

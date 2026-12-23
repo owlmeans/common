@@ -6,7 +6,8 @@ import type { AcceptanceDocument, AcceptanceIssued } from '../types.js'
  *
  * A document carries its high-water marks in `issued`; one written before them falls back to the highest id it
  * names. Ids are read wherever the document names them — flow ids, criterion ids, `dependsOn`, any string that is
- * an id or ends `/<id>` (a criterion ref) — and from `taken` (ids a test, a gap or a stored ref still names).
+ * an id or ends `/<id>` (a criterion ref) — and from `taken` (ids a test, a gap or a stored ref still names). An induced
+ * criterion's id (`G3`, `F2.G3` — its gap's own) is never minted here and raises no mark.
  */
 export interface AcceptanceIdHelper {
   /** The marks of a document: its `issued`, raised to every id it names and every `taken` one. Pure. */

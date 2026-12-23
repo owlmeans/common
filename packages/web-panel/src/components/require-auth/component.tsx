@@ -19,12 +19,12 @@ import type { RequireAuthProps, RequireAuthState } from './types.js'
  * - Otherwise `fallback` (a full-page loading state by default) while the stored session is read;
  *   then `children` when there is one.
  * - No session: `fallback` stays while the page is replaced with the dispatcher, after parking
- *   `target` to land on once signed in. Nothing guarded is ever painted for a signed-out visitor,
- *   and nothing guarded mounts — so no guarded call is made without a session.
+ *   `landing` (else `target`) to land on once signed in. Nothing guarded is ever painted for a
+ *   signed-out visitor, and nothing guarded mounts — so no guarded call is made without a session.
  *
  * Presentation, not enforcement: the server refuses whatever this lets through.
  */
-export const RequireAuth: FC<RequireAuthProps> = ({ children, fallback, target }) => {
+export const RequireAuth: FC<RequireAuthProps> = ({ children, fallback, target, landing }) => {
   const context = useContext() as unknown as ClientContext & AuthServiceAppend
   const gate = requireAuthOf(context)
   const [state, setState] = useState<RequireAuthState>(() => gate.holdsSession() ? 'granted' : 'checking')
@@ -48,7 +48,7 @@ export const RequireAuth: FC<RequireAuthProps> = ({ children, fallback, target }
         return
       }
       setState('leaving')
-      await gate.toSignIn(target)
+      await gate.toSignIn(landing ?? target)
     })
 
     return () => { canceled = true }

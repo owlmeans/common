@@ -111,9 +111,10 @@ phrases it the same way:
   restore before submitting the credential, and clean up after.
 - After a sign-in, `DispatcherHOC.navigate` calls `loginLandingOf(ctx).landAfterLogin` — a pending
   `LoginStep`, else a landing suspended in `@owlmeans/client-flow`
-  (`flowLandingOf(ctx).resumeSuspendedFlow`, one-shot, an entrypoint alias plus its query — parked
-  by a flow's `.suspendFlow` or by `useLogin(target)`), else `HOME` — read BEFORE `alias` is
-  defaulted to `HOME`. Login plugins that navigate on their own do the same — see `login-plugins`.
+  (`flowLandingOf(ctx).resumeSuspendedFlow`, one-shot, an entrypoint alias plus its params and query —
+  parked by a flow's `.suspendFlow`, by `useLogin(target)` or by `RequireAuth`), else `HOME` — read
+  BEFORE `alias` is defaulted to `HOME`. A resumed landing whose alias this app lacks, or whose route
+  has a `:param` without a value, is dropped (warn, with the alias) and the fallback applies. Login plugins that navigate on their own do the same — see `login-plugins`.
 - Every sign-in address that leaves the router carries the application's base
   (`clientBaseOf(ctx).href`, `@owlmeans/client`): `useLogin()`'s href and `url`, `surrogatePath`
   (the window's own route; `next` is passed through as given, already base-joined by the caller) and

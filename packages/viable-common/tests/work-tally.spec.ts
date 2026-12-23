@@ -43,9 +43,39 @@ describe('viable-common — a work card\'s verification counters', () => {
     expect(workVerificationHelper.tallyOf(acceptance, gaps)).toEqual({ criteria: 4, passing: 2, gaps: 2 })
   })
 
+  test('tallyOf leaves out a criterion induced from a person\'s gap: the gap counts, never its temporary criterion', () => {
+    const induced: AcceptanceDocument = {
+      ...acceptance,
+      flows: [{ ...acceptance.flows[0]!, criteria: [
+        ...acceptance.flows[0]!.criteria,
+        { id: 'F1.G4', statement: 'e', kind: 'ui', requirements: [], verify: ['e2e'], status: 'passing', origin: 'restore', gap: 'G4' },
+        { id: 'F1.G5', statement: 'f', kind: 'ui', requirements: [], verify: ['e2e'], status: 'failing', origin: 'restore', gap: 'G5' },
+      ] }, acceptance.flows[1]!],
+    }
+    expect(workVerificationHelper.tallyOf(induced, gaps)).toEqual({ criteria: 4, passing: 2, gaps: 2 })
+  })
+
   test('tallyOf counts nothing for absent documents', () => {
     expect(workVerificationHelper.tallyOf(null, undefined)).toEqual({ criteria: 0, passing: 0, gaps: 0 })
     expect(workVerificationHelper.tallyOf(acceptance)).toEqual({ criteria: 4, passing: 2, gaps: 0 })
+  })
+
+  test('the questions that wait are counted, and only when there are any', () => {
+    const asked: CardGapsDocument = {
+      ...gaps,
+      gaps: gaps.gaps.map(gap => gap.id !== 'G1' ? gap : {
+        ...gap, proposal: {
+          id: 'P1.G1', kind: 'waive', change: 'Waive it', reason: 'r',
+          question: { id: 'q1', text: 'Waive?', options: [{ value: 'waive', label: 'Waive' }], askedAt: '2026-12-19T00:00:00.000Z' },
+        },
+      }),
+    }
+    const tally = workVerificationHelper.tallyOf(acceptance, asked)
+    expect(tally).toEqual({ criteria: 4, passing: 2, gaps: 2, questions: 1 })
+    expect(workVerificationHelper.recordedTallyOf({ fields: { tally } })).toEqual(tally)
+    expect(workVerificationHelper.recordedTallyOf({ fields: { tally: { ...tally, questions: 9 } } })?.questions).toBe(2)
+    const valid = new Ajv().compile(ViableWorkcardFieldsSchema)
+    expect(valid({ area: 'user', primary: false, tally })).toBe(true)
   })
 
   test('recordedTallyOf reads only a whole tally of non-negative integers', () => {

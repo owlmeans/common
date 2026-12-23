@@ -44,7 +44,7 @@ export const createInstructionsHelper = (): InstructionsHelper => {
       + ` and planning kits (${list('describe_planning_kits')})`,
       ...(cloud
         ? [
-          ...family('the generated files and the preview', 'list_files', 'read_file', 'write_file', 'delete_file', 'preview_control'),
+          ...family('the generated files and the preview', 'list_files', 'read_file', 'write_file', 'delete_file', 'file_operation_status', 'preview_control'),
           ...family('git and GitHub', 'git_status', 'git_commit', 'connect_github', 'publish_to_github', 'github_sync'),
           ...family('the production site', 'production_status', 'publish_production', 'custom_domain', 'production_auth'),
         ]

@@ -13,7 +13,8 @@ import type {
   ConversionStatusView, ConvertCheck,
 } from '../conversion/types.js'
 import type {
-  ConnectFileContent, ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
+  ConnectFileContent, ConnectFileMetaQuery, ConnectFileOperation, ConnectFileOperationParams, ConnectFileOperationQuery,
+  ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
 } from '../files/types.js'
 import type {
   ConnectGitCommit, ConnectGitCommitBody, ConnectGitCommitResult, ConnectGitRevertBody, ConnectGitRevertResult,
@@ -212,6 +213,12 @@ export interface ConnectReferences {
     remove: ConnectReference<{ params: { id: string }, query: ConnectFileQuery }, ConnectFileWritten>
     meta: ConnectReference<{ params: { id: string }, query: ConnectFileMetaQuery }, string[]>
     changes: ConnectReference<{ params: { id: string }, query?: ConnectFeedQuery }, ConnectFileChanges>
+    /** A write started — answers its operation at once (`queued`). */
+    write: ConnectReference<{ params: { id: string }, body: ConnectFileSaveBody }, ConnectFileOperation>
+    /** A delete started — answers its operation at once (`queued`). */
+    removal: ConnectReference<{ params: { id: string }, body: ConnectFileQuery }, ConnectFileOperation>
+    /** One operation read back: running, a verdict, or `expired`; `wait` holds the read. */
+    operation: ConnectReference<{ params: ConnectFileOperationParams, query?: ConnectFileOperationQuery }, ConnectFileOperation>
   }
   sandbox: {
     run: ConnectReference<{ params: { id: string } }, ConnectSlotView>

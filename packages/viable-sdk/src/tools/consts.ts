@@ -486,8 +486,9 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
       title: 'The generated sources',
       what: 'For a project whose tree lives in its own slot: list its sources and its metadata documents'
         + ' (stories, specifications, docs/), read a file, write one whole and delete one — a write or a'
-        + ' delete rebuilds the preview, and a delete only once the user agreed (confirm: true).',
-      tools: ['list_files', 'read_file', 'write_file', 'delete_file'],
+        + ' delete rebuilds the preview, and a delete only once the user agreed (confirm: true) —, and read'
+        + ' how a write or a delete still running when its tool answered ends.',
+      tools: ['list_files', 'read_file', 'write_file', 'delete_file', 'file_operation_status'],
       absent: 'the sources are on this machine — read and edit them directly',
     },
     {

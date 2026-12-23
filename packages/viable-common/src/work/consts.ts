@@ -28,6 +28,15 @@ export const WORK_STEP_KEY_MAX = 64
 /** The most steps, helpers, targets or members one plan carries. */
 export const WORK_PLAN_LIST_MAX = 64
 
+/** The most slices one plan carries: a whole application's flows, its apps' own rules and its cards. */
+export const WORK_PLAN_SLICES_MAX = 256
+
+/** The most criteria one slice of a plan names. */
+export const WORK_PLAN_CRITERIA_MAX = 512
+
+/** The most reworks one plan remembers — the oldest go first. */
+export const WORK_PLAN_REWORKS_MAX = 16
+
 /** The longest free text a plan, an operation, a proposal or an answer carries in one field. */
 export const WORK_TEXT_MAX = 4000
 
@@ -58,6 +67,12 @@ export enum WorkOutcome {
   Dropped = 'dropped',
   /** Not reached: the run stopped before it. */
   Skipped = 'skipped',
+}
+
+/** Which stage reworked a plan (`WorkPlanRework.stage`). */
+export enum WorkPlanStage {
+  Design = 'design',
+  Development = 'development',
 }
 
 /** How the design of one member of a planned run ended (`WorkPlanDesignOutcome.outcome`). */

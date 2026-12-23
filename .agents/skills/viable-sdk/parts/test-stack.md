@@ -78,7 +78,7 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
 | `preload(level)` | the module a level's `bun test` preloads (default the test kit's) |
 | `relay(scope)` | the per-run model relay a proxied stack or job reaches; scope = the stack or job id |
 | `release(scope)` | gives back the relay token of `scope` — at a proxied job's end, a proxied stack's down or failure |
-| `identities` | the file of the personas' sign-in identities (the IAM mock's), handed to e2e runs |
+| `identities` | the file of the personas' sign-in identities (the IAM mock's), handed to integration and e2e runs |
 | `chromiumArgs` | the Chromium flags of e2e runs (default `TEST_CHROMIUM_ARGS`) |
 | `runId` | the run a stack's key prefix names (default the stack id) |
 | `readyWindowMs` | how long a stack may take to answer ready (default 120 s) |

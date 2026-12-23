@@ -47,12 +47,17 @@ export interface StateResource extends ClientResource<StateRecord> {}
 export interface SuspendedLandingRecord extends ResourceRecord {
   /** The entrypoint alias to navigate to once sign-in completes. */
   entrypoint: string
+  /** The destination's path parameters (`/records/:id` → `{ id }`) — absent for a screen without any. */
+  params?: Record<string, string>
   /** The flow's payload at the moment it was suspended — carried along as the destination's query. */
   query: FlowPayload
   expiresAt: number
 }
 
+/** Where a person lands once sign-in completes: a screen, its path parameters and its query. */
 export interface SuspendedLanding {
   entrypoint: string
+  /** The screen's path parameters — absent for a screen without any. */
+  params?: Record<string, string>
   query: FlowPayload
 }

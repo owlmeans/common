@@ -3,6 +3,7 @@ import {
   VIABLE_E2E_DEFAULT, VIABLE_TEST_FROM_STATUSES, VIABLE_TEST_PHASE_OF, ViableWorkcardStatus, ViableWorkcardTransition,
 } from './consts.js'
 import { CRITERION_MET_STATUSES } from '../acceptance/consts.js'
+import { gapQuestionHelper } from '../gaps/questions.js'
 import type { ViableTestFrom, ViableWorkTally } from './types.js'
 import type { ViableVerificationSource, WorkVerificationHelper } from './verification/types.js'
 
@@ -58,6 +59,8 @@ export const createWorkVerificationHelper = (): WorkVerificationHelper => {
     let passing = 0
     for (const flow of acceptance?.flows ?? []) {
       for (const criterion of flow.criteria ?? []) {
+        // A criterion induced from a person's gap is temporary: the gap counts, never it.
+        if (criterion.gap != null) continue
         criteria += 1
         if (CRITERION_MET_STATUSES.includes(criterion.status)) {
           passing += 1
@@ -65,8 +68,9 @@ export const createWorkVerificationHelper = (): WorkVerificationHelper => {
       }
     }
     const open = (gaps?.gaps ?? []).filter(gap => gap.status === 'open').length
+    const questions = gapQuestionHelper.open(gaps).length
 
-    return { criteria, passing, gaps: open }
+    return { criteria, passing, gaps: open, ...(questions > 0 ? { questions } : {}) }
   }
 
   const recordedTallyOf: WorkVerificationHelper['recordedTallyOf'] = card => {
@@ -81,7 +85,11 @@ export const createWorkVerificationHelper = (): WorkVerificationHelper => {
       return undefined
     }
 
-    return { criteria, passing: Math.min(passing, criteria), gaps: open } satisfies ViableWorkTally
+    const questions = count(tally.questions) ?? 0
+
+    return {
+      criteria, passing: Math.min(passing, criteria), gaps: open, ...(questions > 0 ? { questions: Math.min(questions, open) } : {}),
+    } satisfies ViableWorkTally
   }
 
   return { defaultOf, e2eOf, testFromOf, recordedTestFromOf, phaseOf, tallyOf, recordedTallyOf }

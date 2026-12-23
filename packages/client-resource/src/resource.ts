@@ -88,12 +88,16 @@ export const appendClientResource = <
 
       record.id = record.id ?? base58.encode(randomBytes(32))
 
-      const list = await ids()
-      if (list.includes(record.id) || await db.has(record.id)) {
+      // Only a record that is really there is taken: an index entry whose record is gone (a delete
+      // interrupted between its two writes) is free, and its entry is reused rather than doubled.
+      if (await db.has(record.id)) {
         throw new RecordExists(record.id)
       }
-      list.push(record.id)
-      await db.set(LIST_KEY, list)
+      const list = await ids()
+      if (!list.includes(record.id)) {
+        list.push(record.id)
+        await db.set(LIST_KEY, list)
+      }
       await db.set(record.id, record)
 
       return record as R

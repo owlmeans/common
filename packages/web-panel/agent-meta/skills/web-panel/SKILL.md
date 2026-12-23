@@ -30,7 +30,7 @@ root unless the import column names a subpath.
 | "Connection lost" prompt | `SocketReloadDialog` (mounted by `PanelApp`) | root | `cfg.socket = { reloadDialog: true }` |
 | "Connection looks unstable" notice + "Can't reach the server" prompt for HTTP calls | `NetworkStatusNotice`, `NetworkReloadDialog` (mounted by `PanelApp`) | root | `cfg.http = { ...cfg.http, notice: true, reloadDialog: true }` |
 | The sign-in screen | `LoginScreen` / `LocalizedLoginScreen` / `appendLoginScreen` | root | `appendLoginScreen(context, { Logo })` |
-| A layout, screen or whole app only a signed-in person may see — loading until the session is confirmed, then sign-in | `RequireAuth` | root | `<RequireAuth fallback={<PanelLoading page />}>{shell}</RequireAuth>` |
+| A layout, screen or whole app only a signed-in person may see — loading until the session is confirmed, then sign-in, returning to the same screen (params and query included) | `RequireAuth` (`landing`, `target`) | root | `<RequireAuth fallback={<PanelLoading page />} landing={{ entrypoint, params, query }}>{shell}</RequireAuth>` |
 | A neutral loading state (a status region, the spinner after a delay) | `PanelLoading` | root | `<PanelLoading page label={t('loading')} />` |
 | Cookie consent | `PanelCookieConsent`, `PanelConsentMenuWidget` | `./consent` | `<PanelCookieConsent />` as a `PanelApp` child |
 | A person picks an icon AND a colour (a type's, a flow's, a label's mark) | `IconColorPicker` | `./picker` | `<IconColorPicker label="Mark" value={{ icon, color }} onChange={next => …} translate={usePickerTranslate()} />` |

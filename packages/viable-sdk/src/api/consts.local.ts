@@ -34,6 +34,13 @@ export const COLLECT_PAUSE_MS = 1_000
 export const NOT_FOUND = 404
 
 /**
+ * The room one file operation read (`connect.files.operation`) has beyond its own hold: its HTTP deadline
+ * is the `wait` it asked for plus this, so a read planned to end inside the write tools' answer bound
+ * ends there even when the line stalls.
+ */
+export const FILE_OPERATION_HOP_MARGIN_MS = 5_000
+
+/**
  * One material's HTTP deadline: a file of up to `MATERIALS_LIMITS.fileBytes` over a slow line. An
  * upload runs past its tool's answer when it must, so this bounds the file, never the tool.
  */

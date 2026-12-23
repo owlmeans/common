@@ -15,7 +15,9 @@ import { pluginUtils } from './utils.js'
 import { llmTransportRegistry } from './transport.js'
 import type { LlmFetch } from './transport/types.js'
 import { ANTHROPIC_AUTOMATIC_MARKER, ANTHROPIC_MARKABLE_BLOCKS, CACHEABLE_PREFIX } from './consts.local.js'
-import { ADAPTIVE_MIN_MAX_TOKENS, ANTHROPIC_FAMILY, ANTHROPIC_MEDIA_LIMITS, CacheDialect, type ThinkingOff } from './consts.js'
+import {
+  ADAPTIVE_MIN_MAX_TOKENS, ANTHROPIC_FAMILY, ANTHROPIC_MEDIA_LIMITS, CacheDialect, SCHEMA_ENFORCEMENT_FAILED, type ThinkingOff,
+} from './consts.js'
 import type { AnthropicKwargs, ContentBlock, WireOutputConfig, WireThinking } from './types.local.js'
 import { effortUtils } from '../utils/effort.js'
 import { schemaUtils } from '../utils/schema.js'
@@ -28,7 +30,7 @@ import { createAnthropicSearch } from './anthropic/search.js'
  * request.
  *
  * langchain keeps a `thinking: disabled` default it never sends unless a caller set the field,
- * but its client-side parameter check reads that default anyway: an Opus 5 or 5.5 call at `xhigh`
+ * but its client-side parameter check reads that default anyway: an Opus 5, 5.5 or 5.6 call at `xhigh`
  * or `max` with no `thinking` set throws "thinking.type=disabled is not supported" before any
  * request leaves — and a thrown local error is not a 400, so it was retried to exhaustion. On a
  * model whose absent field MEANS adaptive, the unsent default is set to what it means; what goes
@@ -328,6 +330,12 @@ export const anthropicPlugin: LlmPlugin = {
    * buried under the repeats.
    */
   isFatal: e => e instanceof BadRequestError || pluginUtils.isBadRequest(e) ? e as Error : null,
+
+  discards: message => {
+    const reason = (message.additional_kwargs as { stop_reason?: string } | undefined)?.stop_reason
+
+    return reason === SCHEMA_ENFORCEMENT_FAILED ? reason : undefined
+  },
 
   search: anthropicSearch,
 }

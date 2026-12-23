@@ -452,6 +452,59 @@ export const CONNECT_CONFIG_SAVE_MAX = 100
 export const CONNECT_FILE_PATH_MAX = 512
 
 /**
+ * Which change of one file a FILE OPERATION is — a write started on `connect.files.write` (the web
+ * editor's `manager.back.files.write`) or a delete started on `connect.files.removal`
+ * (`manager.back.files.removal`). Both answer at once and are read back by their operation id.
+ */
+export enum FileOperationKind {
+  /** The whole content of one file written (created or replaced). */
+  Write = 'write',
+  /** One file deleted. */
+  Delete = 'delete',
+}
+
+/**
+ * Where one file operation stands (`ConnectFileOperation.state`). `queued`, `writing` and `building`
+ * are RUNNING: read again. `saved`, `failed` and `lost` are VERDICTS: settled once, never rewritten.
+ * `expired` answers an operation the platform keeps no record of (gone, never started, or another
+ * project's) — never an HTTP 404.
+ */
+export enum FileWriteState {
+  /** Accepted, the agent has not started it. */
+  Queued = 'queued',
+  /** The protected-path refusal, the content check (a write only) and the change of the file are running. */
+  Writing = 'writing',
+  /** The file is WRITTEN (or deleted); the preview rebuild runs. */
+  Building = 'building',
+  /** Done and the rebuild finished — `build` says how it ended; a failed rebuild never fails the change. */
+  Saved = 'saved',
+  /** NOT changed: `error` holds the typed refusal, marshalled (`content-refused:<category>`, …), or `''`. */
+  Failed = 'failed',
+  /**
+   * The outcome was never recorded — the agent stopped while it worked. `written` tells whether the
+   * file had been changed before it stopped; read the file to see what it holds.
+   */
+  Lost = 'lost',
+  /** No record of this operation is kept (any more) — read the file to see what it holds. */
+  Expired = 'expired',
+}
+
+/** How the preview rebuild after a file operation ended. A failed one never fails the operation. */
+export enum FileWriteBuild {
+  Built = 'built',
+  Failed = 'failed',
+}
+
+/** The longest an operation id may be — base58 as the platform mints it, a path segment and a store key. */
+export const CONNECT_FILE_OPERATION_MAX = 64
+
+/**
+ * The longest ONE operation read (`connect.files.operation?wait=`) holds for the operation to leave
+ * the state it is in, in seconds — under every MCP host's tool ceiling.
+ */
+export const CONNECT_FILE_OPERATION_WAIT_SEC = 20
+
+/**
  * The most characters of one app's `cause` a connector is shown (`ConnectAppView.cause`) — the head
  * of a build or start error; the whole of it is the preview's own report.
  */
@@ -977,6 +1030,18 @@ export const connect = Object.freeze({
      * socket, polled. A read starts the preview's watcher when it is not running yet.
      */
     changes: 'viable:manager-api:connect:files:changes',
+    /**
+     * A write STARTED (`save`'s body): answers at once with the operation (`queued`) the agent then
+     * writes, checks and rebuilds; read it back on `operation`. Nothing holds the request open.
+     */
+    write: 'viable:manager-api:connect:files:write',
+    /** A delete STARTED (`remove`'s input, as a body): answers at once with the operation (`queued`). */
+    removal: 'viable:manager-api:connect:files:removal',
+    /**
+     * One file operation's state by its id (`?wait=` holds the read until it changes, at most
+     * `CONNECT_FILE_OPERATION_WAIT_SEC`): running, a verdict, or `expired` — never a 404.
+     */
+    operation: 'viable:manager-api:connect:files:operation',
   }),
   /**
    * The project's PREVIEW workload — the web's sandbox controls: start it, restart it, stop it,

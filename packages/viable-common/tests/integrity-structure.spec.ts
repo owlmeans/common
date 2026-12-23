@@ -14,6 +14,7 @@ import { StructurePartKind as Kind } from '../src/topology/structure/consts.js'
 import type { ProjectStructure, StructurePart } from '../src/topology/structure/types.js'
 import type { TargetPackageDescriptor, TopologyMeta } from '../src/topology/types.js'
 import { SubProject as SubProjectRole } from '../src/slot/consts.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * A topology record carrying a STRUCTURE — what the platform stages a project of parts from — makes
@@ -37,7 +38,7 @@ const part = (patch: Partial<StructurePart> & Pick<StructurePart, 'name' | 'kind
 
 /** Every kind once: a library, a shared library, an api, a web calling main, an extra worker — over today's split. */
 const custom = (): ProjectStructure => {
-  const base = structureHelper.defaultFor(ALL)
+  const base = structureHelper.fromApps(threeApps())
 
   return {
     areas: [...base.areas, partner],

@@ -72,12 +72,14 @@ and `ListResult.total` always counts every match. `list(where, { page })` withou
 
 | `opts.ttl` | Meaning | Command |
 |---|---|---|
-| `number` | seconds from now | `EXPIRE` |
-| `Date` | the absolute instant to expire at | `PEXPIREAT` (milliseconds — what `Date.getTime()` gives) |
-| omitted | persistent (`PTTL` reports `-1`) | — |
+| `number` | seconds from now | `SET … EX` |
+| `Date` | the absolute instant to expire at | `SET … PXAT` (milliseconds — what `Date.getTime()` gives) |
+| omitted | persistent (`PTTL` reports `-1`) | plain `SET` |
 
-A `Date` already in the past drops the record immediately. `update` and `save` rewrite the key, so
-a renewal must pass a TTL again — otherwise the record becomes persistent.
+The value and its lifetime are ONE `SET` command (Redis 6.2+, Valkey), so no record is ever stored
+without the expiry it was given, whatever happens to the process between two commands. A `Date`
+already in the past drops the record immediately. `update` and `save` rewrite the key, so a renewal
+must pass a TTL again — otherwise the record becomes persistent.
 
 ## Rules
 
@@ -85,8 +87,9 @@ a renewal must pass a TTL again — otherwise the record becomes persistent.
   `UnknownRecordError` when the key is gone. Both use `GETDEL`, so two callers can never be handed
   the same record. Choose by whether absence is an error.
 - `create` generates an id when the record carries none, and refuses an id that is already there
-  (`RecordExists`) using `SET NX` — no read-then-write race. The id is written into the stored
-  record, so what comes back always carries one.
+  (`RecordExists`) using `SET NX` with its lifetime in the same command — no read-then-write race,
+  and a claim (a lock, a verdict) never outlives its TTL. The id is written into the stored record,
+  so what comes back always carries one.
 - `update` **replaces** the whole record and throws `UnknownRecordError` for an unknown id (and
   `MisshapedRecord` when the record carries no id at all). It does not merge over what was stored;
   pass every field that must survive.

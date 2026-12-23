@@ -511,6 +511,11 @@ export const makeLlmModel = ({
       cacheHelper.withCacheTiers(piece)
     }
 
+    // The provider says the output never matched the schema: nothing in it is read, the attempt is a null result.
+    if (piece != null && plugin?.discards?.(piece) != null) {
+      return { piece, result: null, mode }
+    }
+
     let result: T | null = null
     if (mode === StructuredMode.Tool) {
       const rawArgs = (piece != null ? toolCallsHelper.reconcile(piece, plugin)[0]?.args : null) ?? null

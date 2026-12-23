@@ -25,8 +25,9 @@ a `Navigator`, and is what a component actually calls.
 | `ResolvePair` | The `{ resolve, reject }` behind `service.supplied` |
 | `DEFAULT_ALIAS` (`flow`) | The service alias |
 | `FLOW_STATE` (`state:flow`) | Alias of the client resource the state is persisted in, and the record id inside it |
-| `flowLandingOf(context)` → `.suspendFlow(model, { expiresAt })` · `.suspendLanding({ entrypoint, query }, { expiresAt })` · `.resumeSuspendedFlow()` · `.discardSuspendedLanding()` · `RESUME_FLOW` (`resume-flow`) | The suspended landing: park where a flow was headed (or a known screen) before sign-in, read it back once after, or drop it unread |
-| `SuspendedLanding` `{ entrypoint, query }` · `SuspendedLandingRecord` | What resumes / what is stored |
+| `flowLandingOf(context)` → `.suspendFlow(model, { expiresAt })` · `.suspendLanding({ entrypoint, params?, query }, { expiresAt })` · `.resumeSuspendedFlow()` · `.discardSuspendedLanding()` · `RESUME_FLOW` (`resume-flow`) | The suspended landing: park where a flow was headed (or a known screen) before sign-in, read it back once after, or drop it unread — one record per application of an origin |
+| `SuspendedLanding` `{ entrypoint, params?, query }` · `SuspendedLandingRecord` | What resumes / what is stored |
+| `LANDING_CARRIES_PARAMS` (`true`) | Marker that this line keeps a landing's path parameters; code restorable onto older lines reads it with `Reflect.get(clientFlow, 'LANDING_CARRIES_PARAMS') === true` |
 | `EXTRA_FLOW` (`extra-flow`) · `REHACK_MOD` (`__redirect`) | Id of the second, side-band state record kept in the same resource, and the alias of the entrypoint synthesized to address a target service |
 
 ## Wiring
@@ -123,8 +124,14 @@ registered, so persistence is opt-in rather than a hard requirement.
 The single live `FlowService.flow`, the `?flow=` query parameter on `/dispatcher` and the `FLOW_STATE`
 record all belong to the OIDC sign-in machinery, so a flow that must leave for sign-in and come back
 (an OAuth consent screen reached by a signed-out person) cannot use them. It parks a **landing** in a
-side-band record under `RESUME_FLOW` in the same `FLOW_STATE` resource — the `EXTRA_FLOW` precedent —
-which is IndexedDB in a browser and so survives a full-page Google round trip.
+side-band record in the same `FLOW_STATE` resource — the `EXTRA_FLOW` precedent — which is IndexedDB
+in a browser and so survives a full-page Google round trip.
+
+**One record per application.** Every app of an origin (`/`, `/admin`, …) shares that IndexedDB, so the
+record id carries the app's base (`clientBaseOf(context).base()`): the root app keeps `RESUME_FLOW`, an
+app mounted at a base uses `resume-flow:<base>` (`resume-flow:/admin`; `admin/` and `/admin` are one
+base). An app never reads, resumes or discards another app's landing; a record under the bare
+`RESUME_FLOW` id is the root app's, whoever wrote it.
 
 - `flowLandingOf(context).suspendFlow(model, { expiresAt })` asks the model's own `next()` where the current step
   leads and stores that destination step's **`module`** (an entrypoint alias), the model's `payload()`
@@ -132,17 +139,20 @@ which is IndexedDB in a browser and so survives a full-page Google round trip.
   is not registered, the step has no forward transition, or the destination has no `module`; the
   caller then lands on `HOME` as before. The record is not a serialized flow token: the destination
   is a screen the app can enter fresh, reading its own parameters from the query.
-- `.suspendLanding({ entrypoint, query }, { expiresAt })` writes the SAME record for a caller
-  whose destination is already an alias rather than a flow step — `@owlmeans/client-auth`'s login
+- `.suspendLanding({ entrypoint, params?, query }, { expiresAt })` writes the SAME record for a caller
+  whose destination is already an alias rather than a flow step; `params` are the screen's path
+  parameters (`/records/:id` → `{ id }`), stored only when there are some — `@owlmeans/client-auth`'s login
   facade parks `useLogin(target)`'s screen with it. One record, one reader: the later write replaces
   the earlier, whichever helper wrote it. `false` when `FLOW_STATE` is not registered.
 - `.discardSuspendedLanding()` deletes the record unread — for a sign-in that ended without
   signing anyone in, so its landing cannot hijack the next, unrelated one. A no-op with nothing there.
-- `.resumeSuspendedFlow()` returns `{ entrypoint, query }` or `null`, and is **delete-on-read** —
+- `.resumeSuspendedFlow()` returns `{ entrypoint, params?, query }` (`params` only when the landing was
+  parked with some) or `null`, and is **delete-on-read** —
   a landing answers exactly one sign-in, so a stale tab's record never resurrects on someone else's
   later sign-in. `null` covers no resource, no record, a failed read and an expired record.
 - **Destinations are entrypoint aliases from a registered flow definition, never stored URLs**, so a
-  landing cannot become an open redirect. Consumers navigate to the alias with the query.
+  landing cannot become an open redirect. Consumers navigate to the alias with its params and query;
+  `continueLogin` (`@owlmeans/client-auth`) drops a landing this app cannot open.
 
 Writers today: `useLogin(target)` (`@owlmeans/client-auth`, through the login facade's
 `suspendLanding`), the OAuth consent screen (`oauthFlow`, a signed-out person on a consent link) and
@@ -153,7 +163,9 @@ screen and never carry `?flow=`.
 Every sign-in completion asks `resumeSuspendedFlow` before it navigates home: `DispatcherHOC`'s HOME
 branch (`@owlmeans/client-auth`, so the `/dispatcher?token=` and resume paths are covered) and the
 supervisor and Google login plugins (`web-auth`, `web-oidc-rp`) — see [[login-plugins]].
-`bun test ./tests` covers suspend (flow and known landing), resume, discard, expiry and the empty cases.
+`bun test ./tests` covers suspend (flow and known landing), params round trip, resume, discard, expiry,
+the empty cases, the per-application ids (root vs `/admin`, either way) and the bare-id record read by
+the root app only.
 
 ## Depends On
 

@@ -8,7 +8,12 @@ import { ensureLoginService } from './service.js'
 import type { LoginContext, LoginService } from './types.js'
 import type { LandOptions, LoginLanding, LoginLandingHelper } from './land/types.js'
 import { LOGIN_LANDED_STORAGE, LOGIN_STEP_TIMEOUT } from './consts.js'
+import { LANDING_PATH_PARAM, LANDING_PATH_SEPARATOR } from './consts.local.js'
 import { flowLandingOf } from '@owlmeans/client-flow'
+import type { SuspendedLanding } from '@owlmeans/client-flow'
+import { logger } from '@owlmeans/log'
+
+const log = logger('client-auth:land')
 
 /**
  * Race a promise against a bound, resolving to `onTimeout` (never rejecting) if the bound wins.
@@ -36,6 +41,34 @@ const withTimeout = async <T>(
 }
 
 export const makeLoginLandingHelper = (ctx: LoginContext): LoginLandingHelper => {
+  /**
+   * Why this application cannot open a resumed landing — `null` when it can. A landing is browser
+   * storage, written by whatever build or application ran before: an alias this application does not
+   * register, or a screen whose path parameters it does not carry, would fail the navigation that
+   * ends a sign-in, so it is never handed on.
+   */
+  const unopenable = (landing: SuspendedLanding): string | null => {
+    if (!ctx.hasEntrypoint(landing.entrypoint)) {
+      return 'unknown-entrypoint'
+    }
+    let path: string
+    try {
+      path = ctx.entrypoint<ClientEntrypoint<string>>(landing.entrypoint).path()
+    } catch {
+      return 'unresolvable-path'
+    }
+    const missing = path.split(LANDING_PATH_SEPARATOR)
+      .filter(segment => segment.startsWith(LANDING_PATH_PARAM))
+      .map(segment => segment.slice(LANDING_PATH_PARAM.length))
+      .filter(name => {
+        const value = landing.params?.[name]
+
+        return typeof value !== 'string' || value === ''
+      })
+
+    return missing.length > 0 ? `missing-params:${missing.join(',')}` : null
+  }
+
   /**
    * Run every registered landing hook, once per distinct token.
    *
@@ -117,7 +150,14 @@ export const makeLoginLandingHelper = (ctx: LoginContext): LoginLandingHelper =>
     if (opts?.resume !== false) {
       const landing = await flowLandingOf(ctx as unknown as ClientContext).resumeSuspendedFlow()
       if (landing != null) {
-        return { alias: landing.entrypoint, query: landing.query }
+        const reason = unopenable(landing)
+        if (reason == null) {
+          return {
+            alias: landing.entrypoint, ...(landing.params != null ? { params: landing.params } : {}), query: landing.query,
+          }
+        }
+        // Dropped, never thrown: the sign-in itself succeeded, and the ordinary landing is as safe.
+        log.warn('A saved landing this application cannot open is dropped', { alias: landing.entrypoint, reason })
       }
     }
 

@@ -1,7 +1,7 @@
 import { idHelper } from '@owlmeans/basic-ids'
 import {
   AssigneeKind, FieldsInvalid, mentionHelper, ParentNotFound, PlanningError, PlanningForbidden,
-  PlanningResourceKind, PlanningSchemaKind, PLANNING_ASSIGNEE, PLANNING_REPORTER, ProjectMode, RelationshipRefused,
+  PlanningResourceKind, PlanningSchemaKind, PLANNING_ASSIGNEE, PLANNING_REPORTER, PLANNING_TEAM_MEMBER, ProjectMode, RelationshipRefused,
   SchemaInvalid, TransitionAction, WorkcardConflict, WorkcardKind, WorkcardNotFound,
   type PlanningFacade, type Workcard,
 } from '@owlmeans/planning'
@@ -179,6 +179,35 @@ export const resourceConformance: readonly ConformanceCase[] = [
       same(list.total, 3, 'recursive total includes project and nested cards')
       same((await narrowed.comments.list({ size: 1 })).total, 1, 'comment total excludes inaccessible cards')
       same((await narrowed.relationships.list({ from: visible.id, size: 1 })).total, 0, 'cross-scope target edge concealed')
+    },
+  },
+  {
+    name: 'project scopes list team-member edges by the organization rule and still conceal cross-scope card edges', needs: ['resources'],
+    run: async ({ facade, service, store }) => {
+      const org = organization(), p = facade(org), other = facade(organization()), fixtures = conformanceFixturesOf(p), actor = await human(p)
+      const a = await fixtures.createBranch('Allowed'), b = await fixtures.createBranch('Other')
+      const visible = await fixtures.createBook(a.id!), hidden = await fixtures.createBook(b.id!)
+      await p.execute({ card: visible.id!, action: TransitionAction.Link, link: { type: 'shelved-near', to: hidden.id! } }, { wait: true })
+      const desk = await p.teams.create({ name: 'Front desk' }), archive = await p.teams.create({ name: 'Archive' })
+      await p.teams.addMember(desk.id!, actor.id!); await p.teams.addMember(archive.id!, actor.id!)
+      await p.teams.attach(desk.id!, a.id!); await p.teams.attach(archive.id!, b.id!)
+      // Edges no facade writes: to a missing end, and to another organization's team or assignee.
+      const foreignTeam = await other.teams.create({ name: 'Foreign' }), foreigner = await human(other, 'foreigner')
+      const edge = { entityId: org, type: PLANNING_TEAM_MEMBER, fromKind: PlanningResourceKind.Team, toKind: PlanningResourceKind.Assignee, createdAt: new Date().toISOString() }
+      await store.links!.put({ ...edge, from: desk.id!, to: `missing-${idHelper.uuid()}` })
+      await store.links!.put({ ...edge, from: desk.id!, to: foreigner.id! })
+      await store.links!.put({ ...edge, from: `missing-${idHelper.uuid()}`, to: actor.id! })
+      await store.links!.put({ ...edge, from: foreignTeam.id!, to: actor.id! })
+      const members = async (planning: PlanningFacade, team?: string) => (await planning.relationships.list({
+        ...(team != null ? { from: team } : {}), fromKind: PlanningResourceKind.Team, toKind: PlanningResourceKind.Assignee, type: PLANNING_TEAM_MEMBER,
+      })).items.map(link => [link.from, link.to])
+      const narrowed = service.for({ ...p.scope, projects: [a.id!] })
+      same(await members(narrowed, desk.id), [[desk.id, actor.id]], 'team of a visible project lists its member')
+      same(await members(narrowed, archive.id), [[archive.id, actor.id]], 'team of a hidden project lists its member: teams are organization-wide')
+      sameSet(await members(narrowed), [[desk.id, actor.id], [archive.id, actor.id]], 'all teams, without an edge to a missing or foreign end')
+      same((await narrowed.relationships.list({ from: visible.id })).total, 0, 'cross-scope card edge stays concealed')
+      const stored = await store.links!.list({ entityId: org, type: PLANNING_TEAM_MEMBER }, { size: 0 })
+      sameSet(await members(p), stored.items.map(link => [link.from, link.to]), 'an unnarrowed scope lists every stored edge as before')
     },
   },
   {

@@ -1,10 +1,11 @@
 import type { JSONSchemaType } from 'ajv'
 import { CODE_MAX } from '@owlmeans/planning'
 import { REQUIREMENT_ID_PATTERN } from '../ba/consts.js'
+import { RUN_SLICE_STATUSES } from '../reports/consts.js'
 import {
   CONTAINER_INTEGRATION_ID_MAX, CONTAINER_SUMMARY_LIST_MAX, TASK_OPERATIONS_MAX, TaskOperationKind, TaskOperationStatus,
-  WORK_NAME_MAX, WORK_PLAN_LIST_MAX, WORK_PROPOSALS_MAX, WORK_STEP_KEY_MAX, WORK_TEXT_MAX, WorkBatchKind, WorkDesignOutcome,
-  WorkOutcome, WorkProposalKind, WorkProposalStatus,
+  WORK_NAME_MAX, WORK_PLAN_CRITERIA_MAX, WORK_PLAN_LIST_MAX, WORK_PLAN_REWORKS_MAX, WORK_PLAN_SLICES_MAX, WORK_PROPOSALS_MAX,
+  WORK_STEP_KEY_MAX, WORK_TEXT_MAX, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkPlanStage, WorkProposalKind, WorkProposalStatus,
 } from './consts.js'
 import type {
   ContainerIntegration, ContainerSummary, ContainerSummaryChild, TaskOperation, TaskOperations, WorkPlan, WorkProposal,
@@ -121,6 +122,35 @@ export const WorkPlanSchema = {
       required: ['card', 'outcome'],
       additionalProperties: false,
     }),
+    slices: list({
+      type: 'object',
+      properties: {
+        key: name,
+        card: name,
+        code: name,
+        title: text(),
+        flow: { ...name, nullable: true },
+        app: { ...name, nullable: true },
+        area: { ...name, nullable: true },
+        deps: { type: 'array', items: name, maxItems: WORK_PLAN_SLICES_MAX },
+        criteria: { type: 'array', items: name, maxItems: WORK_PLAN_CRITERIA_MAX },
+        reason: { ...text(), nullable: true },
+        outcome: { type: 'string', enum: [...RUN_SLICE_STATUSES, null], nullable: true },
+        outcomeReason: { ...text(), nullable: true },
+      },
+      required: ['key', 'card', 'code', 'title', 'deps', 'criteria'],
+      additionalProperties: false,
+    }, WORK_PLAN_SLICES_MAX),
+    reworks: list({
+      type: 'object',
+      properties: {
+        at: { type: 'string', minLength: 1, maxLength: 64 },
+        stage: { type: 'string', enum: Object.values(WorkPlanStage) },
+        reason: text(),
+      },
+      required: ['at', 'stage', 'reason'],
+      additionalProperties: false,
+    }, WORK_PLAN_REWORKS_MAX),
   },
   required: ['version', 'steps'],
   additionalProperties: false,

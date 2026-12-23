@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { AuthForbidden } from '@owlmeans/auth'
 import {
-  CommitState, makePlanningProtocols, ParentNotFound, PlanningForbidden, PlanningSchemaKind, SchemaOrigin,
-  TransitionAction, WorkcardKind, WorkcardNotFound,
+  AssigneeKind, CommitState, makePlanningProtocols, ParentNotFound, PlanningForbidden, PlanningResourceKind, PlanningSchemaKind,
+  PLANNING_PROJECT_TEAM, PLANNING_TEAM_MEMBER, SchemaOrigin, TransitionAction, WorkcardKind, WorkcardNotFound,
 } from '@owlmeans/planning'
 import type { CommitEvent, PlanningMiddleware, PlanningPlugin, SchemaDefineReply, ScopedSchemaBundle } from '@owlmeans/planning'
 import {
@@ -50,6 +50,26 @@ describe('@owlmeans/server-planning — access resolver', () => {
     const summary = await invoke(summarizeCards(tree.card.summary, opts), context, { ...session(), query: { parents: `${visible.id},${hidden.id}` } })
     expect(Object.keys(summary)).toEqual([visible.id!])
     expect((await invoke(listLinks(tree.link.list, opts), context, { ...session(), query: { to: seen.id } })).total).toBe(0)
+  })
+
+  test('projects narrow card links, never the organization\'s team-member edges', async () => {
+    const directory: PlanningPlugin = { name: 'directory', order: 1, schemas: { assigneeTypes: [
+      { type: 'test:bot', version: 1, kind: AssigneeKind.NonHuman, fields: { type: 'object' } },
+    ] } }
+    const { context, facade } = await makeTestPlanning({ plugins: [directory] })
+    const visible = await createProject(facade(), 'Visible')
+    const hidden = await createProject(facade(), 'Hidden')
+    const bot = await facade().assignees.create({ nickname: 'bot', type: 'test:bot', kind: AssigneeKind.NonHuman })
+    const crew = await facade().teams.create({ name: 'Hidden crew' })
+    await facade().teams.addMember(crew.id!, bot.id!)
+    await facade().teams.attach(crew.id!, hidden.id!)
+    const opts = withAccess({ entityId: ENTITY, projects: [visible.id!] })
+
+    const members = await invoke(listLinks(tree.link.list, opts), context, {
+      ...session(), query: { from: crew.id, type: PLANNING_TEAM_MEMBER, fromKind: PlanningResourceKind.Team, toKind: PlanningResourceKind.Assignee },
+    })
+    expect(members.items.map((link: { from: string, to: string }) => [link.from, link.to])).toEqual([[crew.id, bot.id]])
+    expect((await invoke(listLinks(tree.link.list, opts), context, { ...session(), query: { from: hidden.id, type: PLANNING_PROJECT_TEAM } })).total).toBe(0)
   })
 
   test('projects narrow writes: an invisible parent is ParentNotFound, an invisible card absent', async () => {

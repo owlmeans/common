@@ -30,18 +30,23 @@ export const makeRedisResource = <
   const location = `redis-resource:${alias}`
 
   /**
-   * A number is seconds from now; a `Date` is the absolute instant to expire at.
-   *
-   * The absolute form needs PEXPIREAT, not EXPIREAT: `Date.getTime()` is milliseconds while
-   * EXPIREAT reads its argument as seconds, so the timestamp landed tens of thousands of years
-   * out and the record never expired.
+   * SET the value with its lifetime in ONE command — written apart, a process that died between the
+   * two left a record that never expired. A number is seconds from now (`EX`); a `Date` is the absolute
+   * instant, in milliseconds (`PXAT` — `Date.getTime()` against a seconds argument would land tens of
+   * thousands of years out). `fresh` sets only an absent key (`NX`) and answers whether it did.
    */
-  const applyTtl = async (key: string, ttl: Ttl): Promise<void> => {
-    if (ttl instanceof Date) {
-      await resource.db.client.pexpireat(key, ttl.getTime())
-    } else {
-      await resource.db.client.expire(key, ttl)
+  const write = async (key: string, value: string, ttl: Ttl | undefined, fresh: boolean): Promise<boolean> => {
+    const client = resource.db.client
+    if (ttl == null) {
+      return (fresh ? await client.set(key, value, 'NX') : await client.set(key, value)) != null
     }
+    if (ttl instanceof Date) {
+      return (fresh
+        ? await client.set(key, value, 'PXAT', ttl.getTime(), 'NX')
+        : await client.set(key, value, 'PXAT', ttl.getTime())) != null
+    }
+
+    return (fresh ? await client.set(key, value, 'EX', ttl, 'NX') : await client.set(key, value, 'EX', ttl)) != null
   }
 
   /** Close a subscription once its lifetime runs out — seconds from now, or an instant. */
@@ -62,10 +67,7 @@ export const makeRedisResource = <
   const put = async (id: string, record: Partial<R>, opts?: WriteOptions): Promise<R> => {
     const key = resource.key(id)
     const stored = withId(record, id)
-    await resource.db.client.set(key, JSON.stringify(stored))
-    if (opts?.ttl != null) {
-      await applyTtl(key, opts.ttl)
-    }
+    await write(key, JSON.stringify(stored), opts?.ttl, false)
 
     return stored
   }
@@ -225,11 +227,8 @@ export const makeRedisResource = <
       const id = record.id ?? idHelper.uuid()
       const key = resource.key(id)
       const stored = withId(record, id)
-      if (await resource.db.client.set(key, JSON.stringify(stored), 'NX') == null) {
+      if (!await write(key, JSON.stringify(stored), opts?.ttl, true)) {
         throw new RecordExists(id)
-      }
-      if (opts?.ttl != null) {
-        await applyTtl(key, opts.ttl)
       }
 
       return stored

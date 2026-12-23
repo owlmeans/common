@@ -13,9 +13,10 @@ import type { AppDescriptor, AppMap } from '../src/topology/apps/types.js'
 import { DEFAULT_TOPOLOGY } from '../src/topology/consts.js'
 import { AppDescriptorSchema, AreaDescriptorSchema, SlotAppClaimSchema, ViableAppsDecisionSchema } from '../src/topology/schemas.js'
 import * as barrel from '../src/index.js'
+import { threeApps } from './_fixtures/apps.js'
 
 const ALL = [ProjectArea.Guest, ProjectArea.User, ProjectArea.Admin, ProjectArea.Operator]
-const split = (): AppMap => appMapHelper.defaultFor(ALL)
+const split = threeApps
 const appOf = (map: AppMap, name: string): AppDescriptor => appMapHelper.app(map, name)!
 
 describe('viable-common - the legacy app map', () => {
@@ -64,12 +65,11 @@ describe('viable-common - the legacy app map', () => {
 })
 
 describe('viable-common - the default split', () => {
-  test('guest + user stay in main, admin and operator get an app of their own', () => {
-    const map = split()
+  test('guest + user stay in main, admin and operator share the back-office app', () => {
+    const map = appMapHelper.defaultFor(ALL)
     expect(map.apps).toEqual([
       { name: 'main', mount: '', areas: ['guest', 'user'], web: 'web', api: 'api', index: 0 },
-      { name: 'admin', mount: 'admin', areas: ['admin'], web: 'admin-web', api: 'admin-api', index: 1 },
-      { name: 'backoffice', mount: 'backoffice', areas: ['operator'], web: 'backoffice-web', api: 'backoffice-api', index: 2 },
+      { name: 'admin', mount: 'admin', areas: ['admin', 'operator'], web: 'admin-web', api: 'admin-api', index: 1 },
     ])
     expect(map.areas).toEqual([...STANDARD_AREAS])
     expect(appMapHelper.validate(map)).toEqual([])
@@ -77,7 +77,14 @@ describe('viable-common - the default split', () => {
     expect(appMapHelper.isStandardAreas(map)).toBe(true)
   })
 
-  test('the split gives exactly AREA_PATHS too — and each app home sits at its mount', () => {
+  test('the admin area is the back office\'s home, the operator area answers under it', () => {
+    const map = appMapHelper.defaultFor(ALL)
+    expect(ALL.map(area => appMapHelper.areaUrlOf(map, area))).toEqual(['/', '/frontoffice', '/admin', '/admin/backoffice'])
+    expect(appMapHelper.areaRouteOf(map, ProjectArea.Admin)).toBe('/')
+    expect(appMapHelper.areaRouteOf(map, ProjectArea.Operator)).toBe('/backoffice')
+  })
+
+  test('an operator area with an app of its own gives exactly AREA_PATHS — each app home sits at its mount', () => {
     const map = split()
     for (const area of ALL) expect(appMapHelper.areaUrlOf(map, area)).toBe(AREA_PATHS[area])
     expect(appMapHelper.areaRouteOf(map, ProjectArea.Guest)).toBe('/')
@@ -90,7 +97,7 @@ describe('viable-common - the default split', () => {
     const withoutAdmin = appMapHelper.defaultFor(['operator', 'user', 'partner'])
     expect(withoutAdmin.areas.map(area => area.key)).toEqual(['guest', 'user', 'operator'])
     expect(withoutAdmin.apps.map(app => [app.name, app.index, app.areas])).toEqual([
-      ['main', 0, ['guest', 'user']], ['backoffice', 1, ['operator']],
+      ['main', 0, ['guest', 'user']], ['admin', 1, ['operator']],
     ])
     expect(appMapHelper.validate(withoutAdmin)).toEqual([])
   })

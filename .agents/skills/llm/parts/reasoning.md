@@ -3,7 +3,7 @@ name: reasoning
 description: Why reasoning is off unless a preset asks for it — disableThinking and where it lands per plugin, the adaptive output floor, empty-completion diagnostics, and fresh requests per attempt.
 metadata:
   purposes: agent, config
-  mentions: disableThinking, suppressesThinking, /no_think, ADAPTIVE_MIN_MAX_TOKENS, thinkingOffFor, thinkingOnly, stop_reason
+  mentions: thinkingHelper, disableThinking, suppressesThinking, /no_think, ADAPTIVE_MIN_MAX_TOKENS, thinkingOffFor, thinkingOnly, stop_reason
 ---
 
 # @owlmeans/llm — Reasoning control
@@ -51,10 +51,14 @@ Two diagnostics the above depends on:
 OpenAI reasoning models get it handled by shrinking the reasoning cap on retry (`plugins/openai.ts`);
 escalating `maxTokens` alone fixes neither family — the retry draws from an unchanged distribution.
 
-**Every attempt is a fresh request over the caller's history.** A retry or a fallback rung re-sends
-the same prepared messages; a failed attempt's reply is never appended. So the thinking-block
-bindings of Opus 5.5, Sonnet 5.5 and Fable 5.1 (a block is read only by its own model, or a listed
-successor; the API drops the rest, unbilled) cost nothing here. What they do bind is a CALLER that
-carries assistant turns across `talk` calls: an edit before a replayed block (the system prompt, the
-tools, an earlier message) is a 400 on accounts created on or after 2026-08-31, so such a
-conversation stays append-only.
+**Thinking is bound to the history before it.** A request that changes the system prompt, the tools or any
+message ahead of a replayed thinking block is a 400: always on Opus 5.6 and Sonnet 5.6, possibly on Opus 5.5,
+Sonnet 5.5, Haiku 5.5 and Fable 5.1. `cache_control`, effort, `max_tokens` and `tool_choice` do not count. The
+blocks sent must be an unbroken run: the oldest, the newest or all may be left out, never one in between
+(platform.claude.com/docs/en/models/sonnet-5-6/migration-guide, read 2026-12-21).
+
+- Every attempt re-sends the same prepared messages and a failed reply is never appended, so plain calls are safe.
+- Tool rounds carried to a later attempt keep their thinking only while everything before them is sent again:
+  rounds that followed guidance go bare, together with the rounds carried before them (`utils/rounds.ts`).
+- A caller that carries assistant turns itself stays append-only, or passes EVERY earlier turn through
+  `thinkingHelper.without` whenever it edits one (viable-agent's plan agent does so on a prune).

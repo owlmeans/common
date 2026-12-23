@@ -32,16 +32,16 @@ export enum ThinkingOff {
 
 /**
  * Per-family facts of the Anthropic models that take `output_config.effort`, first prefix
- * match wins. From Anthropic's model pages (2026-10-08): `max` on every model below except Opus
- * 4.5, `xhigh` only on the first twelve, `medium` the default on Opus 5.5 and Haiku 5.5 and `high`
- * everywhere else. A model not listed (Haiku 4.5, Sonnet 4.5 and older) rejects the field, so it is
+ * match wins. From Anthropic's model pages (2026-10-08; the 5.6 rows 2026-12-21): `max` on every
+ * model below except Opus 4.5, `xhigh` only above `claude-mythos-preview`, `medium` the default on Opus 5.6,
+ * Sonnet 5.6, Opus 5.5 and Haiku 5.5 and `high` everywhere else. A model not listed (Haiku 4.5, Sonnet 4.5 and older) rejects the field, so it is
  * never sent there — and takes forced tool use and every older thinking shape.
  *
  * - **Thinking off.** Opus 5 and Haiku 5.5 accept `disabled` only at `high` or below. Sonnet 5.5 refuses
  *   `disabled` and takes `between_tools` instead, again only at `high` or below, with no other
- *   field beside it. Opus 5.5 and the Fable and Mythos 5 families always think: any off switch
- *   is a 400, so the request carries none.
- * - **Forced tool use.** Opus 5.5, Sonnet 5.5, Fable 5.1 and Mythos 5.1 answer `tool_choice`
+ *   field beside it. Opus 5.6, Sonnet 5.6, Opus 5.5 and the Fable and Mythos 5 families always
+ *   think: any off switch is a 400, so the request carries none.
+ * - **Forced tool use.** Opus 5.6, Sonnet 5.6, Opus 5.5, Sonnet 5.5, Fable 5.1 and Mythos 5.1 answer `tool_choice`
  *   `any`/`tool` with a 400; structured output asks them with `auto`, a prompt instruction naming
  *   the tool, and `strict` when the schema allows it.
  * - **Cache minimum.** 512 tokens on the 5 family (Haiku 5.5 included), 1024 on Sonnet 5 and Opus 4.8.
@@ -49,12 +49,20 @@ export enum ThinkingOff {
  */
 export const ANTHROPIC_MODEL_SUPPORT: ReadonlyArray<AnthropicModelSupport> = [
   {
+    prefix: 'claude-opus-5-6', levels: ALL_EFFORTS, default: ModelEffort.Medium,
+    thinkingOff: null, thinksByDefault: true, rejectsForcedTool: true, cacheMinTokens: 512,
+  },
+  {
     prefix: 'claude-opus-5-5', levels: ALL_EFFORTS, default: ModelEffort.Medium,
     thinkingOff: null, thinksByDefault: true, rejectsForcedTool: true, cacheMinTokens: 512,
   },
   {
     prefix: 'claude-opus-5', levels: ALL_EFFORTS, default: ModelEffort.High,
     thinkingOffCeiling: ModelEffort.High, thinksByDefault: true, cacheMinTokens: 512,
+  },
+  {
+    prefix: 'claude-sonnet-5-6', levels: ALL_EFFORTS, default: ModelEffort.Medium,
+    thinkingOff: null, thinksByDefault: true, rejectsForcedTool: true, cacheMinTokens: 512,
   },
   {
     prefix: 'claude-sonnet-5-5', levels: ALL_EFFORTS, default: ModelEffort.High,
@@ -107,6 +115,12 @@ export const ANTHROPIC_MODEL_SUPPORT: ReadonlyArray<AnthropicModelSupport> = [
 export const ADAPTIVE_MIN_MAX_TOKENS = 32_000
 
 export const ANTHROPIC_FAMILY = 'anthropic'
+
+/**
+ * The stop reason of a completion whose structured output or strict tool call never matched its schema
+ * (Opus 5.6, Sonnet 5.6): HTTP 200, with whatever was written so far — cut-off JSON, half a tool call.
+ */
+export const SCHEMA_ENFORCEMENT_FAILED = 'schema_enforcement_failed'
 
 /**
  * Model families served through OpenAI's Responses API rather than chat completions. That

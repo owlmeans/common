@@ -57,11 +57,14 @@ is. So:
   match, and `page` without `size` throws `UnsupportedArgumentError('page-without-size')`. The
   contract is the one every store shares — [[resource]].
 - `create` mints a base58 id when the record carries none and throws `RecordExists` for one already
-  stored; `update` **replaces** the whole record, throwing `MisshapedRecord('id')` for a record that
+  stored — a STORED record, not an index entry: an id still in the index whose record is gone (a
+  delete interrupted between its two writes) is free, and the entry is reused, never duplicated; `update` **replaces** the whole record, throwing `MisshapedRecord('id')` for a record that
   carries no id and `UnknownRecordError` for an id the store does not hold; `save` creates when
   there is no id or no stored record and replaces otherwise. `take(id)` **deletes** the record it
   returns.
 - `purge(where)` refuses an empty criteria object. `erase()` empties the store, index included.
+- `bun test ./tests` (an in-memory `ClientDbService`, the package's own seam) covers a stale index
+  entry under `create` and `save`, a real duplicate and an ordinary delete.
 
 ## Depends On
 
