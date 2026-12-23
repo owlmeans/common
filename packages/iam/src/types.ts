@@ -307,6 +307,17 @@ export interface IamOrganization {
   members?: number
 }
 
+/**
+ * One organization of a client with the frozen key its people's tokens carry
+ * (`OidcOrganizationClaim.entityKey`): what a relying party keys that organization's records by.
+ * `entitySlug` is the CURRENT slug; never the record id.
+ */
+export interface IamOrganizationEntity {
+  entitySlug: string
+  entityKey: string
+  title?: string
+}
+
 /** `organizations.create`: the organization's title, and the subject who becomes its owner. */
 export interface IamOrganizationArgs {
   title?: string
@@ -420,6 +431,11 @@ export interface IamOrganizationFacet {
   /** Every organization with a member of the client. */
   list: (entityId: string, clientId: string) => Promise<IamOrganization[]>
   get: (entityId: string, clientId: string, entitySlug: string) => Promise<IamOrganization | null>
+  /**
+   * The organization with its frozen key, resolved like `get` — a retired slug answers under the
+   * current one; `null` for an organization that is not one of the client's.
+   */
+  entity: (entityId: string, clientId: string, entitySlug: string) => Promise<IamOrganizationEntity | null>
   create: (entityId: string, clientId: string, args?: IamOrganizationArgs) => Promise<IamOrganization>
   update: (entityId: string, clientId: string, entitySlug: string, update: IamOrganizationUpdate) => Promise<IamOrganization>
   members: (entityId: string, clientId: string, entitySlug: string) => Promise<IamMember[]>

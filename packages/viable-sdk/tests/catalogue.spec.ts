@@ -53,7 +53,7 @@ describe('viable-sdk — what a parent agent is offered', () => {
   })
 
   test('the file and preview tools appear only where the platform holds the files, on both hosts', () => {
-    const cloudOnly = ['list_files', 'read_file', 'write_file', 'delete_file', 'preview_control']
+    const cloudOnly = ['list_files', 'read_file', 'write_file', 'delete_file', 'file_operation_status', 'preview_control']
     for (const kind of [ToolHostKind.Stdio, ToolHostKind.Http]) {
       const executor = kind === ToolHostKind.Stdio
       for (const tool of cloudOnly) {
@@ -1753,7 +1753,7 @@ describe('viable-sdk — tool annotations', () => {
       'stop_agent', 'write_file',
     ])
     for (const name of [
-      'project_status', 'list_projects', 'story_status', 'conversion_status', 'list_files', 'read_file', 'list_slots',
+      'project_status', 'list_projects', 'story_status', 'conversion_status', 'list_files', 'read_file', 'file_operation_status', 'list_slots',
       'inference_settings', 'list_access_tokens', 'privacy_choices', 'git_status', 'git_history', 'github_repositories',
       'production_status', 'production_auth', 'app_users', 'app_permissions', 'app_grants', 'app_organizations',
       'app_groups', 'project_activity', 'notifications', 'file_changes', 'story_batch_status',

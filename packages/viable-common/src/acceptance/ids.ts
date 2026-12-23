@@ -1,4 +1,4 @@
-import { ACCEPTANCE_CRITERION_ID_PATTERN } from './consts.js'
+import { ACCEPTANCE_CRITERION_ID_PATTERN, ACCEPTANCE_INDUCED_PREFIX } from './consts.js'
 import { ACCEPTANCE_SLICE_FLOW_PATTERN } from './slices/consts.js'
 import { CRITERION_PREFIX, FLOW_CRITERION_SEPARATOR, FLOW_PREFIX, REF_SEPARATOR } from './ids/consts.local.js'
 import type { AcceptanceIdHelper } from './ids/types.js'
@@ -27,6 +27,8 @@ export const createAcceptanceIdHelper = (): AcceptanceIdHelper => {
     if (flowId.test(id)) marks.flows = Math.max(marks.flows, numberOf(id, FLOW_PREFIX))
     if (!criterionId.test(id)) return
     const at = id.lastIndexOf(FLOW_CRITERION_SEPARATOR)
+    // An induced criterion carries its gap's id (`G3`, `F2.G3`): it gives no `C<n>`, so it raises no mark.
+    if (id.slice(at + 1).startsWith(ACCEPTANCE_INDUCED_PREFIX)) return
     const flow = at < 0 ? null : id.slice(0, at)
     if (flow != null && flowId.test(flow)) marks.flows = Math.max(marks.flows, numberOf(flow, FLOW_PREFIX))
     raise(marks, flow, numberOf(id, CRITERION_PREFIX))

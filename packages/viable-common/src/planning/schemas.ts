@@ -198,6 +198,7 @@ const tallyProperty = () => ({
     criteria: { type: 'integer', minimum: 0 },
     passing: { type: 'integer', minimum: 0 },
     gaps: { type: 'integer', minimum: 0 },
+    questions: { type: 'integer', minimum: 0, nullable: true },
   },
   required: ['criteria', 'passing', 'gaps'],
   additionalProperties: false,

@@ -23,13 +23,12 @@ both run; a host supplies only what differs as ports and never copies the core.
 
 - **`./test-host`** exports the core alone (with its consts, types, `createTestRunRegistry`,
   `makeDetachedRecordUtils`, `childEnvHelper`): node built-ins and viable-common only, no layout, shell
-  or `import.meta`, so a host may BUNDLE it (the publisher does — check jobs run in its alpine image,
-  which carries no SDK). The web server stays a port (`server()`, the host loads `./run` lazily).
+  or `import.meta`, so a host may BUNDLE it (the publisher does: its alpine image carries no SDK). The web server stays a port (`server()`, the host loads `./run` lazily).
 - **Shared ports (`TestHostPorts`):** `registry` (the laptop's is the process-wide `testRunRegistry`, so
   the executor's Build refusal sees a stack another helper of the same directory started; the publisher
   keeps one per context), `integrity(what)`, `relay` (`offers`/`take`/optional `release`), `childEnv()`
-  (what the host adds to the allow-list — the publisher's `BUN_OPTIONS`), `log` (`info`/`warn`, a message
-  and its fields, a failure as the `error` field — the `Error` itself; a host passes an `@owlmeans/log` logger),
+  (what the host adds to the allow-list — the publisher's `BUN_OPTIONS`), `log` (`info`/`warn`: a message
+  and fields, a failure as the `error` field; a host passes an `@owlmeans/log` logger),
   `terms` (the words: `this directory`/`executor`, `this slot`/`publisher`), `portOffset`, `keep`.
 - **Stack ports:** `apps`, `buildServer`, `buildWeb(app, env, into)`, `apiDir`, `workerDir`, `apiEnv`,
   `workerEnv`, `valkeyEnv(stack, base)`, optional `iam` (a sign-in in place of the tree's own), `server`,
@@ -57,12 +56,12 @@ comes from ONE plan, `targetPortsHelper.plan(offset)` (viable-common), each valu
 
 - A host running several targets on one machine gives each a block, `targetPortsHelper.blockOffset(k)`
   = `k × TARGET_PORT_BLOCK` (1000), kept across resumes. A port past `TARGET_PORT_MAX` (32 767) throws a
-  `RangeError`: blocks 0–24 fit, and nothing is planned in Linux's ephemeral range (32768–60999), where any
-  outgoing connection may already hold the port. The sdk's specs pin blocks 6, 7, 9 and 20–24.
+  `RangeError`: blocks 0–24 fit, clear of Linux's ephemeral range (32768–60999). The sdk's specs pin
+  blocks 6, 7, 9 and 20–24.
 - **Absent or `0` is byte-identical to a helper built without the option** — every environment key in
   the same order, every record and answer the same (`executor-ports.spec.ts`).
-- Two blocks run the same command lines with the same argv markers, which is why `reclaimPort` kills
-  only the process holding the LISTEN socket of its own port (core: the detached-child rules).
+- Two blocks run the same command lines with the same argv markers, so `reclaimPort` kills only the
+  process holding the LISTEN socket of its own port (core: the detached-child rules).
 
 ## Check jobs: `CheckJobStart`, `CheckJobStatus`, `CheckJobStop`
 
@@ -92,8 +91,8 @@ A job is a test level (`unit`, `integration`, `e2e`) or `diagnostics`; its id is
   refusal and marker words (`CheckJobError`, `CHECK_JOB_*`, `DIAG_JOB_DIR`) are viable-common's too.
 - **Detached, file-backed, deadline-bound.** The job runs in its own process group with no shell (a `-t`
   pattern reaches bun verbatim), killed at `deadlineAt` (`timedOut`) — clamped to the timer's range
-  (2³¹−1 ms) and to the host's bound for the kind (`watchdog`; the publisher's `CHECK_JOB_WATCHDOG`). A job whose persisted deadline passed while no process watched it (an
-  orphan) is swept and answers `{ running: false, done: true, timedOut: true }`. When it ends the helper reaps the
+  (2³¹−1 ms) and to the host's bound for the kind (`watchdog`; the publisher's `CHECK_JOB_WATCHDOG`). A job
+  whose deadline passed with no process watching (an orphan) is swept and answers `{ running: false, done: true, timedOut: true }`. When it ends the helper reaps the
   group (a server a test left running), writes the report and persists the final answer into the job's
   state file, which a status after a restart returns; a job that ended unwatched is `check-job:unknown`.
   Stop kills the group, sweeps the marker's processes and waits up to 5 s for the final answer.
@@ -127,8 +126,8 @@ case by name and file; escaping paths are dropped.
 `childEnvHelper.compose(extra)` (core: the child-environment rule), then every `TEST_ENV_TABLE` variable
 removed and set again only for the levels that receive it: `VIABLE_MODEL_URL` / `VIABLE_MODEL_KEY` and
 `VIABLE_TEST_ARTIFACTS` on every level; `VIABLE_TEST_APPS`, `VIABLE_TEST_PROBE_TICKET` and
-`VIABLE_TEST_DB_SCHEMA` (`test_<level>`) on integration and e2e; `VIABLE_TEST_IDENTITIES` (the host's
-`identities`) and `VIABLE_CHROMIUM_ARGS` (default `TEST_CHROMIUM_ARGS`) on e2e only; `VIABLE_TEST_STACK=1`
+`VIABLE_TEST_DB_SCHEMA` (`test_<level>`) on integration and e2e; `VIABLE_TEST_IDENTITIES` (the host's or the
+stack's `identities`) on integration and e2e; `VIABLE_CHROMIUM_ARGS` (default `TEST_CHROMIUM_ARGS`) on e2e only; `VIABLE_TEST_STACK=1`
 (`TEST_STACK_ON`) on an integration or e2e job run against a stack, absent without one.
 
 - **The host's `jobEnv(level)` is passed explicitly**: locally `DATABASE_URL` and `VALKEY_URL` from the

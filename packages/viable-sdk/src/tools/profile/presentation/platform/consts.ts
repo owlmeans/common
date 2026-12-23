@@ -117,7 +117,25 @@ export const FILE_READ_OUTPUT = {
 export const FILE_WRITTEN_OUTPUT = {
   projectId: PROJECT_ID,
   path: z.string(),
-  previewRebuilt: z.boolean().describe('False: the rebuild failed and the last good preview still serves.'),
+  previewRebuilt: z.boolean().describe('False: the rebuild failed and the last good preview still serves, or the change'
+    + ' has not finished (state).'),
+  buildWarning: z.string().optional(),
+  state: z.string().optional().describe('Only for a change not finished when the tool answered (queued, writing,'
+    + ' building) or whose outcome was lost (lost, expired) — file_operation_status reads how it ends.'),
+  operation: z.string().optional().describe('With state: the id file_operation_status reads the change by.'),
+  written: z.boolean().optional().describe('With state: whether the file was already changed.'),
+}
+
+export const FILE_OPERATION_OUTPUT = {
+  projectId: PROJECT_ID,
+  operation: z.string(),
+  state: z.string().describe('queued, writing or building: still running; saved, failed or lost: settled; expired:'
+    + ' no record of it is kept.'),
+  kind: z.string().optional().describe('write or delete; absent when no record is kept.'),
+  path: z.string().optional(),
+  written: z.boolean().optional().describe('Whether the file was changed.'),
+  previewRebuilt: z.boolean().optional().describe('Saved only. False: the rebuild failed and the last good preview'
+    + ' still serves.'),
   buildWarning: z.string().optional(),
 }
 

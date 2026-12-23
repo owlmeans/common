@@ -8,6 +8,7 @@ import {
   TARGET_APP_PRODUCTION_WEB_PORT_STEP, TARGET_APP_WEB_PORT_BASE, TARGET_APP_WEB_PORT_STEP, TARGET_PRODUCTION_WEB_PORT,
 } from '../src/topology/apps/consts.js'
 import * as barrel from '../src/index.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /** The port plan of a target run: offset 0 is today's constants exactly; a block shifts every port. */
 describe('viable-common - target port plan', () => {
@@ -28,7 +29,7 @@ describe('viable-common - target port plan', () => {
 
   test('at offset 0 every app gets the app map\'s own ports', () => {
     const plan = targetPortsHelper.plan()
-    const map = appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])
+    const map = threeApps()
     map.apps.forEach((app, index) => {
       expect(targetPortsHelper.appPorts(plan, { index }).api).toBe(appMapHelper.apiPort(app))
     })

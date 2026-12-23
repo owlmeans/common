@@ -13,6 +13,18 @@ export interface IamRuntimeOrganizationList {
   items: IamRuntimeOrganization[]
 }
 
+/**
+ * One organization of the calling app as a relying party keys its records: the answer of
+ * `IAM_RUNTIME_ADMIN_ROUTES.organizationEntity`. `entitySlug` is the organization's CURRENT slug,
+ * even when a retired one was asked; `entityKey` is the frozen key the organization's own people's
+ * tokens carry (`OidcOrganizationClaim.entityKey`) — never the provider's record id.
+ */
+export interface IamRuntimeOrganizationEntity {
+  entitySlug: string
+  entityKey: string
+  title?: string
+}
+
 export interface IamRuntimeOrganizationCreate {
   title?: string
 }

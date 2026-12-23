@@ -5,6 +5,7 @@ import { DEFAULT_TOPOLOGY, LEGACY_TOPOLOGY, TOPOLOGY_VERSION } from '../src/topo
 import { topologyHelper } from '../src/topology/resolve.js'
 import type { TopologyDescriptor } from '../src/topology/types.js'
 import { yamlUtils } from '../src/utils/yaml.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * `.agents/memory/topology.md` now may carry the project's app map. Every record written before —
@@ -155,7 +156,7 @@ const V1_CARD = '# Topology\n\nWhich packages this project has, what each one is
   + '| `packages/frontend` | frontend, web | bundle | common | — |\n'
 
 const splitTopology = (): TopologyDescriptor => {
-  const map = appMapHelper.defaultFor(['guest', 'user', 'admin', 'operator'])
+  const map = threeApps()
 
   return {
     ...DEFAULT_TOPOLOGY,

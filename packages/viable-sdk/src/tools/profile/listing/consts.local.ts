@@ -310,6 +310,7 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   privacy_choices: { annotations: READ },
   list_files: { annotations: READ },
   read_file: { annotations: READ },
+  file_operation_status: { annotations: READ },
   list_materials: { annotations: READ },
   read_material: { annotations: READ },
   card_materials: { annotations: READ },

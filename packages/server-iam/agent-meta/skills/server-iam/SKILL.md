@@ -1,6 +1,6 @@
 ---
 name: server-iam
-description: "How to use @owlmeans/server-iam — one-call OIDC RP wiring (appendIam), the IAM gate that asserts unbound, organization-bound and resource-scoped permissions (claims-first, UMA2 fallback), the session's organizations (makeOrganizationScope: organizationOf/organizationsOf), the request-bound runtime IAM client (makeIamRuntimeClient), plus the gate-param grammar it re-exports. Use when gating server endpoints, declaring gate params, acting in a tenanted client's organizations, managing members or grants from a target's server, or diagnosing a permission refusal. Applies to files matching **/owlmeans.ts, **/gate*.ts, **/auth-guard*.ts."
+description: "How to use @owlmeans/server-iam — one-call OIDC RP wiring (appendIam), the IAM gate that asserts unbound, organization-bound and resource-scoped permissions (claims-first, UMA2 fallback), the session's organizations (makeOrganizationScope: organizationOf/organizationsOf), another organization's key by its slug (makeOrganizationResolver), the request-bound runtime IAM client (makeIamRuntimeClient) and its local-answer seam (appendIamLocalAnswer), plus the gate-param grammar it re-exports. Use when gating server endpoints, declaring gate params, acting in a tenanted client's organizations, managing members or grants from a target's server, or diagnosing a permission refusal. Applies to files matching **/owlmeans.ts, **/gate*.ts, **/auth-guard*.ts."
 metadata:
   applyTo: "**/owlmeans.ts, **/gate*.ts, **/auth-guard*.ts"
 ---
@@ -28,9 +28,12 @@ as the signed-in subject.
 | `hasPermission` | fn | Re-export from `@owlmeans/iam` |
 | `makeOrganizationScope(context, request).organizationOf(entitySlug)` | scope | One organization of the request's subject as a `ResolvedEntity` (`{ id: entityKey, slug, iamKey: entityKey }`); one the subject is not in is `AuthForbidden(ORGANIZATION_REFUSAL)` |
 | `makeOrganizationScope(context, request).organizationsOf()` | scope | Every organization of the request's subject, as `ResolvedEntity[]` |
-| `makeIamRuntimeClient(context, request)` | fn | The request-bound `IamRuntimeClient` of the provider's runtime IAM API — see "The runtime IAM client" |
-| `IamRuntimeClient` | type | `organizations.{list,all,create,update}`, `members.{list,add,update,remove}`, `permissions.list`, `grants.{list,assign,revoke}` |
-| `IAM_RUNTIME_ADMIN_ROUTES` | const | Re-exported from `@owlmeans/iam`: the runtime API's owner-only leaf paths, beside `IAM_RUNTIME_ROUTES`: `organizationsAll` = `'/organizations/all'` |
+| `makeIamRuntimeClient(context, request)` | fn | The request-bound `IamRuntimeClient` of the provider's runtime IAM API — see the `organizations` part |
+| `IamRuntimeClient` | type | `organizations.{list,all,entity,create,update}`, `members.{list,add,update,remove}`, `permissions.list`, `grants.{list,assign,revoke}` |
+| `makeOrganizationResolver(context, request).resolve(entitySlug)` | resolver | `OrganizationResolver`: ANY organization of the app the request's subject may read, as a `ResolvedEntity` keyed exactly like its own people's requests — see the `organizations` part |
+| `appendIamLocalAnswer(context, answers)` | fn | Registers the optional local-answer seam (`createIamLocalAnswerService`, alias `IAM_LOCAL_ANSWER_SERVICE` = `'iam-local-answer'`): `organizations.entity` — and so the resolver — asks `answers.organizationEntity(request, slug)` before the provider — see the `organizations` part |
+| `IamLocalAnswers` / `IamLocalAnswerService` | type | The seam's one member: an `IamRuntimeOrganizationEntity`, `undefined` (not its request: the provider is asked) or a thrown refusal |
+| `IAM_RUNTIME_ADMIN_ROUTES` | const | Re-exported from `@owlmeans/iam`: the runtime API's owner leaf paths, beside `IAM_RUNTIME_ROUTES`: `organizationsAll` = `'/organizations/all'`, `organizationEntity` = `'/organizations/:entitySlug/entity'` |
 | `ORGANIZATION_REFUSAL` / `ORGANIZATION_OWNER_REFUSAL` | const | Re-exported from `@owlmeans/oidc`: the `AuthForbidden` reasons of a non-member and of a non-owner |
 | `ADMIN_REFUSAL` | const | Re-exported from `@owlmeans/iam`: `'permission'` — the `AuthForbidden` reason of a subject without the app owner's marker on an admin route (the gate's own permission reason) |
 | `SERVER_IAM_SERVICE` | const | `'server-iam-service'` — exported and referenced nowhere; the gate registers under `OIDC_GATE`, not under this |
@@ -142,48 +145,6 @@ Grants are stored against the id wherever one is resolvable. The slug fallback e
 with no organization store of their own, where the slug *is* the identifier; a deployment that has a
 store must not grant against slugs, because a rename would then orphan every grant.
 
-## Organizations of the session
-
-A relying party of a tenanted client has no organization registry of its own: the provider's
-`organizations` claim, kept in the session record (`@owlmeans/server-oidc-rp`), is the only source,
-re-read on every validation. `makeOrganizationScope(context, request).organizationsOf()` answers all of it and `.organizationOf(slug)` one entry by
-slug, as `ResolvedEntity` values keyed by the frozen `entityKey` — use them for a handler that acts in
-an organization its URL names rather than the session's acting one (which the guard already attaches
-as `req.entity`). A session of a client without the scope acts in none and has none to offer; an
-unauthenticated request or a session that is gone is `AuthorizationError` (401).
-
-## The runtime IAM client
-
-`makeIamRuntimeClient(context, request)` calls the provider's runtime IAM API (`makeIamRuntimeProtocols` in
-`@owlmeans/iam`) as that request's subject:
-
-- **Base** — the provider's discovery field `IAM_API_METADATA` (`owlmeans_iam_api`), read through
-  the OIDC client service's adapter `getMetadata()` for the session's client, and cached per context
-  and client; a failed lookup is forgotten. A provider that advertises none (Keycloak) is
-  `IamClientError('runtime-api:<client>')`.
-- **Bearer** — the provider access token of the request's session record, read afresh on every call
-  so a token the guard just refreshed is the one sent. A record without one is
-  `AuthForbidden('record')`, and nothing is sent.
-- **Transport** — plain `fetch` over `IAM_RUNTIME_ROUTES` and `IAM_RUNTIME_ADMIN_ROUTES`: the API is another service's tree, and a
-  relying party binds none of it.
-- **Refusals** — a marshalled error (development, or a production typed 4xx without its stack) is
-  rebuilt into its class. A body that is only an incident id (a fault, an older server) leaves the
-  status and the route to decide: a 403 from an owner route is
-  `AuthForbidden(ORGANIZATION_OWNER_REFUSAL)`, from an admin route `AuthForbidden(ADMIN_REFUSAL)`, from
-  any other route `AuthForbidden(ORGANIZATION_REFUSAL)`; a 401 is `AuthorizationError('iam-runtime')`;
-  anything else `IamError('runtime:status:<n>')`. The incident id travels on the error.
-- **The owner's listing** — `organizations.all()` (`GET /organizations/all`, `IAM_RUNTIME_ADMIN_ROUTES`)
-  answers every organization of the calling app, not only the subject's own (`list()`). The provider
-  admits only the app's owner — a subject holding the owner's marker permission, unbound — and only for
-  a tenanted client (an untenanted one is its 409). `owner`, `groups` and `home` are the subject's own
-  standing in each organization, `owner: false` where it is no member; members are never listed. A
-  provider older than the route answers 404 → `IamError('runtime:status:404')`: a caller that must work
-  against one treats that as "no listing", never as an empty one.
-
-`members.add` is find-or-create by e-mail and idempotent — that is the provider's job, so a caller
-never checks for an existing member first. Owner and member rights are decided by the provider from
-the token; nothing sent here can widen them.
-
 ## Rules
 
 - Register the gate via `appendIam()`; do not also register `makeOidcGate()` — both use the
@@ -194,8 +155,17 @@ the token; nothing sent here can widen them.
   `organizations`.
 - Reach the runtime IAM API only through `makeIamRuntimeClient`; never forward the browser's wrapped token or
   build a bearer from anything but the session record.
+- An identity the provider does not know (a preview's stand-in, no provider session) answers
+  `organizations.entity` through the local-answer seam, registered only where that identity is
+  admitted; never by a session-less bearer or a widened client.
 
 ## Related instructions
 
 - `@owlmeans/iam` — abstraction + `hasPermission`; see the `iam` skill
 - `@owlmeans/server-oidc-rp` — claim extraction + UMA2 model; see the `server-oidc-rp` skill
+
+## Parts
+
+| Part | Load it when |
+|---|---|
+| [organizations](parts/organizations.md) | acting in the session's organizations or in one the URL names (another organization's key), calling the provider's runtime IAM API (members, grants, the owner's listing), or answering it locally for an identity with no provider session (the local-answer seam) |

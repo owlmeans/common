@@ -1,3 +1,4 @@
+import { clientBaseOf } from '@owlmeans/client'
 import type { ClientContext } from '@owlmeans/client'
 import type { ClientConfig } from '@owlmeans/client-context'
 import type { ClientResource } from '@owlmeans/client-resource'
@@ -12,6 +13,17 @@ export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientCo
 ): FlowLandingHelper => {
   const landingResource = (): ClientResource<SuspendedLandingRecord> | null =>
     context.hasResource(FLOW_STATE) ? context.resource<ClientResource<SuspendedLandingRecord>>(FLOW_STATE) : null
+
+  /**
+   * This application's record: `RESUME_FLOW` at the root, `RESUME_FLOW:<base>` under a base — read
+   * on every call, as the base itself is. The storage is the origin's, shared by every application on
+   * it, so each keeps its own landing and never reads one another application saved.
+   */
+  const recordId = (): string => {
+    const base = clientBaseOf(context).base()
+
+    return base === '' ? RESUME_FLOW : `${RESUME_FLOW}:${base}`
+  }
 
   const suspendFlow = async (model: FlowModel, opts: { expiresAt: number }): Promise<boolean> => {
     const resource = landingResource()
@@ -33,8 +45,10 @@ export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientCo
     const resource = landingResource()
     if (resource == null) return false
 
+    const params = landing.params != null && Object.keys(landing.params).length > 0 ? { ...landing.params } : undefined
     await resource.save({
-      id: RESUME_FLOW, entrypoint: landing.entrypoint, query: landing.query, expiresAt: opts.expiresAt,
+      id: recordId(), entrypoint: landing.entrypoint, ...(params != null ? { params } : {}),
+      query: landing.query, expiresAt: opts.expiresAt,
     })
 
     return true
@@ -44,25 +58,29 @@ export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientCo
     const resource = landingResource()
     if (resource == null) return
 
-    await resource.delete(RESUME_FLOW).catch(() => undefined)
+    await resource.delete(recordId()).catch(() => undefined)
   }
 
   const resumeSuspendedFlow = async (): Promise<SuspendedLanding | null> => {
     const resource = landingResource()
     if (resource == null) return null
 
+    const id = recordId()
     let record: SuspendedLandingRecord | null
     try {
-      record = await resource.load(RESUME_FLOW)
+      record = await resource.load(id)
     } catch {
       return null
     }
     if (record == null) return null
 
-    await resource.delete(RESUME_FLOW).catch(() => undefined)
+    await resource.delete(id).catch(() => undefined)
     if (record.expiresAt < Date.now()) return null
 
-    return { entrypoint: record.entrypoint, query: record.query }
+    const params = record.params != null && typeof record.params === 'object' && Object.keys(record.params).length > 0
+      ? record.params : undefined
+
+    return { entrypoint: record.entrypoint, ...(params != null ? { params } : {}), query: record.query }
   }
 
   return { suspendFlow, suspendLanding, discardSuspendedLanding, resumeSuspendedFlow }

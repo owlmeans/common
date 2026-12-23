@@ -21,10 +21,10 @@ helper, never from a stored copy.
 | `ViableSpecCategory` | Body | Version · schema | Notes |
 |---|---|---|---|
 | `acceptance` | `AcceptanceDocument` | `ACCEPTANCE_VERSION` · `AcceptanceDocumentSchema` | a work card's flows and criteria |
-| `gaps` | `CardGapsDocument` | `CARD_GAPS_VERSION` · `CardGapsDocumentSchema` | never deleted, only fixed or waived |
+| `gaps` | `CardGapsDocument` | `CARD_GAPS_VERSION` · `CardGapsDocumentSchema` | fixed or waived; only a FIXED one may leave (`gapIdHelper.removable`), `issued` keeps its id from being given again |
 | `test-report` | `TestReportDocument` | `TEST_REPORT_VERSION` · `TestReportDocumentSchema` | read-only to a person |
 | `run-report` | `RunReportDocument` | `RUN_REPORT_VERSION` · `RunReportDocumentSchema` | read-only to a person; a card or a container |
-| `sub-spec` | Markdown | — | one per app of a monolithic spec, category `sub-spec:<app>` |
+| `sub-spec` | Markdown | — | one per app of a container without members: category `sub-spec`, the app in the document's `ref` — never a category of its own |
 | `ledger` | `RequirementLedger` | `REQUIREMENT_LEDGER_VERSION` · `RequirementLedgerSchema` | a display snapshot a gate wrote |
 | `creation-plan` | `CreationPlan` | `CREATION_PLAN_VERSION` · `CreationPlanSchema` | on the project card, before confirm |
 
@@ -38,7 +38,8 @@ service refuses a document in an undeclared slot.
 - **Ids** (`ACCEPTANCE_*_PATTERN`): a story card has one flow `F1` (`ACCEPTANCE_STORY_FLOW`) and
   criteria `C<n>`; a monolithic spec has flows `F<n>` with `F<n>.C<m>`, the cross-flow rules `X`
   (`ACCEPTANCE_CROSS_FLOW`) with `X.C<m>`, and an app's own criteria under the app's name
-  (`<app>.C<m>`).
+  (`<app>.C<m>`). A criterion induced from a person's gap carries that gap's id
+  (`ACCEPTANCE_INDUCED_PREFIX` `G`: `G3`, `F2.G3`) — never minted, never raising a `C` mark.
 - **A new id is never one given before** — a tagged test written for a removed criterion must not prove
   its successor. Every writer mints through **`acceptanceIdHelper`**: `nextCriterionId(doc, flow?, taken?)`
   (`C<n>` without `flow`, `<flow>.C<n>` inside a monolith's flow) and `nextFlowId(doc, taken?)` answer
@@ -49,8 +50,10 @@ service refuses a document in an undeclared slot.
   id it names; marks only rise.
 - **`AcceptanceCriterion`** `{ id, statement, kind: CriterionKind (rule | api | ui | integration),
   requirements, verify: VerifyMethod[] (unit | integration | e2e | exploration | manual), status,
-  evidence?, origin? (analyst | design | person | restore), assumption? }`. `requirements` is `[]` only
-  for an analyst's navigation criterion. **`evidence` is appended** by gates, the test runner and
+  evidence?, origin? (analyst | design | person | restore), assumption?, gap? }`. `requirements` is `[]` only
+  for an analyst's navigation criterion. `gap` (`GAP_ID_PATTERN`) marks a TEMPORARY criterion a restoration
+  induced from that person's gap: it lives while its gap does (`gapInductionHelper.retired`), counts in the
+  outcome, never in `tallyOf`; a person may clear `gap` (keep it as their own criterion), never set or change it. **`evidence` is appended** by gates, the test runner and
   explorers (`CriterionEvidence` — `kind`, `ref`, `runId`, `method`, `verdict` pass | fail, `at`,
   `flaky?`) and never edited; a person never writes it.
 - **`AcceptanceFlow`** `{ id, title, narrative, area?, app?, step?, dependsOn?, creates?, reads?,
@@ -91,7 +94,24 @@ waived gap names it); every method of `verify` passing → `passing` (no method 
 symbols }, proposedFix?, status: open | fixed | waived, note?, by?: engine | person }`. `GapKind`:
 `conflict`, `capability`, `missing-artifact`, `failing-test`, `decision-needed`, `stall`. A gap names
 what a card does not do instead of hiding it in a warning: a person edits `proposedFix` and `note`,
-waives an open gap and reports one of their own; nothing deletes one. `GAP_FAILING_KINDS`
+waives an open gap and reports one of their own; only a fixed one is removed — by a person, or by the next Fix gaps.
+`Gap.proposal` (`GapProposal`, optional) is the fix a restoration proposed, with a `question` where the person decides it
+(`GapAnswer`: `accept`, `waive`, `keep`); the platform alone writes it. `gapQuestionHelper` (`src/gaps/questions.ts`) is the
+one reading: `open` (questions nobody answered), `answer` (pure: the document with the answers, the refused ids), `due` (the
+gaps whose fix is decided and that no open criteria or requirements question of the same criterion or requirement, or
+of the same slice unless it only adds a criterion, shapes — worked on while other questions wait), `kept`,
+`idOf`/`cardOf` (a question's id names its card). `withoutProposals` strips `proposal` and `induction`, `withProposalsOf`
+carries both back from the stored document: a person's edit never writes either.
+`Gap.induction` (`GapInduction { of, criterion?, statement?, hint?, at }`, the platform's alone) is what a restoration made
+of a person's gap that names no criterion: the criterion it is worked as (`criterion`, `statement`), or the hint of what
+its note lacks (`GapHint`: `empty` | `outcome` | `place` | `actor` | `example` | `scope`); `of` is the digest of the note and
+proposed fix it was made from. `gapInductionHelper` (`src/gaps/induction.ts`): `digestOf` (FNV-1a over the NFKC-lowercased,
+whitespace-collapsed note + proposed fix), `blank` (fewer than `GAP_NOTE_MIN_LETTERS` letters), `idOf(gapId, flow?)`,
+`isOwnId`, `own` (by the person, naming no criterion or its own induced id), `hinted` (a hint whose digest still matches —
+waiting for the person's edit), `retired(acceptance, gaps)` → the document without the induced criteria whose gap is gone
+or waived, or whose induction names them no more (a fixed gap keeps its criterion until it is removed), and the ids dropped.
+`GapProposal.induced` marks the proposal of such a criterion — never asked.
+`GAP_FAILING_KINDS`
 (`failing-test`) makes a criterion `failing` — the fix is code; every other open kind makes it
 `blocked` — a decision, an artifact or a capability comes first.
 
@@ -163,4 +183,5 @@ never `required` (core: a model-answer property is never named like a schema key
 carry across a removal, ids named anywhere, the optional schema field) · `acceptance-slices.spec.ts` (hard and soft
 edges, no cycle from creator-before-reader, ties, rules and unsliced, the typed error) ·
 `documents.spec.ts` (the seven categories, every version 1, gaps, reports, outcome, creation plan, an
-optional flow contract) · `flow-contract.spec.ts` · `design-type-attributes.spec.ts`.
+optional flow contract) · `flow-contract.spec.ts` · `design-type-attributes.spec.ts` · `gap-questions.spec.ts` (the
+questions, the induction strip and carry, `gapInductionHelper`).

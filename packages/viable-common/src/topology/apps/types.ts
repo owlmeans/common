@@ -25,7 +25,7 @@ export interface AppDescriptor {
   index: number
 }
 
-/** Where the default split puts one kind of area: an app of its own, at its own mount. */
+/** Where the default split puts one kind of area: an app beside main, at its own mount — kinds of one target share it. */
 export interface AppSplitTarget {
   name: string
   mount: string
@@ -144,10 +144,10 @@ export interface AppMapHelper {
   /** The map's areas are exactly the four standard ones (keys = kinds, standard segments, no marker). */
   isStandardAreas: (map: AppMap) => boolean
   /**
-   * The default split for the areas a project covers: guest + user → `main`, admin → `admin`
-   * (mount `admin`), operator → `backoffice` (mount `backoffice`). Only the areas given (guest is
-   * always added, first); unknown keys are ignored. Without admin and operator the answer is one
-   * legacy-shaped `main` over the areas given.
+   * The default split for the areas a project covers: guest + user → `main`, admin + operator → the
+   * back-office app `admin` (mount `admin`; the admin area its home, the operator area under it). Only the
+   * areas given (guest is always added, first); unknown keys are ignored. Without admin and operator the
+   * answer is one legacy-shaped `main` over the areas given.
    */
   defaultFor: (areas: AreaKey[]) => AppMap
   /**

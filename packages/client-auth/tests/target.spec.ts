@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { makeTestContext } from './context.js'
+import { makeTestContext, registerScreens } from './context.js'
 import { makeFixtureKeyPair } from '@owlmeans/test-auth'
 import { EnvelopeKind, makeEnvelopeModel } from '@owlmeans/basic-envelope'
 import { AuthroizationType, AuthRole, DISPATCHER } from '@owlmeans/auth'
@@ -49,6 +49,8 @@ const bootstrap = async (opts?: {
   context.registerResource(
     createStaticResource<SuspendedLandingRecord>(FLOW_STATE, `client-auth-target-tests-${store++}`)
   )
+  // The screen a targeted sign-in parks — one this application renders, as a landing's must be.
+  registerScreens(context, [['guarded-screen', '/guarded']])
   context.configure()
   await context.init()
   if (opts?.authenticated === true) {
@@ -193,7 +195,7 @@ describe('the landing after a targeted sign-in', () => {
 
   test('a pending step runs first, and the target is where the step continues to', async () => {
     const [context, login] = await bootstrap()
-    allowEntrypoints(context, 'consent-screen')
+    allowEntrypoints(context, 'consent-screen', 'guarded-screen')
     login.registerPlugin(redirectLike())
     let consented = false
     login.registerStep({

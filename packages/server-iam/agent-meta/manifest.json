@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-iam",
-  "version": "0.2.9-rc.2",
-  "generatedAt": "2026-12-18T16:28:22.716Z",
+  "version": "0.2.9-rc.5",
+  "generatedAt": "2026-12-22T21:59:26.222Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -10,7 +10,32 @@
       "name": "server-iam",
       "category": "package-specific",
       "file": "skills/server-iam/SKILL.md",
-      "canonicalPath": ".agents/skills/server-iam/SKILL.md"
+      "canonicalPath": ".agents/skills/server-iam/SKILL.md",
+      "parts": [
+        {
+          "name": "organizations",
+          "file": "skills/server-iam/parts/organizations.md",
+          "description": "The session's organizations (makeOrganizationScope), an organization the URL names (makeOrganizationResolver), the request-bound runtime IAM client (makeIamRuntimeClient) of a tenanted client's server, and its local-answer seam (appendIamLocalAnswer).",
+          "purposes": [
+            "auth",
+            "server-api"
+          ],
+          "mentions": [
+            "makeOrganizationScope",
+            "organizationOf",
+            "organizationsOf",
+            "makeOrganizationResolver",
+            "OrganizationResolver",
+            "makeIamRuntimeClient",
+            "IamRuntimeClient",
+            "IAM_RUNTIME_ADMIN_ROUTES",
+            "organizationEntity",
+            "appendIamLocalAnswer",
+            "IAM_LOCAL_ANSWER_SERVICE",
+            "IamLocalAnswerService"
+          ]
+        }
+      ]
     }
   ]
 }

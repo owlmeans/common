@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/redis-queue",
-  "version": "0.2.9-rc.1",
-  "generatedAt": "2026-12-17T00:10:05.118Z",
+  "version": "0.2.9-rc.3",
+  "generatedAt": "2026-12-22T21:59:26.228Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

@@ -42,7 +42,9 @@ const { single, cluster, prefix } = redis.options()
 
 Connections are configured through `cfg.dbs` — a LIST of `DbConfig` entries, each naming the
 `service` that owns it and the `alias` it answers to. Every entry for this service is resolved when
-the service initializes, and its client is closed on SIGTERM.
+the service initializes, and its client is closed on SIGTERM. An alias is opened ONCE: callers that
+reach it together on first use share the one opening, and only a second connection for an alias
+already connected is refused (`Cannot replace existing redis client`).
 
 | Field | Meaning |
 |---|---|

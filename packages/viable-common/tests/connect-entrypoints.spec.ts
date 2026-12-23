@@ -9,6 +9,7 @@ import {
   CONNECT_REDIRECTS_MAX, CONNECT_TOKEN_ID_MAX, ConnectCallState, ConnectPaidGate,
   CONNECT_FEED_LIMIT_MAX, CONNECT_FEED_START, CONNECT_FEED_WAIT_MAX_SEC, ConnectFeedDetail, ConnectFeedKind,
   CONNECT_CARDS_TOGETHER_MAX, CONNECT_PROPOSAL_ITEMS_MAX,
+  CONNECT_FILE_OPERATION_MAX, CONNECT_FILE_OPERATION_WAIT_SEC, FileOperationKind, FileWriteBuild, FileWriteState,
 } from '../src/connect/consts.js'
 import {
   ConnectAccessTokenParamsSchema, ConnectIntentPickupBodySchema, ConnectLlmBodySchema, ConnectPrivacyWithdrawBodySchema,
@@ -22,6 +23,7 @@ import {
   ConnectAppRestartBodySchema, ConnectCardParamsSchema, ConnectCardsDevelopOnlyBodySchema, ConnectCardsRepairBodySchema, ConnectCardsRerunBodySchema,
   ConnectCardsRunAllBodySchema,
   ConnectCardsTogetherBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
+  ConnectFileOperationParamsSchema, ConnectFileOperationQuerySchema, ConnectFileOperationSchema,
 } from '../src/connect/schemas.js'
 import { WorkRerunScope } from '../src/planning/consts.js'
 import { connectProtocols } from '../src/connect/entrypoints.js'
@@ -89,7 +91,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.cards.materials.get.alias).toBe(connect.cards.materials.get)
     expect(tree.cards.materials.read.alias).toBe(connect.cards.materials.read)
     expect(tree.cards.references.alias).toBe(connect.cards.references)
-    expect(protocols(tree)).toHaveLength(158)
+    expect(protocols(tree)).toHaveLength(161)
     expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
@@ -106,7 +108,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/materials', 'GET /project/:id/cards/:cardId/materials/content',
       'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
       'GET /project/:id/files/content',
-      'GET /project/:id/files/meta', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
+      'GET /project/:id/files/meta', 'GET /project/:id/files/operation/:operation', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
       'GET /project/:id/github/repos', 'GET /project/:id/iam/grants', 'GET /project/:id/iam/organizations',
       'GET /project/:id/iam/organizations/:entitySlug/groups', 'GET /project/:id/iam/organizations/:entitySlug/groups/:group/members',
       'GET /project/:id/iam/organizations/:entitySlug/members', 'GET /project/:id/iam/permissions', 'GET /project/:id/iam/users',
@@ -126,7 +128,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/cards/repair', 'POST /project/:id/cards/rerun', 'POST /project/:id/cards/run-all', 'POST /project/:id/cards/together',
       'POST /project/:id/config', 'POST /project/:id/config/recollect', 'POST /project/:id/confirm', 'POST /project/:id/confirm-implementation',
       'POST /project/:id/confirm-with-references',
-      'POST /project/:id/files/content',
+      'POST /project/:id/files/content', 'POST /project/:id/files/removal', 'POST /project/:id/files/write',
       'POST /project/:id/git/commit', 'POST /project/:id/git/discard', 'POST /project/:id/git/revert',
       'POST /project/:id/github/authorize', 'POST /project/:id/github/disconnect', 'POST /project/:id/github/link',
       'POST /project/:id/github/publish', 'POST /project/:id/github/pull', 'POST /project/:id/github/push',
@@ -546,6 +548,50 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(leaves.map(protocol => protocol.gate)).toEqual(leaves.map(() => undefined))
     expect([connectRef.files.save.alias, connectRef.sandbox.rebuild.alias, connectRef.slot.list.alias])
       .toEqual([connect.files.save, connect.sandbox.rebuild, connect.slot.list])
+  })
+
+  test('a write and a delete start a file operation, read back by id — owned base, no paid gate, closed shapes', () => {
+    const paid = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      paid: Object.fromEntries(Object.values(ConnectPaidGate).map(kind => [kind, { alias: `gate-${kind}`, params: [kind] }])),
+    })
+    const { write, removal, operation } = paid.files
+    const leaves = [write, removal, operation]
+
+    expect(leaves.map(protocol => protocol.alias)).toEqual([connect.files.write, connect.files.removal, connect.files.operation])
+    expect(leaves.map(protocol => `${protocol.route.route.method!.toUpperCase()} ${protocol.route.route.path}`)).toEqual([
+      'POST /project/:id/files/write', 'POST /project/:id/files/removal', 'GET /project/:id/files/operation/:operation',
+    ])
+    expect(leaves.map(protocol => aliasOf(protocol.route.route.parent))).toEqual(leaves.map(() => connect.base))
+    expect(leaves.map(protocol => protocol.gate)).toEqual(leaves.map(() => undefined))
+    expect([connectRef.files.write.alias, connectRef.files.removal.alias, connectRef.files.operation.alias])
+      .toEqual([connect.files.write, connect.files.removal, connect.files.operation])
+    // The released bodies: the start of a write takes `save`'s, the start of a delete `remove`'s path.
+    expect(write.contract?.requestSchemas?.body).toEqual(ConnectFileSaveBodySchema as never)
+    expect(removal.contract?.requestSchemas?.body).toEqual(ConnectFileQuerySchema as never)
+
+    const ajv = new Ajv({ coerceTypes: true })
+    const params = ajv.compile(ConnectFileOperationParamsSchema)
+    expect(params({ id: 'p1', operation: 'Ab3' })).toBe(true)
+    expect(params({ id: 'p1', operation: 'a/b' })).toBe(false)
+    expect(params({ id: 'p1', operation: 'x'.repeat(CONNECT_FILE_OPERATION_MAX + 1) })).toBe(false)
+    const query = ajv.compile(ConnectFileOperationQuerySchema)
+    expect(query({})).toBe(true)
+    expect(query({ wait: '15' })).toBe(true)
+    expect(query({ wait: CONNECT_FILE_OPERATION_WAIT_SEC + 1 })).toBe(false)
+    expect(query({ wait: -1 })).toBe(false)
+    expect(query({ wait: 1, other: 1 })).toBe(false)
+    const answer = new Ajv().compile(ConnectFileOperationSchema)
+    expect(answer({ operation: 'Ab3', kind: FileOperationKind.Write, path: 'a.ts', state: FileWriteState.Queued, updatedAt: '2026-12-22T00:00:00.000Z' })).toBe(true)
+    expect(answer({ operation: 'Ab3', state: FileWriteState.Expired })).toBe(true)
+    expect(answer({
+      operation: 'Ab3', kind: FileOperationKind.Delete, path: 'a.ts', state: FileWriteState.Saved, written: true,
+      build: FileWriteBuild.Failed, buildWarning: 'TS2304', updatedAt: '2026-12-22T00:00:00.000Z',
+    })).toBe(true)
+    expect(answer({ operation: 'Ab3', state: 'done' })).toBe(false)
+    expect(answer({ operation: 'Ab3', state: FileWriteState.Lost, projectId: 'p1' })).toBe(false)
+    expect(Object.values(FileWriteState)).toEqual(['queued', 'writing', 'building', 'saved', 'failed', 'lost', 'expired'])
   })
 
   test('reads a project\'s applications and restarts one of the preview\'s — owned base, no paid gate', () => {

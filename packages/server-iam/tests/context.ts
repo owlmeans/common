@@ -58,7 +58,8 @@ const makeProviderClientService = (provider: Provider, config: OidcProviderConfi
   })
 }
 
-export const start = async (metadata: Record<string, unknown> = {}) => {
+/** `setup` registers what a spec adds to the context — before it initializes, as an application does. */
+export const start = async (metadata: Record<string, unknown> = {}, setup?: (context: Context) => void) => {
   const config: OidcProviderConfig = { clientId: CLIENT, secret: 'client-secret', discoveryUrl: ISSUER }
   const provider: Provider = { metadata, getClientCalls: 0 }
 
@@ -67,6 +68,7 @@ export const start = async (metadata: Record<string, unknown> = {}) => {
   } as unknown as Config) as unknown as BasicContext<Config>
   context.registerResource(createStaticResource(AUTH_CACHE, 'server-iam-session-cache'))
   context.registerService(makeProviderClientService(provider, config))
+  setup?.(context as unknown as Context)
   context.configure()
   await context.init()
 

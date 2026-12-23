@@ -1,9 +1,10 @@
 import { AuthForbidden, AuthorizationError, AuthUnavailable } from '@owlmeans/auth'
 import type { AbstractRequest } from '@owlmeans/entrypoint'
 import { ResilientError } from '@owlmeans/error'
-import { IAM_RUNTIME_ROUTES, IAM_RUNTIME_SECURITY_ROUTES, IamClientError, IamError, type IamRuntimeAck, type IamRuntimeGrant, type IamRuntimeGrantList, type IamRuntimeMember, type IamRuntimeMemberList, type IamRuntimeOrganization, type IamRuntimeOrganizationList, type IamRuntimePermissionList } from '@owlmeans/iam'
+import { IAM_RUNTIME_ROUTES, IAM_RUNTIME_SECURITY_ROUTES, IamClientError, IamError, type IamRuntimeAck, type IamRuntimeGrant, type IamRuntimeGrantList, type IamRuntimeMember, type IamRuntimeMemberList, type IamRuntimeOrganization, type IamRuntimeOrganizationEntity, type IamRuntimeOrganizationList, type IamRuntimePermissionList } from '@owlmeans/iam'
 import { IAM_API_METADATA } from '@owlmeans/oidc'
 import { DEFAULT_ALIAS as OIDC_CLIENT_SERVICE, type Config, type Context, type OidcClientService } from '@owlmeans/server-oidc-rp'
+import { localAnswerOf } from './local-answer.js'
 import { makeOrganizationScope } from './organization.js'
 import { IAM_RUNTIME_ADMIN_ROUTES } from './consts.js'
 import { FORBIDDEN_REASONS, INCIDENT_ID_HEADER } from './consts.local.js'
@@ -153,6 +154,14 @@ export const makeIamRuntimeClient = <C extends Config, T extends Context<C>>(
       all: async () => (await call<IamRuntimeOrganizationList>({
         method: 'GET', path: IAM_RUNTIME_ADMIN_ROUTES.organizationsAll, access: 'admin',
       })).items,
+      // The context's local-answer seam first, when it holds one: `undefined` is not its request, a
+      // refusal it throws surfaces as is. `member`: the provider refuses a non-member who is not the
+      // owner, and an organization that is not the app's, as the organization refusal — a bare 403
+      // here means exactly that.
+      entity: async entitySlug => await localAnswerOf(context)?.organizationEntity(request, entitySlug)
+        ?? await call<IamRuntimeOrganizationEntity>({
+          method: 'GET', path: IAM_RUNTIME_ADMIN_ROUTES.organizationEntity, access: 'member', params: { entitySlug },
+        }),
       create: async body => call<IamRuntimeOrganization>({
         method: 'POST', path: R.organizations, access: 'subject', body: body ?? {},
       }),

@@ -38,6 +38,16 @@ describe('viable-common - criteria tags', () => {
     }
   })
 
+  test('an induced criterion\'s id (its gap\'s, G3 or F2.G3) round-trips through a tag like any other', () => {
+    for (const [card, id] of [['US-1', 'G3'], ['SPEC-Q', 'F2.G3']]) {
+      const tag = criteriaTagHelper.tag(card, id)
+      expect(tag).toBe(`[AC:${card}/${id}]`)
+      expect(criteriaTagHelper.refsOf(`a ${tag} b`)).toEqual([`${card}/${id}`])
+      expect(criteriaTagHelper.parseRef(`${card}/${id}`)).toEqual({ card, criterion: id })
+      expect(new RegExp(criteriaTagHelper.namePattern([`${card}/${id}`])).test(`x ${tag} y`)).toBe(true)
+    }
+  })
+
   test('parseRef splits a ref and refuses anything else', () => {
     expect(criteriaTagHelper.parseRef('US-ABCDE/F1.C2')).toEqual({ card: 'US-ABCDE', criterion: 'F1.C2' })
     for (const bad of ['US-ABCDE', '/C1', 'US/', 'a/b/c', '[AC:US/C1]', '']) expect(criteriaTagHelper.parseRef(bad)).toBeNull()

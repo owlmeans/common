@@ -247,6 +247,13 @@ export interface LlmPlugin {
   toolCallsOf?: (message: AIMessage | AIMessageChunk) => ToolCall[] | undefined
 
   /**
+   * Why a FINISHED completion must be thrown away — the provider answered 200 and says itself that the
+   * output does not match the schema it was asked for. None of its text or tool calls is used: the
+   * attempt is a null result and is retried. Omitted, or `undefined`: the completion stands.
+   */
+  discards?: (message: AIMessage | AIMessageChunk) => string | undefined
+
+  /**
    * What stops this provider from SHOWING the model a structured-output schema as written — one
    * line per defect, each naming its JSON pointer. A non-empty answer fails the call before the
    * rung's first request with a fatal `LlmMissconfiguredError`: a model cannot answer what it is

@@ -142,9 +142,12 @@ id and source comment revision. Comment updates maintain it; reads repair interr
 Teams exist independently of projects. `teams.addMember(teamId, assigneeId)` and
 `teams.attach(teamId, projectId)` use canonical typed relationships. Multiple teams may attach to
 one project, and a team may attach to multiple projects. `teams.assignees(projectId)` returns the
-deduplicated union. An optional team `externalId` links an external permission group; access grants
-and authentication membership remain the host's responsibility. Project `mode` is `opened` or
-`closed`, defaults to `opened`, and is independent of flow status.
+deduplicated union. Teams and assignees are organization-wide, so a scope narrowed to some
+projects still lists every team-member edge of the organization (`relationships.list({ from: teamId,
+type: PLANNING_TEAM_MEMBER })`); a link with a card end follows that card's visibility. An optional
+team `externalId` links an external permission group; access grants and authentication membership
+remain the host's responsibility. Project `mode` is `opened` or `closed`, defaults to `opened`, and
+is independent of flow status.
 
 Hierarchy reuses `parent` and direct `parents`; `parentType` is derived from the primary parent.
 Declare compatible `parents: { types?, required? }` and `children: { types }` on card schemas.

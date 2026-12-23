@@ -138,6 +138,8 @@ export interface ViableWorkTally {
   passing: number
   /** The open gaps of its `gaps` document. */
   gaps: number
+  /** Of them, the ones whose question waits for the person's answer; absent — none. */
+  questions?: number | null
 }
 
 /** A project's verification default — see {@link ViableProjectFields.verification}. */

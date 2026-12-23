@@ -37,6 +37,13 @@ export const projectCriteriaOf = (projects: readonly string[], through: readonly
  * are resolved once per call ({@link projectCriteriaOf}) — and commit events and transitions
  * outside the set are dropped or refused.
  *
+ * Under such a scope a relationship is listed when each end is visible by its own kind: a card end
+ * by the hierarchy rule above, a team or assignee end by the organization rule — teams and
+ * assignees are organization-wide, so no project narrows them. A link with a card end is decided
+ * by its card ends alone; a link with none (a team-member edge) is listed when both ends are
+ * records of this organization, and concealed when either is missing, another organization's or
+ * of any other kind.
+ *
  * `definitions` is present when the default store holds data-defined schemas; a model is then
  * built over the registry of the card's own project.
  */
@@ -46,6 +53,24 @@ export const makeStoreFacade = (runtime: PlanningRuntime, scope: PlanningScope):
   const reader = () => runtime.reader()
   const mine = <T extends { entityId: string }>(record: T | null | undefined): T | null =>
     record != null && record.entityId === entityId ? record : null
+  /**
+   * Whether a relationship end that is not a card — a team or an assignee — is a record of this
+   * organization. Teams and assignees are organization-wide, so no project narrows them; any other
+   * kind is never admitted this way. `memo` belongs to one `relationships.list` call, keyed
+   * `${kind}:${id}`.
+   */
+  const directoryKnown = async (
+    kind: PlanningResourceKind | undefined, id: string, memo: Map<string, Promise<boolean>>
+  ): Promise<boolean> => {
+    const key = `${kind}:${id}`
+    let known = memo.get(key)
+    if (known == null) {
+      known = (async () => mine(kind === PlanningResourceKind.Team ? await reader().teams?.get(id, entityId)
+        : kind === PlanningResourceKind.Assignee ? await reader().assignees?.get(id, entityId) : null) != null)()
+      memo.set(key, known)
+    }
+    return await known
+  }
 
   const hierarchy = makePlanningHierarchy(runtime)
   const visible = async (card: Workcard | null): Promise<Workcard | null> =>
@@ -189,12 +214,17 @@ export const makeStoreFacade = (runtime: PlanningRuntime, scope: PlanningScope):
           }
         }
         const items: Relationship[] = []
+        const directory = new Map<string, Promise<boolean>>()
         for (const link of presented) {
           if (projects == null) { items.push(link); continue }
           const endpoints: string[] = []
           if ((link.fromKind ?? PlanningResourceKind.Workcard) === PlanningResourceKind.Workcard) endpoints.push(link.from)
           if ((link.toKind ?? PlanningResourceKind.Workcard) === PlanningResourceKind.Workcard) endpoints.push(link.to)
-          if (endpoints.length === 0) continue
+          if (endpoints.length === 0) {
+            // No card end (a team-member edge): both ends answer by the organization rule.
+            if (await directoryKnown(link.fromKind, link.from, directory) && await directoryKnown(link.toKind, link.to, directory)) items.push(link)
+            continue
+          }
           let admitted = true
           for (const id of endpoints) if (await facade.cards.load(id) == null) { admitted = false; break }
           if (admitted) items.push(link)

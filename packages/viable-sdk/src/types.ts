@@ -4,7 +4,7 @@ import type {
   ConnectProfileSettingsView, ConnectProjectSettings,
   ConnectAgentLock, ConnectBrandingBackfill, ConnectCapabilities, ConnectClientView, ConnectConfigSaveBody, ConnectConfigScope,
   ConnectOrganizationBranding, ConnectOrganizationBrandingSave, ConnectProjectConfig, ConnectConvertCreateBody, ConnectConvertProceedBody, ConnectConvertStartBody,
-  ConnectFileContent, ConnectFileMetaQuery, ConnectFileWritten, ConnectSlotView,
+  ConnectFileContent, ConnectFileMetaQuery, ConnectFileOperation, ConnectFileOperationQuery, ConnectFileWritten, ConnectSlotView,
   ConnectGitCommit, ConnectGitCommitResult, ConnectGitRevertResult, ConnectGitState, ConnectGitStatus, ConnectGitSyncResult,
   ConnectGithubAuthorize, ConnectGithubBranchList, ConnectGithubBranchQuery, ConnectGithubConnection,
   ConnectGithubDisconnected, ConnectGithubLinkBody, ConnectGithubLinked, ConnectGithubPublishBody, ConnectGithubRepoList,
@@ -452,6 +452,22 @@ export interface ConnectorApi {
     save: (projectId: string, path: string, content: string) => Promise<ConnectFileWritten>
     /** Delete one file, then rebuild the preview — `buildWarning` as for {@link save}. */
     remove: (projectId: string, path: string) => Promise<ConnectFileWritten>
+    /**
+     * {@link save} STARTED (`connect.files.write`, the same body): answers at once with the operation
+     * (`queued`) the platform then checks, writes and rebuilds; {@link operation} reads it back until a
+     * verdict. Optional: an implementation written before it has none, and a platform older than the
+     * route answers 404 — the tools then call {@link save}.
+     */
+    write?: (projectId: string, path: string, content: string) => Promise<ConnectFileOperation>
+    /** {@link remove} STARTED (`connect.files.removal`, `{ path }` as the body) — optional, like {@link write}. */
+    removal?: (projectId: string, path: string) => Promise<ConnectFileOperation>
+    /**
+     * One file operation by its id (`connect.files.operation`): running (`queued`, `writing`, `building`),
+     * a verdict (`saved`, `failed`, `lost`) or `expired` when the platform keeps no record of it — never a
+     * 404. `wait` (seconds, at most `CONNECT_FILE_OPERATION_WAIT_SEC`) holds the read until the operation
+     * leaves the state it is in; sent only when given. Optional, like {@link write}.
+     */
+    operation?: (projectId: string, operation: string, query?: ConnectFileOperationQuery) => Promise<ConnectFileOperation>
     /** The project's metadata documents of one kind: stories, specifications, or all of them. */
     meta: (projectId: string, query: ConnectFileMetaQuery) => Promise<string[]>
     /**

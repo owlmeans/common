@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/planning",
-  "version": "0.2.9-rc.0",
-  "generatedAt": "2026-12-15T12:47:18.696Z",
+  "version": "0.2.9-rc.1",
+  "generatedAt": "2026-12-22T19:23:17.131Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -28,6 +28,7 @@
             "mentionHelper",
             "PlanningResourceKind",
             "PLANNING_PROJECT_TEAM",
+            "PLANNING_TEAM_MEMBER",
             "planningResourceAliases",
             "planningReplyHelper",
             "PlanningReply",

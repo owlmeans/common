@@ -150,7 +150,7 @@ export interface LocalTestOptions {
    * fails — the token dies with the stack (§3.6). A failure is logged, never thrown.
    */
   release?: (scope: string) => void | Promise<void>
-  /** The file of the personas' sign-in identities (the IAM mock's), handed to e2e runs. */
+  /** The file of the personas' sign-in identities (the IAM mock's), handed to integration and e2e runs. */
   identities?: string
   /** The Chromium flags e2e runs receive; default `TEST_CHROMIUM_ARGS`. */
   chromiumArgs?: string

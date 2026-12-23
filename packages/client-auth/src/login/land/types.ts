@@ -30,6 +30,11 @@ export interface LoginLandingHelper {
    * Where a finished sign-in should go: the first pending step, else a suspended flow, else the
    * fallback (ordinarily `HOME`).
    *
+   * A suspended landing comes back with its path parameters and query. One this application cannot
+   * open — an alias it does not register, or a screen whose path parameters the landing lacks — is
+   * dropped with a warning naming the alias, and the fallback applies: a saved landing never fails
+   * the sign-in it follows.
+   *
    * Re-checks `env().surrogate` even though {@link landAfterLogin} already did — this function is
    * also called directly (e.g. from `useContinueLogin`, after the surrogate window has already
    * closed), and the check is cheap insurance either way: **no step and no landing hook ever runs

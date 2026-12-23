@@ -16,7 +16,7 @@ import {
 } from '../src/planning/index.js'
 import {
   TASK_OPERATIONS_VERSION, TaskOperationKind, TaskOperationStatus, TaskOperationsSchema, WORK_PLAN_VERSION,
-  WORK_PROPOSALS_VERSION, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkPlanSchema, WorkProposalKind, WorkProposalStatus, WorkProposalsSchema,
+  WORK_PROPOSALS_VERSION, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkPlanSchema, WorkPlanStage, WorkProposalKind, WorkProposalStatus, WorkProposalsSchema,
 } from '../src/work/index.js'
 
 const ajv = new Ajv({ allErrors: true, strict: false })
@@ -180,6 +180,21 @@ describe('viable-common — work documents', () => {
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], batches: [{ kind: WorkBatchKind.Tasks }] })).toBe(false)
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], own: { code: 'SPEC-SSSSS' } })).toBe(false)
     expect(plan({ version: WORK_PLAN_VERSION, steps: [], halted: -1 })).toBe(false)
+  })
+
+  test('a plan of slices names what is built, in order, how each ended, and why it was changed — all optional', () => {
+    const plan = ajv.compile(WorkPlanSchema)
+    const slice = { key: 'flow:F1', card: 'c1', code: 'SPEC-AAAAA', title: 'Orders', flow: 'F1', app: 'admin', area: 'operator', deps: [], criteria: ['F1.C1'] }
+
+    expect(plan({
+      version: WORK_PLAN_VERSION, steps: [],
+      slices: [slice, { key: 'story:US-BBBBB', card: 'c2', code: 'US-BBBBB', title: 'x', deps: ['flow:F1'], criteria: [], reason: 'Reads the orders', outcome: 'gaps', outcomeReason: 'C2 fails' }],
+      reworks: [{ at: '2026-12-19T10:00:00.000Z', stage: WorkPlanStage.Development, reason: 'F3 added after the design' }],
+    })).toBe(true)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], slices: null, reworks: null })).toBe(true)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], slices: [{ ...slice, outcome: 'done' }] })).toBe(false)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], slices: [{ ...slice, criteria: undefined }] })).toBe(false)
+    expect(plan({ version: WORK_PLAN_VERSION, steps: [], reworks: [{ at: 'x', stage: 'test', reason: 'y' }] })).toBe(false)
   })
 
   test('a planned run\'s plan records the design decisions its development reads — all optional', () => {

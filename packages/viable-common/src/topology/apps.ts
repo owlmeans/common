@@ -130,6 +130,11 @@ export const createAppMapHelper = (): AppMapHelper => {
     }]
     for (const [kind, target] of Object.entries(APP_DEFAULT_SPLIT)) {
       if (target == null || !given.has(kind)) continue
+      const shared = apps.find(app => app.name === target.name)
+      if (shared != null) {
+        shared.areas.push(kind)
+        continue
+      }
       apps.push({
         name: target.name,
         mount: target.mount,

@@ -18,8 +18,17 @@ const FLOW_ID = `F[0-9]+|${ACCEPTANCE_CROSS_FLOW}|${APP_NAME_PATTERN.source.repl
 /** A flow's id: `F<n>`, the cross-flow `X`, or an app's name (its own criteria). */
 export const ACCEPTANCE_FLOW_ID_PATTERN = `^(?:${FLOW_ID})$`
 
-/** A criterion's id: `C<n>` on a story card; `F<n>.C<m>`, `X.C<m>` or `<app>.C<m>` in a monolithic spec. */
-export const ACCEPTANCE_CRITERION_ID_PATTERN = `^(?:(?:${FLOW_ID})\\.)?C[0-9]+$`
+/**
+ * What an induced criterion's id starts with after its flow: the id of the person's gap it was induced from (`G3`,
+ * `F2.G3`) — a gap id is never given twice, so neither is it; it raises no `C<n>` mark (`acceptanceIdHelper`).
+ */
+export const ACCEPTANCE_INDUCED_PREFIX = 'G'
+
+/**
+ * A criterion's id: `C<n>` on a story card; `F<n>.C<m>`, `X.C<m>` or `<app>.C<m>` in a monolithic spec; an induced
+ * criterion carries its gap's id in place of `C<n>` (`G<n>`, `F<n>.G<n>` — `AcceptanceCriterion.gap`).
+ */
+export const ACCEPTANCE_CRITERION_ID_PATTERN = `^(?:(?:${FLOW_ID})\\.)?(?:C|${ACCEPTANCE_INDUCED_PREFIX})[0-9]+$`
 
 /** Every {@link CriterionKind}, for a schema's `enum`. */
 export const CRITERION_KINDS: readonly CriterionKind[] = Object.freeze(['rule', 'api', 'ui', 'integration'])

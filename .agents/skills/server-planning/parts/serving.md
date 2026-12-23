@@ -46,8 +46,10 @@ decision per request; a throw is the request's answer (an `AuthForbidden` answer
   is allowed; specifications follow their containing cards. Anything else reads as absent
   (`WorkcardNotFound`, `null`, an empty list); a create under an invisible parent is
   `ParentNotFound`. Links, transitions and commits use current endpoint/card ancestry, with a
-  cached project fallback only for purged records. Subscriptions and commit waits enforce the
-  same visibility.
+  cached project fallback only for purged records. A link with no card end (a team's member,
+  `PLANNING_TEAM_MEMBER`) is listed when both its ends are a team or an assignee of the caller's
+  organization: those records are organization-wide, so a narrowed caller reads every team's
+  roster. Subscriptions and commit waits enforce the same visibility.
 - **Narrowed lists, counts and summaries use the allowed recursive descendant IDs before paging.**
   A specification is admitted through the same containing-card hierarchy as a single read.
   Do not replace this with a direct-parent query or a filter applied after pagination.

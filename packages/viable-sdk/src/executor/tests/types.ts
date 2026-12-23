@@ -52,7 +52,7 @@ export interface CheckJobPorts extends TestHostPorts {
   preload?: (request: CheckJobPreloadRequest) => Promise<string>
   /** The longest a job of `kind` may run here, whatever deadline it asked for; default one timer's reach. */
   watchdog?: (kind: CheckJobKind) => number
-  /** The file of the personas' sign-in identities, handed to e2e runs that name no stack of their own. */
+  /** The file of the personas' sign-in identities, handed to integration and e2e runs that name no stack of their own. */
   identities?: string
   /** The Chromium flags e2e runs receive; default `TEST_CHROMIUM_ARGS`. */
   chromiumArgs?: string

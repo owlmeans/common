@@ -95,7 +95,10 @@ export enum TestEnv {
   Apps = 'VIABLE_TEST_APPS',
   /** The path of the probe ticket the kit builds its `Authorization: Probe …` header from. */
   ProbeTicket = 'VIABLE_TEST_PROBE_TICKET',
-  /** The path of the personas' sign-in identities (IAM mock), for the browser kit. */
+  /**
+   * The path of the personas' sign-in identities (the test stack's IAM mock): the browser kit's sign-in at e2e, and
+   * `kit.api.signedIn` at integration and e2e. Absent where no mock signs anybody in (a production-mode slot, a local run).
+   */
   Identities = 'VIABLE_TEST_IDENTITIES',
   /** The scratch database schema of the level (`test_<level>`), truncated and re-seeded by `kit.reset()`. */
   DbSchema = 'VIABLE_TEST_DB_SCHEMA',
@@ -123,7 +126,7 @@ export const TEST_ENV_TABLE: readonly TestEnvEntry[] = Object.freeze([
   { name: TestEnv.ModelKey, levels: [TestLevel.Unit, TestLevel.Integration, TestLevel.E2e] },
   { name: TestEnv.Apps, levels: [TestLevel.Integration, TestLevel.E2e] },
   { name: TestEnv.ProbeTicket, levels: [TestLevel.Integration, TestLevel.E2e] },
-  { name: TestEnv.Identities, levels: [TestLevel.E2e] },
+  { name: TestEnv.Identities, levels: [TestLevel.Integration, TestLevel.E2e] },
   { name: TestEnv.DbSchema, levels: [TestLevel.Integration, TestLevel.E2e] },
   { name: TestEnv.Artifacts, levels: [TestLevel.Unit, TestLevel.Integration, TestLevel.E2e] },
   { name: TestEnv.ChromiumArgs, levels: [TestLevel.E2e] },

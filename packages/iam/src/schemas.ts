@@ -2,7 +2,7 @@ import { EntitySlugValueSchema, GroupValueSchema } from '@owlmeans/auth'
 import type { JSONSchemaType } from 'ajv'
 import { IamDefaultClass, IamGrantMode, IamGrantOrigin } from './consts.js'
 import { EmailSchema, PermissionNameSchema, ProfileIdSchema, ResourcesSchema, TitleSchema } from './consts.local.js'
-import type { IamRuntimeGrant, IamRuntimeGrantList, IamRuntimeGrantRequest, IamRuntimeMember, IamRuntimeMemberList, IamRuntimeMemberUpdate, IamRuntimeOrganization, IamRuntimeOrganizationList, IamRuntimePermission, IamRuntimePermissionList } from './runtime/types.js'
+import type { IamRuntimeGrant, IamRuntimeGrantList, IamRuntimeGrantRequest, IamRuntimeMember, IamRuntimeMemberList, IamRuntimeMemberUpdate, IamRuntimeOrganization, IamRuntimeOrganizationEntity, IamRuntimeOrganizationList, IamRuntimePermission, IamRuntimePermissionList } from './runtime/types.js'
 
 // ---------------------------------------------------------------------------------------------
 // Wire shapes. Organizations travel by `entitySlug` only; a subject is the CALLING client's
@@ -33,6 +33,23 @@ export const IamRuntimeOrganizationListSchema: JSONSchemaType<IamRuntimeOrganiza
   type: 'object',
   properties: { items: { type: 'array', items: IamRuntimeOrganizationSchema } },
   required: ['items'],
+  additionalProperties: false,
+}
+
+/**
+ * The answer of `IAM_RUNTIME_ADMIN_ROUTES.organizationEntity` — the one runtime shape that carries an
+ * organization's frozen key (`entityKey`, what its people's tokens carry), so a relying party keys
+ * another organization's records exactly as that organization's own requests do. Closed: the
+ * provider's record id never rides along.
+ */
+export const IamRuntimeOrganizationEntitySchema: JSONSchemaType<IamRuntimeOrganizationEntity> = {
+  type: 'object',
+  properties: {
+    entitySlug: { ...EntitySlugValueSchema },
+    entityKey: { type: 'string', minLength: 1, maxLength: 256 },
+    title: { ...TitleSchema, nullable: true },
+  },
+  required: ['entitySlug', 'entityKey'],
   additionalProperties: false,
 }
 

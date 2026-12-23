@@ -5,6 +5,7 @@ import { cacheHelper } from '../helpers/cache.js'
 import { jsonHelper } from '../helpers/json.js'
 import { normalizeInput } from '../helpers/messages.js'
 import { spectate } from '../helpers/spectate.js'
+import { thinkingHelper } from '../helpers/thinking.js'
 import { toolCallsHelper } from '../helpers/tool-calls.js'
 import type { ActiveRung, PreparedRequest, StreamOptions } from '../types.local.js'
 import type { ModelInput, ModelInputItem, ModelMessage } from '../types.js'
@@ -243,6 +244,13 @@ export const makeRoundsUtils = (host: RoundsHost): RoundsUtils => {
             msgs, message, looking ? roundAction : action, attempt, startedAt, config.model,
           )
 
+          // Spectated above (it is billed), then dropped: none of its calls runs, and the attempt is retried.
+          if (plugin?.discards?.(message) != null) {
+            throw attempts.climbing(await host.nullResult(kind, config, {
+              action, attempt, startedAt, refined, msgs, raw: piece, useCache: placed > 0, stable: request.stable,
+            }))
+          }
+
           if (stopCall != null) {
             tools.onToolCall?.(stopCall.name, stopCall.args)
             const value = await stopOf.get(stopCall.name)!.value(stopCall.args)
@@ -307,6 +315,12 @@ export const makeRoundsUtils = (host: RoundsHost): RoundsUtils => {
       } finally {
         // A refusal after this attempt — its filter, its schema, a stalled stream — must not cost the reads again.
         raw.push(...rounds)
+        // These rounds followed guidance the next attempt does not send again, so their thinking would sit
+        // behind a changed history — a 400 on the models that check it. Blocks may be left out only from the
+        // oldest on, never from the middle, so the rounds carried before them lose theirs too.
+        if (rounds.length > 0 && guided.length > 0) {
+          raw = raw.map(thinkingHelper.without)
+        }
       }
     }
 

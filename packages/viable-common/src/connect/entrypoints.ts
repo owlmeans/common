@@ -11,6 +11,7 @@ import {
   ConnectProjectLlmBodySchema, ConnectAttachBodySchema, ConnectBrandingCreditBodySchema, ConnectCallCollectParamsSchema, ConnectConfigSaveBodySchema, ConnectCallCollectQuerySchema, ConnectConfirmBodySchema, ConnectConfirmImplementationBodySchema, ConnectConvertCreateBodySchema,
   ConnectConvertProceedBodySchema, ConnectConvertStartBodySchema, ConnectCreateBodySchema,
   ConnectFileMetaQuerySchema, ConnectFileQuerySchema, ConnectFileSaveBodySchema,
+  ConnectFileOperationParamsSchema, ConnectFileOperationQuerySchema,
   ConnectInquiryParamsSchema, ConnectKitApplyBodySchema,
   ConnectModifyBodySchema, ConnectRenameBodySchema, ConnectOpParamsSchema, ConnectOpResultSchema,
   ConnectPipelineParamsSchema, ConnectPipelineResumeBodySchema, ConnectProjectBrandingSaveSchema,
@@ -54,7 +55,8 @@ import type {
 } from './conversion/types.js'
 import type { ConnectEntrypointOptions, ConnectGateRef } from './entrypoints/types.js'
 import type {
-  ConnectFileContent, ConnectFileMetaQuery, ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
+  ConnectFileContent, ConnectFileMetaQuery, ConnectFileOperation, ConnectFileOperationParams, ConnectFileOperationQuery,
+  ConnectFileQuery, ConnectFileSaveBody, ConnectFileWritten,
 } from './files/types.js'
 import type {
   ConnectGitCommit, ConnectGitCommitBody, ConnectGitCommitResult, ConnectGitRevertBody, ConnectGitRevertResult,
@@ -823,6 +825,31 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
         params: typed<{ id: string }>(ConnectProjectIdSchema),
         query: typed<ConnectFeedQuery>(ConnectFeedQuerySchema),
       }, typed<ConnectFileChanges>()),
+    ),
+    // A write and a delete STARTED: each answers at once with its operation (`queued`) — the released
+    // `save` and `remove` bodies — and `operation` reads it back (held up to `wait` seconds) until a
+    // verdict: `saved`, `failed`, `lost`, or `expired` when no record is kept. Nothing waits on the
+    // agent's work, so nothing outlasts an edge; the same owned base, no payment gate.
+    write: protocol(
+      route(connect.files.write, '/project/:id/files/write', { parent: base, method: RouteMethod.POST }),
+      contract.request({
+        params: typed<{ id: string }>(ConnectProjectIdSchema),
+        body: typed<ConnectFileSaveBody>(ConnectFileSaveBodySchema),
+      }, typed<ConnectFileOperation>()),
+    ),
+    removal: protocol(
+      route(connect.files.removal, '/project/:id/files/removal', { parent: base, method: RouteMethod.POST }),
+      contract.request({
+        params: typed<{ id: string }>(ConnectProjectIdSchema),
+        body: typed<ConnectFileQuery>(ConnectFileQuerySchema),
+      }, typed<ConnectFileOperation>()),
+    ),
+    operation: protocol(
+      route(connect.files.operation, '/project/:id/files/operation/:operation', { parent: base, method: RouteMethod.GET }),
+      contract.request({
+        params: typed<ConnectFileOperationParams>(ConnectFileOperationParamsSchema),
+        query: typed<ConnectFileOperationQuery>(ConnectFileOperationQuerySchema),
+      }, typed<ConnectFileOperation>()),
     ),
     },
 

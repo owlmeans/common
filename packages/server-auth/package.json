@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-auth",
-  "version": "0.2.9-rc.2",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -62,16 +62,16 @@
     "@owlmeans/kluster": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/entrypoint": "^0.2.8",
-    "@owlmeans/redis-resource": "^0.2.9-rc.0",
+    "@owlmeans/redis-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/route": "^0.2.8",
     "@owlmeans/server-api": "^0.2.9-rc.1",
     "@owlmeans/server-auth-identity": "^0.2.9-rc.2",
-    "@owlmeans/server-auth-session": "^0.2.9-rc.1",
+    "@owlmeans/server-auth-session": "^0.2.9-rc.2",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@owlmeans/server-entrypoint": "^0.2.8",
     "@owlmeans/server-route": "^0.2.8",
-    "@owlmeans/server-socket": "^0.2.9-rc.2",
+    "@owlmeans/server-socket": "^0.2.9-rc.3",
     "@owlmeans/socket": "^0.2.9-rc.0",
     "@owlmeans/static-resource": "^0.2.8",
     "@scure/base": "^2.4.0"

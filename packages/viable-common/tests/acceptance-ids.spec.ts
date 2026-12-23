@@ -98,6 +98,17 @@ describe('viable-common - acceptance ids', () => {
     expect(acceptanceIdHelper.nextCriterionId(doc(flow('F1', ['C1', 'C99999999999999999999'])))).toBe('C2')
   })
 
+  test('an induced criterion carries its gap\'s id (G3, F2.G3): it matches the id rule and never raises a C mark', () => {
+    const induced = doc(flow('F1', ['C1', 'G3']), flow('F2', ['F2.C2', 'F2.G7']))
+    induced.flows[0]!.criteria[1]!.gap = 'G3'
+    induced.flows[1]!.criteria[1]!.gap = 'G7'
+    expect(valid(induced)).toBe(true)
+    expect(acceptanceIdHelper.nextCriterionId(induced)).toBe('C2')
+    expect(acceptanceIdHelper.nextCriterionId(induced, 'F2')).toBe('F2.C3')
+    expect(acceptanceIdHelper.issuedOf(induced)).toEqual({ flows: 2, criteria: 1, flowCriteria: { F2: 2 } })
+    expect(acceptanceIdHelper.nextCriterionId(doc(flow('F1', ['G12'])), undefined, ['US-1/G40', 'G9'])).toBe('C1')
+  })
+
   test('the schema: marks are optional, whole and non-negative, keyed by flow ids only', () => {
     expect(valid(doc(flow('F1', ['C1'])))).toBe(true)
     expect(valid({ ...doc(), issued: {} })).toBe(true)

@@ -42,3 +42,9 @@ export const DEFAULT_LABEL: Record<string, string> = {
 export const UNSIGNED_OUTCOMES: ReadonlySet<LoginOutcome> = new Set<LoginOutcome>([
   LoginOutcome.Blocked, LoginOutcome.Failed, LoginOutcome.Gesture,
 ])
+
+/** How a route path separates its segments — what a resumed landing's path is read by. */
+export const LANDING_PATH_SEPARATOR = '/'
+
+/** The mark of a route path's parameter segment (`/records/:id`). */
+export const LANDING_PATH_PARAM = ':'

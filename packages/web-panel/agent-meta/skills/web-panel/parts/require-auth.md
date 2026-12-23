@@ -1,9 +1,9 @@
 ---
 name: require-auth
-description: Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing), where it goes and never goes, and the PanelLoading status region.
+description: Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing — a screen alias, or the whole location with path parameters and query), where it goes and never goes, and the PanelLoading status region.
 metadata:
   purposes: auth, feedback
-  mentions: RequireAuth, PanelLoading, requireAuthOf, data-require-auth, data-panel-loading, DISPATCHER, suspendLanding
+  mentions: RequireAuth, RequireAuthLanding, PanelLoading, requireAuthOf, data-require-auth, data-panel-loading, DISPATCHER, suspendLanding
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -27,7 +27,7 @@ export const SignedInLayout: FC<PropsWithChildren> = ({ children }) =>
 |---|---|---|
 | A token already in memory (`context.auth().token`) | `children`, at once | Nothing — a remount or an in-app navigation never shows a loading frame |
 | A token only in storage | `fallback`, then `children` | One `authenticated()` read |
-| No session (or the stored one cannot be read) | `fallback`, until the page is gone | `target`, when given, is parked for after sign-in (`flowLandingOf(ctx).suspendLanding`, the record a sign-in aimed at a screen parks); then the page is REPLACED with the dispatcher (`clientBaseOf(ctx).href(dispatcher.path())`, the address `useLogin` renders) |
+| No session (or the stored one cannot be read) | `fallback`, until the page is gone | `landing` (or else `target`), when given, is parked for after sign-in (`flowLandingOf(ctx).suspendLanding`, the record a sign-in aimed at a screen parks); then the page is REPLACED with the dispatcher (`clientBaseOf(ctx).href(dispatcher.path())`, the address `useLogin` renders) |
 
 - **Nothing guarded mounts for a signed-out visitor.** The layout, its header, its feeds and every
   guarded call stay unmounted, so no 401 burst precedes the redirect.
@@ -37,8 +37,15 @@ export const SignedInLayout: FC<PropsWithChildren> = ({ children }) =>
 - **It never starts a sign-in.** The dispatcher is the sign-in control, in an ordinary tab and in a
   framed application alike; a sign-in started from an effect has no gesture and its window is blocked
   (`login-plugins`).
-- **`target`** is an entrypoint alias without path parameters (a landing carries no params). Omit it
-  for the dispatcher's ordinary landing.
+- **`landing`** — `RequireAuthLanding` `{ entrypoint, params?, query? }` — is the whole place to return
+  to: the screen, its path parameters and its query (`/records/:id?tab=notes` → `{ entrypoint, params:
+  { id }, query: { tab } }`). It wins over `target` when both are given; a host that can name only some
+  addresses passes both.
+- **`target`** is a bare entrypoint alias, parked with no params and no query — for a screen whose
+  address has no parameters. Omit both for the dispatcher's ordinary landing.
+- **A failed park never blocks the sign-in.** A write that throws is logged (`log.error`, *Could not park
+  the screen to land on after sign-in*) and the visitor still goes to the dispatcher; a landing the app
+  cannot open is dropped after sign-in by `continueLogin` (`client-auth`), never fatal.
 - **`fallback`** defaults to `<PanelLoading page />`. It is wrapped in `<div data-require-auth="checking|leaving"
   class="contents">`, which takes no layout box — tests and tools look for `[data-require-auth]`.
 - **Presentation, not enforcement.** The server refuses whatever passes here; `RequireAuth` only keeps
@@ -58,8 +65,8 @@ export const SignedInLayout: FC<PropsWithChildren> = ({ children }) =>
   mounted (`guardRefusalOf(ctx).claim()`), so the two never race: the landing is parked before the page
   is replaced.
 
-`requireAuthOf(ctx)` is the helper behind it (`holdsSession`, `confirm`, `toSignIn(target?)`), for a
-host that needs the same decision outside React.
+`requireAuthOf(ctx)` is the helper behind it (`holdsSession`, `confirm`, `toSignIn(target?)` — an alias
+or a `RequireAuthLanding`), for a host that needs the same decision outside React.
 
 ## PanelLoading
 

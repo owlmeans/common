@@ -35,8 +35,10 @@ export interface WorkVerificationHelper {
   phaseOf: (transition?: string | null, status?: string | null) => ViableTestPhase | undefined
   /**
    * The counters a run terminal writes as the card's `fields.tally`, read off its documents: every flow's
-   * criteria (`criteria`), the met ones among them (`passing` — `CRITERION_MET_STATUSES`: passing or waived) and
-   * the open gaps (`gaps`). An absent document counts nothing. Pure.
+   * criteria (`criteria`) but those induced from a person's gap (`AcceptanceCriterion.gap` — the gap counts, a temporary
+   * criterion never does), the met ones among them (`passing` — `CRITERION_MET_STATUSES`: passing or waived) and
+   * the open gaps (`gaps`), with the ones waiting for the person's answer (`questions`, only when there are any). An
+   * absent document counts nothing. Pure.
    */
   tallyOf: (acceptance?: AcceptanceDocument | null, gaps?: CardGapsDocument | null) => ViableWorkTally
   /**

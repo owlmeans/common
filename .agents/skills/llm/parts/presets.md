@@ -55,7 +55,7 @@ bug: another provider's rung asked in the primary's `tool_choice` spelling is a 
 OpenAI `reasoning.effort`, Anthropic `output_config.effort` — and not `ExecutionEffort`, which is
 this package's token-budget tier. Plugin tables are the authority (`OPENAI_EFFORT_SUPPORT` verified
 2026-09-23 against developers.openai.com/api/docs/models/*; `ANTHROPIC_MODEL_SUPPORT` verified
-2026-10-08 against platform.claude.com/docs/en/models/{sonnet-5-5,opus-5-5,fable-5-1,haiku-5-5}/* and
+2026-10-08, the 5.6 rows 2026-12-21, against platform.claude.com/docs/en/models/{opus-5-6,sonnet-5-6,sonnet-5-5,opus-5-5,fable-5-1,haiku-5-5}/* and
 build-with-claude/{effort,prompt-caching}):
 
 | Model | Levels | Default |
@@ -64,7 +64,7 @@ build-with-claude/{effort,prompt-caching}):
 | `gpt-6-astra` | low … max (`none` is a 400) | medium |
 | `gpt-6.2-sol` | low … max (`none` is a 400) | medium |
 | `gpt-5*` and older OpenAI | not sent — accepted sets vary per snapshot | — |
-| Claude Opus 5.5, Haiku 5.5 | low … max | medium |
+| Claude Opus 5.6, Sonnet 5.6, Opus 5.5, Haiku 5.5 | low … max | medium |
 | Claude Sonnet 5.5, Opus 5, Fable 5.1/5, Mythos 5.1/5, Opus 4.8/4.7, Sonnet 5 | low … max | high |
 | Claude Mythos Preview, Opus 4.6, Sonnet 4.6 | low, medium, high, max (no xhigh) | high |
 | Claude Opus 4.5 | low, medium, high | high |
@@ -74,13 +74,14 @@ A declared level the model lacks is clamped DOWN to the nearest accepted one (ne
 undeclared effort is not sent at all (omitting it is how the default is asked for).
 
 **The Anthropic families differ in three ways that are each a 400**, and `ANTHROPIC_MODEL_SUPPORT`
-(first prefix match wins, so `claude-sonnet-5-5` sits above `claude-sonnet-5`) is where each fact
+(first prefix match wins, so `claude-sonnet-5-6` and `claude-sonnet-5-5` sit above `claude-sonnet-5` — a new
+point release with no row of its own falls to its family's and is sent an off switch and a pin it refuses) is where each fact
 lives — never an inline check on one id:
 
 | Family | Off switch under `disableThinking` | Effort beside it | Pinned `tool_choice` | Cache minimum |
 |---|---|---|---|---|
 | Sonnet 5.5 | `between_tools` (alone — `display`, `budget_tokens`, `block_binding` beside it are 400s) | low … high (`thinkingOffCeiling`) | 400 | 512 |
-| Opus 5.5 | none: always thinks, nothing is sent, effort is the control | all | 400 | 512 |
+| Opus 5.6, Sonnet 5.6, Opus 5.5 | none: always thinks, nothing is sent, effort is the control | all | 400 | 512 |
 | Fable 5.1, Mythos 5.1 | none | all | 400 | 512 |
 | Fable 5, Mythos 5 | none | all | accepted | 512 |
 | Opus 5, Haiku 5.5 | `disabled` | low … high (`thinkingOffCeiling`) | accepted | 512 |
@@ -103,11 +104,13 @@ closed with `additionalProperties: false`, basic types, scalar `enum`/`const`, `
 listed formats, `minItems` 0/1; no `$ref`, no length/pattern/numeric constraints, no `nullable`): a
 strict schema outside that subset is a 400 no retry fixes, while a non-strict one is still checked by
 the caller's validator. A reply with no tool call falls to the JSON-content fallback and otherwise
-throws a retryable `null-output` — a failed attempt, never a crash. Every other model keeps the pin
+throws a retryable `null-output` — a failed attempt, never a crash. So does a completion the provider
+itself gives up on (`LlmPlugin.discards`): Opus 5.6 and Sonnet 5.6 end one whose output never matched the
+schema as a 200 with `stop_reason: "schema_enforcement_failed"`, and none of its text or calls is used. Every other model keeps the pin
 and gets neither instruction nor `strict`.
 
 **langchain reads a `thinking` it never sends.** `ChatAnthropic` keeps a `thinking: disabled` field
-default, off the wire unless set, but its client-side parameter check reads it: an Opus 5/5.5 call
+default, off the wire unless set, but its client-side parameter check reads it: an Opus 5/5.5/5.6 call
 at `xhigh`/`max` with no `thinking` set threw "thinking.type=disabled is not supported" locally,
 before any request — not a 400, so retried to exhaustion. `build` and `refine` therefore set that
 unsent field to `adaptive` on a model whose absent field means adaptive (`thinksByDefault`: the 5

@@ -408,7 +408,8 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     // each file), a file taken back, the seal and its view — no abort.
     expect(Object.keys(api.batches!).sort()).toEqual(['open', 'remove', 'seal', 'state', 'upload', 'view'])
     expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['requestWithMaterials', 'steerWithMaterials']))
-    expect(Object.keys(api.files).sort()).toEqual(['changes', 'get', 'list', 'meta', 'remove', 'save'])
+    // A write and a delete also STARTED, then read back by their operation id.
+    expect(Object.keys(api.files).sort()).toEqual(['changes', 'get', 'list', 'meta', 'operation', 'removal', 'remove', 'save', 'write'])
     // A new project's files: the create, the upload (its state read and each file), a file taken back,
     // the seal, the drafting asked again and the two reads — no open, no abort.
     expect(Object.keys(api.materials).sort()).toEqual(['catalogue', 'create', 'draft', 'read', 'remove', 'seal', 'upload'])

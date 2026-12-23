@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-panel",
-  "version": "0.2.9-rc.2",
-  "generatedAt": "2026-12-17T00:10:05.127Z",
+  "version": "0.2.9-rc.3",
+  "generatedAt": "2026-12-22T19:23:17.149Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -165,13 +165,14 @@
         {
           "name": "require-auth",
           "file": "skills/web-panel/parts/require-auth.md",
-          "description": "Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing), where it goes and never goes, and the PanelLoading status region.",
+          "description": "Keeping signed-in UI off the page until a session is confirmed — RequireAuth (loading, then a replaced redirect to the dispatcher with an optional parked landing — a screen alias, or the whole location with path parameters and query), where it goes and never goes, and the PanelLoading status region.",
           "purposes": [
             "auth",
             "feedback"
           ],
           "mentions": [
             "RequireAuth",
+            "RequireAuthLanding",
             "PanelLoading",
             "requireAuthOf",
             "data-require-auth",

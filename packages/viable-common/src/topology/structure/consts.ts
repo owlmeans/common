@@ -291,6 +291,9 @@ export const STRUCTURE_STOCK_PURPOSES: Readonly<Record<string, string>> = Object
   [STRUCTURE_WORKER_PART]: 'Runs the background and scheduled jobs of the project.',
 })
 
+/** The default purpose of the default split's back-office app (`APP_BACK_OFFICE`) — true whichever of its areas it serves. */
+export const STRUCTURE_BACK_OFFICE_PURPOSE = 'The back office: the screens and the API of the people who run the product.'
+
 export const STRUCTURE_KIND_PURPOSES: Readonly<Record<StructurePartKind, string>> = Object.freeze({
   [StructurePartKind.Common]: STRUCTURE_STOCK_PURPOSES[STRUCTURE_COMMON_PART],
   [StructurePartKind.Shared]: 'A shared server library that other server parts compile against.',

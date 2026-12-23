@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/redis-queue",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -37,8 +37,8 @@
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/queue": "^0.2.9-rc.1",
-    "@owlmeans/redis": "^0.2.9-rc.1",
-    "@owlmeans/redis-resource": "^0.2.9-rc.0",
+    "@owlmeans/redis": "^0.2.9-rc.3",
+    "@owlmeans/redis-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "bullmq": "^6.5.0",

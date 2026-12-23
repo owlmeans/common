@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { CommitTimeout, TransitionAction, WorkcardKind } from '@owlmeans/planning'
-import { APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectStructureOrigin, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure, MATERIALS_BATCH_LIMITS, MATERIAL_USABLE_STATUSES, MaterialsBatchKind, referenceScanHelper, type AgentSteerResult, type ConnectCardMaterials, type ConnectRequestView, type MaterialsBatchView, CONNECT_PROPOSAL_ITEMS_MAX, TriageKind, type ConnectProposal } from '@owlmeans/viable-common'
+import { CONNECT_FILE_OPERATION_MAX, CONNECT_FILE_OPERATION_WAIT_SEC, APP_NAME_PATTERN, AREA_KEY_MAX, AREA_KEY_PATTERN, AREA_LABEL_MAX, AREA_SEGMENT_PATTERN, MAIN_APP, ProjectArea, TARGET_APP_MOUNT_PATTERN, type ConnectAppsView, MATERIAL_PATH_MAX, MATERIALS_LIMITS, AGENT_NOT_RUNNING_MARKER, AGENT_STEER_PROMPT_MAX, AgentNotRunning, AgentStopScope, WORKCARD_BATCH_MAX, type WorkcardBatchView, ConnectConfirmationRequired, ConnectStructureOrigin, ConnectTarget, IamDefaultClass, IamGrantMode, type ConnectLlm, ConversionDecision, ConversionStatus, ConvertibilityVerdict, MetadataListKind, MODEL_TIER_ROLES, OriginKind, SpecCategory, WORKCARD_BAND_MAX_USD, WORKCARD_BAND_MIN_USD, VIABLE_USER_STORY_TYPE, ViableWorkcardTransition, type ConnectConfigScope, type ConnectPipelineState, type ConnectProductionDomain, type ConnectProjectBranding, type ConnectProjectBrandingSave, type ConnectProjectStatus, type ConnectSlotView, type ConnectStoryStatus, type IamGroupBundle, type ConversionStatusView, type ConvertCheck, type InquiryPayload, type ConnectConvertCreateBody, type ViableWorkcard, CONNECT_CARDS_TOGETHER_MAX, VIABLE_CONTAINER_TYPES, VIABLE_TASK_TYPE, ViableSpecCategory, ViableTypeBy, WORK_NAME_MAX, WORK_TEXT_MAX, WorkProposalStatus, viableWorkHelper, type AnyViableWorkCard, type WorkProposals, ViableImplementChoice, type ConnectProjectStructure, MATERIALS_BATCH_LIMITS, MATERIAL_USABLE_STATUSES, MaterialsBatchKind, referenceScanHelper, type AgentSteerResult, type ConnectCardMaterials, type ConnectRequestView, type MaterialsBatchView, CONNECT_PROPOSAL_ITEMS_MAX, TriageKind, type ConnectProposal } from '@owlmeans/viable-common'
 import {
   COMMIT_WAIT_MS, HANDOVER_WAIT_MS, NEXT_QUESTION_WAIT_MS, NEXT_TASK_WAIT_MS, STORY_PAGE_SIZE
 } from '../consts.js'
@@ -27,6 +27,7 @@ import { materialsToolHelper } from './materials.js'
 import { batchesToolHelper } from './batches.js'
 import { BATCH_PATHS_INPUT, BATCHES_UNSUPPORTED, CARD_FILES_READ, NOTHING_SENT, REQUEST_FILES_READ, STEER_FILES_READ } from './batches/consts.js'
 import { referencesToolOf } from './references.js'
+import { fileOperationsToolOf } from './file-operations.js'
 import { controlToolHelper } from './control.js'
 import { statusTextHelper } from './status.js'
 import { storyHelper } from './workcards.js'
@@ -294,11 +295,6 @@ const FEED_WAIT_INPUT = z.number().int().min(0).max(20).optional().describe(
 /** A file path a tool was given, or null when it was given none. */
 const pathOf = (args: Record<string, unknown>): string | null =>
   typeof args.path === 'string' && args.path.trim() !== '' ? args.path.trim() : null
-
-/** What a write or a delete did to the preview: rebuilt, or the build's failure and what still serves. */
-const rebuildNote = (buildWarning: string | undefined): string => buildWarning != null && buildWarning !== ''
-  ? ` The preview rebuild FAILED, so the preview still serves the last version that built: ${refusalHelper.refusalPhrase(buildWarning)}`
-  : ' The preview was rebuilt.'
 
 /** The preview workload as a control answered it. */
 const slotResult = (lead: string, projectId: string, slot: ConnectSlotView) => ok(
@@ -3802,8 +3798,9 @@ export const catalogue: ToolDefinition[] = [
       + ' creates the file), exactly as the web editor saves it: the content is checked, the file is'
       + ' written and the preview is rebuilt. A build that fails leaves the last good preview serving'
       + ' and says why; the write stands either way. Files that decide how the project builds and'
-      + ' starts (manifests, build configuration) are refused. For a change that spans many files,'
-      + ' modify_project lets the platform\'s own coding agent make it.',
+      + ' starts (manifests, build configuration) are refused. A write still running when it answers'
+      + ' names its operation: file_operation_status tells how it ends, so never write it again meanwhile.'
+      + ' For a change that spans many files, modify_project lets the platform\'s own coding agent make it.',
     input: {
       projectId: z.string().optional(),
       path: z.string().min(1).max(512).describe('The path relative to the project root.'),
@@ -3818,12 +3815,9 @@ export const catalogue: ToolDefinition[] = [
       const project = projectOf(args, deps)
       // The content check is a model call: in the delegated mode it is this session's to perform.
       await ensureSession(deps, project)
-      const written = await deps.api.files.save(project, path, args.content)
 
-      return ok(
-        `Wrote ${written.path}.${rebuildNote(written.buildWarning)}`,
-        { projectId: project, ...(written as unknown as Record<string, unknown>) }
-      )
+      // Started, then followed up to FILE_OPERATION_ANSWER_MS; the released save on an older platform.
+      return await fileOperationsToolOf(deps.api).write(project, path, args.content)
     },
   },
 
@@ -3833,7 +3827,8 @@ export const catalogue: ToolDefinition[] = [
     description:
       'Delete one file of a project whose sources live in its own slot, then rebuild the preview —'
       + ' what the web editor\'s delete does. It cannot be undone from here, so ask the user first.'
-      + ' Files that decide how the project builds and starts are refused.',
+      + ' Files that decide how the project builds and starts are refused. A delete still running when it'
+      + ' answers names its operation: file_operation_status tells how it ends.',
     input: {
       projectId: z.string().optional(),
       path: z.string().min(1).max(512).describe('The path relative to the project root.'),
@@ -3849,12 +3844,38 @@ export const catalogue: ToolDefinition[] = [
       const path = pathOf(args)
       if (path == null) return fail('Not done. Name the file to delete with path — list_files shows them.')
       const project = projectOf(args, deps)
-      const removed = await deps.api.files.remove(project, path)
 
-      return ok(
-        `Deleted ${removed.path}.${rebuildNote(removed.buildWarning)}`,
-        { projectId: project, ...(removed as unknown as Record<string, unknown>) }
-      )
+      // Started, then followed up to FILE_OPERATION_ANSWER_MS; the released delete on an older platform.
+      return await fileOperationsToolOf(deps.api).remove(project, path)
+    },
+  },
+
+  {
+    name: 'file_operation_status',
+    title: 'Read how a file write or delete stands',
+    description:
+      'Where one write_file or delete_file change of a project whose sources live in its own slot stands,'
+      + ' by the operation id those tools name when they answer before it has finished: queued, writing or'
+      + ' building — still running, read again —; saved, with how the preview rebuild ended; failed, with'
+      + ' the reason (the file is unchanged); lost — the platform lost track of it, so read the file to see'
+      + ' what is stored —; or expired, when no record of it is kept any more. wait holds the read until it'
+      + ' moves on, up to 20 seconds.',
+    input: {
+      projectId: z.string().optional(),
+      operation: z.string().min(1).max(CONNECT_FILE_OPERATION_MAX)
+        .describe('The operation id write_file or delete_file answered.'),
+      wait: z.number().int().min(0).max(CONNECT_FILE_OPERATION_WAIT_SEC).optional()
+        .describe('Seconds the read may hold for the operation to move on (0–20); absent, it reads at once.'),
+    },
+    availability: toolHostHelper.cloudTarget,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const operation = typeof args.operation === 'string' ? args.operation.trim() : ''
+      if (operation === '') return fail('Name the operation id write_file or delete_file answered.')
+      const project = projectOf(args, deps)
+      const wait = typeof args.wait === 'number' ? args.wait : undefined
+
+      return await fileOperationsToolOf(deps.api).status(project, operation, wait)
     },
   },
 

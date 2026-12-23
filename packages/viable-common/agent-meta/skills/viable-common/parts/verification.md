@@ -46,7 +46,8 @@ the same whichever host ran it.
   levels get each: `VIABLE_MODEL_URL` / `VIABLE_MODEL_KEY` (the fake or the relay and its per-run
   token, never a provider key) and `VIABLE_TEST_ARTIFACTS` for every level; `VIABLE_TEST_APPS` (the
   stack's apps as JSON), `VIABLE_TEST_PROBE_TICKET` and `VIABLE_TEST_DB_SCHEMA` (`test_<level>`, reset
-  by the kit) for integration and e2e; `VIABLE_TEST_IDENTITIES` and `VIABLE_CHROMIUM_ARGS` for e2e;
+  by the kit) for integration and e2e; `VIABLE_TEST_IDENTITIES` (the test IAM's sign-in identities — the
+  browser's sign-in and `kit.api.signedIn`) for integration and e2e; `VIABLE_CHROMIUM_ARGS` for e2e;
   `VIABLE_TEST_STACK` (`TestEnv.Stack`, value `TEST_STACK_ON` = `'1'`) on every process a test stack
   starts and on a job run against one (integration, e2e) — the marker an application reads to take its
   test-stack path (a bot connection on the mock transport), absent everywhere else.
@@ -130,7 +131,8 @@ tag (a ledger, a prompt) rather than failing; `parseRef`, `refsOf(text)` (in ord
 
 - **`TestIdentity`** `{ persona, label?, issuer?, loginHint?, cookie?: TestIdentityCookie, app? }` —
   one entry of the `VIABLE_TEST_IDENTITIES` file (a JSON list, or `{ identities }`): how a persona
-  signs in through the test IAM, written by the executors, read by the target's test kit.
+  signs in through the test IAM (in a browser or over HTTP), written by the executors, read by the
+  target's test kit; `issuer` is the only origin the kit's HTTP sign-in follows.
 - **`TestArtifactsSidecar`** `{ version: TEST_ARTIFACTS_SIDECAR_VERSION, artifacts: [{ name, file?,
   kind, path }] }` — `TEST_ARTIFACTS_SIDECAR` (`artifacts.json`) inside `VIABLE_TEST_ARTIFACTS`,
   written by the kit; `testReportHelper.attachArtifacts` joins an entry to its case by id, or by name

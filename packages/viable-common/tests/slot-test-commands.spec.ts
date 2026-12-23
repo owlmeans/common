@@ -79,4 +79,9 @@ describe('viable-common - slot test commands', () => {
     expect(TEST_ENV_TABLE.find(entry => entry.name === TestEnv.Stack)?.levels).toEqual([TestLevel.Integration, TestLevel.E2e])
     expect(TEST_STACK_ON).toBe('1')
   })
+
+  test('the sign-in identities: integration and e2e — `kit.api.signedIn` signs a persona in at integration too', () => {
+    expect(TEST_ENV_TABLE.find(entry => entry.name === TestEnv.Identities)?.levels).toEqual([TestLevel.Integration, TestLevel.E2e])
+    expect(TEST_ENV_TABLE.find(entry => entry.name === TestEnv.ChromiumArgs)?.levels).toEqual([TestLevel.E2e])
+  })
 })

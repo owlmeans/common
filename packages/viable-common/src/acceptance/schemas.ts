@@ -1,6 +1,7 @@
 import type { JSONSchemaType } from 'ajv'
 import { AREA_KEY_MAX, AREA_KEY_PATTERN } from '../areas/consts.js'
 import { REQUIREMENT_ID_PATTERN } from '../ba/consts.js'
+import { GAP_ID_PATTERN } from '../gaps/consts.js'
 import {
   ACCEPTANCE_CRITERION_ID_PATTERN, ACCEPTANCE_FLOW_ID_PATTERN, CRITERION_KINDS, CRITERION_ORIGINS, CRITERION_STATUSES,
   EVIDENCE_KINDS, EVIDENCE_VERDICTS, VERIFY_METHODS,
@@ -62,6 +63,7 @@ export const AcceptanceCriterionSchema = {
     evidence: { type: 'array', items: CriterionEvidenceSchema, nullable: true },
     origin: { type: 'string', enum: [...CRITERION_ORIGINS, null], nullable: true },
     assumption: { type: 'string', nullable: true },
+    gap: { type: 'string', pattern: GAP_ID_PATTERN, nullable: true },
   },
   required: ['id', 'statement', 'kind', 'requirements', 'verify', 'status'],
   additionalProperties: false,

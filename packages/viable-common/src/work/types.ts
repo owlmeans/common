@@ -1,6 +1,7 @@
 import type { AreaKey } from '../areas/types.js'
+import type { RunSliceStatus } from '../reports/types.js'
 import type {
-  TaskOperationKind, TaskOperationStatus, TriageKind, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkProposalKind,
+  TaskOperationKind, TaskOperationStatus, TriageKind, WorkBatchKind, WorkDesignOutcome, WorkOutcome, WorkPlanStage, WorkProposalKind,
   WorkProposalStatus,
 } from './consts.js'
 
@@ -77,6 +78,41 @@ export interface WorkPlanBatch {
    * by the design run (`vib:work:design`); absent on a plan its design never reached.
    */
   units?: string[]
+}
+
+/**
+ * One slice of a card's plan: the part of it built in one go — a member of a container, a flow of a card that is
+ * a whole application, or the card itself.
+ */
+export interface WorkPlanSlice {
+  /** The build's own key: `story:<code>` for a member or a story, `flow:<id>` for a flow or an app's own rules. */
+  key: string
+  /** The card it builds. */
+  card: string
+  code: string
+  title: string
+  /** The acceptance flow it builds. */
+  flow?: string
+  /** The app it is built in; absent is main. */
+  app?: string
+  area?: string
+  /** The slices it is built after because it needs them, by key. */
+  deps: string[]
+  /** The criteria it proves, by the card's own ids. */
+  criteria: string[]
+  /** Why it stands at this place of the order — in the product's language. */
+  reason?: string
+  /** How its build ended; absent — not built yet. */
+  outcome?: RunSliceStatus
+  outcomeReason?: string
+}
+
+/** One time the plan was changed after it was first written, and why. */
+export interface WorkPlanRework {
+  /** ISO timestamp. */
+  at: string
+  stage: WorkPlanStage
+  reason: string
 }
 
 /** How the design of one member of a planned run ended (`WorkPlan.designs`). */
@@ -162,6 +198,13 @@ export interface WorkPlan {
   passUnits?: string[]
   /** How each member's design ended — designed, or dropped with the reason. */
   designs?: WorkPlanDesignOutcome[]
+  /**
+   * The slices the card is built in, in build order: written by its design, followed — or reworked — by its
+   * development, each with how it ended. A plan of slices has no `steps`.
+   */
+  slices?: WorkPlanSlice[]
+  /** The changes of the slices after the plan was first written, oldest first, the last `WORK_PLAN_REWORKS_MAX`. */
+  reworks?: WorkPlanRework[]
 }
 
 /** One operation of a task — names, statuses, counts and backup ids; NEVER a value. */

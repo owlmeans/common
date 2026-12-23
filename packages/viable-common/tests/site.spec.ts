@@ -18,6 +18,7 @@ import {
 } from '../src/topology/structure/consts.js'
 import type { ProjectStructure, StructurePart } from '../src/topology/structure/types.js'
 import type { TargetPackageDescriptor } from '../src/topology/types.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * The static home SITE (`StructurePartKind.Site`) and the per-area organizations switch
@@ -109,7 +110,7 @@ describe('viable-common - tenancy per area', () => {
 
 describe('viable-common - the root app and main', () => {
   test('every legacy and split map answers exactly what it did — root and main are the same app', () => {
-    for (const map of [appMapHelper.legacy(), appMapHelper.defaultFor(ALL)]) {
+    for (const map of [appMapHelper.legacy(), appMapHelper.defaultFor(ALL), threeApps()]) {
       const main = map.apps.find(app => app.name === 'main')!
       expect(appMapHelper.isRoot(main)).toBe(true)
       expect(appMapHelper.isMain(main)).toBe(true)
@@ -118,9 +119,9 @@ describe('viable-common - the root app and main', () => {
       expect(appMapHelper.healthPath(main)).toBe('/api/healtz')
       expect(appMapHelper.marker(main)).toBeNull()
     }
-    expect(appMapHelper.routes(appMapHelper.claimsOf(appMapHelper.defaultFor(ALL))).map(route => route.path))
+    expect(appMapHelper.routes(appMapHelper.claimsOf(threeApps())).map(route => route.path))
       .toEqual(['/backoffice/api', '/backoffice', '/admin/api', '/admin', '/api', '/'])
-    expect(appMapHelper.packagesOf(appMapHelper.defaultFor(ALL)).map(pkg => pkg.name))
+    expect(appMapHelper.packagesOf(threeApps()).map(pkg => pkg.name))
       .toEqual(['admin-api', 'admin-web', 'backoffice-api', 'backoffice-web'])
   })
 

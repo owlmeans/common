@@ -9,12 +9,13 @@ import { DEFAULT_TOPOLOGY } from '../src/topology/consts.js'
 import { topologyHelper } from '../src/topology/resolve.js'
 import { projectStructureHelper as structureHelper } from '../src/topology/structure.js'
 import {
-  STRUCTURE_KIND_PURPOSES, STRUCTURE_STOCK_PURPOSES, STRUCTURE_STOCK_WORKER_QUEUES, StructureIssueCode as Code,
+  STRUCTURE_BACK_OFFICE_PURPOSE, STRUCTURE_KIND_PURPOSES, STRUCTURE_STOCK_PURPOSES, STRUCTURE_STOCK_WORKER_QUEUES, StructureIssueCode as Code,
   StructurePartKind as Kind,
 } from '../src/topology/structure/consts.js'
 import type { ProjectStructure, StructurePart } from '../src/topology/structure/types.js'
 import type { AppMap } from '../src/topology/apps/types.js'
 import type { TopologyDescriptor } from '../src/topology/types.js'
+import { threeApps } from './_fixtures/apps.js'
 
 /**
  * A project's STRUCTURE is the larger view of what its app map already says: the stock `common`,
@@ -47,7 +48,7 @@ const partner: AreaDescriptor = { key: 'partner', kind: ProjectArea.User, segmen
 
 /** Every kind once: a library, a shared library, an api, a web calling main, an extra worker. */
 const custom = (): ProjectStructure => {
-  const base = structureHelper.defaultFor(ALL)
+  const base = structureHelper.fromApps(threeApps())
 
   return {
     areas: [...base.areas, partner],
@@ -69,16 +70,16 @@ const replacePart = (structure: ProjectStructure, name: string, patch: Partial<S
   ...structure, parts: structure.parts.map(p => p.name === name ? { ...p, ...patch } : p),
 })
 
-describe('viable-common - projectStructureHelper: the default is today\'s split', () => {
+describe('viable-common - projectStructureHelper: the default split', () => {
   test('defaultFor = the app map\'s default split as pairs over the stock parts, with default purposes', () => {
     const structure = structureHelper.defaultFor(ALL)
     expect(structure.parts.map(p => [p.name, p.kind])).toEqual([
-      ['common', Kind.Common], ['backend', Kind.Shared], ['main', Kind.Pair], ['admin', Kind.Pair],
-      ['backoffice', Kind.Pair], ['worker', Kind.Worker],
+      ['common', Kind.Common], ['backend', Kind.Shared], ['main', Kind.Pair], ['admin', Kind.Pair], ['worker', Kind.Worker],
     ])
+    expect(structure.parts.find(p => p.name === 'admin')?.areas).toEqual(['admin', 'operator'])
     expect(structure.parts.find(p => p.name === 'worker')?.queues).toBeUndefined()
     expect(structure.parts.find(p => p.name === 'common')?.purpose).toBe(STRUCTURE_STOCK_PURPOSES.common)
-    expect(structure.parts.find(p => p.name === 'admin')?.purpose).toBe(STRUCTURE_KIND_PURPOSES[Kind.Pair])
+    expect(structure.parts.find(p => p.name === 'admin')?.purpose).toBe(STRUCTURE_BACK_OFFICE_PURPOSE)
     expect(structureHelper.appMapOf(structure)).toEqual(appMapHelper.defaultFor(ALL))
     expect(appMapHelper.validate(structureHelper.appMapOf(structure))).toEqual([])
     expect(structureHelper.validate(structure)).toEqual([])
@@ -120,12 +121,12 @@ describe('viable-common - projectStructureHelper: the default is today\'s split'
     expect(read.parts.find(p => p.name === 'dates')?.purpose).toBe('The dates part.')
     // An invalid recorded structure falls back to the apps.
     const broken = { ...topology, structure: { ...topology.structure!, parts: topology.structure!.parts.filter(p => p.name !== 'common') } }
-    expect(structureHelper.fromTopology(broken)).toEqual(structureHelper.defaultFor(ALL))
+    expect(structureHelper.fromTopology(broken)).toEqual(structureHelper.fromApps(threeApps()))
   })
 })
 
 describe('viable-common - projectStructureHelper.isDerived', () => {
-  const base = structureHelper.defaultFor(ALL)
+  const base = structureHelper.fromApps(threeApps())
 
   test('the default split and the legacy one are derived — in any part order, edges in any order', () => {
     expect(structureHelper.isDerived(structureHelper.fromApps(appMapHelper.legacy()))).toBe(true)
@@ -223,7 +224,7 @@ describe('viable-common - projectStructureHelper.topologyOf', () => {
 })
 
 describe('viable-common - projectStructureHelper.validate', () => {
-  const base = structureHelper.defaultFor(ALL)
+  const base = structureHelper.fromApps(threeApps())
 
   test('every kind once is valid; disabled kinds are refused beyond the stock parts', () => {
     expect(structureHelper.validate(custom())).toEqual([])

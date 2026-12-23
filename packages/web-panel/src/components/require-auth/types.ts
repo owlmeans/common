@@ -9,10 +9,27 @@ export interface RequireAuthProps extends PropsWithChildren {
   /**
    * The entrypoint alias to land on once sign-in completes — a screen without path parameters.
    * Parked before the browser leaves, with the same record a sign-in aimed at a screen parks
-   * (`LoginRequest.target`), so the dispatcher's ordinary landing ends on it. Without it, the
-   * landing is the ordinary one.
+   * (`LoginRequest.target`), so the dispatcher's ordinary landing ends on it. Without it (and
+   * without {@link landing}), the landing is the ordinary one.
    */
   target?: string
+  /**
+   * The whole place to land on once sign-in completes — a screen, its path parameters and its
+   * query — parked the same way. Preferred over {@link target} when both are given, so a deep
+   * address (`/records/:id?tab=notes`) returns whole while `target` stays the alias an older line
+   * understands.
+   */
+  landing?: RequireAuthLanding
+}
+
+/** A screen to land on after sign-in, with what its address carries. */
+export interface RequireAuthLanding {
+  /** The screen's entrypoint alias. */
+  entrypoint: string
+  /** Its path parameters (`/records/:id` → `{ id }`) — absent for a screen without any. */
+  params?: Record<string, string>
+  /** Its query — absent for none. */
+  query?: Record<string, string>
 }
 
 /** Where a `RequireAuth` stands: still asking, signed in, or on its way to sign-in. */
@@ -31,10 +48,12 @@ export interface RequireAuthHelper {
    */
   confirm: () => Promise<boolean>
   /**
-   * Send this document to sign-in: park `target` when one is given, then REPLACE the page with the
-   * dispatcher — replaced, so Back does not return to a page that would only send the visitor on
-   * again. Never starts a sign-in itself: the dispatcher is the sign-in control, and a sign-in
+   * Send this document to sign-in: park `target` when one is given — an alias, or a whole
+   * {@link RequireAuthLanding} — then REPLACE the page with the dispatcher — replaced, so Back does
+   * not return to a page that would only send the visitor on again. A park that fails is logged as
+   * an error and never holds the visitor back: they still leave for sign-in, to the ordinary
+   * landing. Never starts a sign-in itself: the dispatcher is the sign-in control, and a sign-in
    * started without a gesture is blocked wherever it needs a window.
    */
-  toSignIn: (target?: string) => Promise<void>
+  toSignIn: (target?: string | RequireAuthLanding) => Promise<void>
 }

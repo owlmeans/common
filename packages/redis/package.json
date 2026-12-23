@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/redis",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -43,7 +43,7 @@
     "@noble/hashes": "^2.4.0",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
-    "@owlmeans/redis-resource": "^0.2.9-rc.0",
+    "@owlmeans/redis-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@scure/base": "^2.4.0",

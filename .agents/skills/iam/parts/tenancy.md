@@ -19,7 +19,10 @@ promise would hand it the wrong type — an awaited call rejects either way.
   neither flag, every subject acts in the client's owning organization (a single-tenant app); with
   either, each subject acts in organizations of its own and the provider claims them under the
   `organizations` scope (`@owlmeans/oidc`). The flags also gate the runtime API's writes by area.
-- **`organizations`** — `list`, `get`, `create({ title?, profileId? })` (that subject becomes the
+- **`organizations`** — `list`, `get`, `entity(entityId, clientId, entitySlug)` (an organization of
+  the client — its owning one or one holding a membership — by its current or a retired slug, as
+  `IamOrganizationEntity { entitySlug (current), entityKey (the frozen key claims carry), title? }`;
+  `null` otherwise; never the record id), `create({ title?, profileId? })` (that subject becomes the
   owner), `update({ title })`, `members`, `addMember` (find-or-create by e-mail, idempotent, refused
   past the membership cap), `updateMember`, `removeMember`. The last owner cannot be demoted or
   removed (`IamOrganizationError`).
@@ -65,6 +68,14 @@ a relying party calls it through `iamRuntime` (`@owlmeans/server-iam`) over plai
   `profileId`** — no organization or account id appears in any shape. Every schema is closed, since
   the server's AJV strips an undeclared key silently. `IAM_RUNTIME_ROUTES` is the one leaf-path table
   the declarations and the fetch client share.
+- **Beside the tree, the owner's leaf paths** (`IAM_RUNTIME_ADMIN_ROUTES`, same base and guard, never
+  in `IAM_RUNTIME_ROUTES`): `GET /organizations/all` (`organizationsAll`, the app owner's listing,
+  slugs only; a tenanted client) and `GET /organizations/:entitySlug/entity` (`organizationEntity` →
+  `IamRuntimeOrganizationEntity { entitySlug, entityKey, title? }`, closed
+  `IamRuntimeOrganizationEntitySchema`): the key an organization's records are stored under, for a
+  member of it or the owner's UNBOUND admin marker (no tenancy requirement); anybody else, and an
+  organization not the app's, is `AuthForbidden(ORGANIZATION_REFUSAL)` — no probing. `entitySlug` is
+  the current slug even when a retired one was asked; the record id never leaves the provider.
 - The serving process enforces the write rules: only `entityScoped`, unmanaged definitions of the
   CALLING client, binding forced to the path's organization, the last owner protected, the
   membership cap, and only for an area the client's tenancy config opens (`users` → `user`,
