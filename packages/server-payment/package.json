@@ -40,7 +40,7 @@
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",
-    "@owlmeans/iam": "^0.2.9-rc.2",
+    "@owlmeans/iam": "^0.2.9-rc.3",
     "@owlmeans/mailer": "^0.2.9-rc.0",
     "@owlmeans/mongo-resource": "^0.2.9-rc.1",
     "@owlmeans/payment": "^0.2.9-rc.1",

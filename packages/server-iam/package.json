@@ -36,7 +36,7 @@
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/iam": "^0.2.9-rc.2",
+    "@owlmeans/iam": "^0.2.9-rc.3",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/oidc": "^0.2.9-rc.1",
     "@owlmeans/server-context": "^0.2.9-rc.0",
