@@ -328,13 +328,18 @@ export enum SlotRuntimeCapability {
   Browser = 'browser',
   /** It runs the target's diagnostics script as a check job (`CheckJobKind.Diagnostics`). */
   Diagnostics = 'diagnostics',
+  /**
+   * The browser sessions it opens offer files: the test kit's samples, the tree's own fixtures and the
+   * documents a tester describes. Without it every `upload` is refused, whatever the application does.
+   */
+  Uploads = 'uploads',
 }
 
 /**
  * Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}.
  *
- * Not every {@link SlotRuntimeCapability}: `tests`, `browser` and `diagnostics` are reported only by a
- * runtime that implements them, so a publisher reporting this list never claims a command it cannot
+ * Not every {@link SlotRuntimeCapability}: `tests`, `browser`, `diagnostics` and `uploads` are reported only by
+ * a runtime that implements them, so a publisher reporting this list never claims a command it cannot
  * answer.
  */
 export const SLOT_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([

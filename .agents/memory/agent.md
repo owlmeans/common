@@ -1,7 +1,7 @@
 ---
 node: agent
 scope: "packages/agent/**, packages/agent-common/**"
-updated: 2026-11
+updated: 2026-12
 ---
 
 ## Facts
@@ -70,6 +70,10 @@ updated: 2026-11
 - A pipeline persisted behind a pruning checkpoint store must declare no `DeltaChannel`: its value
   is reconstructed by walking ancestors, which pruning removes. The runner declares none.
 - An unbound port is a no-op, never an error.
+- A graph started inside another graph's node takes the outer run's defaults, not its own: its default stream mode
+  becomes `values` (Pregel `_defaults` on `__pregel_task_id`) and it is lent the outer checkpointer. The ReAct loop
+  reads its stream as `updates` by name for that reason; unnamed, every run inside a pipeline step answered an empty
+  `message` over an opening-only transcript, with no error (viable's research sub-agent, 2026-12-24).
 - `FakeStreamingChatModel` always replays its first response, so it cannot drive a tool loop; the
   specs script their own model double (`tests/_tools/model.ts`).
 - A media spec on Anthropic alone proves no rendering (its converter spells standard blocks; chat completions 400s).

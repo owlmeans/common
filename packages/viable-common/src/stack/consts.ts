@@ -153,6 +153,16 @@ export enum CapabilityGrantKey {
    * bot cases stage it; any other project gains it by this grant, after a question that settles both.
    */
   Bot = 'bot',
+  /**
+   * The text inside a document file read (PDF, Word, OpenDocument, RTF, HTML, Markdown — an upload or the file
+   * behind an address), and PDF files written — implies `files`.
+   */
+  Documents = 'documents',
+  /**
+   * Sound and video files worked on (converted, cut, joined, a picture taken out), pictures resized — implies `files`.
+   * Its programs come from the environment, so a project gains it only where the servers carry them.
+   */
+  Media = 'media',
 }
 
 /**

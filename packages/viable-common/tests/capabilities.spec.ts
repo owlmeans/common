@@ -54,7 +54,7 @@ describe('viable-common — capability grant keys on the stack', () => {
   test('the grant keys are wire values', () => {
     expect(Object.values(CapabilityGrantKey)).toEqual([
       'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
-      'planning', 'bot',
+      'planning', 'bot', 'documents', 'media',
     ] as CapabilityGrantKey[])
   })
 
@@ -127,8 +127,9 @@ describe('viable-common — a design\'s capabilities', () => {
     expect(block(CAPABILITIES)).toBe(true)
     expect(WORKCARD_CAPABILITY_KINDS).toEqual([
       'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
-      'planning', 'bot', 'library',
+      'planning', 'bot', 'documents', 'media', 'library',
     ])
+    expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], kind: 'integration', system: 'Acme Books' }] })).toBe(true)
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], kind: 'mail' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], side: 'frontend' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, grants: [{ ...CAPABILITIES.grants[0], status: 'done' }] })).toBe(false)

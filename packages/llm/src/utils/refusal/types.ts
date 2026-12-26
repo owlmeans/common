@@ -36,4 +36,10 @@ export interface RefusalUtils {
    * `validation-failed:<path> <rule> <detail>` for the first schema error.
    */
   reasonOf: (error: unknown) => string
+  /**
+   * Why an attempt failed, for the log line of its retry, without the model's content: a refusal by
+   * {@link reasonOf}, any other failure of the model by the marker its message starts with
+   * (`stream-stalled`, `empty-content`), a provider's or the network's by its name and first line.
+   */
+  failureOf: (error: unknown) => string
 }

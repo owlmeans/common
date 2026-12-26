@@ -70,6 +70,11 @@ export interface AcceptanceCriterion {
   /** What the writer assumed where the requirement left a choice open, in the person's language. */
   assumption?: string
   /**
+   * The statement the person confirmed, kept word for word the first time the design re-states it, never replaced by a
+   * later change and dropped when the wording returns to it. Absent: never changed.
+   */
+  confirmed?: string
+  /**
    * Induced from this person's gap (`G3`), which named no criterion: temporary — dropped with its gap, never counted in
    * the card's tally (`workVerificationHelper.tallyOf`), counted by its outcome. A person may clear it ("Keep as a
    * criterion"), never set it.

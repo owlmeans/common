@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { CheckJobError, CheckJobKind, TestLevel } from '../src/testing/consts.js'
+import { CheckJobError, CheckJobKind, TEST_CASE_TIMEOUT_MS, TestLevel } from '../src/testing/consts.js'
 import { testCommandHelper } from '../src/testing/command.js'
 import * as barrel from '../src/index.js'
 
@@ -43,6 +43,10 @@ describe('viable-common - test command', () => {
     ])
     expect(testCommandHelper.argv({ junit: 'j.xml', preload: 'p', files: [], scope: 'tests/e2e/admin' }))
       .toEqual(['test', '--reporter=junit', '--reporter-outfile', 'j.xml', '--preload', 'p', './tests/e2e/admin'])
+    // A level over a running stack outlasts the kit's own waits; a unit test keeps bun's limit.
+    expect(testCommandHelper.argv({ junit: 'j.xml', preload: 'p', timeoutMs: TEST_CASE_TIMEOUT_MS[TestLevel.Integration], files: [], scope: 'tests/integration' }))
+      .toEqual(['test', '--reporter=junit', '--reporter-outfile', 'j.xml', '--preload', 'p', '--timeout', '60000', './tests/integration'])
+    expect(TEST_CASE_TIMEOUT_MS[TestLevel.Unit]).toBeUndefined()
   })
 
   test('a check-job start is read once for every executor: each refusal, then the plan', () => {

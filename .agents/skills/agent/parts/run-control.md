@@ -3,7 +3,7 @@ name: run-control
 description: Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).
 metadata:
   purposes: agent, job
-  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, fallbacks, deadlineHelper
+  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, callIdleMs, AGENT_CALL_IDLE_MS, AGENT_CALL_STALLED, streamHelper, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, fallbacks, deadlineHelper
 ---
 
 # @owlmeans/agent — Run control
@@ -16,10 +16,17 @@ Every option here is optional; absent, a run behaves exactly as one without it.
 the EARLIER of the two applies (`deadlineHelper.earliest`).
 
 - It is checked between rounds: no model call starts after it — nor a fallback after a failed call.
-- A model call is NEVER cut: no signal (neither the deadline nor the person's `stop`) reaches it. The
-  provider charges a call whatever aborts it, and an aborted call would reach no spectator, so it would
+- Neither the deadline nor the person's `stop` cuts a model call: neither reaches it as a signal. The
+  provider charges a call whatever cuts it, and an abort inside the loop's task would fail the whole run and
   be neither billed nor traced. A call that started before the deadline answers in full and is
   spectated like any other; a run may therefore end up to one call's length past its deadline.
+- The ONE thing that cuts a call is its own silence: `AgentOptions.callIdleMs` (`AGENT_CALL_IDLE_MS`, 10
+  minutes, when absent; 0 or less: no limit). The stream is read through `streamHelper.guarded` — every chunk
+  re-arms the limit, so it is no total cap — and one silent for longer has its request aborted and fails with
+  `AGENT_CALL_STALLED`: the round goes to a fallback, else the run fails. Without it a stream held open by its
+  provider held the run, and the person's stop with it, for as long as the connection lived. A caller that
+  must answer sooner than a call may take (a tool with its own time) bounds its own wait for the run and
+  leaves it behind.
 - An answer that arrives past the deadline is kept, but nothing it asks for starts: each of its tool
   calls is answered unrun with `AGENT_EXPIRED_TOOL_RESULT`, and the run ends.
 - A run that meets it ends with what it did so far: `AgentResult.expired: true`, `message` = the

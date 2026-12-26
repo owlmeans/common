@@ -74,6 +74,7 @@ export const BUILD_TIMEOUT = 300_000
 /**
  * How many runs each run folder of a tree keeps (`.viable/{tests,diag,stacks}`), the one starting included: the oldest
  * beyond it are removed when a new run starts, so a project verified again and again never fills its disk with logs,
- * reports and bundles. Enough to read a run's report after the next one started.
+ * reports and bundles. Enough to read every job's report of one browser run, which goes as several jobs, after the last
+ * of them and the retry ended.
  */
-export const TEST_RUN_KEEP = 10
+export const TEST_RUN_KEEP = 16

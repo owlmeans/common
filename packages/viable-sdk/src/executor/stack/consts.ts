@@ -19,7 +19,8 @@ export { TEST_PROBE_TICKET_FILE } from '@owlmeans/viable-common'
 export const TEST_STACK_READY_WINDOW = 120_000
 
 /**
- * The longest a stack lives, whatever happens to the run that holds it (an agent redeployed mid-run never takes it
- * down): its probe ticket admits nothing past this age either. Taken down and failed at it.
+ * How long a stack lives past its last use — a status read, a job on it —, whatever happens to the run that holds it (an
+ * agent redeployed mid-run never takes it down): its probe ticket admits nothing past this age either. Taken down and
+ * failed at it. A run that goes on using its stack keeps it, however long it takes.
  */
 export const TEST_STACK_MAX_AGE = 4 * 60 * 60_000

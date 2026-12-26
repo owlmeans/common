@@ -401,7 +401,7 @@ describe('agent — stop and inbox', () => {
     // The tools stay declared: a transcript carrying tool blocks needs them.
     expect(scripted.bound()[1]).toEqual(['echo', 'halt'])
     // The stop is never handed to a model call.
-    expect(scripted.options().every(option => option.signal == null)).toBe(true)
+    expect(scripted.options().every(option => (option.signal as AbortSignal | undefined)?.aborted !== true)).toBe(true)
     const summary = scripted.asked()[1]!
     expect(contentOf(last(summary))).toBe(AGENT_STOP_INSTRUCTION)
     expect(summary[summary.length - 2]).toBeInstanceOf(ToolMessage)

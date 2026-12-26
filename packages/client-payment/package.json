@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-payment",
-  "version": "0.2.9-rc.3",
+  "version": "0.2.9-rc.4",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -31,7 +31,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/client-auth": "^0.2.9-rc.3",
+    "@owlmeans/client-auth": "^0.2.9-rc.4",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/payment": "^0.2.9-rc.1"
   },

@@ -6,13 +6,16 @@ import type { LocalTestHostDeps, TestHostPorts } from '../types.js'
 /**
  * `TestStackUpArgs` as a host reads it: the wire body, plus the level whose scratch schema and key prefix the stack
  * runs on. The level is optional — scripted stacks default to `integration`, proxied ones (a browser run) to `e2e` —
- * and a job against the stack always receives the stack's own. A host's own fields (a publisher's relay and the
+ * and a job against the stack always receives the stack's own. Each app's browser bundle is built for the stack's
+ * web port unless the caller says no browser opens it (`web: false`). A host's own fields (a publisher's relay and the
  * project's permissions) travel beside them to its ports.
  */
 export interface LocalTestStackUpArgs extends TestStackUpArgs {
   level?: TestLevel
   /** The app a run is about: every app (or `apps`) comes up with it, that one listed first (`TestStackUpArgs.app`). */
   app?: string
+  /** `false`: no browser opens the stack — its browser bundles are not built (`TestStackUpArgs.web`). */
+  web?: boolean
 }
 
 /** What a check job against a stack receives from it. */
@@ -142,7 +145,7 @@ export interface TestStackPorts extends TestHostPorts {
   buildServer: (apps: readonly string[]) => Promise<string | null>
   /**
    * Build one app's browser bundle with `env` over its own build environment and put it at `into`, the preview
-   * keeping (or getting back) its own bundle. Error text or `null`.
+   * keeping (or getting back) its own bundle. Error text or `null`. Never asked for a stack started `web: false`.
    */
   buildWeb: (app: SlotAppClaim, env: Record<string, string>, into: string) => Promise<string | null>
   /** An app's api package, absolute; `null` for one the tree does not have. */
@@ -161,7 +164,7 @@ export interface TestStackPorts extends TestHostPorts {
   server: () => Promise<LocalServerFactory | null>
   /** How long a stack may take to answer ready once its processes are spawned; default `TEST_STACK_READY_WINDOW`. */
   readyWindowMs?: number
-  /** How long a stack lives before it is taken down and failed; default `TEST_STACK_MAX_AGE`. */
+  /** How long a stack lives past its last use before it is taken down and failed; default `TEST_STACK_MAX_AGE`. */
   maxAgeMs?: number
 }
 

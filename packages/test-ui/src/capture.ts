@@ -1,6 +1,6 @@
 import type { ConsoleMessage, Page, Request, Response } from 'playwright'
 import { BROWSER_CAPTURE_BOUNDS, BROWSER_CONSOLE_LEVELS, BROWSER_STATIC_RESOURCES, BrowserConsoleLevel } from './capture/consts.js'
-import { CAPTURE_CUT_MARK } from './capture/consts.local.js'
+import { CAPTURE_CALL_RESOURCES, CAPTURE_CUT_MARK } from './capture/consts.local.js'
 import { BrowserCaptureError } from './capture/errors.js'
 import type {
   BrowserCapture, BrowserCaptureBounds, BrowserCaptureList, BrowserCaptureOptions, BrowserCapturedConsoleEntry,
@@ -99,9 +99,9 @@ export const makeBrowserCapture = (page: Page, options: BrowserCaptureOptions = 
     }, bounds.consoleEntries)
   }
 
-  const record = (request: Request, status: number | null, failure?: string): void => {
-    if (request.url().startsWith('data:')) return
-    networkDropped += push(networkEntries, {
+  const record = (request: Request, status: number | null, failure?: string): BrowserNetworkEntry | null => {
+    if (request.url().startsWith('data:')) return null
+    const entry: BrowserNetworkEntry = {
       seq: ++networkSeq,
       at: Date.now(),
       method: request.method(),
@@ -109,10 +109,22 @@ export const makeBrowserCapture = (page: Page, options: BrowserCaptureOptions = 
       status,
       resourceType: request.resourceType(),
       ...(failure != null ? { failure: cut(failure, bounds.textBytes) } : {}),
-    }, bounds.networkEntries)
+    }
+    networkDropped += push(networkEntries, entry, bounds.networkEntries)
+
+    return entry
   }
 
-  const onResponse = (response: Response): void => { record(response.request(), response.status()) }
+  const onResponse = (response: Response): void => {
+    const entry = record(response.request(), response.status())
+    const { answerOf } = options
+    if (entry == null || answerOf == null || response.status() < 400 || !CAPTURE_CALL_RESOURCES.includes(entry.resourceType)) return
+    // A page that has left takes the body with it: the entry then stands without an answer.
+    response.text().then(body => {
+      const answer = cut(answerOf(body).trim(), bounds.textBytes)
+      if (answer !== '') entry.answer = answer
+    }).catch(() => undefined)
+  }
 
   const onRequestFailed = (request: Request): void => {
     record(request, null, request.failure()?.errorText ?? 'failed')

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-app",
-  "version": "0.2.9-rc.3",
-  "generatedAt": "2026-12-22T21:59:26.225Z",
+  "version": "0.2.9-rc.4",
+  "generatedAt": "2026-12-24T14:29:47.658Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

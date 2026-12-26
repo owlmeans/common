@@ -1,12 +1,13 @@
 import { logger } from '@owlmeans/log'
 import {
-  DAY_MS, DEFAULT_ALLOWED_LICENSES, DEFAULT_AUDIT_CONCURRENCY, DEFAULT_INSPECT_CONCURRENCY, DEFAULT_INSPECTOR_THRESHOLDS,
+  BROWSER_SIDE, DAY_MS, DEFAULT_ALLOWED_LICENSES, DEFAULT_AUDIT_CONCURRENCY, DEFAULT_INSPECT_CONCURRENCY, DEFAULT_INSPECTOR_THRESHOLDS,
   DEFAULT_MIN_RELEASE_AGE_DAYS, MIN_COPIED_DESCRIPTION, PACKAGE_REASON_EFFECTS, PackagePolicy, PackageReason, PackageVerdictKind,
   REASON_EFFECT_ORDER, ReasonEffect,
 } from './consts.js'
 import { makeLockAudit } from './inspector/audit.js'
 import { makeInstallRules } from './inspector/install.js'
 import { makeInspectorSources } from './inspector/sources.js'
+import { makePackageTree } from './inspector/tree.js'
 import type { InstallJudgement, SourceTrack } from './inspector/types.local.js'
 import { packageNameHelper } from './names.js'
 import type {
@@ -49,7 +50,7 @@ export const createPackageInspector = (options: PackageInspectorOptions): Packag
   const sources = makeInspectorSources({ registry, advisories: options.advisories ?? null, insights: options.insights ?? null })
   const install = policy === PackagePolicy.Install
     ? makeInstallRules({
-        registry, sources, thresholds, now, minReleaseAgeDays,
+        registry, sources, thresholds, now, minReleaseAgeDays, tree: makePackageTree({ registry, maxLookups: thresholds.maxTreeLookups }),
         trusted: options.trustedInstallScripts ?? registry.trustedInstallScripts ?? [],
         licenses: options.licenses ?? DEFAULT_ALLOWED_LICENSES,
       })
@@ -207,7 +208,7 @@ export const createPackageInspector = (options: PackageInspectorOptions): Packag
     }
 
     const judged = install != null
-      ? await install.judge({ name, facts, weekly, popular, manifest, mismatch, sources: asked.sources ?? [] }, track)
+      ? await install.judge({ name, facts, weekly, popular, manifest, mismatch, sources: asked.sources ?? [], ...(asked.side != null ? { side: asked.side } : {}) }, track)
       : null
     if (judged != null) {
       findings.push(...judged.findings)
@@ -242,10 +243,14 @@ export const createPackageInspector = (options: PackageInspectorOptions): Packag
     }
   }
 
-  /** One inspection per name — and per distinct cited sources, which the install policy judges by. */
+  /** One inspection per name — and per distinct cited sources and side, which the install policy judges by. */
+  const bySide = (request: PackageInspectRequest): boolean => install != null && request.side === BROWSER_SIDE
+
   const keyOf = (request: PackageInspectRequest): string => {
     const cited = [...new Set(request.sources ?? [])].sort()
-    return cited.length > 0 ? `${request.name.trim()}\u0000${cited.join('\u0001')}` : request.name.trim()
+    const key = cited.length > 0 ? `${request.name.trim()}\u0000${cited.join('\u0001')}` : request.name.trim()
+
+    return bySide(request) ? `${key}\u0002${BROWSER_SIDE}` : key
   }
 
   const inspectAll: PackageInspector['inspectAll'] = async requests => {
@@ -256,7 +261,10 @@ export const createPackageInspector = (options: PackageInspectorOptions): Packag
     const worker = async (): Promise<void> => {
       while (next < keys.length) {
         const [key, request] = keys[next++]
-        verdicts.set(key, await inspect(request.name, request.sources != null ? { sources: request.sources } : {}))
+        verdicts.set(key, await inspect(request.name, {
+          ...(request.sources != null ? { sources: request.sources } : {}),
+          ...(bySide(request) ? { side: BROWSER_SIDE } : {}),
+        }))
       }
     }
     await Promise.all(Array.from({ length: Math.min(concurrency, keys.length) }, worker))

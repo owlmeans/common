@@ -134,7 +134,10 @@ export interface PipelineStepSpec {
    * helpers below it keep theirs.
    */
   attempts?: number
-  /** Wall clock for one attempt, in milliseconds. */
+  /**
+   * Wall clock for one attempt, in milliseconds; absent: none. It cuts the step wherever it is, so a step whose work
+   * grows with its input declares none — its calls have their own.
+   */
   timeout?: number
 }
 

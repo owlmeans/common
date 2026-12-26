@@ -28,6 +28,11 @@ export interface SetupReport {
   needsWorker: boolean
   database: ServiceState
   queue: ServiceState
+  /**
+   * The platform's own settings (`REQUIRED_ENV_KEYS`) that have not arrived yet, by name — the platform writes them, no
+   * person has a value for one. Absent or empty: all are here.
+   */
+  settings?: string[]
   /** The command-line tools the paths below depend on. */
   tools: { bun: boolean, git: boolean, docker: boolean }
   platform: NodeJS.Platform

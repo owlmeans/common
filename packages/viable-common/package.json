@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/viable-common",
-  "version": "0.2.9-rc.11",
+  "version": "0.2.9-rc.18",
   "license": "MIT",
   "description": "Runtime-free contracts of the OwlMeans Viable platform — the analysis, design and metadata shapes of a generated project, its target-shape manifest, the slot command vocabulary, the connector protocol, the owner console's IAM contract and the conversion vocabulary, and the intent-first hand-off from the public site to the platform.",
   "homepage": "https://owlmeans.com/docs/",
@@ -90,7 +90,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@owlmeans/agent-common": "^0.2.9-rc.0",
+    "@owlmeans/agent-common": "^0.2.9-rc.1",
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/auth-common": "^0.2.9-rc.1",
     "@owlmeans/context": "^0.2.8",

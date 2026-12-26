@@ -391,7 +391,7 @@ export const makeLlmModel = ({
    * refined client's fetch, the attempt's deadlines hear its bytes, and a resumed provider stream
    * reaches the spectator as a `resumed` notice. Nothing outlives the attempt.
    */
-  const refineModel = ({ rung, attempt, rungAttempt, climb, entered }: AttemptStep, action: string, temperature?: number): ActiveRung => {
+  const refineModel = ({ rung, attempt, rungAttempt, climb, entered, reason }: AttemptStep, action: string, temperature?: number): ActiveRung => {
     if (entered) {
       log.warn('Switching to fallback model', {
         model: rung.model.getName(), fallback: rung.index, fallbackModel: rung.config.model, attempts: attempt,
@@ -411,7 +411,7 @@ export const makeLlmModel = ({
 
     if (attempt > 0) {
       const maxTokens = (refined as unknown as { maxTokens?: number }).maxTokens
-      log.warn('Model retry attempt', { model: refined.getName(), attempt, climb, outputLimit: maxTokens })
+      log.warn('Model retry attempt', { model: refined.getName(), attempt, climb, outputLimit: maxTokens, reason })
     }
 
     return { ...rung, refined, observer }

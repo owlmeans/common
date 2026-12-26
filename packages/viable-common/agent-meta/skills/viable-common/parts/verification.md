@@ -70,7 +70,7 @@ the same whichever host ran it.
 | Command (`SlotShellCommand`) | Body → answer | Executor deadline / caller timeout |
 |---|---|---|
 | `CheckJobStart` · `CheckJobStatus` · `CheckJobStop` | `CheckJobStartArgs` / `CheckJobRef` → `CheckJobAnswer` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
-| `TestStackUp` · `TestStackStatus` · `TestStackDown` | `TestStackUpArgs { ai, apps?, app? }` (`app`: that app comes up with the others, listed first) / `TestStackRef` → `TestStackAnswer { stackId, started?, ready, stack?, error? }` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
+| `TestStackUp` · `TestStackStatus` · `TestStackDown` | `TestStackUpArgs { ai, apps?, app?, web? }` (`app`: that app comes up with the others, listed first; `web: false`: a stack no browser opens — its browser bundles are not built; absent, they are) / `TestStackRef` → `TestStackAnswer { stackId, started?, ready, stack?, error? }` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
 | `BrowserOpen` · `BrowserAct` · `BrowserClose` | `BrowserOpenArgs { stackId, app?, persona?, viewport? }` / `BrowserActArgs { session, action, args? }` / `BrowserSessionRef` → `BrowserAnswer { session, ok, result?, error? }` | 60 s / 100 s · 45 s / 85 s · 15 s / 25 s |
 
 - A test stack (`TestStack { stackId, ai, apps: [{ name, webUrl, apiUrl }] }`) is every app's api and

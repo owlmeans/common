@@ -945,14 +945,17 @@ a grant.
 `CapabilityGrantKey` — `model`, `agents`, `queue`, `schedule`, `kv`, `files`, `integration`,
 `machine-auth`, `public-document`, `payment`, `planning` (the planning mount and a starter kit of card
 types and flows; `fields.workKind` names the kit), `bot` (the bot family; `fields.botPlatforms` and
-`fields.botKit` name it) — a wire value appended in order, never renamed or removed, carried on
+`fields.botKit` name it), `documents` (the text of document files read, PDF files written; implies
+`files`), `media` (sound and video files worked on, pictures resized; implies `files`, and needs programs its
+environment carries) — a wire value appended in order, never renamed or removed, carried on
 `StackRef.grants` and the project's `fields.capabilities.grants`. Each key's flag in `StackCapabilities`
-(`files?`, `integration?`, `machineAuth?`, `publicDocument?`, `payment?`, `planning?`, `bot?`) is optional
-and absent reads as off, so a record from before a key serializes as it did; the work-management cases
+(`files?`, `integration?`, `machineAuth?`, `publicDocument?`, `payment?`, `planning?`, `bot?`,
+`documents?`, `media?`) is optional and absent reads as off, so a record from before a key serializes as it did; the work-management cases
 turn `planning` on, the bot cases `bot`. What a key installs is the library's grant table (`/stacks`).
 A design's `capabilities` (`WorkcardCapabilityNeed { key, kind: a grant key | library, quote, purpose,
-side, units? }`, `WorkcardCapabilityGrant { need, source: stack | owlmeans | npm, capability?, packages,
-status, reason? }`) are read through `workcardCapabilitiesHelper` — `capabilitiesOf` (total),
+side, system? (the outside system an `integration` need signs in to), units? }`,
+`WorkcardCapabilityGrant { need, source: stack | owlmeans | npm, capability?, packages, status, reason? }`)
+are read through `workcardCapabilitiesHelper` — `capabilitiesOf` (total),
 `grantKeysOf` (given statuses `planned`, `installed` by default, in key order), `refusedNeedsOf`,
 `blockedNeedsOf`, `unionGrantKeys`. A need's quote is the card's own words, and no count bounds the
 needs (`WORKCARD_CAPABILITY_NEEDS_MAX` stays exported, deprecated and applied nowhere). Status

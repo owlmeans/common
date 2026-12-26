@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import http from 'node:http'
+import net from 'node:net'
 import path from 'node:path'
+import type { Duplex } from 'node:stream'
 
 import { TARGET_API_BASE, TARGET_API_PORT, TARGET_WEB_PORT } from '@owlmeans/viable-common'
 import { MIME, PLACEHOLDER } from './consts.local.js'
@@ -15,6 +17,11 @@ import type { LocalRoute } from './serve/types.js'
  * proxy is what replaces it. It is not a convenience: the app and its API sharing one origin is
  * what the generated app's own configuration assumes, and splitting them across two loopback ports
  * would put the target's CORS setup in the path of a developer's first page load.
+ *
+ * An edge carries a connection upgrade as readily as a request, so this proxy does too: a socket the
+ * app opens under `/api` is tunnelled to its api. Without it the request side works and every socket
+ * hangs unanswered — the app then waits out its reconnect budget on each thing it does over one (a
+ * planning write waited fifteen seconds for its commit socket in every browser test).
  *
  * Everything else the publisher's static server does — the crawler policy, the CSP, the preview
  * error reporter, the build-state header — is about a PUBLIC hostname on a domain every customer
@@ -79,6 +86,56 @@ export const createLocalServer = (
       }))
     })
     req.pipe(upstream)
+  }
+
+  /** The api a path belongs to — its port — or `null` for a path of a browser build. */
+  const apiPortOf = (url: string): number | null => {
+    const pathname = decodeURIComponent(url.split('?')[0])
+    if (routes == null) return pathname === apiPrefix || pathname.startsWith(`${apiPrefix}/`) ? apiPort : null
+    const found = routes.find(({ prefix }) => prefix === '/' || pathname === prefix || pathname.startsWith(`${prefix}/`))
+
+    return found?.side === 'api' ? found.app.apiPort : null
+  }
+
+  /** The upgraded connections still open, both ends: `close` ends them — a server waits for its connections. */
+  const tunnels = new Set<Duplex>()
+
+  /**
+   * A connection upgrade (a WebSocket) under an api's path, carried to that api byte for byte: the request is
+   * repeated to it as it came (the host its own), then the two sockets are joined — the api answers the upgrade
+   * itself. An upgrade anywhere else has nothing to reach and is closed.
+   */
+  const tunnel = (req: http.IncomingMessage, socket: Duplex, head: Buffer): void => {
+    const target = apiPortOf(req.url ?? '/')
+    if (target == null) {
+      socket.destroy()
+
+      return
+    }
+    const upstream = net.connect(target, '127.0.0.1')
+    const end = (): void => {
+      tunnels.delete(socket)
+      tunnels.delete(upstream)
+      upstream.destroy()
+      socket.destroy()
+    }
+    tunnels.add(socket)
+    tunnels.add(upstream)
+    upstream.on('error', end)
+    upstream.on('close', end)
+    socket.on('error', end)
+    socket.on('close', end)
+    upstream.on('connect', () => {
+      const lines = [`${req.method ?? 'GET'} ${req.url ?? '/'} HTTP/${req.httpVersion}`]
+      for (let at = 0; at + 1 < req.rawHeaders.length; at += 2) {
+        const name = req.rawHeaders[at]
+        lines.push(`${name}: ${name.toLowerCase() === 'host' ? `127.0.0.1:${target}` : req.rawHeaders[at + 1]}`)
+      }
+      upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
+      if (head.length > 0) upstream.write(head)
+      upstream.pipe(socket)
+      socket.pipe(upstream)
+    })
   }
 
   const serveFile = async (
@@ -168,6 +225,8 @@ export const createLocalServer = (
         })
       })
 
+      server.on('upgrade', tunnel)
+
       await new Promise<void>((resolve, reject) => {
         server?.once('error', reject)
         server?.listen(listenPort, host, () => resolve())
@@ -178,6 +237,8 @@ export const createLocalServer = (
       const current = server
       server = null
       if (current == null) return
+      for (const open of [...tunnels]) open.destroy()
+      tunnels.clear()
 
       await new Promise<void>(resolve => current.close(() => resolve()))
     },

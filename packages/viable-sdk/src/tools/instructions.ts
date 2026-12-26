@@ -196,7 +196,8 @@ export const createInstructionsHelper = (): InstructionsHelper => {
         '',
         'The project lives on this machine. The platform writes its files through this server, so do'
         + ' not edit them yourself while a platform run is active. Use local_setup_guide for what the'
-        + ' application needs in order to run here. Its files, git repository and deployment are this'
+        + ' application needs in order to run here: ask the user for a database — and a queue store where'
+        + ' it says so — and for nothing else the platform sets itself (sign-in, keys, addresses). Its files, git repository and deployment are this'
         + ' machine\'s, so the platform\'s file, preview, git and production tools are not offered.'
       )
     }

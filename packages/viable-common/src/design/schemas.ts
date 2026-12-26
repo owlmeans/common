@@ -75,6 +75,7 @@ export const WorkcardDesignCapabilitiesSchema: JSONSchemaType<WorkcardDesignCapa
           quote: { type: 'string' },
           purpose: { type: 'string' },
           side: capabilitySide,
+          system: { type: 'string', nullable: true },
           units: { type: 'array', items: { type: 'string' }, nullable: true },
         },
         required: ['key', 'kind', 'quote', 'purpose', 'side'],

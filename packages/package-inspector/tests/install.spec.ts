@@ -181,6 +181,33 @@ describe('@owlmeans/package-inspector — install policy', () => {
     expect(unlisted.findings[0].detail).toBe('the recorded registry cannot list versions')
   })
 
+  test('a native binary bound to one C library blocks a server package, wherever in its tree it sits', async () => {
+    const own = await installOf().inspect('acme-pixels', { side: 'server' })
+    expect([own.verdict, own.findings[0]]).toEqual([PackageVerdictKind.Suspicious, {
+      reason: PackageReason.PlatformBinary, effect: ReasonEffect.Blocking,
+      detail: 'ships a native binary per platform (@acme/pixels-linux-x64): a tree installed on a glibc image does not run on a musl one',
+    }])
+
+    const deep = await installOf().inspect('acme-reader')
+    expect(deep.verdict).toBe(PackageVerdictKind.Suspicious)
+    expect(deep.install?.bound).toEqual({ path: ['acme-reader', 'acme-layout', 'acme-canvas'], build: '@acme/canvas-linux-x64-gnu' })
+    expect(deep.findings[0].detail).toStartWith('brings acme-canvas, which ships a native binary per platform')
+
+    // The browser never runs it: worth knowing, not a refusal — also when both sides are asked at once.
+    const both = await installOf().inspectAll([{ name: 'acme-pixels', side: 'browser' }, { name: 'acme-pixels', side: 'server' }])
+    expect(both.map(verdict => [verdict.side, verdict.verdict])).toEqual([
+      ['browser', PackageVerdictKind.Genuine], ['server', PackageVerdictKind.Suspicious],
+    ])
+  })
+
+  test('one build for every Linux is no binding; a looping or unreadable tree ends', async () => {
+    const fixed = await installOf().inspect('acme-static')
+    expect([fixed.verdict, fixed.install?.bound]).toEqual([PackageVerdictKind.Genuine, undefined])
+    expect((await installOf({}, { failing: 'relations' }).inspect('acme-pixels')).verdict).toBe(PackageVerdictKind.Genuine)
+    expect((await installOf({}, { without: ['relations'] }).inspect('acme-pixels')).verdict).toBe(PackageVerdictKind.Genuine)
+    expect((await installOf({ thresholds: { maxTreeLookups: 2 } }).inspect('acme-reader')).verdict).toBe(PackageVerdictKind.Genuine)
+  })
+
   test('inspectAll keeps one inspection per name and cited sources', async () => {
     const registry = makeInstallRegistry(RELEASES)
     const inspector = installOf({ registry })
@@ -207,6 +234,14 @@ describe('@owlmeans/package-inspector — auditLock', () => {
     expect(audit[0].published).toBe('2022-03-24T14:23:09Z')
     expect(audit[3].advisories[0]).toMatchObject({ id: 'GHSA-pppp-0000-0001', effect: ReasonEffect.Caution })
     expect(audit[4].findings[0]).toMatchObject({ reason: PackageReason.Young, effect: ReasonEffect.Caution, detail: 'published 2 days ago (< 7)' })
+  })
+
+  test('an entry given with its optional names is blocked by a native build bound to one C library', async () => {
+    const optional = ['@acme/sound-linux-x64-gnu', '@acme/sound-linux-x64-musl']
+    const audit = await installOf().auditLock([{ name: 'acme-sound', version: '1.2.0', optional }, { name: 'acme-small', version: '1.2.0' }])
+    expect(audit.map(entry => [entry.name, entry.verdict, entry.findings.map(finding => finding.reason)])).toEqual([
+      ['acme-sound', LockEntryVerdict.Blocking, [PackageReason.PlatformBinary]], ['acme-small', LockEntryVerdict.Clean, []],
+    ])
   })
 
   test('an advisory source that cannot be asked makes every entry unknown', async () => {

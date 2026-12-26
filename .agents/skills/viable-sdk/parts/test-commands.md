@@ -32,7 +32,7 @@ both run; a host supplies only what differs as ports and never copies the core.
 - **Stack ports:** `apps`, `buildServer`, `buildWeb(app, env, into)`, `apiDir`, `workerDir`, `apiEnv`,
   `workerEnv`, `valkeyEnv(stack, base)`, optional `iam` (a sign-in in place of the tree's own), `server`,
   `readyWindowMs`, `maxAgeMs`. **Job ports:** `apps`, `stacks` (`envOf`), `jobEnv(level)`,
-  `preload({ level, dir, stack })`, `watchdog(kind)`, `identities`, `chromiumArgs`.
+  `preload({ level, dir, stack })`, optional `watchdog(kind, items)`, `identities`, `chromiumArgs`.
 - **Local adapters:** `makeTestStackHelper(dir, { shell, ports?, tests?, log?, registry? })` and
   `makeCheckJobHelper(dir, { stack, ports?, tests?, log?, registry? })` keep their signatures; their ports
   are `makeLocalTestPorts` plus the layout, the shell and the tree's `.env`; their `log` is the host's line
@@ -90,7 +90,8 @@ A job is a test level (`unit`, `integration`, `e2e`) or `diagnostics`; its id is
   refusal and marker words (`CheckJobError`, `CHECK_JOB_*`, `DIAG_JOB_DIR`) are viable-common's too.
 - **Detached, file-backed, deadline-bound.** The job runs in its own process group with no shell (a `-t`
   pattern reaches bun verbatim), killed at `deadlineAt` (`timedOut`) — clamped to the timer's range
-  (2³¹−1 ms) and to the host's bound for the kind (`watchdog`; the publisher's `CHECK_JOB_WATCHDOG`). A job
+  (2³¹−1 ms) and to the time of what it runs (`checkJobBoundHelper`: 15 min + 5 per test its files declare, or per app
+  of a type check; a host's `watchdog` replaces it) — never to a fixed maximum per kind: a suite of 200 tests is not cut. A job
   whose deadline passed with no process watching (an orphan) is swept and answers `{ running: false, done: true, timedOut: true }`. When it ends the helper reaps the
   group (a server a test left running), writes the report and persists the final answer into the job's
   state file, which a status after a restart returns; a job that ended unwatched is `check-job:unknown`.
@@ -101,7 +102,7 @@ A job is a test level (`unit`, `integration`, `e2e`) or `diagnostics`; its id is
 
 Files: `.viable/tests/<jobId>/{junit.xml, output.log, report.json, job.json, artifacts/}`;
 diagnostics `.viable/diag/<jobId>.{json, log, job.json}`. **A new job prunes its kind's folder** to the
-newest `keep` runs (its own included; `TEST_RUN_KEEP` = 10 locally, the publisher's `VERIFY_RUN_KEEP`),
+newest `keep` runs (its own included; `TEST_RUN_KEEP` = 16 locally, the publisher's `VERIFY_RUN_KEEP`),
 never a running one, before it starts.
 
 ### The report: Bun's JUnit file plus the exit code and the log

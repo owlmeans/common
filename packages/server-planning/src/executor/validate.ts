@@ -216,6 +216,10 @@ const assertRelationships = async (
       throw new RelationshipRefused(`from:${draft.from}`)
     }
     if (exec.action === TransitionAction.Unlink) {
+      // An unlink is named the way its link was: the kind of what it reaches is the rule's when the draft leaves it out.
+      // Left unset, the invariants and the fold read the draft as a link between two cards — a link to an assignee or
+      // a team, made without naming the kind, was refused `kind:<type>` when it was taken away again.
+      draft.toKind ??= rule.toKind ?? PlanningResourceKind.Workcard
       const existing = await facade.relationships.list({ from: cardId, to: draft.to, type: draft.type })
       if (existing.total === 0) {
         throw new RelationshipRefused(`absent:${draft.type}:${draft.to}`)

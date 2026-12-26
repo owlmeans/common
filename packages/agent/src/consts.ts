@@ -29,6 +29,17 @@ export const AGENT_STOPPED_TOOL_RESULT = 'not run — the person stopped the run
 export const AGENT_STOP_INSTRUCTION = 'The person stopped you. Do not call any tools. Say briefly '
   + 'what you changed and what is left undone.'
 
+/**
+ * The longest the stream of one model call may stay SILENT (`AgentOptions.callIdleMs`). Not a total cap: every
+ * chunk re-arms it. A stream its provider holds open without sending is cut and the call fails as any other — a
+ * fallback answers the round, else the run fails — because nothing else ends it: the loop meets a person's stop
+ * and its deadline between calls only.
+ */
+export const AGENT_CALL_IDLE_MS = 10 * 60_000
+
+/** What a call cut on its idle limit fails with. */
+export const AGENT_CALL_STALLED = 'agent:call-stalled'
+
 /** How long the summary call of a stopped run may take. It gets no stop signal of its own. */
 export const AGENT_STOP_SUMMARY_TIMEOUT_MS = 120_000
 

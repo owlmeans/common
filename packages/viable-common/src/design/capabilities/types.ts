@@ -43,6 +43,11 @@ export interface WorkcardCapabilityNeed {
   /** The package the piece using it lives in. */
   side: WorkcardCapabilitySide
   /**
+   * The outside system an `integration` need signs in to, by its name in the card's or a requirement's words.
+   * Absent on every other kind, and on a design written before the field.
+   */
+  system?: string
+  /**
    * The user stories of a combined run this need serves, by code — the FIRST is its owner. Absent on
    * every design of one story.
    */

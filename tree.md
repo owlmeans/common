@@ -2,7 +2,7 @@
 
 This is the canonical, machine-friendly map of every published `@owlmeans/*` package and its direct dependencies on other `@owlmeans/*` packages. Read it whenever you need to understand the dependency structure of the monorepo: build order, layer boundaries, where to plug a new package, or which package to import from.
 
-**Scope.** All 142 framework packages are included. Provider plugins (chat platforms, reCAPTCHA, Stripe, Mailgun, the Google tag, Google Drive, the npm registry, OSV.dev and deps.dev — the last two not yet published to npm) live in the `connect` monorepo and are not listed; nothing here depends on them. Test-helper packages (`_tpl`, `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui`) are intentionally excluded — they exist to support the testing infrastructure, not to ship to consumers.
+**Scope.** All 143 framework packages are included. Provider plugins (chat platforms, reCAPTCHA, Stripe, Mailgun, the Google tag, Google Drive, the npm registry, OSV.dev and deps.dev — the last two not yet published to npm) live in the `connect` monorepo and are not listed; nothing here depends on them. Test-helper packages (`_tpl`, `test`, `test-auth`, `test-integration`, `test-payment`, `test-ui`) are intentionally excluded — they exist to support the testing infrastructure, not to ship to consumers.
 
 **Reading the entries.** Each line `- pkg → dep1, dep2` lists `pkg`'s direct `@owlmeans/*` dependencies (combined `dependencies` + `peerDependencies`, deduplicated, self-references stripped). Non-`@owlmeans/*` deps (React, MUI, Fastify, AJV, axios, etc.) are out of scope here — see each package's own `package.json`.
 
@@ -135,6 +135,7 @@ External-system integrations: Mongo, Postgres, Redis, S3-compatible object stora
 - [`storage-resource`](packages/storage-resource) → `context`, `error`, `file-inspector`, `log`, `resource`, `server-context`, `storage-common`
 - [`image-resource`](packages/image-resource) → `storage-resource`
 - [`file-streams`](packages/file-streams) → `context`, `error`, `file-inspector`, `log`, `storage-common`, `storage-resource`
+- [`document-text`](packages/document-text) → `error`, `file-inspector`, `file-streams`
 - [`mongo-resource`](packages/mongo-resource) → `context`, `log`, `resource`, `server-context`
 - [`mongo`](packages/mongo) → `basic-keys`, `context`, `mongo-resource`, `resource`, `server-context`
 - [`redis-resource`](packages/redis-resource) → `basic-ids`, `context`, `log`, `resource`, `server-context`
@@ -150,6 +151,8 @@ External-system integrations: Mongo, Postgres, Redis, S3-compatible object stora
 - [`mailer-smtp`](packages/mailer-smtp) → `context`, `mailer`, `server-context`
 
 > **Note.** `file-inspector` decides what a file really is from its bytes (against its name and media type), detects active PDFs, refuses executables and makes reported names safe. It is server-side (Node/Bun) except for its `./kinds` subpath, the `FileKind` enum alone. `storage-resource` verifies every upload through it before the bytes reach a bucket; `file-streams` re-exports it and every source it builds satisfies its probe port. `storage-common` holds the `FileScope` (organization / project / purpose) that `file-streams`' temporary workspaces and bucket prefixes share.
+>
+> **Note.** `document-text` turns a document file into Markdown, or the document behind an address read through `file-streams`' pinned fetch (`./fetch`, free of the S3 SDK). It is server-side except for its `./kinds` subpath (formats, failures, extensions). Its readers are pure JavaScript and WebAssembly, so an application installs the same tree on glibc and musl.
 
 ## 7. Server packages
 
@@ -305,7 +308,7 @@ Lower levels are compiled before higher ones. `bun run build` orchestrates this 
 - **L5**: `agent-common`, `oauth`, `payment`, `planning-auth`, `server-context`, `upload`, `{api | auth-common | client-context | client-entrypoint | client-route}`
 - **L6**: `agent`, `api-config-client`, `auth-email`, `cli-auth`, `client-planning`, `client-resource`, `client-upload`, `job`, `kluster`, `mailer-smtp`, `mongo-resource`, `oidc`, `postgres-resource`, `queue`, `redis-resource`, `server-api`, `storage-resource`
 - **L7**: `api-config-server`, `client`, `file-streams`, `iam`, `image-resource`, `llm-reader`, `mongo`, `postgres`, `redis`, `server-auth-identity`, `server-auth-session`, `server-bot`, `server-oidc-provider`, `server-wl`, `web-db`
-- **L8**: `bot-agent`, `bot-postgres`, `client-did`, `client-flow`, `client-i18n`, `client-socket`, `llm-reader-playwright`, `redis-queue`, `server-auth-token`, `server-upload`, `viable-common`, `web-research`, `web-wl`, `{server-auth | server-socket}`
+- **L8**: `bot-agent`, `bot-postgres`, `client-did`, `client-flow`, `client-i18n`, `client-socket`, `document-text`, `llm-reader-playwright`, `redis-queue`, `server-auth-token`, `server-upload`, `viable-common`, `web-research`, `web-wl`, `{server-auth | server-socket}`
 - **L9**: `client-voice`, `server-app`, `server-auth-otp`, `server-job`, `server-marketing-consent`, `server-oauth`, `server-oidc-rp`, `server-planning`, `server-voice`, `viable-sdk`, `web-flow`, `web-upload`
 - **L10**: `client-auth`, `marketing-consent-mongo`, `marketing-consent-postgres`, `planning-postgres`, `server-auth-email`, `server-iam`, `server-payment`
 - **L11**: `client-job`, `client-panel`, `client-payment`, `web-auth-email`, `web-client`, `web-marketing-consent`, `web-oauth`
@@ -366,6 +369,7 @@ Dependencies flow downward: every package can only import from the layers below 
  ║  redis-queue      mailer-smtp                           ║
  ║  file-inspector   file-streams    bot-postgres     planning-postgres         ║
  ║  marketing-consent-mongo          marketing-consent-postgres                 ║
+ ║  document-text                                                               ║
  ╠══════════════════════════════════════════════════════════════════════════════╣
  ║  API & API-CONFIG  (HTTP client + runtime config plumbing)        L4–L7      ║
  ║                                                                              ║
@@ -412,8 +416,8 @@ Dependencies flow downward: every package can only import from the layers below 
    L9  ██████████ server-app  server-auth-otp  server-job  server-marketing-consent
                server-oauth  server-oidc-rp  server-planning  viable-sdk  web-flow
                web-upload
-   L8  █████████████ bot-agent  bot-postgres  client-did  client-flow  client-i18n
-               client-socket  llm-reader-playwright  redis-queue  server-auth-token
+   L8  ██████████████ bot-agent  bot-postgres  client-did  client-flow  client-i18n
+               client-socket  document-text  llm-reader-playwright  redis-queue  server-auth-token
                server-upload  viable-common  web-research  web-wl
         ██ {server-auth ↔ server-socket}
    L7  ███████████████ api-config-server  client  file-streams  iam  image-resource

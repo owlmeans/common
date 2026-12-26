@@ -174,6 +174,21 @@ and closes the queues it opened. The `QueueEvents` consumer belongs to the RESOU
 that waited on jobs must call `resource.close()` or the process will not exit — `appendRedisQueue`
 binds both to SIGTERM. Library code never calls `process.exit`.
 
+So the exit is the application's, and a worker process has to make it: its health hold (`holdApiPort`, never
+released) keeps the event loop alive after the queue has stopped, and a process that only stops consuming stays
+until its supervisor's grace runs out and kills it — on every rollout and every rebuild. A worker passes its stop
+as the hold's `leave` (`@owlmeans/server-api`): on SIGTERM the hold awaits it, closes and exits 0.
+
+```ts
+await holdApiPort(ctx.cfg, {
+  okPath: healthPath, payload,
+  leave: async () => { if (ctx.hasService(DEFAULT_ALIAS)) await ctx.service<QueueWorkerService>(DEFAULT_ALIAS).stop() },
+})
+```
+
+`stop()` is safe to reach twice (the service's own SIGTERM binding and the hold's): closing a worker or a queue
+that is already closing answers with the same close.
+
 Give the deployment a `terminationGracePeriodSeconds` longer than the longest job you are willing
 to let finish, or draining is pointless.
 

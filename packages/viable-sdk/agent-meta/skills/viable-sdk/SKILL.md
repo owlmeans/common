@@ -1538,7 +1538,13 @@ app), each web with `targetEnv.frontendEnv(app)` (its own `.env`, `BASE_URL=/<mo
 on `3000 + 10·index` (plus the `ports` offset) under the argv marker `--viable-app=<name>` — never `--viable-api`, so main's
 reclaim never takes a sibling. `createLocalServer(getWebDir, { apps })` routes by the longest prefix:
 `/<mount>/api(/…)` proxied with the path kept, `/<mount>(/…)` from that app's `dist` with the SPA
-fallback, `/` main's; one app (or none listed) is served exactly as a one-app tree. The run record
+fallback, `/` main's; one app (or none listed) is served exactly as a one-app tree. **A connection
+upgrade is carried as a request is**: a WebSocket under an api's path is tunnelled to that api byte for
+byte (the `upgrade` event, the request repeated with the api's own host, the two sockets joined), one
+anywhere else is closed at once, and `close()` ends the tunnels still open. A proxy that carries
+requests only leaves every socket hanging unanswered — the app then waits out its reconnect budget on
+each thing it does over one: a planning write waits for its commit socket first, fifteen seconds in
+every browser test of a hermetic stack (`run-serve-socket.spec.ts`). The run record
 holds `api` (main's) and, only when split, `apps` (every app with its api); `localStatus().apps` and
 `local_status` give one line per app. `run-apps.spec.ts` pins it.
 

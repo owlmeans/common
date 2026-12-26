@@ -119,6 +119,16 @@ describe('viable-common - acceptance document', () => {
       .toBe(true)
   })
 
+  test('the wording a person confirmed, kept beside the design\'s: optional, a document without it reads as before', () => {
+    const flow = { id: 'F1', title: 'T', narrative: 'N', requirements: ['R1'], criteria: [criterion()] }
+    expect(ACCEPTANCE_VERSION).toBe(1)
+    expect(validate({ version: 1, flows: [flow] })).toBe(true)
+    for (const confirmed of ['A buyer sees their orders', null]) {
+      expect(validate({ version: 1, flows: [{ ...flow, criteria: [{ ...criterion(), confirmed }] }] })).toBe(true)
+    }
+    expect(validate({ version: 1, flows: [{ ...flow, criteria: [{ ...criterion(), confirmed: 3 }] }] })).toBe(false)
+  })
+
   test('refused: a stray key, a bad id, a bad status, a requirement id of another shape, a missing version', () => {
     const flow = { id: 'F1', title: 'T', narrative: 'N', requirements: ['R1'], criteria: [criterion()] }
     expect(validate({ version: 1, flows: [flow], extra: 1 })).toBe(false)

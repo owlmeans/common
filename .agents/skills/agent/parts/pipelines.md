@@ -209,3 +209,10 @@ refuses to re-enter a completed one without `force`.
 `entrypoint` inside `invoke()`.** Its state is an unbounded message list whose tool results are side
 effects already applied to the world: re-entering a turn re-applies them. What IS resumable is a
 pipeline — and an agent run belongs inside one of its steps.
+
+**A run inside a step answers what it answers alone.** A graph started inside another graph's node
+inherits that graph's stream mode unless it names its own, and a pipeline streams `values`: the
+loop reads its result from its stream as `updates` and says so (`agent.stream(…, { streamMode:
+'updates' })`). Read without the mode, the result is missing inside a step and the run answers an
+empty `message` over a transcript of its opening alone — silently, whatever the model said. Any code
+that reads a LangGraph stream names the mode it reads; `tests/agent-nested.spec.ts` holds the loop to it.

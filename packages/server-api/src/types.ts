@@ -72,6 +72,13 @@ export interface ApiPortHoldOptions {
   okPath?: string
   /** Body of every answer, evaluated per request so a changing boot phase is reported live. */
   payload?: () => unknown
+  /**
+   * How the process leaves — for a hold that is its only server for its whole life (a worker's health port, never
+   * released). On SIGTERM the hold awaits this (stop consuming, let the work in flight finish), closes, and exits 0,
+   * the way `listen()` leaves for a process that serves routes. A failure here is logged and the process still
+   * exits. Absent, the signal is not the hold's: an api's hold is released long before one matters.
+   */
+  leave?: () => Promise<void>
 }
 
 export interface ApiPortHold {

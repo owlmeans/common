@@ -19,6 +19,8 @@ export interface AttemptStep {
   climb: number
   /** The first attempt on a fallback rung. */
   entered: boolean
+  /** Why the attempt before this one failed, for the log line of a retry; absent on a call's first. */
+  reason?: string
 }
 
 /** What a schema refusal leads to. */

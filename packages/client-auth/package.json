@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-auth",
-  "version": "0.2.9-rc.3",
+  "version": "0.2.9-rc.4",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -65,13 +65,13 @@
     "@owlmeans/auth-common": "^0.2.9-rc.1",
     "@owlmeans/basic-envelope": "^0.2.9-rc.1",
     "@owlmeans/basic-keys": "^0.2.9-rc.1",
-    "@owlmeans/client": "^0.2.9-rc.3",
+    "@owlmeans/client": "^0.2.9-rc.4",
     "@owlmeans/client-context": "^0.2.9-rc.1",
     "@owlmeans/client-entrypoint": "^0.2.9-rc.1",
-    "@owlmeans/client-flow": "^0.2.9-rc.3",
-    "@owlmeans/client-i18n": "^0.2.9-rc.3",
+    "@owlmeans/client-flow": "^0.2.9-rc.4",
+    "@owlmeans/client-i18n": "^0.2.9-rc.4",
     "@owlmeans/client-resource": "^0.2.9-rc.2",
-    "@owlmeans/client-socket": "^0.2.9-rc.3",
+    "@owlmeans/client-socket": "^0.2.9-rc.4",
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/did": "^0.2.9-rc.1",
@@ -82,7 +82,7 @@
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/socket": "^0.2.9-rc.0",
-    "@owlmeans/web-flow": "^0.2.9-rc.3",
+    "@owlmeans/web-flow": "^0.2.9-rc.4",
     "@scure/base": "^2.4.0"
   },
   "peerDependencies": {
@@ -92,7 +92,7 @@
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
     "@owlmeans/test-auth": "^0.2.9-rc.1",
-    "@owlmeans/web-router": "^0.2.9-rc.2",
+    "@owlmeans/web-router": "^0.2.9-rc.3",
     "@types/bun": "^1.4.4",
     "@types/react": "^19.3.0",
     "nodemon": "^3.1.14",

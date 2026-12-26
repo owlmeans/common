@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 3,
+  "package": "@owlmeans/document-text",
+  "version": "0.2.9-rc.0",
+  "generatedAt": "2026-12-25T23:40:00.000Z",
+  "canonicalRepo": "https://github.com/owlmeans/common",
+  "entries": [
+    {
+      "kind": "skill",
+      "name": "document-text",
+      "category": "package-specific",
+      "file": "skills/document-text/SKILL.md",
+      "canonicalPath": ".agents/skills/document-text/SKILL.md"
+    }
+  ]
+}

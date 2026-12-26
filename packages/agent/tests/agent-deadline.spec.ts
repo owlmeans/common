@@ -73,8 +73,9 @@ describe('agent — the run deadline (deadlineAt)', () => {
     expect(result.expired).toBe(true)
     expect(result.stopped).toBeUndefined()
     expect(slow.asked()).toBe(1)
-    // No signal reaches the model: the provider charges a call whatever cuts it, so none is cut.
-    expect(slow.signals()[0]).toBeUndefined()
+    // The deadline reaches the model as no signal: the provider charges a call whatever cuts it, so none is cut.
+    // The one signal a call carries is its own idle limit's (`callIdleMs`), and it did not fire.
+    expect(slow.signals()[0]?.aborted).toBe(false)
     // The call that started before the deadline is billed and kept.
     expect(billed).toEqual(['late answer'])
     expect(result.messages).toHaveLength(2)
@@ -176,7 +177,7 @@ describe('agent — the run deadline (deadlineAt)', () => {
     expect(result.expired).toBe(true)
   })
 
-  test('without a deadline nothing changes: no signal reaches the model and the result carries no expiry', async () => {
+  test('without a deadline nothing changes: no call is cut and the result carries no expiry', async () => {
     const scripted = scriptedModel([{ toolCalls: [{ name: 'slow', args: {} }] }, { content: 'finished' }])
     const { plugin, seen } = outcomes()
     const agent = makeAgentModel({
@@ -187,11 +188,41 @@ describe('agent — the run deadline (deadlineAt)', () => {
 
     expect(result.message.content).toBe('finished')
     expect('expired' in result).toBe(false)
-    expect(scripted.options().every(options => options.signal == null)).toBe(true)
+    expect(scripted.options().every(options => (options.signal as AbortSignal | undefined)?.aborted !== true)).toBe(true)
     expect(seen).toEqual([{ status: AgentRunStatus.Ok }])
   })
 
-  test('a deadline far ahead changes no answer and reaches no model call as a signal', async () => {
+  test('a deadline given as a function is asked at every check: moved on while the run works, it cuts nothing; left where it was, it ends it', async () => {
+    const turns = () => [{ toolCalls: [{ name: 'slow', args: {} }] }, { content: 'finished' }]
+    let until = Date.now() + 40
+    const growing: AgentToolSet[string] = { ...slowTool(120), invoke: async () => { until = Date.now() + 60_000; await Bun.sleep(120); return 'done' } } as never
+    const moved = scriptedModel(turns())
+    const kept = await makeAgentModel({ exec: execution(), agentModel: moved.model, tools: { slow: growing }, deadlineAt: () => until })
+      .invoke('use the slow tool')
+    expect(kept.message.content).toBe('finished')
+    expect(kept.expired).toBeUndefined()
+
+    const still = scriptedModel(turns())
+    const at = Date.now() + 40
+    const ended = await makeAgentModel({ exec: execution(), agentModel: still.model, tools: { slow: slowTool(120) }, deadlineAt: () => at })
+      .invoke('use the slow tool')
+    expect(ended.expired).toBe(true)
+    expect(still.options()).toHaveLength(1)
+  })
+
+  test('rounds given as a function are asked at every round: grown while the run works, they end nothing', async () => {
+    const turns = () => [...Array.from({ length: 3 }, () => ({ toolCalls: [{ name: 'slow', args: {} }] })), { content: 'finished' }]
+    let limit = 1
+    const growing: AgentToolSet[string] = { ...slowTool(1), invoke: async () => { limit += 1; return 'done' } } as never
+    const grown = await makeAgentModel({ exec: execution(), agentModel: scriptedModel(turns()).model, tools: { slow: growing }, maxTurns: () => limit })
+      .invoke('use the slow tool')
+    expect(grown.message.content).toBe('finished')
+
+    await expect(makeAgentModel({ exec: execution(), agentModel: scriptedModel(turns()).model, tools: { slow: slowTool(1) }, maxTurns: () => 1 })
+      .invoke('use the slow tool')).rejects.toThrow()
+  })
+
+  test('a deadline far ahead changes no answer and cuts no model call', async () => {
     const scripted = scriptedModel([{ toolCalls: [{ name: 'slow', args: {} }] }, { content: 'finished' }])
     const agent = makeAgentModel({
       exec: execution(), agentModel: scripted.model, tools: { slow: slowTool(1) }, deadlineAt: Date.now() + 60_000,
@@ -202,6 +233,6 @@ describe('agent — the run deadline (deadlineAt)', () => {
     expect(result.message.content).toBe('finished')
     expect(result.expired).toBeUndefined()
     expect(scripted.options()).toHaveLength(2)
-    expect(scripted.options().every(options => options.signal == null)).toBe(true)
+    expect(scripted.options().every(options => (options.signal as AbortSignal | undefined)?.aborted !== true)).toBe(true)
   })
 })

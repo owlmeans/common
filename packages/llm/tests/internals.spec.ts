@@ -4,6 +4,9 @@ import { EMPTY_CONTENT_STUB, JSON_INSTRUCTION, NO_THINK_DIRECTIVE } from '../src
 import { streamUtils } from '../src/utils/stream.js'
 import { promptUtils } from '../src/utils/prompt.js'
 import { schemaUtils } from '../src/utils/schema.js'
+import { attemptUtils } from '../src/utils/attempts.js'
+import type { CallAttemptsParams } from '../src/utils/attempts/types.js'
+import { refusalUtils } from '../src/utils/refusal.js'
 import { LlmModelError } from '../src/errors.js'
 
 /**
@@ -431,5 +434,25 @@ describe('utils/stream — the usage drain after a finish', () => {
     const { start, reads } = scripted([final], async () => ({ done: false, value: { content: 'noise' } }))
     expect(await collect(streamUtils.streamWithDeadline(start, 1000, drain))).toEqual([final])
     expect(reads()).toBe(1 + drain.reads)
+  })
+})
+
+describe('why an attempt failed', () => {
+  const ladder = [{ index: 0 }] as unknown as CallAttemptsParams['ladder']
+  const attempts = () => attemptUtils.of({ ladder, seed: 0, retries: 3 } as CallAttemptsParams)
+
+  test('the attempt after a refusal says what the schema refused, and the first says nothing', () => {
+    const call = attempts()
+    expect(call.at(0).reason).toBeUndefined()
+    const refusal = refusalUtils.rejectionOf([
+      { instancePath: '/skills/0', keyword: 'required', params: { missingProperty: 'details' }, schemaPath: '', message: '' },
+    ])
+    expect(call.at(call.next(0, refusal)).reason).toBe('validation-failed:/skills/0 required details')
+  })
+
+  test('nothing the model wrote is repeated, and a network failure keeps its own words', () => {
+    expect(refusalUtils.failureOf(new LlmModelError('empty-content:{"secret":"text"}...'))).toBe('empty-content')
+    expect(refusalUtils.failureOf(new LlmModelError('filter-rejected:the whole answer'))).toBe('filter-rejected')
+    expect(refusalUtils.failureOf(new Error('Connection error.\n at x'))).toBe('Error: Connection error.')
   })
 })

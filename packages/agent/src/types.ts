@@ -27,6 +27,16 @@ export interface AgentSpectateHook {
   ): Promise<unknown>
 }
 
+/** A run's model rounds read anew at every round: a run whose work grows with what it finds to do. */
+export interface AgentTurns {
+  (): number
+}
+
+/** A run's deadline read anew at every check, in epoch milliseconds; `undefined` is no deadline. */
+export interface AgentDeadline {
+  (): number | undefined
+}
+
 export interface AgentOptions {
   /** The execution the run belongs to. Its `prompt` policy is the agent's persona. */
   exec: Execution
@@ -55,7 +65,14 @@ export interface AgentOptions {
    * fallback that answers a run the primary cannot see (an image, a PDF) is marked by its own.
    */
   provider?: LlmPlugin
-  maxTurns?: number
+  maxTurns?: number | AgentTurns
+  /**
+   * What the model is told once its rounds (`maxTurns`) are spent. With it, the last round's tools are answered, this
+   * instruction follows them as the person's turn and ONE call answers — the tools stay declared, none may be chosen,
+   * a call it still asks for is dropped — and the run ends with that answer (`AgentResult.exhausted`). Absent: a run
+   * still asking for tools past its rounds fails with `AgentLoopExhaustedError`, exactly as before.
+   */
+  finalAnswer?: string
   /**
    * Errors that must escape `safeInvokeTool`'s containment instead of becoming a tool message.
    *
@@ -88,9 +105,17 @@ export interface AgentOptions {
    * failed one — starts after it. A call is never cut: one that started before it answers in full and is
    * spectated (billed) like any other, and when that answer arrives past the deadline its tool calls are
    * answered unrun (`AGENT_EXPIRED_TOOL_RESULT`). A run that meets it ends `expired` (`AgentResult.expired`)
-   * with what it did so far; tools already running finish. Absent: no deadline, exactly as before.
+   * with what it did so far; tools already running finish. A function is asked at every such check — a run whose time
+   * grows with what it finds to do. Absent: no deadline, exactly as before.
    */
-  deadlineAt?: number
+  deadlineAt?: number | AgentDeadline
+  /**
+   * The longest the stream of one model call may stay silent, in milliseconds (`AGENT_CALL_IDLE_MS` when absent;
+   * 0 or less: no limit). The only thing that cuts a call: a stream silent for longer fails with
+   * `AGENT_CALL_STALLED` — the round goes to a fallback, else the run fails. A caller that must answer sooner than
+   * a call may take bounds its own wait for the run.
+   */
+  callIdleMs?: number
   /**
    * Asked where the run would end — an answer without tool calls, not stopped, before the deadline: a text
    * re-asks the model with it, `null` (or empty) lets the run end there as it always did (the inbox read and
@@ -226,6 +251,11 @@ export interface AgentResult {
    * otherwise.
    */
   expired?: boolean
+  /**
+   * `true` when the run spent its rounds and ended with the one answer `AgentOptions.finalAnswer` asked for. Absent
+   * on a run that ended otherwise.
+   */
+  exhausted?: boolean
 }
 
 /**

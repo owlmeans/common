@@ -247,6 +247,16 @@ export interface StackCapabilities {
    * work-management cases turn it on, any other project gains it by the `planning` grant.
    */
   planning?: boolean
+  /**
+   * The text of document files read and PDF files written (`@owlmeans/document-text`, `pdf-lib`). Optional —
+   * absent reads as off; a project gains it by the `documents` grant.
+   */
+  documents?: boolean
+  /**
+   * Sound, video and picture files worked on (the runtime's `ffmpeg`, `jimp`, `music-metadata`). Optional — absent
+   * reads as off; a project gains it by the `media` grant.
+   */
+  media?: boolean
 }
 
 // Kept as types: mapped types over the blueprint's keys.

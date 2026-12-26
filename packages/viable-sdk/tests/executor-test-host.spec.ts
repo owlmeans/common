@@ -8,6 +8,7 @@ import {
   type CheckJobAnswer, type CheckJobStartArgs, type TestStackAnswer,
 } from '@owlmeans/viable-common'
 
+import { checkJobBoundHelper } from '../src/executor/tests/bound.js'
 import { createLocalServer } from '../src/run/serve.js'
 import {
   TEST_STACK_DIR, TestStackError, createTestRunRegistry, makeCheckJobSupervisor, makeTestStackSupervisor, spawnHelper,
@@ -130,6 +131,32 @@ describe('viable-sdk — the test stack core on a host\'s ports', () => {
     expect((await settle(stacks, up.stackId)).error).toStartWith(`${TestStackError.Failed}: it outlived its maximum age`)
     expect(stacks.building()).toBeNull()
   })
+
+  test('a stack in use lives past its maximum age, its ticket renewed under the same secret; unused, it ends', async () => {
+    const root = await tree({ 'api/dist/index.js': SERVER })
+    const maxAgeMs = 1_500
+    const stacks = makeTestStackSupervisor(root, stackPortsOf(root, { maxAgeMs }))
+    const up = await stacks.up({ ai: 'scripted' })
+    live.push({ stacks, stackId: up.stackId })
+    expect((await settle(stacks, up.stackId)).ready).toBe(true)
+    const file = path.join(root, TEST_STACK_DIR, up.stackId, 'tmp', 'viable-probe.json')
+    const ticket = async (): Promise<{ secret: string, expiresAt: number }> => JSON.parse(await readFile(file, 'utf8'))
+    const first = await ticket()
+
+    // Twice its age in small steps, each a status read as the browser makes before every action.
+    const until = Date.now() + 2 * maxAgeMs
+    while (Date.now() < until) {
+      expect((await stacks.status({ stackId: up.stackId })).ready).toBe(true)
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    const last = await ticket()
+    expect(last.secret).toBe(first.secret)
+    expect(last.expiresAt).toBeGreaterThan(first.expiresAt + maxAgeMs)
+
+    await new Promise(resolve => setTimeout(resolve, maxAgeMs + 500))
+    expect((await stacks.status({ stackId: up.stackId })).error).toStartWith(`${TestStackError.Failed}: it outlived its maximum age`)
+    expect(existsSync(file)).toBe(false)
+  }, 60_000)
 
   test('two ups at once: the tree is claimed before the first await, so one is busy', async () => {
     const root = await tree()
@@ -325,6 +352,24 @@ describe('viable-sdk — the check-job core on a host\'s ports', () => {
 
     expect(await finished(jobs, started.jobId)).toMatchObject({ done: true, timedOut: true })
   }, 60_000)
+
+  test('without a host\'s bound a job has the time of the tests it runs, counted in its files or in its whole scope', async () => {
+    const body = (tests: number): string => Array.from({ length: tests }, (_, at) => `test('t${at}', () => {})`).join('\n')
+    const root = await tree({
+      'tests/unit/a.test.ts': `${body(3)}\nit.each([1, 2])('each', () => {})\nconst latest = (n) => n\nlatest(1)`,
+      'tests/unit/deep/b.spec.tsx': body(4), 'tests/unit/helper.ts': body(9),
+    })
+    expect(await checkJobBoundHelper.testsOf(root, 'tests/unit', ['tests/unit/a.test.ts'])).toBe(4)
+    expect(await checkJobBoundHelper.testsOf(root, 'tests/unit', [])).toBe(8)
+    expect(await checkJobBoundHelper.testsOf(root, 'tests/none', [])).toBe(0)
+
+    const MIN = 60_000
+    expect(checkJobBoundHelper.boundOf(0)).toBe(20 * MIN)
+    // A suite of two hundred tests was cut at its kind's ten minutes.
+    expect(checkJobBoundHelper.boundOf(200)).toBe(1_015 * MIN)
+    // One timer's reach: a later one fires at once.
+    expect(checkJobBoundHelper.boundOf(1_000_000)).toBe(2_147_483_647)
+  })
 
   test('a new job keeps only the newest runs of its folder (D5)', async () => {
     const root = await tree(JOB_FILES)

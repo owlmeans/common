@@ -11,6 +11,8 @@ export interface RecordedRelease extends RecordedPackage {
   versions?: PackageVersionFacts[]
   /** The version list was read from a document too large for the dates. */
   partial?: boolean
+  /** What its releases need: names, and the optional ones. */
+  needs?: { dependencies?: string[], optional?: string[] }
   /** The registry's own advisories, per version. */
   own?: Record<string, Array<Omit<PackageAdvisory, 'affects' | 'source'>>>
 }
@@ -42,6 +44,12 @@ export const makeInstallRegistry = (records: Record<string, RecordedRelease>, op
       fail('advisories', batch.map(entry => `${entry.name}@${entry.version ?? '*'}`).join(','))
       return batch.flatMap(entry => entry.version == null ? [] : (records[entry.name]?.own?.[entry.version] ?? [])
         .map(advisory => ({ ...advisory, source: 'recorded', affects: { name: entry.name, version: entry.version } })))
+    },
+    relations: async (name, version) => {
+      fail('relations', `${name}@${version ?? 'latest'}`)
+      const record = records[name]
+      return record == null ? null
+        : { name, version: version ?? record.facts?.latest ?? '1.0.0', dependencies: record.needs?.dependencies ?? [], optional: record.needs?.optional ?? [] }
     },
     ...(options.trusted != null ? { trustedInstallScripts: options.trusted } : {}),
   }

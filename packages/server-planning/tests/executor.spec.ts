@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { CommitState, TransitionAction, WorkcardConflict, WorkcardKind } from '@owlmeans/planning'
+import { AssigneeKind, CommitState, PlanningResourceKind, TransitionAction, WorkcardConflict, WorkcardKind } from '@owlmeans/planning'
+import type { PlanningPlugin } from '@owlmeans/planning'
 import { createProject, createTask, ENTITY, makeTestPlanning, PROFILE, TASK } from './context.js'
 
 describe('@owlmeans/server-planning — the executor', () => {
@@ -36,6 +37,36 @@ describe('@owlmeans/server-planning — the executor', () => {
 
     expect(second.transition.id).toBe(first.transition.id!)
     expect((await planning.cards.list({ parent: project.id, type: TASK })).total).toBe(1)
+  })
+
+  test('a link to an assignee is taken away the way it was made: neither names the kind, the rule does', async () => {
+    const directory: PlanningPlugin = { name: 'directory', order: 1, schemas: { assigneeTypes: [
+      { type: 'test:bot', version: 1, kind: AssigneeKind.NonHuman, fields: { type: 'object' } },
+    ] } }
+    const { facade } = await makeTestPlanning({ plugins: [directory] })
+    const planning = facade()
+    const project = await createProject(planning)
+    const task = (await createTask(planning, project.id!)).card!
+    const watcher = await planning.assignees.create({ nickname: 'watcher', type: 'test:bot', kind: AssigneeKind.NonHuman })
+    const link = { type: 'watched-by', to: watcher.id! }
+
+    await planning.execute({ card: task.id!, action: TransitionAction.Link, link: { ...link } }, { wait: true })
+    const linked = await planning.relationships.list({ from: task.id, type: 'watched-by' })
+    expect(linked.items.map(edge => [edge.to, edge.toKind])).toEqual([[watcher.id!, PlanningResourceKind.Assignee]])
+
+    // Before, the bare unlink was read as one between two cards and refused `relationship-refused:kind:watched-by`.
+    await planning.execute({ card: task.id!, action: TransitionAction.Unlink, link: { ...link } }, { wait: true })
+    expect((await planning.relationships.list({ from: task.id, type: 'watched-by' })).total).toBe(0)
+
+    // Named with another kind than the rule's, an unlink is refused as before; one of nothing is still absent.
+    await planning.execute({ card: task.id!, action: TransitionAction.Link, link: { ...link } }, { wait: true })
+    await expect(planning.execute({
+      card: task.id!, action: TransitionAction.Unlink, link: { ...link, toKind: PlanningResourceKind.Workcard },
+    }, { wait: true })).rejects.toThrow('relationship-refused:kind:watched-by')
+    await expect(planning.execute({
+      card: task.id!, action: TransitionAction.Unlink, link: { type: 'watched-by', to: 'nobody' },
+    }, { wait: true })).rejects.toThrow('relationship-refused:absent:watched-by:nobody')
+    expect((await planning.relationships.list({ from: task.id, type: 'watched-by' })).total).toBe(1)
   })
 
   test('a stale expectSeq is a WorkcardConflict and appends nothing', async () => {

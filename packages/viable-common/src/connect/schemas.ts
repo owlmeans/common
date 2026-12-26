@@ -786,11 +786,11 @@ export const ConnectFileOperationSchema = {
   type: 'object',
   properties: {
     operation: fileOperation,
-    kind: { type: 'string', enum: Object.values(FileOperationKind), nullable: true },
+    kind: { type: 'string', enum: [...Object.values(FileOperationKind), null], nullable: true },
     path: { ...filePath, nullable: true },
     state: { type: 'string', enum: Object.values(FileWriteState) },
     written: { type: 'boolean', nullable: true },
-    build: { type: 'string', enum: Object.values(FileWriteBuild), nullable: true },
+    build: { type: 'string', enum: [...Object.values(FileWriteBuild), null], nullable: true },
     buildWarning: { type: 'string', maxLength: 65_536, nullable: true },
     error: { type: 'string', maxLength: 65_536, nullable: true },
     updatedAt: { type: 'string', maxLength: 64, nullable: true },

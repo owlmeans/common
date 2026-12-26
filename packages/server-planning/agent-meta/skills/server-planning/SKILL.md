@@ -113,6 +113,13 @@ await planning.definitions!.define({
 }, { project: shed.card!.id! })
 ```
 
+**A card's id is the executor's.** A Create mints it (`store.newId` → the host's `ids` → a uuid) and
+answers it in the receipt (`result.card.id`); an `id` written in a Create's draft is not kept, and a
+caller cannot pick one. What is keyed by a card's id — a project's own definitions
+(`define(…, { project: id })`), its children (`parent`), its links — is written after that Create,
+from its receipt; nothing can be prepared under an id before the card exists. A write that may be
+sent twice carries a `key` (below), never a preselected id.
+
 | Wrong | What happens | Right |
 |---|---|---|
 | `execute({ action, draft: { … } })` | refused: `planning:malformed:create-without-draft` | the draft goes under `card` |
@@ -126,6 +133,17 @@ Every wrong form is a compile error against the typed facade (`PlanningFacade`,
 `TransitionExecution`, `WorkcardTypeSchema`); it reaches run time only through a helper or a context
 typed `any`, so never type one that way. `tests/create-example.spec.ts` runs this example and each
 wrong form as written.
+
+## Linking and unlinking
+
+`execute({ card, action: TransitionAction.Link, link: { type, to } })` adds one edge of a relationship the card's
+type declares (`relationships: [{ name, to?, toKind?, single? }]`); `TransitionAction.Unlink` with the same
+`{ type, to }` takes it away. The KIND of what an edge reaches — a card, an assignee, a team — is the rule's
+`toKind`: a link and an unlink both leave it out and the executor fills it in. A draft that names another kind is
+refused (`relationship-refused:to-kind:<type>` for a link, `…:kind:<type>` for an unlink), an unlink of an edge that
+does not exist
+`relationship-refused:absent:<type>:<to>`, a link type the card's type does not declare
+`relationship-refused:unknown:<type>`.
 
 ## Idempotency and `expectSeq`
 

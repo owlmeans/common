@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-auth-email",
-  "version": "0.2.9-rc.3",
+  "version": "0.2.9-rc.4",
   "license": "MIT",
   "description": "Server half of OwlMeans e-mail sign-in — PIN and password sign-in through private auth plugins, remembered devices, captcha, throttles, password management and developer tech routes.",
   "homepage": "https://owlmeans.com/docs/",
@@ -48,10 +48,10 @@
     "@owlmeans/oidc": "^0.2.9-rc.1",
     "@owlmeans/redis-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-api": "^0.2.9-rc.1",
-    "@owlmeans/server-auth": "^0.2.9-rc.3",
+    "@owlmeans/server-api": "^0.2.9-rc.2",
+    "@owlmeans/server-auth": "^0.2.9-rc.4",
     "@owlmeans/server-auth-identity": "^0.2.9-rc.1",
-    "@owlmeans/server-auth-otp": "^0.2.9-rc.3",
+    "@owlmeans/server-auth-otp": "^0.2.9-rc.4",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@owlmeans/server-entrypoint": "^0.2.8"
   },

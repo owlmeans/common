@@ -28,6 +28,8 @@ export interface TestStackRecord {
   root: string
   ai: TestAiMode
   level: TestLevel
+  /** Whether the stack builds and serves its apps' browser bundles: false only when its caller said `web: false`. */
+  web: boolean
   apps: SlotAppClaim[]
   /** The `TestStackUp` arguments as they came: the host's relay and sign-in read their own fields. */
   args: object
@@ -53,6 +55,10 @@ export interface TestStackRecord {
   backend: Record<string, string>
   /** Takes the stack down at its maximum age; cleared by the teardown. */
   watchdog: NodeJS.Timeout | null
+  /** When that is, epoch ms — moved on by each use of the ready stack. */
+  until: number
+  /** The probe ticket's secret, once written: a renewed ticket keeps it, so every header made over it stays good. */
+  secret?: string
   /** The host's relay handed this stack a token (proxied): released at teardown. */
   relayed?: boolean
   /** The token was given back — teardown runs on several exit paths, the release once. */

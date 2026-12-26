@@ -63,6 +63,7 @@ export const AcceptanceCriterionSchema = {
     evidence: { type: 'array', items: CriterionEvidenceSchema, nullable: true },
     origin: { type: 'string', enum: [...CRITERION_ORIGINS, null], nullable: true },
     assumption: { type: 'string', nullable: true },
+    confirmed: { type: 'string', nullable: true },
     gap: { type: 'string', pattern: GAP_ID_PATTERN, nullable: true },
   },
   required: ['id', 'statement', 'kind', 'requirements', 'verify', 'status'],

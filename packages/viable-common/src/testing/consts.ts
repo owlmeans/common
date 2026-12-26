@@ -45,6 +45,15 @@ export enum CheckJobError {
 }
 
 /**
+ * How long one test of a level may take when it names no limit of its own. The levels over a running stack wait for its
+ * worker and its pages: bun's own 5 s ends such a test before the wait it is in says what it waited for (the kit's job
+ * waits end at 30 s, naming the jobs still busy). A unit test keeps bun's.
+ */
+export const TEST_CASE_TIMEOUT_MS: Readonly<Partial<Record<TestLevel, number>>> = Object.freeze({
+  [TestLevel.Integration]: 60_000, [TestLevel.E2e]: 60_000,
+})
+
+/**
  * The argv marker of a check job's process: `--viable-check=<jobId>`. `bun test` and `bun run` both ignore a flag
  * they do not know (placed before the script name for `bun run`), so the marker never reaches the target's code; a
  * stop finds the job's processes by it after a restart.

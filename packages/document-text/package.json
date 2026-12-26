@@ -1,0 +1,68 @@
+{
+  "name": "@owlmeans/document-text",
+  "version": "0.2.9-rc.1",
+  "description": "Server-side reading of document files into Markdown: Markdown, plain text, HTML, PDF, Word (docx and the binary doc), RTF and OpenDocument text — the format told from the bytes, typed failures (unsupported, encrypted, empty or scanned, damaged, too large), size and expansion caps, and web pages read through the SSRF-pinned fetch. Pure JavaScript and WebAssembly.",
+  "license": "MIT",
+  "homepage": "https://owlmeans.com/docs/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/owlmeans/common.git",
+    "directory": "packages/document-text"
+  },
+  "bugs": {
+    "url": "https://github.com/owlmeans/common/issues"
+  },
+  "author": "Igor Tkachenko <igor.tkachenko@owlmeans.com> (https://owlmeans.com)",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "dev": "sleep 408 && nodemon -e ts,tsx,json --watch src --exec \"tsc -p ./tsconfig.json\"",
+    "watch": "tsc -b -w --preserveWatchOutput --pretty",
+    "test": "bun test ./tests"
+  },
+  "main": "build/index.js",
+  "module": "build/index.js",
+  "types": "build/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./build/index.js",
+      "require": "./build/index.js",
+      "default": "./build/index.js",
+      "module": "./build/index.js",
+      "types": "./build/index.d.ts"
+    },
+    "./kinds": {
+      "import": "./build/kinds.js",
+      "require": "./build/kinds.js",
+      "default": "./build/kinds.js",
+      "module": "./build/kinds.js",
+      "types": "./build/kinds.d.ts"
+    }
+  },
+  "dependencies": {
+    "@owlmeans/error": "^0.2.8",
+    "@owlmeans/file-inspector": "^0.2.9-rc.0",
+    "@owlmeans/file-streams": "^0.2.9-rc.1",
+    "defuddle": "^0.19.6",
+    "linkedom": "^0.18.15",
+    "turndown": "^7.2.5",
+    "unpdf": "^3.1.0",
+    "word-extractor": "^1.0.4",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@owlmeans/dep-config": "^0.2.8",
+    "@types/bun": "^1.4.4",
+    "@types/node": "^26.6.5",
+    "@types/turndown": "^5.0.6",
+    "@types/word-extractor": "^1.0.6",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
+    "nodemon": "^3.1.14",
+    "typescript": "^7.0.2",
+    "yazl": "^3.3.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

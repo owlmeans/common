@@ -22,3 +22,6 @@ export const FILTER_REJECTED = 'filter-rejected'
 
 /** The reason a refused attempt reports when the schema refused it. */
 export const VALIDATION_FAILED = 'validation-failed'
+
+/** How much of a provider's or the network's message the log line of a retry carries. */
+export const MAX_FAILURE_CHARS = 200

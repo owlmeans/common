@@ -69,15 +69,15 @@ the same whichever host ran it.
 | Command (`SlotShellCommand`) | Body → answer | Executor deadline / caller timeout |
 |---|---|---|
 | `CheckJobStart` · `CheckJobStatus` · `CheckJobStop` | `CheckJobStartArgs` / `CheckJobRef` → `CheckJobAnswer` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
-| `TestStackUp` · `TestStackStatus` · `TestStackDown` | `TestStackUpArgs { ai, apps?, app? }` (`app`: that app comes up with the others, listed first) / `TestStackRef` → `TestStackAnswer { stackId, started?, ready, stack?, error? }` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
+| `TestStackUp` · `TestStackStatus` · `TestStackDown` | `TestStackUpArgs { ai, apps?, app?, web? }` (`app`: that app comes up with the others, listed first; `web: false`: a stack no browser opens — its browser bundles are not built; absent, they are) / `TestStackRef` → `TestStackAnswer { stackId, started?, ready, stack?, error? }` | 30 s / 45 s · 10 s / 15 s · 30 s / 45 s |
 | `BrowserOpen` · `BrowserAct` · `BrowserClose` | `BrowserOpenArgs { stackId, app?, persona?, viewport? }` / `BrowserActArgs { session, action, args? }` / `BrowserSessionRef` → `BrowserAnswer { session, ok, result?, error? }` | 60 s / 100 s · 45 s / 85 s · 15 s / 25 s |
 
 - A test stack (`TestStack { stackId, ai, apps: [{ name, webUrl, apiUrl }] }`) is every app's api and
   worker on the run's test ports, a scratch schema, its own key prefix and the fake model or the
   relay — never routed publicly. `BrowserAct`'s action set is the browser session module's
   (`@owlmeans/test-ui`, `/testing-ui`); this package carries only the envelope.
-- **`SlotRuntimeCapability.Tests` / `.Browser` / `.Diagnostics`** are reported only by a runtime that
-  implements them: `SLOT_RUNTIME_CAPABILITIES` (what a runtime of this version reports) does not list
+- **`SlotRuntimeCapability.Tests` / `.Browser` / `.Diagnostics` / `.Uploads`** (its browser sessions offer files)
+  are reported only by a runtime that implements them: `SLOT_RUNTIME_CAPABILITIES` (what a runtime of this version reports) does not list
   them, so a publisher reporting that list never claims a command it cannot answer. A caller checks
   `RuntimeInfo` first; an older runtime answers `Unknown command`; every one is refused in
   production mode. The commands are in the slot payload schema with their deadlines.
@@ -87,8 +87,11 @@ the same whichever host ran it.
 - **`testCommandHelper`** — `scope(level, app?)` (`tests/<level>[/<app>]`), `relativeIn(file)`
   (normalized project-relative, `null` for empty, absolute or escaping), `inScope`, `namePattern(names,
   criteria)` (one `-t` pattern, `null` for neither; a malformed criteria ref throws), `argv(input)` —
-  reporter, preload, pattern, marker and every path `./`-prefixed: a bare `tests/unit` is a substring
-  FILTER to bun and would run any `<somewhere>/tests/unit/**` too.
+  reporter, preload, one test's time limit, pattern, marker and every path `./`-prefixed: a bare
+  `tests/unit` is a substring FILTER to bun and would run any `<somewhere>/tests/unit/**` too. The limit
+  is the level's (`TEST_CASE_TIMEOUT_MS`: integration and e2e 60 s, a unit test bun's own 5 s): a level
+  over a running stack must outlast the kit's waits, so a failure says what was waited for and not
+  "timed out".
 - **`junitHelper.parse(xml)`** never throws: a fault is `malformed` and the cases before it are kept;
   the suite path comes from bun's nesting; a repeated case gets `#<n>`; a character reference naming no
   character (past U+10FFFF, a surrogate, too large to count) stays as written. A file that fails to load is

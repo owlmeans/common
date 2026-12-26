@@ -82,6 +82,13 @@ export const RELEASES: Record<string, RecordedRelease> = {
   esbuild: sound('esbuild', {
     versions: [release('1.2.0', '2025-01-10T00:00:00.000Z', { installScripts: ['postinstall'] })],
   }),
+  // A binary of its own with a build per C library; one that needs such a package; one build for every Linux; a tree that loops.
+  'acme-pixels': sound('acme-pixels', { needs: { optional: ['@acme/pixels-darwin-arm64', '@acme/pixels-linux-x64', '@acme/pixels-linuxmusl-x64'] } }),
+  'acme-canvas': sound('acme-canvas', { needs: { optional: ['@acme/canvas-linux-arm64-gnu', '@acme/canvas-linux-x64-gnu', '@acme/canvas-linux-x64-musl'] } }),
+  'acme-reader': sound('acme-reader', { needs: { dependencies: ['acme-sound', 'acme-layout'], optional: ['acme-fast-path'] } }),
+  'acme-layout': sound('acme-layout', { needs: { dependencies: ['acme-reader'], optional: ['acme-canvas'] } }),
+  'acme-static': sound('acme-static', { needs: { dependencies: ['acme-loop'], optional: ['@acme/static-linux-x64', '@acme/static-darwin-x64', 'fsevents'] } }),
+  'acme-loop': sound('acme-loop', { needs: { dependencies: ['acme-static'] } }),
   'acme-gpl': sound('acme-gpl', {}, { license: 'GPL-3.0-only' }),
   'acme-dual': sound('acme-dual', {}, { license: '(MIT OR GPL-3.0-or-later)' }),
   'acme-deprecated': sound('acme-deprecated', {}, { deprecated: 'use acme-sound' }),

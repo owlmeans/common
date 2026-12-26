@@ -33,7 +33,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const port = Number(process.env.BACKEND_PORT)
 const base = process.env.BACKEND_BASE_URL ?? 'api'
-const names = ['DATABASE_SCHEMA', 'VALKEY_PREFIX', 'HTTP_ERROR_EXPOSURE', 'APP_UNSECURE', 'TMPDIR', 'VIABLE_MODEL_URL', 'VIABLE_MODEL_KEY', 'VIABLE_TEST_STACK', 'FRONTEND_PORT', 'WORKER_PORT', 'LLM_PROXY_SECRET', 'DEV_REGISTRY_PASSWORD', 'HOST_ONLY_FLAG']
+const names = ['DATABASE_SCHEMA', 'VALKEY_PREFIX', 'HTTP_ERROR_EXPOSURE', 'APP_UNSECURE', 'TMPDIR', 'VIABLE_MODEL_URL', 'VIABLE_MODEL_KEY', 'VIABLE_TEST_STACK', 'FRONTEND_PORT', 'WORKER_PORT', 'OPENAI_API_KEY', 'LLM_PROXY_SECRET', 'DEV_REGISTRY_PASSWORD', 'HOST_ONLY_FLAG']
 Bun.serve({ port, hostname: '127.0.0.1', fetch(request) {
   const at = new URL(request.url).pathname
   if (at === '/' + base + '/healtz' || at === '/healtz') {
@@ -78,7 +78,7 @@ test('reaches the stack it was given', async () => {
 })
 `,
   })
-  await writeFile(path.join(root, '.env'), 'DATABASE_URL=postgres://stack:spec@127.0.0.1:5999/stack\nVALKEY_URL=redis://127.0.0.1:6999/0\n')
+  await writeFile(path.join(root, '.env'), 'DATABASE_URL=postgres://stack:spec@127.0.0.1:5999/stack\nVALKEY_URL=redis://127.0.0.1:6999/0\nOPENAI_API_KEY=owner-key\n')
   await mkdir(path.join(root, 'node_modules', '.bin'), { recursive: true })
   await writeFile(path.join(root, 'node_modules', '.bin', 'tsc'), '#!/bin/sh\nexit 0\n')
   await chmod(path.join(root, 'node_modules', '.bin', 'tsc'), 0o755)
@@ -162,6 +162,25 @@ afterEach(async () => {
 afterAll(async () => { await cleanup() })
 
 describe('viable-sdk — the local test stack', () => {
+  test('a stack no browser opens (`web: false`) builds no browser bundle: its web port answers the api alone, the preview\'s bundle untouched', async () => {
+    const root = await stackTree()
+    const executor = executorOf(root)
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted', web: false })
+    live.push({ executor, stackId: up.stackId })
+    const ready = await settle(executor, up.stackId)
+    expect(ready.error).toBeUndefined()
+    // What the stack answers is what any stack answers: the apps with their two addresses.
+    expect(ready.stack?.apps).toEqual([{ name: 'main', webUrl: `http://localhost:${WEB}/`, apiUrl: `http://localhost:${PLAN.test.api.base}/api` }])
+
+    expect(await json(`http://127.0.0.1:${WEB}/api/env`)).toMatchObject({ port: PLAN.test.api.base, DATABASE_SCHEMA: 'test_integration' })
+    expect(await (await fetch(`http://127.0.0.1:${WEB}/`)).text()).not.toContain('port=')
+    expect(existsSync(path.join(root, '.viable', 'stacks', up.stackId, 'web'))).toBe(false)
+    // The preview's own bundle was never parked: it is the regular build's, for the preview's port.
+    expect(await readFile(path.join(root, 'sources', 'web', 'dist', 'index.html'), 'utf8')).toContain(`port=${PLAN.web}`)
+
+    expect(await command<TestStackAnswer>(executor, SlotShellCommand.TestStackDown, { stackId: up.stackId })).toEqual({ stackId: up.stackId, ready: false })
+  })
+
   test('up: build, the hermetic servers on the test ports, the stack\'s own web; a job reaches it; down frees it all', async () => {
     const root = await stackTree()
     const executor = executorOf(root)
@@ -192,6 +211,7 @@ describe('viable-sdk — the local test stack', () => {
       VIABLE_MODEL_URL: `http://127.0.0.1:${PLAN.test.model}/v1`,
       VIABLE_MODEL_KEY: `scripted-${up.stackId}`,
       VIABLE_TEST_STACK: '1',
+      OPENAI_API_KEY: 'owner-key',
       FRONTEND_PORT: `${WEB}`,
       WORKER_PORT: `${PLAN.test.worker}`,
       LLM_PROXY_SECRET: null,
@@ -247,6 +267,8 @@ describe('viable-sdk — the local test stack', () => {
     expect(ready.error).toBeUndefined()
     expect(await json(`http://127.0.0.1:${PLAN.test.api.base}/api/env`)).toMatchObject({
       DATABASE_SCHEMA: 'test_e2e', VALKEY_PREFIX: 'run7:e2e:', VIABLE_MODEL_URL: 'http://127.0.0.1:9/v1', VIABLE_MODEL_KEY: `relay-${up.stackId}`,
+      // The owner's key is the relay's to spend, within its caps: no server of the stack holds it.
+      OPENAI_API_KEY: '',
     })
     // An integration job never runs against the proxied stack.
     expect((await command<CheckJobAnswer>(executor, SlotShellCommand.CheckJobStart, {

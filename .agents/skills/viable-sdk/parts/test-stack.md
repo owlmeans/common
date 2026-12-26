@@ -25,7 +25,12 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
      the heavy lock);
   2. each chosen app's browser bundle rebuilt for the stack's web port (`buildWeb` — the bundle bakes its
      backend port at build time) into `.viable/stacks/<stackId>/web/<app>/`, the preview's own kept
-     (locally its `dist` is parked and put back untouched);
+     (locally its `dist` is parked and put back untouched). **`web: false` skips this step** — the caller's
+     word that no browser opens the stack (the engine's server-side test call: a stack comes up for each
+     one, and two web builds were 17 of its 33 seconds). Its web port still answers each api by its mount;
+     a page there is the "not built" placeholder. The flag is the contract's (`TestStackUpArgs.web`) and
+     never inferred from the level: a slot is not sent the level, so its browser run on the scripted model
+     is an `integration` stack that a browser does open. Absent, the bundles are built;
   3. a probe ticket (`{ secret, expiresAt }`, mode 0600) in the stack's own `TMPDIR`, admitting nothing
      past the stack's maximum age;
   4. the host's sign-in when it has one (`iam`: the publisher's IAM mock, its probe identities
@@ -37,7 +42,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
      slot's prefix kept), `HTTP_ERROR_EXPOSURE=development` (the probe identity), `TMPDIR`, the ports,
      the sign-in's variables, the model variables and the stack marker `VIABLE_TEST_STACK=1` — what an
      application reads to stay inside the stack (a bot connection on the mock transport);
-  6. one web server (`server()`, `createLocalServer`) on the test web port, routing by mount.
+  6. one web server (`server()`, `createLocalServer`) on the test web port, routing by mount — requests
+     and connection upgrades alike (§ Running the generated app locally: a socket under an api's path is
+     tunnelled to that api).
   **The integrity gate is asked again immediately before each server spawn** — the builds ran long since
   `up` was admitted — and a refusal fails the stack `test-stack:refused: Refused to start the test stack: …`
   with nothing of the tree started.
@@ -53,13 +60,17 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
 - **Fail tears down first, then reports** `test-stack:failed: <reason>` — a build, a missing build
   output, a process that exited (with its log's tail), a terminal health answer, the ready window — so a
   caller reading the error finds every process gone and the directory free.
-- **A stack lives at most `maxAgeMs`** (default `TEST_STACK_MAX_AGE`, 4 h): a stack nobody takes down
-  (its run's agent was redeployed) is cancelled, torn down and failed `test-stack:failed: it outlived its
+- **A stack lives `maxAgeMs` past its last use** (default `TEST_STACK_MAX_AGE`, 4 h): a status read of a ready stack or
+  a job on it gives it its whole age again, and rewrites its probe ticket under the same secret (renamed into place), so
+  a run of any length keeps the stack it tests on. One nobody uses or takes down is failed with `it outlived its
   maximum age …`.
 - **Status** fails a ready stack whose process exited; a live phase a gone process recorded is
   `test-stack:unknown`. **Down** is idempotent: it cancels a bring-up, kills every process, closes the
   server and the sign-in, removes the ticket, sweeps the marker and **removes the stack's folder**; `up`
-  stays refused until the bring-up winds down. A new `up` prunes earlier stack folders to the newest
+  stays refused until the bring-up winds down. A stack's process is given `TEST_STACK_TERM_MS` (0.5 s)
+  to end after SIGTERM before it is killed (`records.killGroup(pid, { term })`): its schema, queue
+  store and files are the stack's own and go with it, and a run waits for every `down` — the serving
+  processes' 5 s is never spent on it. A new `up` prunes earlier stack folders to the newest
   `keep`, never the live one. A
   bring-up checks the cancel after every await (the relay, the build, the ticket) and tears down what it
   started before it records `down` — a cancelled stack never goes on to `starting`.
@@ -69,7 +80,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   app's queue store in `backend`. `personaCookies(stackId, persona)` are the sign-in's.
 - **Proxied:** the model comes from the relay port (`tests.relay(stackId)` locally, the agent's relay in
   the command's arguments in a slot; none offered → `test-stack:unavailable`) and a token the host can
-  release dies with the stack — `release(stackId)` once, at down or at failure.
+  release dies with the stack — `release(stackId)` once, at down or at failure. The provider keys
+  (`TEST_STACK_PROVIDER_KEYS`: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) are blank in a proxied stack's servers, so
+  only the relay can spend.
 
 ## `LocalTestOptions` — what the hosting process hands over
 

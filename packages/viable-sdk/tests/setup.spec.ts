@@ -80,6 +80,22 @@ describe('what the connector says when a project cannot run yet', () => {
     expect(said).toContain('run_local')
   })
 
+  test('the platform\'s own settings are never asked of the user, and the guide does not call the project ready', () => {
+    const settings = ['OIDC_ISSUER_URL', 'OIDC_CLIENT', 'OIDC_SECRET']
+    const ready = { configured: true, reachable: true }
+    const alone = makeSetupReportModel(report({ database: ready, settings })).renderSetupGuide()
+    expect(alone).toContain(`not delivered yet — ${settings.join(', ')}`)
+    expect(alone).toContain('Never ask the')
+    expect(alone).not.toContain('ASK THE USER')
+    expect(alone).not.toContain('Everything the application needs is in place')
+
+    // Beside a database only the user can name: that one is asked for, the settings still are not.
+    const both = makeSetupReportModel(report({ settings })).renderSetupGuide()
+    expect(both.slice(both.indexOf('ASK THE USER'))).not.toContain('OIDC_')
+    expect(both).toContain('ASK THE USER — this project still needs a Postgres database')
+    expect(makeSetupReportModel(report({ database: ready, settings: [] })).renderSetupGuide()).toContain('run_local')
+  })
+
   test('an unignored .env is a warning, because a credential is about to go into it', () => {
     expect(makeSetupReportModel(report({ envIgnored: false })).renderSetupGuide()).toContain('NOT git-ignored')
   })

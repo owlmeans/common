@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-bot",
-  "version": "0.2.9-rc.2",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "description": "The server runtime of OwlMeans chat bots — connections with sealed credentials, the signed inbound hook and its inbox, the worker's dispatcher and receivers, never-throwing bot actions recorded as activity, the platform plugin interface and registry (each platform a plugin package of its own), an API-faithful mock transport and a configurable test platform.",
   "homepage": "https://owlmeans.com/docs/",
@@ -53,7 +53,7 @@
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-api": "^0.2.9-rc.1",
+    "@owlmeans/server-api": "^0.2.9-rc.2",
     "@owlmeans/server-entrypoint": "^0.2.8"
   },
   "peerDependencies": {

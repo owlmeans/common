@@ -109,6 +109,18 @@ exposure) and a status from `httpErrorHelper.errorStatus(error)` (`./utils`), re
   framework treats a 404 specially — a missing route is a Fastify JSON body the client turns into
   a 404 `ApiStatusError`.
 
+## The boot hold, and how a process leaves
+
+`holdApiPort(cfg, { okPath, payload })` binds the service's port before the context initializes and answers the
+health path until `release()` hands the socket to `listen()`. `listen()` is also what ends a serving process: on
+SIGTERM it closes the server and exits 0.
+
+A process that serves no routes (a queue worker) never releases its hold — the hold is its health endpoint for
+life, and nothing of `listen()` runs. It passes **`leave`**: what stops its work, awaited on SIGTERM before the hold
+closes and the process exits 0 (a failure in it is logged; the process still exits). Without `leave` the signal is
+not the hold's, the hold keeps the event loop alive, and the process ends only when its supervisor kills it.
+`release()` takes the signal binding off again. `tests/hold-leave.spec.ts` runs the three cases as real processes.
+
 ## Streamed request bodies
 
 One file per request as a raw body: the route declares `streamBody()` (`@owlmeans/route`) in its

@@ -17,9 +17,10 @@ const ajv = new Ajv({ allErrors: true, strict: false })
 describe('viable-common — the planning and bot grant keys', () => {
   test('two wire values appended after every earlier key, so no earlier order moves', () => {
     expect([CapabilityGrantKey.Planning, CapabilityGrantKey.Bot]).toEqual(['planning', 'bot'] as CapabilityGrantKey[])
-    expect(Object.values(CapabilityGrantKey).slice(-3)).toEqual(['payment', 'planning', 'bot'] as CapabilityGrantKey[])
+    // `documents` and `media` were appended after them in their turn: what holds is the order, never that these two stay last.
+    expect(Object.values(CapabilityGrantKey).slice(-5)).toEqual(['payment', 'planning', 'bot', 'documents', 'media'] as CapabilityGrantKey[])
     expect(barrel.CapabilityGrantKey.Planning).toBe(CapabilityGrantKey.Planning)
-    expect(WORKCARD_CAPABILITY_KINDS.slice(-3)).toEqual(['planning', 'bot', 'library'])
+    expect(WORKCARD_CAPABILITY_KINDS.slice(-5)).toEqual(['planning', 'bot', 'documents', 'media', 'library'])
   })
 
   test('a design may need and grant either one', () => {

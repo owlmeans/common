@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/agent",
-  "version": "0.2.9-rc.3",
+  "version": "0.2.9-rc.8",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -79,12 +79,12 @@
     "@owlmeans/test": "^0.2.9-rc.1"
   },
   "dependencies": {
-    "@owlmeans/agent-common": "^0.2.9-rc.0",
+    "@owlmeans/agent-common": "^0.2.9-rc.1",
     "@owlmeans/basic-ids": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/flow": "^0.2.8",
-    "@owlmeans/llm": "^0.2.9-rc.3",
+    "@owlmeans/llm": "^0.2.9-rc.4",
     "@owlmeans/llm-common": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.9-rc.0",
     "ajv": "^8.20.0"

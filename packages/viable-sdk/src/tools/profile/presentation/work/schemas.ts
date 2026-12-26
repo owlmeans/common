@@ -509,7 +509,7 @@ export const SetupReportOutput = {
   tools: z.object({ bun: z.boolean(), git: z.boolean(), docker: z.boolean() }),
   platform: z.string(),
   envIgnored: z.boolean(),
-  /** The services the application still waits for: `database`, `queue`. */
+  /** What the application still waits for: `database`, `queue`; `settings` — the platform's own, never asked of a person. */
   missing: z.array(z.string()),
 }
 

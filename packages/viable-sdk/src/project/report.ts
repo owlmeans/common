@@ -1,6 +1,6 @@
 import p from 'node:path'
 
-import { ROOT_ENV_FILE } from './consts.js'
+import { LOCAL_SETTINGS_ABSENT, ROOT_ENV_FILE } from './consts.js'
 import type { SetupReport } from './types.js'
 import type { SetupReportModel } from './report/types.js'
 
@@ -47,8 +47,16 @@ export const makeSetupReportModel = (report: SetupReport): SetupReportModel => {
         ? `yes — ${report.queue.redacted ?? 'configured'}`
         : report.queue.configured ? 'configured but NOT answering' : 'not configured'
       : 'not needed — this project has no background worker'}`)
+    const settings = report.settings ?? []
+    if (settings.length > 0) {
+      lines.push(`  sign-in  not delivered yet — ${settings.join(', ')}`)
+    }
     lines.push('')
 
+    if (settings.length > 0) {
+      lines.push(...LOCAL_SETTINGS_ABSENT, '')
+      if (missing.length < 1) return lines.join('\n').trimEnd()
+    }
     if (missing.length < 1) {
       lines.push('Everything the application needs is in place. Call run_local to build and start it.')
 

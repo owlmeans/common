@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-planning",
-  "version": "0.2.9-rc.4",
+  "version": "0.2.9-rc.7",
   "license": "MIT",
   "description": "The general planning implementation — the planning service and its plugin/middleware registry, the transition executor, the in-memory store, the protocol handlers and the commit feed.",
   "homepage": "https://owlmeans.com/docs/",
@@ -65,10 +65,10 @@
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/route": "^0.2.8",
-    "@owlmeans/server-api": "^0.2.9-rc.1",
+    "@owlmeans/server-api": "^0.2.9-rc.2",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@owlmeans/server-entrypoint": "^0.2.8",
-    "@owlmeans/server-socket": "^0.2.9-rc.3",
+    "@owlmeans/server-socket": "^0.2.9-rc.4",
     "@owlmeans/socket": "^0.2.9-rc.0"
   },
   "peerDependencies": {

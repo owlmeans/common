@@ -93,6 +93,21 @@ describe('browser capture', () => {
     })
   }, TIMEOUT)
 
+  test('keeps what a refused call answered, as its reader gives it, and nothing without one', async () => {
+    await browserHelper.withPage(async page => {
+      const read = makeBrowserCapture(page, { answerOf: body => body.toUpperCase() })
+      const plain = makeBrowserCapture(page)
+      await page.goto(`${baseUrl}/`)
+      await until(() => read.network({ failedOnly: true }).entries.some(entry => entry.answer != null))
+
+      expect(read.network({ failedOnly: true }).entries.map(entry => entry.answer)).toEqual(['NOT HERE'])
+      expect(read.network({ urlPattern: '/api/items' }).entries[0]!.answer).toBeUndefined()
+      expect(plain.network({ failedOnly: true }).entries[0]!.answer).toBeUndefined()
+      read.detach()
+      plain.detach()
+    })
+  }, TIMEOUT)
+
   test('refuses an unknown level and a pattern that is no regular expression', async () => {
     await browserHelper.withPage(async page => {
       const capture = makeBrowserCapture(page)

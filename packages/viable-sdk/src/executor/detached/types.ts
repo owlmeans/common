@@ -24,9 +24,10 @@ export interface DetachedRecordUtils {
   spawnLogged: (argv: string[], options: DetachedSpawnOptions) => ChildProcess
   /**
    * Kill a live process group by its leader's pid — SIGTERM, then SIGKILL — and wait until the group is gone. Only for a
-   * leader that is still running: an exited leader's pid may be another process's by now (`reapGroup`).
+   * leader that is still running: an exited leader's pid may be another process's by now (`reapGroup`). `options` shortens
+   * the waits for a group whose graceful end is worth nothing (a test stack's servers).
    */
-  killGroup: (pid: number | undefined) => Promise<void>
+  killGroup: (pid: number | undefined, options?: DetachedKillOptions) => Promise<void>
   /**
    * SIGKILL whatever a group still holds after its leader ended — a server a test or an api left running, which would
    * otherwise keep a test port. The group only, never the bare pid.
@@ -49,6 +50,12 @@ export interface DetachedRecordUtils {
 }
 
 /** Where and how a detached process starts. */
+/** How long a killed group is waited for, ms: after SIGTERM (`term`) and after the SIGKILL that follows (`kill`); the spawn helper's defaults when absent. */
+export interface DetachedKillOptions {
+  term?: number
+  kill?: number
+}
+
 export interface DetachedSpawnOptions {
   cwd: string
   /** The process's whole environment (`childEnvHelper.compose`). */

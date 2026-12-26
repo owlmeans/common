@@ -59,6 +59,12 @@ export enum PackageReason {
   Unvouched = 'unvouched',
   /** Install policy: the license is outside the allowed list (or none is declared). */
   LicenseNotAllowed = 'license-not-allowed',
+  /**
+   * Install policy: the package, or one it needs, ships a native binary per platform, bound to one C
+   * library — an installed tree moved between a glibc and a musl image does not run. A caution for a
+   * package of the browser.
+   */
+  PlatformBinary = 'platform-binary',
   /** Positive (install policy): an independent cited source names the package. */
   Cited = 'cited',
   /** Positive (install policy): the repository exists, declares the package and is known to the insights source. */
@@ -133,6 +139,7 @@ export const PACKAGE_REASON_EFFECTS: Readonly<Record<PackageReason, ReasonEffect
   [PackageReason.Vulnerable]: ReasonEffect.Blocking,
   [PackageReason.Unvouched]: ReasonEffect.Blocking,
   [PackageReason.LicenseNotAllowed]: ReasonEffect.Blocking,
+  [PackageReason.PlatformBinary]: ReasonEffect.Blocking,
   [PackageReason.Cited]: ReasonEffect.Positive,
   [PackageReason.RepositoryVerified]: ReasonEffect.Positive,
   [PackageReason.Scorecard]: ReasonEffect.Positive,
@@ -159,6 +166,7 @@ export const DEFAULT_INSPECTOR_THRESHOLDS: Readonly<PackageInspectorThresholds> 
   vouchAgeDays: 90,
   maxReleaseTries: 5,
   maxDateLookups: 8,
+  maxTreeLookups: 40,
   scorecardCaution: 5,
   starsPositive: 1_000,
   starsCaution: 20,
@@ -186,6 +194,12 @@ export const ADVISORY_SEVERITY_RANK: Readonly<Record<AdvisorySeverity, number>> 
 
 /** How many lock entries `auditLock` dates at once. */
 export const DEFAULT_AUDIT_CONCURRENCY = 4
+
+/** The `side` of a package that runs in the browser — its native builds matter to the build machine only. */
+export const BROWSER_SIDE = 'browser'
+
+/** How many of a tree's packages are asked about at once. */
+export const DEFAULT_TREE_CONCURRENCY = 6
 
 /** How many packages `inspectAll` inspects at once by default. */
 export const DEFAULT_INSPECT_CONCURRENCY = 3

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-auth-token",
-  "version": "0.2.9-rc.1",
-  "generatedAt": "2026-12-17T00:10:05.129Z",
+  "version": "0.2.9-rc.2",
+  "generatedAt": "2026-12-24T14:29:47.669Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

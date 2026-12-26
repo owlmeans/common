@@ -27,7 +27,7 @@ be asked fails closed).
 | Symbol | Kind | Purpose |
 |---|---|---|
 | `createPackageInspector({ registry, thresholds?, concurrency?, now?, policy?, advisories?, insights?, minReleaseAgeDays?, trustedInstallScripts?, licenses? })` | factory | `PackageInspector`: `inspect(name, { intent?, sources?, side? })` → `PackageVerdict` (never throws), `inspectAll(Array<string \| { name, intent?, sources?, side? }>)` → verdicts in request order (each name + cited sources once, ≤ `concurrency` at a time, default 3), `auditLock(entries)` → `PackageLockAudit[]`, `policy`, `registry` (id), `thresholds` |
-| `PackageRegistry` | port | `id`; `manifest(name)` → `PackageFacts \| null`; `downloads(names)` → `Record<name, number \| null>` (weekly); `neighbours(name)`; `repositoryManifest({ url, directory? })` → `{ name, root } \| null`. Optional: `search(text, { size? })` → `PackageSearchResult[]`; `versions(name)` → `PackageVersions \| null` (`{ name, latest?, versions: { version, published?, deprecated?, installScripts?, prerelease }[], partial? }`); `advisories(batch)` → `PackageAdvisory[]`; `tarball(name, version)` → `PackageTarball \| null` (`{ bytes, integrity, size }`, integrity verified); `trustedInstallScripts`. `null` = nothing; throw `PackageRegistryError` only when the registry cannot be asked |
+| `PackageRegistry` | port | `id`; `manifest(name)` → `PackageFacts \| null`; `downloads(names)` → `Record<name, number \| null>` (weekly); `neighbours(name)`; `repositoryManifest({ url, directory? })` → `{ name, root } \| null`. Optional: `search(text, { size? })` → `PackageSearchResult[]`; `versions(name)` → `PackageVersions \| null` (`{ name, latest?, versions: { version, published?, deprecated?, installScripts?, prerelease }[], partial? }`); `advisories(batch)` → `PackageAdvisory[]`; `relations(name, version?)` → `PackageRelations \| null` (`{ name, version, dependencies, optional }`, names only); `tarball(name, version)` → `PackageTarball \| null` (`{ bytes, integrity, size }`, integrity verified); `trustedInstallScripts`. `null` = nothing; throw `PackageRegistryError` only when the registry cannot be asked |
 | `PackageAdvisories` | port | `id`; `query(batch: PackageCoordinate[])` → every advisory affecting each `{ name, version? }` (no version = the whole package); throws `PackageSourceError` |
 | `PackageInsights` | port | `id`; `version(name, version)` → `{ publishedAt?, advisoryKeys, projects: { id, kind: 'source' \| 'issues' \| 'other', attested }[], deprecated?, licenses?, provenance? } \| null`; `project(id)` → `{ id, stars?, forks?, openIssues?, scorecard?, license?, description? } \| null` |
 | `PackageAdvisory` | interface | `id` (GHSA when the source has one — sources merge by it), `source`, `severity` (`AdvisorySeverity`), `malicious`, `title?`, `url?`, `affects` (`{ name, version? }`), `range?`, `aliases?` |
@@ -35,13 +35,14 @@ be asked fails closed).
 | `PackageVerdict` | interface | `name`, `registry`, `verdict`, `reasons`, `findings` (`{ reason, effect, detail }`), `lookalikeOf?`, `downloads`, `facts`, `docs` (`{ homepage?, repository?, page?, readme }`), `intent?`, `side?`; install policy: `chosen?` (`{ version, published }`, only on a genuine verdict) and `install?` (`PackageInstallFacts`: `minReleaseAgeDays`, `firstPublished?`, `considered[]` (`{ version, published?, advisories, chosen? }`), `advisories`, `insight`, `project`, `sources` (the independent ones), `installScripts`) |
 | `PackageLockAudit` | interface | `{ name, version, verdict: LockEntryVerdict, malicious, advisories: (PackageAdvisory & { effect })[], published?, findings }` |
 | `PackageVerdictKind`, `PackagePolicy`, `AdvisorySeverity`, `LockEntryVerdict` | enums | `genuine`/`suspicious`/`unknown`; `drafting`/`install`; `low`/`moderate`/`high`/`critical`/`unknown`; `clean`/`caution`/`blocking`/`unknown` |
-| `PackageReason` | enum | drafting: `not-found`, `unavailable`, `holding`, `unpublished`, `deprecated`, `lookalike`, `copied-description`, `young`, `low-downloads`, `install-scripts`, `no-repository`, `repository-mismatch`, `provenance`, `popular`; install: `no-aged-release`, `malicious`, `vulnerable`, `unvouched`, `license-not-allowed`, `cited`, `repository-verified`, `scorecard`, `stars` |
+| `PackageReason` | enum | drafting: `not-found`, `unavailable`, `holding`, `unpublished`, `deprecated`, `lookalike`, `copied-description`, `young`, `low-downloads`, `install-scripts`, `no-repository`, `repository-mismatch`, `provenance`, `popular`; install: `no-aged-release`, `malicious`, `vulnerable`, `unvouched`, `license-not-allowed`, `platform-binary`, `cited`, `repository-verified`, `scorecard`, `stars` |
 | `ReasonEffect`, `PACKAGE_REASON_EFFECTS`, `REASON_EFFECT_ORDER`, `ADVISORY_SEVERITY_RANK` | enum, const | `blocking` / `caution` / `positive`, each reason's default weight, the listing order, severity ranks |
 | `DEFAULT_INSPECTOR_THRESHOLDS` (`PackageInspectorThresholds`) | const | `lookalikeRatio` 100, `copiedRatio` 10, `minTargetDownloads` 10 000, `popularDownloads` 1 000 000, `lowDownloads` 1 000, `youngDays` 30, `maxDescriptionChecks` 3, `nearDistance` 2; install: `installYoungDays` 90, `vouchDownloads` 10 000, `vouchAgeDays` 90, `maxReleaseTries` 5, `maxDateLookups` 8, `scorecardCaution` 5, `starsPositive` 1 000, `starsCaution` 20 |
 | `DEFAULT_MIN_RELEASE_AGE_DAYS`, `DEFAULT_ALLOWED_LICENSES`, `DEFAULT_INSPECT_CONCURRENCY`, `DEFAULT_AUDIT_CONCURRENCY`, `MIN_COPIED_DESCRIPTION`, `DAY_MS` | const | 7; MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0, MPL-2.0; 3; 4; 12 chars; one day in ms |
 | `packageNameHelper` / `createPackageNameHelper()` | helper | `split`, `isValid`, `distance` (unrestricted Damerau-Levenshtein), `normalise`, `stem`, `related(a, b, max?)`, `variants(name, { limit? })` |
 | `packageLicenseHelper` / `createPackageLicenseHelper()` | helper | `allows(expression, allowed?)` — SPDX `OR`/`AND`/parentheses; `WITH`, unknown ids, `UNLICENSED`, `SEE LICENSE IN` refused |
 | `packageVersionHelper` / `createPackageVersionHelper()` | helper | `parse` → `PackageSemver \| null`, `compare` (semver precedence), `prerelease` (a prerelease or not a version) |
+| `packagePlatformHelper` / `createPackagePlatformHelper()` | helper | `boundBuild(names)` → the native build of one package's optional dependencies that runs on one C library only, or `null`; `isBuild(name)`; `phraseOf(build, holder?)` |
 | `createPackageHttp({ fetch?, timeoutMs, userAgent, retries, error, scope?, retryStatuses?, backoffMs?, maxWaitMs? })` | helper | The adapters' shared transport (`PackageHttp`): `json`/`text`/`bytes(url, label, maxBytes, { method?, body?, headers? }?)` → `{ body, truncated } \| null` (404); retries 429/502–504 after `retry-after`; failures throw `error('<label>:<status\|timeout\|unreachable\|malformed>')`. `PACKAGE_HTTP_RETRY_*` consts, `PackageFetch` |
 | `PACKAGE_NAME_*`, `PACKAGE_VARIANT_LIMIT` | const | What variants edit with and their bounds |
 | `appendPackageInspector(ctx, options)`, `ensurePackageInspectorService(ctx)`, `createPackageInspectorService(alias?)`, `PACKAGE_INSPECTOR_SERVICE` | host | One inspector per registry id in a LAZY service — `register`, `get(registry?)`, `list()` |
@@ -113,7 +114,13 @@ too); `deprecated` blocks; rule 5 is replaced; then (`inspector/install.ts`):
    and registry page) → `cited`; OR ≥ `vouchDownloads` weekly + a verified repository (declared, no
    mismatch, its manifest read — or an attested source relation — and the insights project matching
    it → `repository-verified`) + ≥ `vouchAgeDays` since first publish. Neither → `unvouched`.
-7. **Reputation** — Scorecard (≥ `scorecardCaution` positive, else caution), stars (≥ `starsPositive`
+7. **Native binaries** — the package, or one an installer brings with it (`relations`, breadth first, ≤
+   `maxTreeLookups` packages), ships optional builds per platform bound to one C library
+   (`packagePlatformHelper.boundBuild`: `x-linux-x64-gnu`, or a plain Linux build beside a musl one) →
+   `platform-binary`, blocking; a caution for `side: 'browser'`. A tree installed on a glibc image does not
+   run on a musl one, even when a musl build exists. One build for every Linux binds nothing. A registry
+   without `relations`, or one that cannot answer it, finds nothing.
+8. **Reputation** — Scorecard (≥ `scorecardCaution` positive, else caution), stars (≥ `starsPositive`
    positive, < `starsCaution` caution), provenance of the chosen release, popular.
 
 No `versions` member, no advisory source, or undated releases without insights → `unknown` with
@@ -123,7 +130,8 @@ advisories could not be asked"). Callers treat `unknown` as refused.
 `auditLock(entries)` — the advisory sources asked once for the batch; per entry malicious or a high,
 critical or unknown advisory → `blocking`, low/moderate → `caution`, a release younger than
 `minReleaseAgeDays` → `caution` (dated through insights, else `registry.versions`), an advisory source
-that cannot be asked → `unknown`.
+that cannot be asked → `unknown`. An entry given with `optional` (its optional dependencies' names in the
+lockfile) is judged by rule 7 on them; give them for entries that run on a server.
 
 ## The drafting rules (deterministic, in this order)
 
