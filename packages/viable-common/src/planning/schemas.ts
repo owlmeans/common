@@ -16,6 +16,8 @@ import { AcceptanceDocumentSchema } from '../acceptance/schemas.js'
 import { ACCEPTANCE_VERSION } from '../acceptance/consts.js'
 import { CardGapsDocumentSchema } from '../gaps/schemas.js'
 import { CARD_GAPS_VERSION } from '../gaps/consts.js'
+import { CardAttemptsDocumentSchema } from '../attempts/schemas.js'
+import { CARD_ATTEMPTS_VERSION } from '../attempts/consts.js'
 import { RunReportDocumentSchema, TestReportDocumentSchema } from '../reports/schemas.js'
 import { RUN_REPORT_VERSION, TEST_REPORT_VERSION } from '../reports/consts.js'
 import { RequirementLedgerSchema } from '../ba/ledger/schemas.js'
@@ -359,8 +361,13 @@ export const ViableSpecFieldsSchema = {
  * After development comes the browser-test stage: a development hands the card over (`test`, in-progress →
  * in-testing); a test run ends `complete`, `finish-tests` (back to `developed`, built and waiting) or `park`
  * (open gaps, `gaps`). A person's Write tests, Run tests and Explore start a test run from developed, completed
- * or gaps; Fix gaps (`restore`) re-develops a gaps card and Accept gaps (`accept`) completes it as it stands.
- * `developed` and `gaps` map to PLANNED (work still to start), `in-testing` to IN PROGRESS (a run holds it).
+ * or gaps; Accept gaps (`accept`) completes a gaps card as it stands. `developed` and `gaps` map to PLANNED (work
+ * still to start), `in-testing` to IN PROGRESS (a run holds it). A built card whose document holds an open gap is
+ * parked too (`park`, developed → gaps): it never waits for tests with a known gap in it.
+ *
+ * Fix gaps (`restore`) moves a gaps card into `fixing-gaps`, IN PROGRESS like a development. The run leaves it as a
+ * development leaves `in-progress` (`test`, `complete`, `finish-tests`, `park`, `fail`), with one difference: its
+ * `reset` returns the card to `gaps`, where it came from — never to `designed`, for the card is built.
  */
 export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
   id: VIABLE_WORKCARD_FLOW,
@@ -371,6 +378,7 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     { key: ViableWorkcardStatus.DesignFailed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Red },
     { key: ViableWorkcardStatus.Designed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Cyan },
     { key: ViableWorkcardStatus.InProgress, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Yellow },
+    { key: ViableWorkcardStatus.FixingGaps, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Yellow },
     { key: ViableWorkcardStatus.Developed, intrinsic: IntrinsicStatus.Planned, tone: ViableTone.Teal },
     { key: ViableWorkcardStatus.InTesting, intrinsic: IntrinsicStatus.InProgress, tone: ViableTone.Teal },
     { key: ViableWorkcardStatus.Completed, intrinsic: IntrinsicStatus.Closed, tone: ViableTone.Green },
@@ -432,9 +440,15 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
       to: ViableWorkcardStatus.Completed,
       explicit: true,
     },
+    // A restoration that closed every gap — its run's word, never offered to a person.
+    {
+      name: ViableWorkcardTransition.Complete,
+      from: [ViableWorkcardStatus.FixingGaps],
+      to: ViableWorkcardStatus.Completed,
+    },
     {
       name: ViableWorkcardTransition.Fail,
-      from: [ViableWorkcardStatus.InProgress],
+      from: [ViableWorkcardStatus.InProgress, ViableWorkcardStatus.FixingGaps],
       to: ViableWorkcardStatus.Failed,
     },
     {
@@ -444,7 +458,7 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
     },
     {
       name: ViableWorkcardTransition.Test,
-      from: [ViableWorkcardStatus.InProgress],
+      from: [ViableWorkcardStatus.InProgress, ViableWorkcardStatus.FixingGaps],
       to: ViableWorkcardStatus.InTesting,
     },
     {
@@ -465,22 +479,25 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
       to: ViableWorkcardStatus.InTesting,
       explicit: true,
     },
-    // A test stage that ended without a verdict, or a development whose browser tests the person left for later
-    // ("Develop only"): built, its tests waiting.
+    // A test stage that ended without a verdict, or a development or restoration whose browser tests the person
+    // left for later ("Develop only"): built, its tests waiting.
     {
       name: ViableWorkcardTransition.FinishTests,
-      from: [ViableWorkcardStatus.InTesting, ViableWorkcardStatus.InProgress],
+      from: [ViableWorkcardStatus.InTesting, ViableWorkcardStatus.InProgress, ViableWorkcardStatus.FixingGaps],
       to: ViableWorkcardStatus.Developed,
     },
     {
       name: ViableWorkcardTransition.Park,
-      from: [ViableWorkcardStatus.InProgress, ViableWorkcardStatus.InTesting],
+      from: [
+        ViableWorkcardStatus.InProgress, ViableWorkcardStatus.FixingGaps, ViableWorkcardStatus.InTesting,
+        ViableWorkcardStatus.Developed,
+      ],
       to: ViableWorkcardStatus.Gaps,
     },
     {
       name: ViableWorkcardTransition.Restore,
       from: [ViableWorkcardStatus.Gaps],
-      to: ViableWorkcardStatus.InProgress,
+      to: ViableWorkcardStatus.FixingGaps,
       explicit: true,
     },
     {
@@ -502,6 +519,13 @@ export const VIABLE_WORKCARD_FLOW_SCHEMA: StatusFlowSchema = {
       name: ViableWorkcardTransition.Reset,
       from: [ViableWorkcardStatus.InProgress],
       to: ViableWorkcardStatus.Designed,
+      explicit: true,
+    },
+    // A restoration's stop: what the card left open is open again.
+    {
+      name: ViableWorkcardTransition.Reset,
+      from: [ViableWorkcardStatus.FixingGaps],
+      to: ViableWorkcardStatus.Gaps,
       explicit: true,
     },
     // A test run's stop: the card goes back to built, its tests waiting.
@@ -604,8 +628,9 @@ export const VIABLE_PROJECT_SLOTS: SpecificationSlot[] = [
  * review's `proposals` (`WorkProposals`), a container's `summary` (`ContainerSummary`) and the
  * platform-only `run-design` — the working copy of a design a run writes and publishes to `design`
  * only on success. Then what verification adds: the card's flows and criteria (`acceptance`), its gaps
- * (`gaps`), the last results per method (`test-report`) and the last run's digest (`run-report`); and a
- * monolithic spec's own text (`specification`) with one `sub-spec` per app (`ref` = the app's key).
+ * (`gaps`), the last results per method (`test-report`), the last run's digest (`run-report`) and the log of what
+ * the agent tried on what failed (`attempts`); and a monolithic spec's own text (`specification`) with one `sub-spec`
+ * per app (`ref` = the app's key).
  */
 export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Design, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
@@ -619,6 +644,7 @@ export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Gaps, CardGapsDocumentSchema, CARD_GAPS_VERSION),
   revisionedJson(ViableSpecCategory.TestReport, TestReportDocumentSchema, TEST_REPORT_VERSION),
   revisionedJson(ViableSpecCategory.RunReport, RunReportDocumentSchema, RUN_REPORT_VERSION),
+  revisionedJson(ViableSpecCategory.Attempts, CardAttemptsDocumentSchema, CARD_ATTEMPTS_VERSION),
   // One app's part of a monolithic spec: one document per app, its key in the document's `ref`.
   slot(ViableSpecCategory.SubSpec, SpecificationFormat.Markdown, {
     multiple: true, revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT,

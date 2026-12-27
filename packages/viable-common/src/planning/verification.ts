@@ -31,7 +31,9 @@ export const createWorkVerificationHelper = (): WorkVerificationHelper => {
       return status
     }
 
-    return status === ViableWorkcardStatus.InProgress ? ViableWorkcardStatus.Developed : undefined
+    return status === ViableWorkcardStatus.InProgress || status === ViableWorkcardStatus.FixingGaps
+      ? ViableWorkcardStatus.Developed
+      : undefined
   }
 
   const recordedTestFromOf = (card?: ViableVerificationSource | null): ViableTestFrom | undefined => {

@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/file-streams",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.2",
   "description": "Server-side file streaming: URL downloads with connect-time SSRF pinning, HTTP/SOCKS proxy plugins and a Google Drive resolver; S3, filesystem, buffer and Viable-workload destinations; zip/tar/gzip with traversal and bomb guards; file-type verification without full downloads.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -46,7 +46,7 @@
     "@owlmeans/file-inspector": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/storage-common": "^0.2.8",
-    "@owlmeans/storage-resource": "^0.2.9-rc.1",
+    "@owlmeans/storage-resource": "^0.2.9-rc.2",
     "socks": "^2.8.10",
     "tar-stream": "^3.2.2",
     "yauzl": "^3.4.0",
@@ -55,8 +55,8 @@
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
     "@owlmeans/server-context": "^0.2.9-rc.0",
-    "@owlmeans/test": "^0.2.9-rc.1",
-    "@owlmeans/test-integration": "^0.2.9-rc.1",
+    "@owlmeans/test": "^0.2.9-rc.2",
+    "@owlmeans/test-integration": "^0.2.9-rc.2",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
     "@types/yauzl": "^3.4.0",

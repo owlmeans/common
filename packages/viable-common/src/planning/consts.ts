@@ -109,18 +109,24 @@ export enum ViableWorkcardStatus {
   Designed = 'designed',
   /** The development run is building the card. */
   InProgress = 'in-progress',
+  /**
+   * Intrinsically IN PROGRESS, drawn in the In progress lane: a Fix gaps run (`restore`) works on what the card left
+   * open. Every reader that asks whether a run holds the card reads it as `in-progress`; its own name tells the run
+   * apart from a development, so a stop or a crash returns the card to `gaps` instead of `designed`.
+   */
+  FixingGaps = 'fixing-gaps',
   Completed = 'completed',
   /** Intrinsically PLANNED: a failed development is work still to do, and retrying it is `start`. Its design is kept. */
   Failed = 'failed',
   /**
-   * Intrinsically PLANNED, drawn in the Testing lane: built, its browser-test stage waits for the person (or its
-   * test run was stopped). A `start` continues the test stage (`in-testing`); built code stands behind it, so it is
-   * neither deleted, selected, edited nor retyped.
+   * Intrinsically PLANNED, drawn in its own lane ("Waiting for tests"): built, its browser-test stage waits for the
+   * person (or its test run was stopped). A `start` continues the test stage (`in-testing`); built code stands behind
+   * it, so it is neither deleted, selected, edited nor retyped.
    */
   Developed = 'developed',
   /**
-   * Intrinsically IN PROGRESS, drawn in the Testing lane: a test run — writing tests, running them or exploring
-   * the running app — holds the card, possibly parked on a person's question.
+   * Intrinsically IN PROGRESS, the one status of the Testing lane: a test run — writing tests, running them or
+   * exploring the running app — holds the card, possibly parked on a person's question.
    */
   InTesting = 'in-testing',
   /**
@@ -154,21 +160,28 @@ export enum ViableWorkcardTransition {
   Develop = 'develop',
   /** `in-design → design-failed` — the design failed, was stopped, crashed, stalled or dropped the card. */
   FailDesign = 'fail-design',
-  /** `in-progress → completed`. */
+  /**
+   * `in-progress | in-testing | developed → completed`, and `fixing-gaps → completed` — a restoration that closed every
+   * gap, the platform's.
+   */
   Complete = 'complete',
-  /** `in-progress → failed`. */
+  /** `in-progress | fixing-gaps → failed`. */
   Fail = 'fail',
   /** `completed → in-progress` — an undelivered member built again by its container. */
   Rebuild = 'rebuild',
   /**
    * The manual recovery: `design-failed | failed | completed → planned` (Return to planning),
-   * `in-progress → designed` (Back to Designed, and a development's stop or crash rollback) and the
+   * `in-progress → designed` (Back to Designed, and a development's stop or crash rollback),
+   * `fixing-gaps → gaps` (a restoration's: what the card left open is open again), `in-testing → developed` and the
    * legacy no-op `planned → planned`. A designed card never goes back to planned through it.
    */
   Reset = 'reset',
   /** `* → planned` — reinitialization, and members a failed design had not designed. Refused on a person's channel. */
   Replan = 'replan',
-  /** `in-progress → in-testing` — a development hands the card over to its browser-test stage. The platform's. */
+  /**
+   * `in-progress | fixing-gaps → in-testing` — a development or a restoration hands the card over to its browser-test
+   * stage. The platform's.
+   */
   Test = 'test',
   /** `developed | completed | gaps → in-testing` — the person's Write tests: author the card's browser tests. */
   WriteTests = 'write-tests',
@@ -176,11 +189,18 @@ export enum ViableWorkcardTransition {
   RunTests = 'run-tests',
   /** `developed | completed | gaps → in-testing` — the person's Explore: an exploration of the running app. */
   Explore = 'explore',
-  /** `in-testing → developed` — a test run ended short of a verdict (stopped, or authored only). The platform's. */
+  /**
+   * `in-testing → developed` — a test run ended short of a verdict (stopped, or authored only) — and
+   * `in-progress | fixing-gaps → developed` — the run left the browser tests to the person. The platform's.
+   */
   FinishTests = 'finish-tests',
-  /** `in-progress | in-testing → gaps` — a run ended with open gaps (`CardOutcome.status = gaps`). The platform's. */
+  /**
+   * `in-progress | fixing-gaps | in-testing → gaps` — a run ended with open gaps (`CardOutcome.status = gaps`), and a
+   * restoration that was stopped or crashed — and `developed → gaps` — a built card whose document holds an open gap.
+   * The platform's.
+   */
   Park = 'park',
-  /** `gaps → in-progress` — the person's Fix gaps: the restoration run. */
+  /** `gaps → fixing-gaps` — the person's Fix gaps: the restoration run. */
   Restore = 'restore',
   /** `gaps → completed` — the person's Accept gaps: the card is done as it stands. Starts no run. */
   Accept = 'accept',
@@ -275,7 +295,7 @@ export enum ViableTone {
   Violet = 'violet',
   /** A designed card waiting for its Start (`designed`). */
   Cyan = 'cyan',
-  /** The browser-test stage: built and waiting (`developed`) or a test run working (`in-testing`). */
+  /** Built: its tests waiting (`developed`) or a test run working on them (`in-testing`). */
   Teal = 'teal',
   /** A card with open gaps (`gaps`). */
   Orange = 'orange',
@@ -324,6 +344,8 @@ export enum ViableSpecCategory {
   TestReport = 'test-report',
   /** The last run's gate, slices, criteria deltas, unavailability and usage (`RunReportDocument`). Read-only. */
   RunReport = 'run-report',
+  /** What the agent tried on what failed (`CardAttemptsDocument`, `CARD_ATTEMPTS_VERSION`). Read-only to a person. */
+  Attempts = 'attempts',
   /** One app's part of a monolithic spec, in Markdown — one document per app, referenced by the app's key. */
   SubSpec = 'sub-spec',
   /** A display snapshot of the requirement ledger a gate wrote (`RequirementLedger`, `REQUIREMENT_LEDGER_VERSION`). */

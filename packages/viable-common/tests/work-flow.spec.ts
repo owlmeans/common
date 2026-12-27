@@ -12,7 +12,7 @@ import {
   ViableWorkcardTransition, ViableWorkLane, createWorkLaneHelper, viableWorkHelper, workLaneHelper,
 } from '../src/planning/index.js'
 
-const { Planned, InDesign, DesignFailed, Designed, InProgress, Completed, Failed, Developed, InTesting, Gaps } = ViableWorkcardStatus
+const { Planned, InDesign, DesignFailed, Designed, InProgress, FixingGaps, Completed, Failed, Developed, InTesting, Gaps } = ViableWorkcardStatus
 const T = ViableWorkcardTransition
 
 /** A row of the matrix: every status refused but the ones named. */
@@ -33,21 +33,21 @@ const MATRIX: Readonly<Record<ViableWorkcardTransition, Readonly<Record<ViableWo
   [T.FinishDesign]: row({ [InDesign]: Designed }),
   [T.Develop]: row({ [InDesign]: InProgress }),
   [T.FailDesign]: row({ [InDesign]: DesignFailed }),
-  [T.Complete]: row({ [InProgress]: Completed, [InTesting]: Completed, [Developed]: Completed }),
-  [T.Fail]: row({ [InProgress]: Failed }),
+  [T.Complete]: row({ [InProgress]: Completed, [FixingGaps]: Completed, [InTesting]: Completed, [Developed]: Completed }),
+  [T.Fail]: row({ [InProgress]: Failed, [FixingGaps]: Failed }),
   [T.Rebuild]: row({ [Completed]: InProgress, [Gaps]: InProgress }),
   [T.Reset]: row({
     [Planned]: Planned, [DesignFailed]: Planned, [InProgress]: Designed, [Completed]: Planned, [Failed]: Planned,
-    [Developed]: Planned, [Gaps]: Planned, [InTesting]: Developed,
+    [Developed]: Planned, [Gaps]: Planned, [InTesting]: Developed, [FixingGaps]: Gaps,
   }),
   [T.Replan]: row(Object.fromEntries(Object.values(ViableWorkcardStatus).map(status => [status, Planned]))),
-  [T.Test]: row({ [InProgress]: InTesting }),
+  [T.Test]: row({ [InProgress]: InTesting, [FixingGaps]: InTesting }),
   [T.WriteTests]: row({ [Developed]: InTesting, [Completed]: InTesting, [Gaps]: InTesting }),
   [T.RunTests]: row({ [Developed]: InTesting, [Completed]: InTesting, [Gaps]: InTesting }),
   [T.Explore]: row({ [Developed]: InTesting, [Completed]: InTesting, [Gaps]: InTesting }),
-  [T.FinishTests]: row({ [InTesting]: Developed, [InProgress]: Developed }),
-  [T.Park]: row({ [InProgress]: Gaps, [InTesting]: Gaps }),
-  [T.Restore]: row({ [Gaps]: InProgress }),
+  [T.FinishTests]: row({ [InTesting]: Developed, [InProgress]: Developed, [FixingGaps]: Developed }),
+  [T.Park]: row({ [InProgress]: Gaps, [FixingGaps]: Gaps, [InTesting]: Gaps, [Developed]: Gaps }),
+  [T.Restore]: row({ [Gaps]: FixingGaps }),
   [T.Accept]: row({ [Gaps]: Completed }),
 }
 
@@ -56,7 +56,7 @@ const EXPLICIT: Readonly<Record<string, readonly ViableWorkcardStatus[]>> = {
   [T.Start]: [Planned, DesignFailed, Designed, Failed, Gaps, Developed],
   [T.Design]: [Planned, DesignFailed, Designed, Failed, Gaps],
   [T.Complete]: [InProgress, InTesting, Developed],
-  [T.Reset]: [DesignFailed, Failed, Completed, Developed, Gaps, InProgress, InTesting],
+  [T.Reset]: [DesignFailed, Failed, Completed, Developed, Gaps, InProgress, FixingGaps, InTesting],
   [T.WriteTests]: [Developed, Completed, Gaps],
   [T.RunTests]: [Developed, Completed, Gaps],
   [T.Explore]: [Developed, Completed, Gaps],
@@ -105,11 +105,22 @@ describe('viable-common — the work flow, rule by rule', () => {
     expect(offered(DesignFailed)).toEqual([T.Start, T.Design, T.Reset])
     expect(offered(Designed)).toEqual([T.Start, T.Design])
     expect(offered(InProgress)).toEqual([T.Complete, T.Reset])
+    // A restoration's end is its run's word; a person can only stop it.
+    expect(offered(FixingGaps)).toEqual([T.Reset])
     expect(offered(Completed)).toEqual([T.WriteTests, T.RunTests, T.Explore, T.Reset])
     expect(offered(Failed)).toEqual([T.Start, T.Design, T.Reset])
     expect(offered(Developed)).toEqual([T.Start, T.Complete, T.WriteTests, T.RunTests, T.Explore, T.Reset])
     expect(offered(InTesting)).toEqual([T.Complete, T.Reset])
     expect(offered(Gaps)).toEqual([T.Start, T.Design, T.WriteTests, T.RunTests, T.Explore, T.Restore, T.Accept, T.Reset])
+  })
+
+  test('a restoration leaves fixing-gaps where a development leaves in-progress; its reset returns the card to gaps', () => {
+    const left = (status: ViableWorkcardStatus): Record<string, string> => Object.fromEntries(
+      flow.transitions.filter(rule => Array.isArray(rule.from) && rule.from.includes(status)).map(rule => [rule.name, rule.to]))
+    const { [T.Reset]: rolledBack, ...development } = left(InProgress)
+    const { [T.Reset]: returned, ...restoration } = left(FixingGaps)
+    expect(restoration).toEqual(development)
+    expect([rolledBack, returned]).toEqual([Designed, Gaps])
   })
 
   test('a status the flow does not declare can always move back onto the flow', () => {
@@ -134,7 +145,7 @@ describe('viable-common — the work flow, rule by rule', () => {
     const loaded = client.flow(VIABLE_WORKCARD_FLOW_SCHEMA.id)
 
     expect(loaded.statuses.map(status => status.key)).toEqual([
-      Planned, InDesign, DesignFailed, Designed, InProgress, Developed, InTesting, Completed, Gaps, Failed,
+      Planned, InDesign, DesignFailed, Designed, InProgress, FixingGaps, Developed, InTesting, Completed, Gaps, Failed,
     ])
     expect([...loaded.statuses.map(status => status.key)].sort()).toEqual(Object.values(ViableWorkcardStatus).sort())
     expect(statusHelper.ruleOf(loaded, T.Reset, Designed)).toBeUndefined()
@@ -158,16 +169,18 @@ describe('viable-common — the work slots of the design stage', () => {
 })
 
 describe('viable-common — the board lanes', () => {
-  test('every status has a lane; design-failed is drawn in the In design lane, the test stage in Testing', () => {
+  test('every status has a lane; design-failed is drawn in In design, fixing-gaps in In progress; Testing holds in-testing alone', () => {
     expect(Object.keys(VIABLE_WORK_LANE_OF).sort()).toEqual(Object.values(ViableWorkcardStatus).sort())
     expect(VIABLE_WORK_LANE_OF[DesignFailed]).toBe(ViableWorkLane.InDesign)
-    for (const status of [Planned, InDesign, Designed, InProgress, Completed, Gaps, Failed]) {
+    for (const status of [Planned, InDesign, Designed, InProgress, Developed, Completed, Gaps, Failed]) {
       expect(VIABLE_WORK_LANE_OF[status] as string).toBe(status)
     }
-    expect(VIABLE_WORK_LANE_OF[Developed]).toBe(ViableWorkLane.Testing)
-    expect(VIABLE_WORK_LANE_OF[InTesting]).toBe(ViableWorkLane.Testing)
+    expect(VIABLE_WORK_LANE_OF[FixingGaps]).toBe(ViableWorkLane.InProgress)
+    expect(VIABLE_WORK_LANE_OF[Developed]).toBe(ViableWorkLane.Developed)
+    expect(Object.entries(VIABLE_WORK_LANE_OF).filter(([, lane]) => lane === ViableWorkLane.Testing).map(([status]) => status))
+      .toEqual([InTesting])
     expect([...VIABLE_WORK_LANES]).toEqual([
-      'planned', 'in-design', 'designed', 'in-progress', 'testing', 'completed', 'gaps', 'failed',
+      'planned', 'in-design', 'designed', 'in-progress', 'developed', 'testing', 'completed', 'gaps', 'failed',
     ] as ViableWorkLane[])
     expect(Object.isFrozen(VIABLE_WORK_LANE_OF)).toBe(true)
   })
@@ -179,13 +192,14 @@ describe('viable-common — the board lanes', () => {
     expect(workLaneHelper.laneOf('toString')).toBe('toString')
   })
 
-  test('lanesOf the work flow: eight lanes in flow order, toned by their first status, the initial one marked', () => {
+  test('lanesOf the work flow: nine lanes in flow order, toned by their first status, the initial one marked', () => {
     expect(workLaneHelper.lanesOf(VIABLE_WORKCARD_FLOW_SCHEMA)).toEqual([
       { lane: ViableWorkLane.Planned, statuses: [Planned], tone: ViableTone.Blue, initial: true },
       { lane: ViableWorkLane.InDesign, statuses: [InDesign, DesignFailed], tone: ViableTone.Violet, initial: false },
       { lane: ViableWorkLane.Designed, statuses: [Designed], tone: ViableTone.Cyan, initial: false },
-      { lane: ViableWorkLane.InProgress, statuses: [InProgress], tone: ViableTone.Yellow, initial: false },
-      { lane: ViableWorkLane.Testing, statuses: [Developed, InTesting], tone: ViableTone.Teal, initial: false },
+      { lane: ViableWorkLane.InProgress, statuses: [InProgress, FixingGaps], tone: ViableTone.Yellow, initial: false },
+      { lane: ViableWorkLane.Developed, statuses: [Developed], tone: ViableTone.Teal, initial: false },
+      { lane: ViableWorkLane.Testing, statuses: [InTesting], tone: ViableTone.Teal, initial: false },
       { lane: ViableWorkLane.Completed, statuses: [Completed], tone: ViableTone.Green, initial: false },
       { lane: ViableWorkLane.Gaps, statuses: [Gaps], tone: ViableTone.Orange, initial: false },
       { lane: ViableWorkLane.Failed, statuses: [Failed], tone: ViableTone.Red, initial: false },
@@ -222,6 +236,8 @@ describe('viable-common — what each work status admits', () => {
     expect(row(DesignFailed)).toEqual([false, true, true, true, true, true, true])
     expect(row(Designed)).toEqual([false, true, false, true, false, true, true])
     expect(row(InProgress)).toEqual([true, false, false, false, false, false, false])
+    // A Fix gaps run holds the card exactly as a development does.
+    expect(row(FixingGaps)).toEqual(row(InProgress))
     expect(row(Completed)).toEqual([false, false, false, false, false, false, false])
     expect(row(Failed)).toEqual([false, false, true, true, true, true, true])
   })
@@ -238,7 +254,7 @@ describe('viable-common — what each work status admits', () => {
     expect(viableWorkHelper.needsDesign(Failed, false)).toBe(true)
     expect(viableWorkHelper.needsDesign(Failed, true)).toBe(false)
     expect(viableWorkHelper.needsDesign(Designed, false)).toBe(false)
-    for (const status of [InDesign, InProgress, Completed, null, undefined]) {
+    for (const status of [InDesign, InProgress, FixingGaps, Completed, null, undefined]) {
       expect(viableWorkHelper.needsDesign(status, false)).toBe(false)
     }
   })

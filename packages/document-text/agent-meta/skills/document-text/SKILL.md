@@ -8,7 +8,7 @@ user-invocable: false
 # @owlmeans/document-text
 
 **Layer:** Infra
-**Install:** `"@owlmeans/document-text": "^0.2.8"` in `dependencies` of the server package that reads documents
+**Install:** `"@owlmeans/document-text": "^0.2.9"` in `dependencies` of the server package that reads documents
 
 Server-side (Node and Bun). Pure JavaScript and WebAssembly — the same tree runs on glibc and musl,
 no native binary, no program of the operating system. The browser-safe subpath
@@ -56,6 +56,7 @@ try { … } catch (error) {
   out and counted in a warning.
 - **doc** — `word-extractor`, after the package's own check of the container: that library follows a
   broken sector chain without end, so nothing reaches it unchecked.
+  Dashes, quotation marks and spaces stay the document's own: the library's default would make them plain.
 - **pdf** — the text layer (`unpdf`), an invisible layer of recognised text included. Pages that are only
   a picture are named in `pages-without-text`; when every page is one, the document is `empty: scanned`.
 - **html** — a file keeps all it says; a page from an address keeps its article, or its main region
@@ -75,7 +76,7 @@ try { … } catch (error) {
 
 ## Tests
 
-`packages/document-text/tests` — fixtures are built by hand (`fixtures.ts`: docx, odt, rtf, pdf, a locked
+The specs of `@owlmeans/document-text` build their fixtures by hand (`fixtures.ts`: docx, odt, rtf, pdf, a locked
 pdf, a compound file); `fixtures/reviewed.doc` is a genuine Word file with its licence beside it.
 `bun test ./tests`; no service, no network beyond a local server.
 

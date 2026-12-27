@@ -346,8 +346,9 @@ Rules the table rests on:
   `{ card, status }` from `story.status`. Development is the story's `start`, not a call of its own:
   the platform begins the run once that move COMMITS — the design run for a planned story, which goes on
   into development by itself; the development for a designed one — and refuses it there too (the flow,
-  one run per project, the balance). `reset_story` (the manual recovery: `failed`, `design-failed` and
-  `completed` → `planned`, `in-progress` → `designed`; never from `designed` or `in-design`; the code
+  one run per project, the balance). `reset_story` (the manual recovery, the flow's `reset`: `failed`, `design-failed`,
+  `developed`, `gaps` and `completed` → `planned`, `in-progress` → `designed`, `fixing-gaps` → `gaps`, `in-testing` →
+  `developed`; never from `designed` or `in-design`; the code
   generated for it stays) and `complete_story` (`in-progress → completed`, nothing generated or stopped)
   are the browser's two manual moves. The wait is `COMMIT_WAIT_MS`, well inside the tool deadline; a late
   commit is not a failure — the transition is durable — so the tool answers from `story_status`
@@ -407,7 +408,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 
 | Tool | What it does | Annotation |
 |---|---|---|
-| `list_cards { projectId?, type?, status?, container?, page? }` | every work type (`container` → `within`), `status` one of the work flow's seven (`planned`, `in-design`, `design-failed`, `designed`, `in-progress`, `completed`, `failed`), each line `code · type · status[ · in <container code>]` | read-only |
+| `list_cards { projectId?, type?, status?, container?, page? }` | every work type (`container` → `within`), `status` any status of the work flow (a free word handed to the list filter; the tool's text names `planned`, `in-design`, `design-failed`, `designed`, `in-progress`, `completed`, `failed`), each line `code · type · status[ · in <container code>]` | read-only |
 | `create_card { projectId?, type: auto\|user-story\|spec\|feature\|improvement\|task, title, description?, cards?, inputs? }` | a named type is filed `typeBy: person`; `auto` files a user story with the marker `typeBy: auto` (`ViableTypeBy.Auto`), which asks the platform's type check on `connect`; `cards` (spec/feature only) moves existing cards in on the person's scope; `inputs [{ name, secret, note? }]` (a task only — with `auto` they make it a task) are written into the description under `CARD_INPUTS_HEADING`, NEVER a value | write |
 | `update_card { projectId?, cardId, title?, description?, proposals? }` | title/description with `expectSeq`; `proposals [{ id, decision: accept\|dismiss }]` rewrite only those items' `status` on the `proposals` document | idempotent write |
 | `retype_card { projectId?, cardId, type }` | `TransitionAction.Retype` with the fields fitted (`viableWorkHelper.fieldsFor` / `unsetFor`) and `typeBy: person`; a cards client only (`retype:client` otherwise) | idempotent write |
@@ -426,10 +427,10 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 - **`next:` follows intrinsic state** (`nextOf`, `renderStatus`): a question, a waiting run or missing task
   inputs first; then intrinsic planned → `run_card` — a `designed` card (intrinsically planned on purpose)
   `run_card` develops its design or `design_card` realigns it first, a failed one (`viableWorkHelper.isFailed`:
-  `failed`, `design-failed`) `run_card` runs it again (only the members still open) — unless its warning carries a
+  `failed`, `design-failed`, `gaps`) `run_card` runs it again (only the members still open) — unless its warning carries a
   design-repair lead (`DESIGN_REPAIR_LEADS`, `tools/consts.local.ts`, matched anywhere in the wrapped warning): then
   `repair_card` (`CARD_REPAIR_NEXT`; `card_design`'s `designNextOf` says the same); intrinsic in progress
-  (`in-design`, `in-progress`) → `card_status` or `project_activity`; closed → settled.
+  (`in-design`, `in-progress`, `fixing-gaps`, `in-testing`) → `card_status` or `project_activity`; closed → settled.
 - **`card_design` reads documents, never a route of its own.** `cardsToolHelper.currentDocument` lists the
   card's specifications of one category over the planning card list (`kind: specification`, `parent`,
   `category`, `CARD_DOCUMENT_PAGE` = 16) and takes `specificationHelper.currentSpecification`; `designOf`
@@ -440,7 +441,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   a body that does not parse reads as absent. `renderDesign` caps each name list at `CARD_DESIGN_NAMES_MAX`
   (12, then `+n more`) and ends with its own `next:` by status (`designNextOf`: in design → wait,
   designed → `run_card` or `design_card`, planned → `design_card` or `run_card`, developed → `run_card`
-  continues it with its tests, in testing → `card_status` while the test run works, gaps → `run_card`
+  continues it with its tests, in testing → `card_status` while the test run works, fixing gaps → `card_status` while its run works, gaps → `run_card`
   fixes the open gaps and tests again).
 - **`create_card` and `update_card` mark the card's references** (`cardsToolHelper.markReferences`): when
   `referenceScanHelper.scan(title + description)` finds a link or a research cue, `cards.references { readReferences:
@@ -1387,6 +1388,12 @@ Rules for the local executor:
   enter the browser environment. The platform's local configure uses the web port for both
   `FRONTEND_PORT` and `BACKEND_PORT`, with `/api` proxied to the backend port.
 
+- **A person is asked for a database and a queue store, never for the platform's settings.** `REQUIRED_ENV_KEYS`
+  (`OIDC_ISSUER_URL`, `OIDC_CLIENT`, `OIDC_SECRET`) are written by the platform's configure push; while one is absent the
+  setup report names it in `settings`, the guide prints `LOCAL_SETTINGS_ABSENT` (wait, never ask, never write one) instead
+  of calling the project ready, `run_local` refuses, and the presented `missing` carries `settings`. No text of these
+  tools tells an agent to ask the user for such a name (`tests/setup.spec.ts`).
+
 - **Every child starts from `childEnvHelper`'s allow-list, never from the host's whole environment.**
   A developer's shell or a library host holds the LLM proxy's secret, registry passwords and provider
   keys; a generated app, its tests and the model they reach see none of them. `compose(extra)` takes
@@ -1422,6 +1429,11 @@ Rules for the local executor:
 - **`Discard` passes `git clean -fd -e .viable`.** `.viable/connect.json` is untracked until someone
   commits it, and a discard that swept it leaves a tree no later session can recognise as a platform
   project at all.
+- **The local ignore baseline names files under `.viable/`, never the folder.** `ensure` appends
+  `IGNORE_BASELINE` (`executor/consts.ts`) to the tree's `.gitignore` and `commit` runs `add -A`: the run
+  record, the local keypair and `.viable/attempts/` (the agent's copies of the files a repair try writes)
+  are listed one by one, because `.viable/connect.json` is meant to be committed. The slot's baseline
+  (`@owlmeans/git`) ignores the whole folder — a slot has no marker.
 - **`Changes { since? }` answers the publisher's `SlotGitChanges`, path for path and oid for oid.**
   `diff --name-only --no-renames -z <base>` ∪ untracked non-ignored, sorted, each hashed by ONE
   `hash-object --stdin-paths` (`null` = deleted), capped at `CHANGES_LIMIT` (`@owlmeans/git`'s

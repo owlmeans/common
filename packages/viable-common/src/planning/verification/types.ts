@@ -22,8 +22,8 @@ export interface WorkVerificationHelper {
   e2eOf: (card?: ViableVerificationSource | null, project?: ViableVerificationSource | null) => boolean
   /**
    * Where a test run that starts from `status` returns the card when it ends without a verdict: the status
-   * itself for `developed`, `completed` and `gaps`; `developed` for `in-progress` (the development's own
-   * hand-over, `test`); `undefined` for anything else.
+   * itself for `developed`, `completed` and `gaps`; `developed` for `in-progress` and `fixing-gaps` (the
+   * development's or the restoration's own hand-over, `test`); `undefined` for anything else.
    */
   testFromOf: (status?: string | null) => ViableTestFrom | undefined
   /** The card's recorded `fields.testFrom`, when it holds a valid one. */

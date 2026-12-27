@@ -303,6 +303,8 @@ const BATCH_LOCKED_SENT = 'Those files were already sent with their request or m
 export const BATCH_LOCKED_REFUSALS: Readonly<Record<string, string>> = Object.freeze({
   'in-progress': BATCH_LOCKED_RUNNING,
   'in-design': BATCH_LOCKED_RUNNING,
+  'in-testing': BATCH_LOCKED_RUNNING,
+  'fixing-gaps': BATCH_LOCKED_RUNNING,
   running: BATCH_LOCKED_RUNNING,
   member: 'The card sits in a spec or a feature that is running, so its files cannot change now — nothing was'
     + ' attached or removed. Attach or remove them once that run has ended.',

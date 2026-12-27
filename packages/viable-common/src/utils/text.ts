@@ -7,7 +7,17 @@ export const createTextUtils = (): TextUtils => {
 
   const stripAnsi: TextUtils['stripAnsi'] = text => text.replace(ANSI_SEQUENCE, '')
 
-  return { utf8Width, stripAnsi }
+  const clip: TextUtils['clip'] = (text, max) => {
+    if (text.length <= max) return text
+    if (max < 1) return ''
+    const last = text.charCodeAt(max - 2)
+    // A high surrogate standing last would lose its other half.
+    const end = last >= 0xd800 && last <= 0xdbff ? max - 2 : max - 1
+
+    return `${text.slice(0, end).trimEnd()}…`
+  }
+
+  return { utf8Width, stripAnsi, clip }
 }
 
 export const textUtils = createTextUtils()

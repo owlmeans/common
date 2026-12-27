@@ -93,6 +93,11 @@ describe('viable-common — a container\'s re-run', () => {
     const testing = [...developed, card('testing', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.InTesting)]
     expect(workRerunHelper.blockOf(feature, testing)).toBe('member')
     expect(workRerunHelper.scopesOf(feature, testing)).toEqual([])
+    // So does a member a Fix gaps run holds — and a container one holds.
+    const fixing = [...tested, card('fixing', VIABLE_USER_STORY_TYPE, ViableWorkcardStatus.FixingGaps)]
+    expect(workRerunHelper.membersOf(feature, fixing, WorkRerunScope.Unfinished).map(one => one.id)).toEqual(['open'])
+    expect(workRerunHelper.blockOf(feature, fixing)).toBe('member')
+    expect(workRerunHelper.blockOf({ status: ViableWorkcardStatus.FixingGaps }, tested)).toBe('running')
   })
 
   test('the scope words are the wire values', () => {

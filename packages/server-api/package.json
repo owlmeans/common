@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-api",
-  "version": "0.2.9-rc.2",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -43,9 +43,9 @@
     "@fastify/helmet": "^13.2.0",
     "@fastify/middie": "^9.3.6",
     "@fastify/multipart": "^10.1.6",
-    "@owlmeans/api": "^0.2.9-rc.1",
+    "@owlmeans/api": "^0.2.9-rc.2",
     "@owlmeans/auth": "^0.2.8",
-    "@owlmeans/auth-common": "^0.2.9-rc.1",
+    "@owlmeans/auth-common": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
@@ -69,9 +69,9 @@
     "@types/node": "^26.6.5",
     "nodemon": "^3.1.14",
     "typescript": "^7.0.2",
-    "@owlmeans/client-context": "^0.2.9-rc.1",
-    "@owlmeans/client-entrypoint": "^0.2.9-rc.1",
-    "@owlmeans/test-auth": "^0.2.9-rc.1"
+    "@owlmeans/client-context": "^0.2.9-rc.2",
+    "@owlmeans/client-entrypoint": "^0.2.9-rc.2",
+    "@owlmeans/test-auth": "^0.2.9-rc.2"
   },
   "publishConfig": {
     "access": "public"

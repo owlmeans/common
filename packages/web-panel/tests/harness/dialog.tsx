@@ -16,6 +16,7 @@ import { Label } from '../../src/@/components/ui/label.js'
  *
  * - `?lng=<lng>` — the language the i18n instance starts in (written to `owlmeans-lng` first);
  * - `?slow=1` — a record save and a confirmation wait for `window.__dialogRelease(value)`;
+ * - `?form=1` — the record's Save is the form's own submit button (`type="submit" form=…`), not a click handler;
  * - `?long=1` — the record view holds far more than a screen;
  * - `?long=title` — a title long enough to wrap beside the close button;
  * - `?bare=1` — mounted with no `PanelApp` and no i18n instance at all (mount.tsx);
@@ -23,6 +24,7 @@ import { Label } from '../../src/@/components/ui/label.js'
  */
 const params = new URLSearchParams(window.location.search)
 const slow = params.get('slow') === '1'
+const formSave = params.get('form') === '1'
 const long = params.get('long')
 const lng = params.get('lng')
 
@@ -68,8 +70,8 @@ const ShelfDetail: FC<{ shelf: Shelf }> = ({ shelf }) => <dl id="shelf-detail" c
 </dl>
 
 /** The form — edit and create mode. */
-const ShelfForm: FC<{ draft: Shelf, onChange: (draft: Shelf) => void }> = ({ draft, onChange }) =>
-  <form id="shelf-form" className="flex flex-col gap-4" onSubmit={event => { event.preventDefault() }}>
+const ShelfForm: FC<{ draft: Shelf, onChange: (draft: Shelf) => void, onSubmit?: () => void }> = ({ draft, onChange, onSubmit }) =>
+  <form id="shelf-form" className="flex flex-col gap-4" onSubmit={event => { event.preventDefault(); onSubmit?.() }}>
     <div className="flex flex-col gap-1.5">
       <Label htmlFor="shelf-name">Name</Label>
       <Input id="shelf-name" value={draft.name} onChange={event => { onChange({ ...draft, name: event.target.value }) }} />
@@ -90,6 +92,7 @@ const Shelves: FC = () => {
   const shelf = useRecordDialog<string>()
   const [draft, setDraft] = useState<Shelf>({ id: '', name: '', location: '', notes: '' })
   const [saving, setSaving] = useState(false)
+  const [saves, setSaves] = useState(0)
   const [deleting, setDeleting] = useState(false)
   const current = shelves.find(entry => entry.id === shelf.state.id)
 
@@ -104,6 +107,7 @@ const Shelves: FC = () => {
     shelf.create()
   }
   const save = async () => {
+    setSaves(count => count + 1)
     setSaving(true)
     if (slow) {
       await held()
@@ -135,6 +139,7 @@ const Shelves: FC = () => {
       </tbody>
     </table>
     <output id="record-state">{JSON.stringify(shelf.state)}</output>
+    <output id="record-saves">{saves}</output>
 
     <RecordDialog
       {...shelf.props}
@@ -152,7 +157,9 @@ const Shelves: FC = () => {
             variant="outline" id="record-cancel"
             onClick={shelf.state.mode === 'create' ? shelf.close : shelf.view}
           >Cancel</Button>
-          <Button id="record-save" aria-busy={saving} onClick={() => { void save() }}>{saving ? 'Saving…' : 'Save'}</Button>
+          {formSave
+            ? <Button id="record-save" type="submit" form="shelf-form" aria-busy={saving}>{saving ? 'Saving…' : 'Save'}</Button>
+            : <Button id="record-save" aria-busy={saving} onClick={() => { void save() }}>{saving ? 'Saving…' : 'Save'}</Button>}
         </>}
     >
       {shelf.state.mode === 'view'
@@ -164,7 +171,7 @@ const Shelves: FC = () => {
             <ul className="list-disc pl-5 text-sm"><li>First book</li><li>Second book</li></ul>
           </section>
         </>
-        : <ShelfForm draft={draft} onChange={setDraft} />}
+        : <ShelfForm draft={draft} onChange={setDraft} {...(formSave ? { onSubmit: () => { void save() } } : {})} />}
     </RecordDialog>
 
     <ConfirmDialog

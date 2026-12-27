@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/api",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -39,9 +39,9 @@
     }
   },
   "dependencies": {
-    "@owlmeans/auth-common": "^0.2.9-rc.1",
+    "@owlmeans/auth-common": "^0.2.9-rc.2",
     "@owlmeans/client-config": "^0.2.8",
-    "@owlmeans/client-route": "^0.2.9-rc.1",
+    "@owlmeans/client-route": "^0.2.9-rc.2",
     "@owlmeans/config": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/entrypoint": "^0.2.8",

@@ -102,9 +102,17 @@ answering rung's id as `model`, after `cacheHelper.withCacheTiers` has carried a
 into the usage. `input` carries neutral media parts; `@owlmeans/llm`'s `spectate` stores placeholders.
 
 **A run that exceeds `maxTurns` throws `AgentLoopExhaustedError`.** The ceiling counts tool rounds
-(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it), and it is reached only when the
+(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it — a number, or a function asked at every round, as
+`deadlineAt` may be: a run whose work grows with what it finds to do), and it is reached only when the
 model keeps calling tools without ever answering — so catch that error by name rather than treating
 every failed run alike: it says the loop ran out of room, not that a tool or the model failed.
+
+**A run whose answer is the point takes `finalAnswer`.** With `AgentOptions.finalAnswer` (an instruction),
+a run that spent its rounds does not throw: the last round's tools are answered, the instruction follows
+them as the person's turn, and ONE call — tools declared, none choosable, a call it still asks for
+dropped — ends the run (`AgentResult.exhausted: true`). A sub-agent with a handful of rounds needs it: it
+otherwise ends with nothing exactly when it read the most. The run still answers within its rounds
+unprompted; the instruction is put only once they are spent.
 
 **`stop` ends the loop at a boundary and never aborts a model call.** `invoke(input, { stop })` is read
 when an answer arrives and again after the tool results come back; it is never handed to

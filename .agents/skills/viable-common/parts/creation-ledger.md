@@ -10,7 +10,7 @@ metadata:
 
 The `creation-plan` document (on the project card, before confirm) and the `ledger` snapshot use the
 categories and versions of the `work-documents` part; the criteria they read are its acceptance
-criteria, with their status from `criterionStatusHelper`.
+criteria, with their status from `criterionStatusHelper` (the `gaps-and-outcome` part).
 
 ## The creation plan and mode
 

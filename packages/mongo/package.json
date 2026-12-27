@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/mongo",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.2",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/test-integration": "^0.2.9-rc.1",
+    "@owlmeans/test-integration": "^0.2.9-rc.2",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
     "nodemon": "^3.1.14",
@@ -41,9 +41,9 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "@owlmeans/basic-keys": "^0.2.9-rc.1",
+    "@owlmeans/basic-keys": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/mongo-resource": "^0.2.9-rc.1",
+    "@owlmeans/mongo-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-context": "^0.2.9-rc.0",
     "@scure/base": "^2.4.0",

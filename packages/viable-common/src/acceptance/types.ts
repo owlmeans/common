@@ -19,8 +19,11 @@ export type CriterionOrigin = 'analyst' | 'design' | 'person' | 'restore'
 /** What produced a piece of evidence. */
 export type EvidenceKind = 'test' | 'exploration' | 'probe' | 'diagnostic' | 'finding' | 'judge' | 'person'
 
-/** What a piece of evidence says about the criterion it is appended to. */
-export type EvidenceVerdict = 'pass' | 'fail'
+/**
+ * What a piece of evidence says about the criterion it is appended to: it holds, it does not, or the check could not
+ * be made (`blocked` — what stopped it is in the excerpt). A blocked one proves nothing and counts as not passing.
+ */
+export type EvidenceVerdict = 'pass' | 'fail' | 'blocked'
 
 /** A pointer to something that proves or disproves — a test, an exploration record, a finding. */
 export interface EvidenceRef {
@@ -61,7 +64,10 @@ export interface AcceptanceCriterion {
   kind: CriterionKind
   /** The stated requirement ids it verifies; `[]` only for a navigation criterion of the analyst's. */
   requirements: string[]
-  /** How it is verified; the latest evidence of every method listed decides `passing`. */
+  /**
+   * How it is verified: `passing` needs the latest evidence of every method listed to pass — or the latest
+   * `exploration`, whose check in the running app proves a criterion of any method.
+   */
   verify: VerifyMethod[]
   status: CriterionStatus
   /** Appended by gates, the test runner and explorers only; a person never edits it. */

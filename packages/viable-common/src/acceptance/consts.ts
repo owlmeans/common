@@ -48,7 +48,7 @@ export const EVIDENCE_KINDS: readonly EvidenceKind[] =
   Object.freeze(['test', 'exploration', 'probe', 'diagnostic', 'finding', 'judge', 'person'])
 
 /** Every {@link EvidenceVerdict}, for a schema's `enum`. */
-export const EVIDENCE_VERDICTS: readonly EvidenceVerdict[] = Object.freeze(['pass', 'fail'])
+export const EVIDENCE_VERDICTS: readonly EvidenceVerdict[] = Object.freeze(['pass', 'fail', 'blocked'])
 
 /** The statuses a card's outcome counts as met (gate G3): proven, or accepted unmet by the person. */
 export const CRITERION_MET_STATUSES: readonly CriterionStatus[] = Object.freeze(['passing', 'waived'])

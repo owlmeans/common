@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.2.9-rc.13",
-  "generatedAt": "2026-12-24T14:29:47.665Z",
+  "version": "0.2.9-rc.21",
+  "generatedAt": "2026-12-27T17:57:08.936Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -44,6 +44,33 @@
             "ledgerHelper",
             "mergeDecisions",
             "REQUIREMENTS_REVIEW_THRESHOLD"
+          ]
+        },
+        {
+          "name": "gaps-and-outcome",
+          "file": "skills/viable-common/parts/gaps-and-outcome.md",
+          "description": "Where a card stands — the one criterion-status reading, its gaps (kinds, the four texts, causes, proposals, questions, inductions), the retry log of what the agent tried on what failed, and what a build returns: the run and card outcome with unavailability records.",
+          "purposes": [
+            "planning",
+            "agent",
+            "data"
+          ],
+          "mentions": [
+            "criterionStatusHelper",
+            "CRITERION_MET_STATUSES",
+            "CardGapsDocument",
+            "GapKind",
+            "GapCause",
+            "GapProposal",
+            "gapTextHelper",
+            "gapQuestionHelper",
+            "gapInductionHelper",
+            "CardAttemptsDocument",
+            "AttemptEntry",
+            "attemptsHelper",
+            "RunOutcome",
+            "CardOutcome",
+            "Unavailability"
           ]
         },
         {
@@ -119,7 +146,7 @@
         {
           "name": "verification",
           "file": "skills/viable-common/parts/verification.md",
-          "description": "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its reference and diagnostics-script rules (targetTestTreeHelper).",
+          "description": "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions, the provider-neutral test environment, the report readers and the report status rule, criteria tags, test identities and the artifacts sidecar, the target port plan and the target's test tree with its reference and diagnostics-script rules.",
           "purposes": [
             "test",
             "ops",
@@ -159,7 +186,7 @@
         {
           "name": "work-documents",
           "file": "skills/viable-common/parts/work-documents.md",
-          "description": "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading and the build order of slices, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type.",
+          "description": "The documents that make a card's delivery checkable — their categories and versions, acceptance flows and criteria with their ids and the build order of slices, the test and run reports, the design's flow contract, and the attributes a story adds to a shared type.",
           "purposes": [
             "planning",
             "agent",
@@ -169,17 +196,12 @@
             "AcceptanceDocument",
             "AcceptanceCriterion",
             "AcceptanceFlow",
-            "criterionStatusHelper",
+            "acceptanceIdHelper",
             "makeAcceptanceModel",
             "AcceptanceModel",
             "AcceptanceSlicesInvalid",
-            "CardGapsDocument",
-            "GapKind",
             "TestReportDocument",
             "RunReportDocument",
-            "RunOutcome",
-            "CardOutcome",
-            "Unavailability",
             "FlowContract",
             "FlowContractStep",
             "WorkcardDesignTypeAttribute"

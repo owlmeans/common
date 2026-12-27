@@ -7,7 +7,7 @@ import type { CreationPlan } from '../src/creation/types.js'
 import { WORKCARD_DESIGN_VERSION, workcardDesignHelper } from '../src/design/index.js'
 import { FlowContractSchema, WorkcardDesignSchema } from '../src/design/index.js'
 import type { FlowContract, WorkcardDesign } from '../src/design/index.js'
-import { CARD_GAPS_VERSION, GAP_ID_PATTERN } from '../src/gaps/consts.js'
+import { CARD_GAPS_VERSION, GAP_CAUSE_KINDS, GAP_EDITORS, GAP_ID_PATTERN } from '../src/gaps/consts.js'
 import { CardGapsDocumentSchema } from '../src/gaps/schemas.js'
 import type { CardGapsDocument } from '../src/gaps/types.js'
 import { RUN_OUTCOME_VERSION } from '../src/outcome/consts.js'
@@ -30,11 +30,11 @@ const unavailability: Unavailability = {
 const usage = { calls: 3, inputTokens: 1200, outputTokens: 300, cachedTokens: 800, ms: 4200 }
 
 describe('viable-common - stored documents of the verification surface', () => {
-  test('the categories: seven new values, the existing ones unchanged', () => {
+  test('the categories: eight new values, the existing ones unchanged', () => {
     expect([
       ViableSpecCategory.Acceptance, ViableSpecCategory.Gaps, ViableSpecCategory.TestReport, ViableSpecCategory.RunReport,
-      ViableSpecCategory.SubSpec, ViableSpecCategory.Ledger, ViableSpecCategory.CreationPlan,
-    ] as string[]).toEqual(['acceptance', 'gaps', 'test-report', 'run-report', 'sub-spec', 'ledger', 'creation-plan'])
+      ViableSpecCategory.Attempts, ViableSpecCategory.SubSpec, ViableSpecCategory.Ledger, ViableSpecCategory.CreationPlan,
+    ] as string[]).toEqual(['acceptance', 'gaps', 'test-report', 'run-report', 'attempts', 'sub-spec', 'ledger', 'creation-plan'])
     expect(Object.values(ViableSpecCategory).slice(0, 11)).toEqual([
       'specification', 'vision', 'design-system', 'scaffold', 'design', 'requirements', 'plan', 'operations', 'proposals',
       'summary', 'run-design',
@@ -60,6 +60,21 @@ describe('viable-common - stored documents of the verification surface', () => {
     expect(validate(doc)).toBe(true)
     expect(validate({ version: 1, gaps: [{ id: 'G3', kind: 'stall', evidence: [], status: 'fixed', criterion: null, requirement: null,
       owner: null, proposedFix: null, note: null, by: null }] })).toBe(true)
+    // What produced it: the title and the cause, under a root gap; a cause of another kind or with a stray key is refused.
+    const cause = { kind: 'test', text: 'The order of the list is not what the criterion asks for.', ref: 'tests/unit/a.test.ts > lists', root: 'G1' }
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], title: 'The list is not sorted', cause }] })).toBe(true)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], title: null, cause: null }] })).toBe(true)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { kind: 'circle', text: 'Went in a circle.', ref: null, root: null } }] })).toBe(true)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { ...cause, kind: 'guess' } }] })).toBe(false)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { ...cause, root: 'C1' } }] })).toBe(false)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { ...cause, by: 'engine' } }] })).toBe(false)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { kind: 'test' } }] })).toBe(false)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], cause: { kind: 'test', text: '' } }] })).toBe(false)
+    // Who rewrote its words: a person or nobody.
+    expect([...GAP_EDITORS]).toEqual(['person'])
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], editedBy: 'person' }, { ...doc.gaps[1], editedBy: null }] })).toBe(true)
+    expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], editedBy: 'engine' }] })).toBe(false)
+    expect([...GAP_CAUSE_KINDS]).toEqual(['finding', 'check', 'test', 'capability', 'design', 'unbuilt', 'outage', 'decision', 'circle'])
     expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], kind: 'bug' }] })).toBe(false)
     expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], id: 'X1' }] })).toBe(false)
     expect(validate({ version: 1, gaps: [{ ...doc.gaps[0], status: 'closed' }] })).toBe(false)
@@ -97,9 +112,10 @@ describe('viable-common - stored documents of the verification surface', () => {
       cards: [{
         cardId: 'card-1', code: 'US-AAAAA', status: 'gaps',
         criteria: [{ id: 'C1', status: 'failing', evidence: [{ kind: 'test', ref: 'x', runId: 'run-1' }] }],
-        gaps: [], unavailable: [unavailability], built: { files: [], pieces: [] }, removed: [], usage,
+        gaps: [], unavailable: [unavailability], built: { files: [], pieces: [] }, removed: [], unbuilt: ['orders'], usage,
       }],
     }
+    expect(outcome.cards[0].unbuilt).toEqual(['orders'])
     expect(outcome.cards[0].criteria[0].status).toBe('failing')
     const validate = ajv.compile(UnavailabilitySchema)
     expect(validate(unavailability)).toBe(true)

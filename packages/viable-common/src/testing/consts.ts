@@ -179,11 +179,12 @@ export const CRITERIA_TAG_CARD_PATTERN = '[A-Za-z0-9][A-Za-z0-9_-]*'
 export const CRITERIA_TAG_CRITERION_PATTERN = '[A-Za-z0-9][A-Za-z0-9_.-]*'
 
 /**
- * The browser commands' limits: at most two sessions at once, closed after five minutes idle or thirty
- * minutes in all; one wait at most thirty seconds.
+ * The browser commands' limits: at most four sessions at once — two walks through the application side by side, each
+ * with two people signed in —, closed after five minutes idle or thirty minutes in all; one wait at most thirty seconds.
+ * Every session is a context of the slot's one browser, so its memory bounds the count.
  */
 export const BROWSER_SESSION_LIMITS = Object.freeze({
-  sessions: 2,
+  sessions: 4,
   idleMs: 5 * 60_000,
   totalMs: 30 * 60_000,
   waitMs: 30_000,
