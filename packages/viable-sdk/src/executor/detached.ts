@@ -24,9 +24,9 @@ export const makeDetachedRecordUtils = (log: TestRunLog): DetachedRecordUtils =>
   const read: DetachedRecordUtils['read'] = async <T>(file: string): Promise<T | null> =>
     await fsp.readFile(file, 'utf8').then(text => JSON.parse(text) as T).catch(() => null)
 
-  const killGroup: DetachedRecordUtils['killGroup'] = async pid => {
+  const killGroup: DetachedRecordUtils['killGroup'] = async (pid, options) => {
     if (pid == null) return
-    await spawnHelper.killPidGroupAndWait(pid)
+    await spawnHelper.killPidGroupAndWait(pid, options)
   }
 
   const reapGroup: DetachedRecordUtils['reapGroup'] = pid => {

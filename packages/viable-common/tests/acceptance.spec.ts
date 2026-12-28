@@ -48,6 +48,29 @@ describe('viable-common - criterion status', () => {
       .toBe('failing')
   })
 
+  test('a passed check in the running app proves a criterion of any method, with no test of its own', () => {
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1)], [])).toBe('passing')
+    expect(compute(criterion({ verify: ['manual'] }), [evidence('exploration', 'pass', T1)], [])).toBe('passing')
+    expect(compute(criterion(), [evidence('unit', 'pass', T1), evidence('exploration', 'pass', T1)], [])).toBe('passing')
+    // Its latest check decides: an earlier failed one is forgotten, a later failed one is not.
+    expect(compute(criterion(), [evidence('exploration', 'fail', T1), evidence('exploration', 'pass', T2)], [])).toBe('passing')
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1), evidence('exploration', 'fail', T2)], [])).toBe('failing')
+  })
+
+  test('a passed check never hides a test that fails, nor an open gap', () => {
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1), evidence('e2e', 'fail', T2)], [])).toBe('failing')
+    expect(compute(criterion(), [evidence('e2e', 'fail', T1), evidence('exploration', 'pass', T2)], [])).toBe('failing')
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1)], [gap({ kind: 'failing-test' })])).toBe('failing')
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1)], [gap({ kind: 'decision-needed' })])).toBe('blocked')
+  })
+
+  test('a check that could not be made counts as not passing, and a later pass settles it', () => {
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1)], [])).toBe('failing')
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1), evidence('exploration', 'blocked', T2)], [])).toBe('failing')
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1), evidence('exploration', 'pass', T2)], [])).toBe('passing')
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1)], [gap({ status: 'waived' })])).toBe('waived')
+  })
+
   test('the criterion\'s own evidence counts, once', () => {
     const own = [evidence('unit', 'pass', T1)]
     expect(compute(criterion({ evidence: own }), [evidence('e2e', 'pass', T1)], [])).toBe('passing')
@@ -99,7 +122,7 @@ describe('viable-common - acceptance document', () => {
       version: ACCEPTANCE_VERSION,
       flows: [{
         id: 'F1', title: 'Orders', narrative: 'A buyer opens their orders.', requirements: ['R1'],
-        criteria: [criterion({ evidence: [evidence('unit', 'pass', T1)], origin: 'analyst', assumption: 'Newest first' })],
+        criteria: [criterion({ evidence: [evidence('unit', 'pass', T1), evidence('exploration', 'blocked', T2)], origin: 'analyst', assumption: 'Newest first' })],
       }],
     }
     expect(validate(story)).toBe(true)
@@ -117,6 +140,16 @@ describe('viable-common - acceptance document', () => {
     expect(validate({ ...story, specificationHash: null, flows: [{ ...story.flows[0], area: null, app: null, dependsOn: null,
       creates: null, reads: null, criteria: [{ ...story.flows[0].criteria[0], evidence: null, origin: null, assumption: null }] }] }))
       .toBe(true)
+  })
+
+  test('the wording a person confirmed, kept beside the design\'s: optional, a document without it reads as before', () => {
+    const flow = { id: 'F1', title: 'T', narrative: 'N', requirements: ['R1'], criteria: [criterion()] }
+    expect(ACCEPTANCE_VERSION).toBe(1)
+    expect(validate({ version: 1, flows: [flow] })).toBe(true)
+    for (const confirmed of ['A buyer sees their orders', null]) {
+      expect(validate({ version: 1, flows: [{ ...flow, criteria: [{ ...criterion(), confirmed }] }] })).toBe(true)
+    }
+    expect(validate({ version: 1, flows: [{ ...flow, criteria: [{ ...criterion(), confirmed: 3 }] }] })).toBe(false)
   })
 
   test('refused: a stray key, a bad id, a bad status, a requirement id of another shape, a missing version', () => {

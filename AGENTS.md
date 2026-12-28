@@ -92,7 +92,7 @@ Full map, build order and SCCs: [`tree.md`](tree.md) via `/dependency-tree`.
 | Server | `server-*`, `captcha` |
 | Client (platform-agnostic) | `client-*` (`client-iam` and `client-auth` pull in the web layer) |
 | Web | `web-*` (incl. `web-log`), `astro`; LEGACY `mui-panel`, `mui-oidc-rp` (maintain only) |
-| Infrastructure | `kluster`, `mongo*`, `postgres*`, `redis*`, `storage-*`, `image-resource`, `static-resource`, `file-inspector`, `file-streams` |
+| Infrastructure | `kluster`, `mongo*`, `postgres*`, `redis*`, `storage-*`, `image-resource`, `static-resource`, `file-inspector`, `file-streams`, `document-text` |
 | AI/LLM | `llm-common`, `llm`, `agent-common`, `agent`, `bot-agent`, `llm-reader`, `llm-reader-playwright`, `web-research`, `viable-common`, `viable-log`, `viable-sdk` |
 | Mail | `mailer` (transport host), `mailer-smtp` |
 | Domain | `oidc`, `iam`, `payment`, `consent`, `marketing-consent`, `common-inquiry`, `auth-otp`, `flow`, `wled`, `queue`, `job`, `planning`, `planning-auth`, `bot`, `upload`, `package-inspector` |
@@ -100,7 +100,7 @@ Full map, build order and SCCs: [`tree.md`](tree.md) via `/dependency-tree`.
 
 ## Key Facts
 
-- 152 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
+- 153 package manifests under `packages/`, all `@owlmeans/*`; `_tpl` is excluded from root scripts.
 - **Provider split:** packages here are provider-agnostic — contracts, plugin hosts, generic UI, test
   helpers. A package that integrates one external provider (a chat platform, reCAPTCHA, Stripe, Mailgun,
   the Google tag) is a plugin in the `connect` monorepo; common never depends on connect, and no provider
@@ -151,7 +151,7 @@ topic or `/<name>`. Every package has its own skill `/<package-name>` (`owlmeans
 - `/queue` — jobs and queues (`/redis-queue`, `/server-job`, `/client-job`, `/scheduled-jobs`)
 - `/resource-choice` — at design time, before registering a resource or declaring a job
 - `/entitlements` — plans, limits and gates (`/payment`, `/server-payment`, `/client-payment`, `/web-payment`)
-- `/upload` — file and folder uploads (`/server-upload`, `/client-upload`, `/web-upload`); byte-level file checks `/file-inspector`
+- `/upload` — file and folder uploads (`/server-upload`, `/client-upload`, `/web-upload`); byte-level file checks `/file-inspector`, a document file or address as text `/document-text`
 - `/llm-prompt-caching` — before changing anything sent ahead of a request's first per-call byte
 - `/inquiry` — before adding a way for a run to ask a person
 - `/supervisor-auth` — e2e tests needing a supervisor login

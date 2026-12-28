@@ -14,10 +14,11 @@ export interface CriterionStatusHelper {
    * 2. `blocked` while an open gap names it that is not a failing test (a conflict, a capability, a
    *    missing artifact, a decision, a stall);
    * 3. `failing` while an open failing-test gap names it;
-   * 4. the latest evidence of each method (by `at`; on a tie the later in the list): any `fail` makes
-   *    it `failing` — `waived` when a waived gap names it;
+   * 4. the latest evidence of each method (by `at`; on a tie the later in the list): any that is not a
+   *    `pass` — a `fail`, or a check that was `blocked` — makes it `failing` — `waived` when a waived gap names it;
    * 5. `passing` when the latest evidence of every method in `verify` passes (with no method listed,
-   *    when any evidence passes);
+   *    when any evidence passes), or when the latest `exploration` evidence passes — the agent's check in the
+   *    running app proves a criterion of any method, until a later test of it fails (rule 4);
    * 6. `waived` when a waived gap names it;
    * 7. `unverified` otherwise — some method has not run, or nothing has.
    */

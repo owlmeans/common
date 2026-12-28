@@ -6,6 +6,7 @@ import { CapabilityGrantKey } from '../src/stack/index.js'
 import type { StackCapabilities, StackRef } from '../src/stack/index.js'
 import {
   NO_CAPABILITIES, WORKCARD_ACTION_DEFAULT_METHOD, WORKCARD_CAPABILITY_GRANTED, WORKCARD_CAPABILITY_KINDS,
+  WORKCARD_CAPABILITY_SOURCES,
   WorkcardDesignCapabilitiesSchema, WorkcardDesignSchema, workcardActionHelper, workcardCapabilitiesHelper, workcardDesignHelper,
 } from '../src/design/index.js'
 import type { WorkcardDesign, WorkcardDesignApi, WorkcardDesignCapabilities } from '../src/design/index.js'
@@ -54,7 +55,7 @@ describe('viable-common — capability grant keys on the stack', () => {
   test('the grant keys are wire values', () => {
     expect(Object.values(CapabilityGrantKey)).toEqual([
       'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
-      'planning', 'bot',
+      'planning', 'bot', 'documents', 'media',
     ] as CapabilityGrantKey[])
   })
 
@@ -127,8 +128,9 @@ describe('viable-common — a design\'s capabilities', () => {
     expect(block(CAPABILITIES)).toBe(true)
     expect(WORKCARD_CAPABILITY_KINDS).toEqual([
       'model', 'agents', 'queue', 'schedule', 'kv', 'files', 'integration', 'machine-auth', 'public-document', 'payment',
-      'planning', 'bot', 'library',
+      'planning', 'bot', 'documents', 'media', 'library',
     ])
+    expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], kind: 'integration', system: 'Acme Books' }] })).toBe(true)
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], kind: 'mail' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, needs: [{ ...CAPABILITIES.needs[0], side: 'frontend' }] })).toBe(false)
     expect(block({ ...CAPABILITIES, grants: [{ ...CAPABILITIES.grants[0], status: 'done' }] })).toBe(false)
@@ -136,6 +138,23 @@ describe('viable-common — a design\'s capabilities', () => {
     expect(block({ ...CAPABILITIES, grants: [{ ...CAPABILITIES.grants[0], capability: null }] })).toBe(true)
     expect(block({ needs: [], grants: [], extra: true })).toBe(false)
     expect(block({ needs: [] })).toBe(false)
+  })
+
+  test('a need names the flow steps and criteria that depend on it; a grant may be the application\'s own code', () => {
+    const block = ajv.compile(WorkcardDesignCapabilitiesSchema)
+    expect([...WORKCARD_CAPABILITY_SOURCES]).toEqual(['stack', 'owlmeans', 'npm', 'own-code'])
+    const need = { ...CAPABILITIES.needs[1], hops: ['F1#2'], criteria: ['C3'] }
+    const own: WorkcardDesignCapabilities = {
+      needs: [need], grants: [{ need: need.key, source: 'own-code', packages: [], status: 'planned' }],
+    }
+    expect(block(own)).toBe(true)
+    expect(block({ ...own, needs: [{ ...need, hops: null, criteria: null }] })).toBe(true)
+    expect(block({ ...own, needs: [{ ...need, hops: 'F1#2' }] })).toBe(false)
+    expect(block({ ...own, grants: [{ ...own.grants[0], source: 'code' }] })).toBe(false)
+    // Written by the card itself: the need is met, and no grantable capability comes with it.
+    expect(workcardCapabilitiesHelper.blockedNeedsOf({ capabilities: own })).toEqual([])
+    expect(workcardCapabilitiesHelper.refusedNeedsOf({ capabilities: own })).toEqual([])
+    expect(workcardCapabilitiesHelper.grantKeysOf({ capabilities: own })).toEqual([])
   })
 })
 

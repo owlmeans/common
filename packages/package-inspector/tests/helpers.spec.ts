@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { createPackageHttp, packageLicenseHelper, packageVersionHelper, PackageSourceError } from '../src/index.js'
+import { createPackageHttp, packageLicenseHelper, packagePlatformHelper, packageVersionHelper, PackageSourceError } from '../src/index.js'
 
 describe('@owlmeans/package-inspector — license and version helpers', () => {
   test('SPDX expressions: OR takes either side, AND needs both, WITH and unknown ids are refused', () => {
@@ -9,6 +9,15 @@ describe('@owlmeans/package-inspector — license and version helpers', () => {
     expect(['GPL-3.0-only', 'MIT AND GPL-3.0', 'Apache-2.0 WITH LLVM-exception', 'UNLICENSED', 'SEE LICENSE IN LICENSE.md', '', undefined, '(MIT', 'MIT OR'].map(text => allows(text)))
       .toEqual([false, false, false, false, false, false, false, false, false])
     expect(allows('GPL-3.0-only', ['GPL-3.0-only'])).toBe(true)
+  })
+
+  test('a build bound to one C library is told from the names of one package\'s optional dependencies', () => {
+    const bound = packagePlatformHelper.boundBuild
+    expect(bound(['x-darwin-arm64', 'x-linux-arm64-gnu', 'x-linux-x64-gnu', 'x-linux-x64-musl'])).toBe('x-linux-x64-gnu')
+    expect(bound(['@s/x-linux-x64', '@s/x-linuxmusl-x64', '@s/x-win32-x64'])).toBe('@s/x-linux-x64')
+    expect(bound(['x-linux-arm-gnueabihf'])).toBe('x-linux-arm-gnueabihf')
+    expect([bound(['@x/linux-x64', '@x/linux-arm64', '@x/darwin-x64']), bound(['fsevents', 'gnu-tools']), bound([])]).toEqual([null, null, null])
+    expect(['x-darwin-arm64', '@s/x-linuxmusl-x64', '@x/win32-x64', 'fsevents', 'windowed'].map(packagePlatformHelper.isBuild)).toEqual([true, true, true, false, false])
   })
 
   test('semantic versions order by precedence; prereleases and non-versions are never releases', () => {

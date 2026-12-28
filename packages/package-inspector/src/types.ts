@@ -154,6 +154,13 @@ export interface PackageRegistry {
    */
   tarball?: (name: string, version: string) => Promise<PackageTarball | null>
   /**
+   * What one release needs — the latest when no version is given. Optional: without it the install policy
+   * reads no tree (`platform-binary` is never found). `null` when the registry has no such release.
+   *
+   * @throws {PackageRegistryError}
+   */
+  relations?: (name: string, version?: string) => Promise<PackageRelations | null>
+  /**
    * Names whose install hooks the ecosystem's installer trusts by default — the install policy lets
    * them run scripts. Optional; the inspector's `trustedInstallScripts` option wins.
    */
@@ -218,6 +225,33 @@ export interface PackageVersions {
   versions: PackageVersionFacts[]
   /** The registry's document was too large to read whole: `published` is absent. */
   partial?: boolean
+}
+
+/** An installed entry given to the lock audit. */
+export interface PackageLockEntry extends PackageCoordinate {
+  /**
+   * The names of its optional dependencies in the lockfile. Give them for an entry that runs on a server:
+   * a native build bound to one C library among them blocks (`platform-binary`).
+   */
+  optional?: string[]
+}
+
+/** What one release needs to run. */
+export interface PackageRelations {
+  name: string
+  version: string
+  /** The names it cannot run without. */
+  dependencies: string[]
+  /** The names an installer may leave out — native builds, one per platform, are among them. */
+  optional: string[]
+}
+
+/** A native binary in a package's tree that runs on one C library only. */
+export interface PackageBoundBinary {
+  /** The packages leading to it, from the inspected one to the one that ships it. */
+  path: string[]
+  /** The build an installer picks on a glibc server (`x-linux-x64-gnu`). */
+  build: string
 }
 
 /** One security advisory affecting a package or one of its releases, normalised across sources. */
@@ -337,6 +371,8 @@ export interface PackageInspectorThresholds {
   maxReleaseTries: number
   /** Install policy: how many publish dates are asked of the insights source when the registry's document was partial. */
   maxDateLookups: number
+  /** Install policy: how many packages of a tree are asked what they need, breadth first. */
+  maxTreeLookups: number
   /** Install policy: an OpenSSF Scorecard below this is a caution, at or above a positive. */
   scorecardCaution: number
   /** Install policy: at least this many repository stars are a positive. */
@@ -387,7 +423,7 @@ export interface PackageVerdict {
   docs: PackageDocs
   /** The person's stated purpose, carried for the consumer unchanged; no rule reads it. */
   intent?: string
-  /** Where the package will run (`server`, `browser`), carried unchanged; no rule reads it. */
+  /** Where the package will run (`server`, `browser`), carried unchanged; only `platform-binary` reads it. */
   side?: string
   /** Install policy: the release to install — absent when none passes. */
   chosen?: PackageChosenVersion
@@ -429,6 +465,8 @@ export interface PackageInstallFacts {
   sources: string[]
   /** The install hooks the chosen (else the latest) release runs. */
   installScripts: string[]
+  /** The native binary its tree is bound to one C library by; absent when none was found. */
+  bound?: PackageBoundBinary
 }
 
 export interface PackageInspectOptions {
@@ -488,11 +526,12 @@ export interface PackageInspector {
   policy: PackagePolicy
   /**
    * A transitive audit of installed entries (a lockfile diff): malicious entries and advisories of
-   * high, critical or unknown severity block, lower ones are cautions; each entry dated through the
+   * high, critical or unknown severity block, lower ones are cautions; a native binary bound to one C
+   * library blocks an entry given with its `optional` names; each entry dated through the
    * insights source, else the registry. Never throws: a source that cannot be asked makes the
    * entries `unknown`.
    */
-  auditLock: (entries: PackageCoordinate[]) => Promise<PackageLockAudit[]>
+  auditLock: (entries: PackageLockEntry[]) => Promise<PackageLockAudit[]>
 }
 
 /** An advisory as a lock audit weighs it. */

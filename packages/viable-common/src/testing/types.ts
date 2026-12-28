@@ -185,6 +185,12 @@ export interface TestStackUpArgs {
    * (a patient's booking the clinic reads) is tested from either side.
    */
   app?: string
+  /**
+   * `false` for a stack no browser opens (a server-side test call): its browser bundles are not built, and its web
+   * port answers every api by its mount and serves no page. Absent, they are built — a host that does not know the
+   * flag builds them too, so a stack a browser does open never depends on it.
+   */
+  web?: boolean
 }
 
 /** A test stack, by id. */

@@ -675,6 +675,7 @@ describe('viable-sdk — the work-domain presentation of a listing profile', () 
         envIgnored: true, missing: ['queue'],
       })
       expect(JSON.stringify(shown)).not.toContain('/home/someone')
+      expect(presented(name, { ...report, settings: ['OIDC_CLIENT'] })).toMatchObject({ missing: ['queue', 'settings'] })
     }
   })
 })

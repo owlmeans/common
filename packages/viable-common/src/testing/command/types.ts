@@ -9,6 +9,8 @@ export interface TestCommandInput {
   preload: string
   /** The `-t` test-name pattern (`namePattern`); absent or `null` runs every test of the paths. */
   pattern?: string | null
+  /** How long one test may take ({@link TEST_CASE_TIMEOUT_MS} of the level); bun's own 5 s when absent. */
+  timeoutMs?: number
   /** A flag bun ignores that names the run's processes (the executor's argv marker), before the paths. */
   marker?: string
   /** Project-relative files inside {@link scope}; the scope itself runs when this is empty. */

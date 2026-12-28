@@ -18,7 +18,7 @@ describe('viable-common — the A3 grant contract', () => {
     const block = ajv.compile(WorkcardDesignCapabilitiesSchema)
     for (const key of [
       CapabilityGrantKey.Files, CapabilityGrantKey.Integration, CapabilityGrantKey.MachineAuth,
-      CapabilityGrantKey.PublicDocument, CapabilityGrantKey.Payment,
+      CapabilityGrantKey.PublicDocument, CapabilityGrantKey.Payment, CapabilityGrantKey.Documents,
     ]) {
       const capabilities: WorkcardDesignCapabilities = {
         needs: [need(key, key)],
@@ -31,7 +31,7 @@ describe('viable-common — the A3 grant contract', () => {
 
   test('the new stack flags are optional: a capabilities record without them is the record it always was', () => {
     const without: StackCapabilities = { postgres: true, kv: false, queue: false, worker: false, agents: false, validation: true, marketingConsent: true }
-    const granted: StackCapabilities = { ...without, files: true, integration: true, machineAuth: true, publicDocument: true, payment: true }
+    const granted: StackCapabilities = { ...without, files: true, integration: true, machineAuth: true, publicDocument: true, payment: true, documents: true }
     expect(Object.keys(without)).not.toContain('files')
     expect(granted.payment).toBe(true)
   })

@@ -1,8 +1,9 @@
 import {
-  ADVISORY_SEVERITY_RANK, AdvisorySeverity, DAY_MS, DEFAULT_ALLOWED_LICENSES, PACKAGE_REASON_EFFECTS, PackagePolicy, PackageReason,
+  ADVISORY_SEVERITY_RANK, AdvisorySeverity, BROWSER_SIDE, DAY_MS, DEFAULT_ALLOWED_LICENSES, PACKAGE_REASON_EFFECTS, PackagePolicy, PackageReason,
   ReasonEffect,
 } from '../consts.js'
 import { packageLicenseHelper } from '../license.js'
+import { packagePlatformHelper } from '../platforms.js'
 import { packageVersionHelper } from '../versions.js'
 import type {
   PackageAdvisory, PackageChosenVersion, PackageFacts, PackageFinding, PackageInstallFacts, PackageVersionFacts,
@@ -26,7 +27,9 @@ import type { InstallRules, InstallRulesDeps } from './types.local.js'
  *    manifest read and matching — or an attested source relation where it cannot be read — and the
  *    insights source knowing it) + ≥ `vouchAgeDays` since first publish.
  *    Neither → `unvouched`.
- * 7. Reputation (OpenSSF Scorecard, stars) from the insights source: positive or caution.
+ * 7. A native binary bound to one C library, in the package or in what an installer brings with it, blocks: the
+ *    tree is installed on one image and may run on another. A caution for a package of the browser.
+ * 8. Reputation (OpenSSF Scorecard, stars) from the insights source: positive or caution.
  */
 export const makeInstallRules = (deps: InstallRulesDeps): InstallRules => {
   const { registry, sources, thresholds, now, minReleaseAgeDays } = deps
@@ -235,7 +238,16 @@ export const makeInstallRules = (deps: InstallRulesDeps): InstallRules => {
       findings.push(finding(PackageReason.Unvouched, `no independent source names it and nothing vouches for it: ${missing.join(', ')}`))
     }
 
-    // 7 — reputation.
+    // 7 — native binaries.
+    const bound = await deps.tree.bound(name, subject)
+    if (bound != null) {
+      install.bound = bound
+      findings.push(finding(PackageReason.PlatformBinary,
+        packagePlatformHelper.phraseOf(bound.build, bound.path.length > 1 ? bound.path[bound.path.length - 1] : undefined),
+        input.side === BROWSER_SIDE ? ReasonEffect.Caution : ReasonEffect.Blocking))
+    }
+
+    // 8 — reputation.
     if (project?.scorecard != null) {
       findings.push(finding(PackageReason.Scorecard, `OpenSSF Scorecard ${project.scorecard} / 10`,
         project.scorecard >= thresholds.scorecardCaution ? ReasonEffect.Positive : ReasonEffect.Caution))

@@ -31,12 +31,14 @@ export const createCriterionStatusHelper = (): CriterionStatusHelper => {
     const waivedGap = named.some(gap => gap.status === 'waived')
 
     const latest = latestOf([...criterion.evidence ?? [], ...evidence])
-    if ([...latest.values()].some(item => item.verdict === 'fail')) return waivedGap ? 'waived' : 'failing'
+    // A check that could not be made proves nothing: like a failed one, it stands until a later one passes.
+    if ([...latest.values()].some(item => item.verdict !== 'pass')) return waivedGap ? 'waived' : 'failing'
 
+    const passes = (method: VerifyMethod): boolean => latest.get(method)?.verdict === 'pass'
     const required = [...new Set(criterion.verify)]
-    const proven = required.length > 0
-      ? required.every(method => latest.get(method)?.verdict === 'pass')
-      : [...latest.values()].some(item => item.verdict === 'pass')
+    // The agent saw it work in the running app: that proves a criterion of any method, with no test of its own.
+    const proven = passes('exploration')
+      || (required.length > 0 ? required.every(passes) : [...latest.values()].some(item => item.verdict === 'pass'))
     if (proven) return 'passing'
 
     return waivedGap ? 'waived' : 'unverified'

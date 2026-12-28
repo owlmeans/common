@@ -16,10 +16,11 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 
 | Export | Description |
 |---|---|
-| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox, deadlineAt })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below); `deadlineAt`, `onIdle` / `idleNudges` and `fallbacks` — the `run-control` part. |
+| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox, deadlineAt })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below); `deadlineAt`, `callIdleMs` (a silent call is cut), `onIdle` / `idleNudges` and `fallbacks` — the `run-control` part. |
 | `AgentInbox` · `AgentInboxEntry` · `AgentInboxMedia` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose` → `string \| AgentInboxEntry { text, media? }`, each medium `{ part, fallback }`) and the prefix of the turn that carries them. |
 | `AGENT_STOP_INSTRUCTION` · `AGENT_STOPPED_TOOL_RESULT` · `AGENT_STOP_SUMMARY_TIMEOUT_MS` · `AGENT_STOPPED_NOTE` | A stopped loop's summary turn, the answer to a tool call it did not run, the summary's deadline, the `autoFinish` note. |
 | `AgentIdleHook` · `AGENT_IDLE_NUDGES` (3) · `AGENT_EXPIRED_NOTE` · `AGENT_EXPIRED_TOOL_RESULT` | The hook asked where a run would end, its default re-ask bound, the `autoFinish` note of a run that met its deadline (`AgentResult.expired`), the answer to each tool call of an answer that arrived past it. |
+| `streamHelper.guarded(start, idleMs)` · `AGENT_CALL_IDLE_MS` · `AGENT_CALL_STALLED` | A model stream read with a limit on its SILENCE (re-armed by every chunk): past it the request is aborted and the read fails. The loop reads every call through it. |
 | `deadlineHelper.{of, earliest, remaining, passed}` | Absolute deadlines (epoch ms) read off anything with `remainingMs()` — a step context — and handed down unchanged. |
 | `pipelineStopHelper.{is, reasonOf, signal, check}` · `PIPELINE_STOP_SIGNAL` · `PIPELINE_STOP_REASONS` | Recognize the runner's stop signal (by name, across package copies) and its reason; end a step at the cooperative stop between two pieces of its work, uncompleted (`check(ctx)`) — the `pipelines` part. |
 | `makePipeline(spec, options)` | A resumable state machine over a checkpointed LangGraph `StateGraph`: `invoke`, `resume`, `snapshot`, `asStep`. `options.plugins` seats `PipelinePlugin`s; `options.fatal` errors are written `Failed` and rethrown, and `options.expected` names those logged as a warn stop rather than an error; `stop` on `invoke`/`resume` is the cooperative stop (`PipelineResult.stopped`, `PipelineStopReason`). |
@@ -100,9 +101,17 @@ answering rung's id as `model`, after `cacheHelper.withCacheTiers` has carried a
 into the usage. `input` carries neutral media parts; `@owlmeans/llm`'s `spectate` stores placeholders.
 
 **A run that exceeds `maxTurns` throws `AgentLoopExhaustedError`.** The ceiling counts tool rounds
-(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it), and it is reached only when the
+(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it — a number, or a function asked at every round, as
+`deadlineAt` may be: a run whose work grows with what it finds to do), and it is reached only when the
 model keeps calling tools without ever answering — so catch that error by name rather than treating
 every failed run alike: it says the loop ran out of room, not that a tool or the model failed.
+
+**A run whose answer is the point takes `finalAnswer`.** With `AgentOptions.finalAnswer` (an instruction),
+a run that spent its rounds does not throw: the last round's tools are answered, the instruction follows
+them as the person's turn, and ONE call — tools declared, none choosable, a call it still asks for
+dropped — ends the run (`AgentResult.exhausted: true`). A sub-agent with a handful of rounds needs it: it
+otherwise ends with nothing exactly when it read the most. The run still answers within its rounds
+unprompted; the instruction is put only once they are spent.
 
 **`stop` ends the loop at a boundary and never aborts a model call.** `invoke(input, { stop })` is read
 when an answer arrives and again after the tool results come back; it is never handed to

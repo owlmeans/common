@@ -1,7 +1,7 @@
 import { AppType, makeBasicContext } from '@owlmeans/context'
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
 import {
-  CodeScope, CodeStyle, IntrinsicStatus, SpecificationFormat, TransitionAction, WorkcardKind,
+  CodeScope, CodeStyle, IntrinsicStatus, PlanningResourceKind, SpecificationFormat, TransitionAction, WorkcardKind,
 } from '@owlmeans/planning'
 import type {
   AnyTypeSchema, PlanningFacade, PlanningPlugin, PlanningService, StatusFlowSchema, TransitionReceipt,
@@ -95,7 +95,7 @@ const types: AnyTypeSchema[] = [
     },
     flows: ['test:task', 'test:review'],
     specifications: [{ category: 'design', format: SpecificationFormat.Json, revisioned: true }],
-    relationships: [{ name: 'follows', to: [TASK], single: true }, { name: 'blocks' }],
+    relationships: [{ name: 'follows', to: [TASK], single: true }, { name: 'blocks' }, { name: 'watched-by', toKind: PlanningResourceKind.Assignee }],
     labels: ['urgent', 'later'],
     code: { prefix: 'T-', style: CodeStyle.Random, length: 5, uppercase: true, uniqueWithin: CodeScope.Parent },
   },

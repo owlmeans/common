@@ -35,6 +35,7 @@ export const createTestCommandHelper = (): TestCommandHelper => {
   const argv: TestCommandHelper['argv'] = input => [
     'test', '--reporter=junit', '--reporter-outfile', input.junit,
     '--preload', input.preload,
+    ...(input.timeoutMs != null ? ['--timeout', String(input.timeoutMs)] : []),
     ...(input.pattern != null ? ['-t', input.pattern] : []),
     ...(input.marker != null ? [input.marker] : []),
     ...(input.files.length > 0 ? input.files : [input.scope]).map(file => `./${file}`),

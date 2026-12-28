@@ -20,6 +20,8 @@ export const VIABLE_WORK_STATUS_TRAITS: Readonly<Record<ViableWorkcardStatus, Vi
   // A designed card keeps its design: never retyped (the design is the type's), still deleted, selected and edited.
   [ViableWorkcardStatus.Designed]: traits({ ...open, designStage: true }),
   [ViableWorkcardStatus.InProgress]: traits({ running: true }),
+  // A Fix gaps run holds the card: what a development admits, a restoration admits.
+  [ViableWorkcardStatus.FixingGaps]: traits({ running: true }),
   [ViableWorkcardStatus.Completed]: traits({}),
   [ViableWorkcardStatus.Failed]: traits({ ...open, failed: true, retypable: true }),
   // Built code stands behind a developed card (as behind a completed one): nothing but its test stage.

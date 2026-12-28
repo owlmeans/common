@@ -7,6 +7,11 @@ import { TARGET_API_BASE } from '@owlmeans/viable-common'
  * `.viable/connect.json` is deliberately NOT here: it is the project's identity, it holds no
  * secret, and a developer who clones their own repository elsewhere should find it. The two files
  * beside it are — a run record names pids on one machine, and the local keypair is a credential.
+ *
+ * `.viable/attempts/` is the agent's copies of the files a repair try writes, kept so that the try can
+ * be taken back. They are earlier states of the sources, never the project's own: `commit` runs
+ * `add -A`, so a tree whose ignore file lacks the folder would commit them. Named alone, never as
+ * `.viable/`, for the marker's sake.
  */
 export const IGNORE_BASELINE = [
   'node_modules/',
@@ -15,6 +20,7 @@ export const IGNORE_BASELINE = [
   '.env',
   '.viable/run.json',
   '.viable/local.json',
+  '.viable/attempts/',
   'tsconfig.tsbuildinfo',
 ]
 
@@ -74,6 +80,7 @@ export const BUILD_TIMEOUT = 300_000
 /**
  * How many runs each run folder of a tree keeps (`.viable/{tests,diag,stacks}`), the one starting included: the oldest
  * beyond it are removed when a new run starts, so a project verified again and again never fills its disk with logs,
- * reports and bundles. Enough to read a run's report after the next one started.
+ * reports and bundles. Enough to read every job's report of one browser run, which goes as several jobs, after the last
+ * of them and the retry ended.
  */
-export const TEST_RUN_KEEP = 10
+export const TEST_RUN_KEEP = 16

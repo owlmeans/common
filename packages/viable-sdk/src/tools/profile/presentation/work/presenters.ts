@@ -564,8 +564,11 @@ export const createWorkPresenters = (): WorkPresenters => {
       tools: { bun: tools.bun === true, git: tools.git === true, docker: tools.docker === true },
       platform: required(report.platform),
       envIgnored: report.envIgnored === true,
-      // What run_local still waits for — the same rule the setup guide says it by.
-      missing: [...(database.reachable ? [] : ['database']), ...(needsWorker && !queue.reachable ? ['queue'] : [])],
+      // What run_local still waits for — the same rule the setup guide says it by; `settings` are the platform's to send.
+      missing: [
+        ...(database.reachable ? [] : ['database']), ...(needsWorker && !queue.reachable ? ['queue'] : []),
+        ...(Array.isArray(report.settings) && report.settings.length > 0 ? ['settings'] : []),
+      ],
     }
   }
 

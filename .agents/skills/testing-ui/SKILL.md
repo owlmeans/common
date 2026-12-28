@@ -60,7 +60,7 @@ Downloads the chromium binary the `playwright` library drives. CI installs it in
 | `consentGeoTestHelper.mockConsentGeo(pageOrContext, geo)` / `.traceCalls(page)` | Pin where the visitor is: an init script answering the same-origin `/cdn-cgi/trace` (`'US'`, or `{ country?, fail?: true \| 'hang', delayMs?, gpc? }`), installed for the NEXT navigation; counts the calls in the page. `mountComponent({ …, consentGeo })` installs it before the first one. |
 | `makePageHelper(page).saveScreenshot(dir, name)` | Full-page PNG to `<dir>/<name>.png`, creating `dir`. Returns the absolute path. |
 | `BROWSER_SESSION_DEFAULTS` | The fixed context a kit opens: 1280×800, `en-US`, `UTC`, light, reduced motion — so runs compare. |
-| `makeBrowserCapture(page, { bounds?, bareUrls?, cut? })` | A page's (and its attached tabs') console and network in bounded buffers — see "Browser capture" below. |
+| `makeBrowserCapture(page, { bounds?, bareUrls?, cut?, answerOf? })` | A page's (and its attached tabs') console and network in bounded buffers — see "Browser capture" below. |
 | Re-exports: `Browser`, `BrowserContext`, `Page`, `Locator`, `Route` | Playwright types — no direct `playwright` import needed; a package outside this repo that also passes pages to test-ui takes them from here, so both name ONE Playwright. |
 
 ### Browser capture
@@ -75,7 +75,8 @@ evictions), `entries()` (everything kept, oldest first, each console entry with 
 `type`) and `detach()`. Console levels run `error` → `warning` → `info` → `debug` (`BrowserConsoleLevel`;
 a filter keeps its level and the more severe, default `info`); uncaught page errors are entries of kind
 `pageerror`; images, styles, fonts, scripts and media are left out of the network list unless asked or
-failed (`BROWSER_STATIC_RESOURCES`); `data:` requests are never recorded. `bareUrls` drops queries and
+failed (`BROWSER_STATIC_RESOURCES`); `data:` requests are never recorded. `answerOf(body)` keeps, as the
+entry's `answer`, what a refused `xhr`/`fetch` call (4xx, 5xx) said; without it no body is read. `bareUrls` drops queries and
 fragments (a `data:` location reads `data:…`). A text is cut to `textBytes` by `options.cut`
 (`BrowserTextCut`), by default at a whole character ending `…`; a kit whose reports carry their own
 truncation mark passes its cut. An unknown level or a `urlPattern` that is no regular expression

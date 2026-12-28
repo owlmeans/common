@@ -3,7 +3,8 @@ import {
   ADVISORY_SEVERITY_RANK, AdvisorySeverity, DAY_MS, LockEntryVerdict, PACKAGE_REASON_EFFECTS, PackageReason, REASON_EFFECT_ORDER,
   ReasonEffect,
 } from '../consts.js'
-import type { PackageAdvisory, PackageCoordinate, PackageFinding, PackageLockAdvisory, PackageVersionInsight } from '../types.js'
+import { packagePlatformHelper } from '../platforms.js'
+import type { PackageAdvisory, PackageCoordinate, PackageFinding, PackageLockAdvisory, PackageLockEntry, PackageVersionInsight } from '../types.js'
 import type { LockAudit, LockAuditDeps, SourceTrack } from './types.local.js'
 
 const log = logger('package-inspector')
@@ -13,7 +14,8 @@ const log = logger('package-inspector')
  * malicious or high/critical/unknown severity blocks, low/moderate is a caution; each entry dated
  * through the insights source (else the registry's version list) — a release younger than
  * `minReleaseAgeDays` is a caution. An advisory source that cannot be asked makes every entry
- * `unknown`; a date that cannot be read is a caution.
+ * `unknown`; a date that cannot be read is a caution. An entry given with its optional names whose native
+ * build runs on one C library only blocks.
  */
 export const makeLockAudit = (deps: LockAuditDeps): LockAudit => {
   const { registry, sources, now, minReleaseAgeDays } = deps
@@ -64,15 +66,15 @@ export const makeLockAudit = (deps: LockAuditDeps): LockAudit => {
 
   const audit: LockAudit['audit'] = async requested => {
     const seen = new Set<string>()
-    const entries: Array<Required<PackageCoordinate>> = []
+    const entries: Array<Required<PackageLockEntry>> = []
     for (const entry of requested) {
       const name = entry.name.trim()
       const version = entry.version?.trim() ?? ''
       if (seen.has(`${name}@${version}`)) continue
       seen.add(`${name}@${version}`)
-      entries.push({ name, version })
+      entries.push({ name, version, optional: entry.optional ?? [] })
     }
-    const asked = entries.filter(entry => entry.version !== '')
+    const asked = entries.filter(entry => entry.version !== '').map(({ name, version }) => ({ name, version }))
     const track: SourceTrack = { source: '' }
     let advisories: PackageAdvisory[] = []
     let failure: string | undefined = sources.hasAdvisories ? undefined : 'no advisory source is wired'
@@ -108,6 +110,10 @@ export const makeLockAudit = (deps: LockAuditDeps): LockAudit => {
       }
       if (caution.length > 0) {
         findings.push(finding(PackageReason.Vulnerable, `low or moderate advisories: ${caution.map(advisory => advisory.id).join(', ')}`, ReasonEffect.Caution))
+      }
+      const bound = packagePlatformHelper.boundBuild(entry.optional)
+      if (bound != null) {
+        findings.push(finding(PackageReason.PlatformBinary, packagePlatformHelper.phraseOf(bound)))
       }
       const at = published != null ? Date.parse(published) : Number.NaN
       if (!Number.isNaN(at) && now() - at < minReleaseAgeDays * DAY_MS) {

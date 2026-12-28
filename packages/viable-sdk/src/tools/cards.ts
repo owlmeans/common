@@ -350,6 +350,8 @@ export const createCardsToolHelper = (): CardsToolHelper => {
         return `run_card { ${card} } continues it with its tests — it is built, not tested yet`
       case ViableWorkcardStatus.InTesting:
         return `card_status { ${card} } — its test run is working`
+      case ViableWorkcardStatus.FixingGaps:
+        return `card_status { ${card} } — a run is fixing its open gaps`
       case ViableWorkcardStatus.Gaps:
         return `run_card { ${card} } fixes its open gaps and tests it again`
       default:

@@ -13,9 +13,10 @@ import { childEnvHelper } from './child-env.js'
 import { makeDetachedRecordUtils } from './detached.js'
 import { spawnHelper } from './spawn.js'
 import {
-  CHECK_JOB_DIR, CHECK_JOB_FILES, CHECK_JOB_MARKER, CHECK_JOB_SETTLE_MS, CheckJobError, DIAG_JOB_DIR, TEST_CHROMIUM_ARGS,
+  CHECK_JOB_DIR, CHECK_JOB_FILES, CHECK_JOB_MARKER, CHECK_JOB_SETTLE_MS, CheckJobError, DIAG_JOB_DIR, TEST_CASE_TIMEOUT_MS, TEST_CHROMIUM_ARGS,
   TEST_KIT_PRELOAD,
 } from './tests/consts.js'
+import { checkJobBoundHelper } from './tests/bound.js'
 import { CHECK_JOB_ID_PATTERN, CHECK_JOB_LOG_READ, CHECK_JOB_TIMER_MAX, DIAG_JOB_FILE_ID } from './tests/consts.local.js'
 import { checkReportHelper } from './tests/report.js'
 import type { CheckJobHelper, CheckJobPorts } from './tests/types.js'
@@ -206,16 +207,18 @@ export const makeCheckJobSupervisor = (dir: string, ports: CheckJobPorts): Check
     return { jobId: record.jobId, started: true, running: true }
   }
 
-  const recordOf = (jobId: string, kind: CheckJobKind, deadlineAt: number, level?: TestLevel, app?: string): CheckJobRecord => {
+  const recordOf = (
+    jobId: string, kind: CheckJobKind, deadlineAt: number, items: number, level?: TestLevel, app?: string,
+  ): CheckJobRecord => {
     let settle: (answer: CheckJobAnswer) => void = () => undefined
     const settled = new Promise<CheckJobAnswer>(resolve => { settle = resolve })
     const now = Date.now()
 
     return {
       jobId, kind, root,
-      // Within the host's bound for the kind (a slot is a person's preview first) and one timer's reach: a later
+      // Within the bound of what it runs (a process that hangs gives the tree back) and one timer's reach: a later
       // timer would fire at once and kill the job on its start.
-      deadlineAt: Math.min(deadlineAt, now + CHECK_JOB_TIMER_MAX, now + (ports.watchdog?.(kind) ?? CHECK_JOB_TIMER_MAX)),
+      deadlineAt: Math.min(deadlineAt, now + CHECK_JOB_TIMER_MAX, now + (ports.watchdog?.(kind, items) ?? checkJobBoundHelper.boundOf(items))),
       ...(level != null ? { level } : {}),
       ...(app != null ? { app } : {}),
       paths: pathsOf(jobId),
@@ -322,7 +325,7 @@ export const makeCheckJobSupervisor = (dir: string, ports: CheckJobPorts): Check
     if (refused != null) return refuse(jobId, CheckJobError.Refused, refused)
 
     await pruneRuns(CheckJobKind.Diagnostics)
-    const record = recordOf(jobId, CheckJobKind.Diagnostics, start.deadlineAt)
+    const record = recordOf(jobId, CheckJobKind.Diagnostics, start.deadlineAt, ports.apps().length)
     await fsp.mkdir(record.paths.dir, { recursive: true })
     await fsp.rm(p.join(root, record.paths.outRef!), { force: true })
     // The marker BEFORE the script name: `bun run` ignores it there, and only what follows `--` reaches the script.
@@ -382,7 +385,7 @@ export const makeCheckJobSupervisor = (dir: string, ports: CheckJobPorts): Check
       }
 
       await pruneRuns(plan.kind)
-      record = recordOf(jobId, plan.kind, plan.deadlineAt, level, plan.app)
+      record = recordOf(jobId, plan.kind, plan.deadlineAt, await checkJobBoundHelper.testsOf(root, scope!, files), level, plan.app)
       await fsp.mkdir(record.paths.artifacts!, { recursive: true })
       // What the stack hands its jobs beyond the contract's table (its sign-in's reset) passes as it is.
       const stackExtra = Object.fromEntries(Object.entries(stackEnv ?? {})
@@ -409,6 +412,7 @@ export const makeCheckJobSupervisor = (dir: string, ports: CheckJobPorts): Check
         preload: await ports.preload?.({ level, dir: record.paths.dir, ...(stackEnv != null ? { stack: stackEnv } : {}) })
           ?? `${TEST_KIT_PRELOAD}/${level}`,
         pattern,
+        ...(TEST_CASE_TIMEOUT_MS[level] != null ? { timeoutMs: TEST_CASE_TIMEOUT_MS[level] } : {}),
         marker: `${CHECK_JOB_MARKER}${jobId}`,
         files,
         scope: scope!,

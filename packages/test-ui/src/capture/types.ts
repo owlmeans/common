@@ -49,6 +49,8 @@ export interface BrowserNetworkEntry {
   resourceType: string
   /** Why it failed (`net::ERR_…`). */
   failure?: string
+  /** What a refused call (`xhr`, `fetch`; a 4xx or 5xx status) answered — only with {@link BrowserCaptureOptions.answerOf}. */
+  answer?: string
 }
 
 export interface BrowserNetworkFilter {
@@ -96,6 +98,16 @@ export interface BrowserCaptureOptions {
    * character, ending with `…`. A caller whose reports have their own truncation mark passes its cut.
    */
   cut?: BrowserTextCut
+  /**
+   * Record what a refused call (`xhr`, `fetch`; a 4xx or 5xx status) answered: takes the text of its body and gives
+   * what to keep (`''`: nothing), cut to `textBytes`. The entry has it once the body is read. Default: not recorded.
+   */
+  answerOf?: BrowserAnswerReader
+}
+
+/** What to keep of a refused call's body. */
+export interface BrowserAnswerReader {
+  (body: string): string
 }
 
 /**

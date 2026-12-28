@@ -4,7 +4,7 @@ import { TARGET_TEST_KIT_PACKAGE, TEST_LOG_TAIL_BYTES, TEST_REPORT_CASE_NAMES } 
  * The check-job protocol both executors speak — the refusal codes, the argv marker, the job directories and
  * files — stated once in viable-common.
  */
-export { CHECK_JOB_DIR, CHECK_JOB_FILES, CHECK_JOB_MARKER, CheckJobError, DIAG_JOB_DIR } from '@owlmeans/viable-common'
+export { CHECK_JOB_DIR, CHECK_JOB_FILES, CHECK_JOB_MARKER, CheckJobError, DIAG_JOB_DIR, TEST_CASE_TIMEOUT_MS } from '@owlmeans/viable-common'
 
 /** The module a level's preload is resolved from by default: `<this>/<level>`. */
 export const TEST_KIT_PRELOAD = `${TARGET_TEST_KIT_PACKAGE}/preload`

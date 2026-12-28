@@ -18,6 +18,8 @@ export const createAttemptUtils = (): AttemptUtils => {
     let last: { signature: string, rung: number } | null = null
     let jump: { from: number, to: number } | null = null
     const stops = new WeakSet<object>()
+    // Why the latest attempt failed: the retry's log line says it.
+    let reason: string | undefined
 
     const at = (index: number): AttemptStep => {
       const attempt = seed + index
@@ -30,7 +32,7 @@ export const createAttemptUtils = (): AttemptUtils => {
 
       return {
         attempt, rung, rungAttempt: rungBase + climbs - rungClimbs, climb: seed + climbs,
-        entered: rung.index > 0 && position === 0,
+        entered: rung.index > 0 && position === 0, reason,
       }
     }
 
@@ -65,6 +67,7 @@ export const createAttemptUtils = (): AttemptUtils => {
     }
 
     const next = (index: number, error: unknown): number => {
+      reason = refusalUtils.failureOf(error)
       last = pending != null && pending.index === index && pending.error === error
         ? { signature: pending.signature, rung: pending.rung }
         : null

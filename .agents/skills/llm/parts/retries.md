@@ -61,8 +61,10 @@ The uncounted waits of one loop are capped at `RATE_LIMIT_WAIT_BUDGET_MS` (10 mi
 any failure, so a provider that stays at capacity ends the call instead of hanging the run. The provider's own
 `retry-after` is not read here (web search's backoff only applies to counted attempts). The wait line is
 `Rate limited, the same attempt is asked again after a wait` (`attempt`, `delayMs`, `waitedMs`, `reason`; warn
-under `outputErrors`, debug otherwise), and `Retry error on attempt` now carries `reason` — the formatter drops
-the error object itself. `createRetryHelper({ sleep, rateLimit })` injects both for tests (`tests/rate-limit.spec.ts`).
+under `outputErrors`, debug otherwise). `Retry error on attempt` (under `outputErrors`) and `Model retry attempt`
+(always) carry `reason` — the formatter drops the error object itself. The retry line's comes from
+`refusalUtils.failureOf` and never repeats what the model wrote: `validation-failed:/skills/0 required details`,
+`filter-rejected[:<reason>]`, `stream-stalled`, `empty-content`, `null-output`, else the error's name and first line. `createRetryHelper({ sleep, rateLimit })` injects both for tests (`tests/rate-limit.spec.ts`).
 
 ## Escalation follows the failure class
 

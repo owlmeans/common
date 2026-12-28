@@ -52,7 +52,12 @@ export const RecordDialog: FC<RecordDialogProps> = ({
         {description != null && <DialogDescription>{description}</DialogDescription>}
       </DialogHeader>
       <DialogBody className={RECORD_BODY}>{children}</DialogBody>
-      {footer != null && <DialogFooter className={RECORD_FOOTER}>{footer}</DialogFooter>}
+      {/*
+        Keyed by the mode, so a mode change mounts new buttons. React would otherwise keep the pressed button's
+        element and only give it the next mode's props: an Edit pressed in view mode would become the form's
+        submit button inside its own click, and the browser would then send the form the press just opened.
+      */}
+      {footer != null && <DialogFooter key={mode} className={RECORD_FOOTER}>{footer}</DialogFooter>}
     </DialogContent>
   </Dialog>
 }

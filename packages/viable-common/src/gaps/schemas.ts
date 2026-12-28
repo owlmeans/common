@@ -2,9 +2,11 @@ import type { JSONSchemaType } from 'ajv'
 import { EvidenceRefSchema } from '../acceptance/schemas.js'
 import { ACCEPTANCE_CRITERION_ID_PATTERN } from '../acceptance/consts.js'
 import { REQUIREMENT_ID_PATTERN } from '../ba/consts.js'
-import { GAP_ANSWERS, GAP_AUTHORS, GAP_FIX_KINDS, GAP_HINTS, GAP_ID_PATTERN, GAP_KINDS, GAP_STATUSES } from './consts.js'
+import {
+  GAP_ANSWERS, GAP_AUTHORS, GAP_CAUSE_KINDS, GAP_EDITORS, GAP_FIX_KINDS, GAP_HINTS, GAP_ID_PATTERN, GAP_KINDS, GAP_STATUSES,
+} from './consts.js'
 import { VERIFY_METHODS } from '../acceptance/consts.js'
-import type { CardGapsDocument, Gap, GapInduction, GapProposal, GapQuestion } from './types.js'
+import type { CardGapsDocument, Gap, GapCause, GapInduction, GapProposal, GapQuestion } from './types.js'
 
 /** A gap's question — a record-element schema: hand-written and cast, optional keys nullable. */
 export const GapQuestionSchema = {
@@ -80,12 +82,28 @@ export const GapInductionSchema = {
   additionalProperties: false,
 } as unknown as JSONSchemaType<GapInduction>
 
+/** Why a gap is there — a record-element schema, as {@link GapQuestionSchema}. */
+export const GapCauseSchema = {
+  type: 'object',
+  title: 'GapCause',
+  properties: {
+    kind: { type: 'string', enum: [...GAP_CAUSE_KINDS] },
+    text: { type: 'string', minLength: 1 },
+    ref: { type: 'string', nullable: true },
+    root: { type: 'string', pattern: GAP_ID_PATTERN, nullable: true },
+  },
+  required: ['kind', 'text'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<GapCause>
+
 /** One gap, as it is stored — a record-element schema: hand-written and cast, optional keys nullable. */
 export const GapSchema = {
   type: 'object',
   title: 'Gap',
   properties: {
     id: { type: 'string', pattern: GAP_ID_PATTERN },
+    title: { type: 'string', nullable: true },
+    cause: { ...GapCauseSchema, nullable: true },
     criterion: { type: 'string', pattern: ACCEPTANCE_CRITERION_ID_PATTERN, nullable: true },
     requirement: { type: 'string', pattern: REQUIREMENT_ID_PATTERN, nullable: true },
     kind: { type: 'string', enum: [...GAP_KINDS] },
@@ -105,6 +123,7 @@ export const GapSchema = {
     status: { type: 'string', enum: [...GAP_STATUSES] },
     note: { type: 'string', nullable: true },
     by: { type: 'string', enum: [...GAP_AUTHORS, null], nullable: true },
+    editedBy: { type: 'string', enum: [...GAP_EDITORS, null], nullable: true },
     proposal: { ...GapProposalSchema, nullable: true },
     induction: { ...GapInductionSchema, nullable: true },
   },

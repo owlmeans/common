@@ -19,7 +19,7 @@ import {
 } from './stack/consts.js'
 import {
   TEST_PROBE_SECRET_BYTES, TEST_STACK_EXIT_LOG_TAIL, TEST_STACK_ID_PATTERN, TEST_STACK_LIVE_PHASES, TEST_STACK_POLL_MS,
-  TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
+  TEST_STACK_PROVIDER_KEYS, TEST_STACK_RENEW_SHARE, TEST_STACK_TERM_MS, TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
 } from './stack/consts.local.js'
 import type { TestProbeTicket, TestStackHelper, TestStackPorts } from './stack/types.js'
 import type { TestStackPhase, TestStackProcess, TestStackRecord, TestStackState } from './stack/types.local.js'
@@ -78,6 +78,37 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     ...(record.error != null ? { error: record.error } : {}),
   })
 
+  /** The ticket admits nothing past the stack's own life. Renamed into place: a server never reads half of one. */
+  const writeTicket = async (record: TestStackRecord): Promise<TestProbeTicket> => {
+    const ticket: TestProbeTicket = { secret: record.secret!, expiresAt: record.until }
+    const next = `${record.ticket}.next`
+    await fsp.writeFile(next, JSON.stringify(ticket), { mode: 0o600 })
+    await fsp.rename(next, record.ticket)
+
+    return ticket
+  }
+
+  /** The stack ends `maxAge` from now: one nobody takes down (its run's agent was redeployed) still does. */
+  const arm = (record: TestStackRecord): void => {
+    if (record.watchdog != null) clearTimeout(record.watchdog)
+    record.until = Date.now() + maxAge
+    record.watchdog = setTimeout(() => {
+      record.cancelled = true
+      void fail(record, `it outlived its maximum age (${Math.round(maxAge / 60_000)} min)`)
+    }, maxAge)
+    record.watchdog.unref?.()
+  }
+
+  /** A ready stack in use lives on, its ticket with it: a long run never loses the stack it tests on. */
+  const used = async (record: TestStackRecord): Promise<void> => {
+    if (record.phase !== 'ready' || record.secret == null) return
+    if (record.until - Date.now() > maxAge * (1 - TEST_STACK_RENEW_SHARE)) return
+    arm(record)
+    await writeTicket(record).catch(error => { log.warn('A test stack ticket was not renewed', { stackId: record.stackId, error }) })
+    // Taken down during the write: no ticket outlives its stack.
+    if ((record.phase as TestStackPhase) !== 'ready') await fsp.rm(record.ticket, { force: true }).catch(() => undefined)
+  }
+
   /**
    * Every process and whatever its group still holds (a server a crashed api left on a test port), the web server, the
    * sign-in, the ticket and the relay token — on every exit path.
@@ -87,7 +118,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     record.watchdog = null
     await Promise.all(record.processes.map(async proc => {
       // A leader still running is killed by its pid; an exited one's pid may be another's by now: its group only.
-      if (!proc.exited) await records.killGroup(proc.pid)
+      if (!proc.exited) await records.killGroup(proc.pid, { term: TEST_STACK_TERM_MS })
       records.reapGroup(proc.pid)
     }))
     if (record.server != null) {
@@ -197,6 +228,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     APP_UNSECURE: 'true',
     TMPDIR: p.dirname(record.ticket),
     ...(record.iam?.env ?? {}),
+    ...(record.ai === 'proxied' ? Object.fromEntries(TEST_STACK_PROVIDER_KEYS.map(name => [name, ''])) : {}),
     [TestEnv.ModelUrl]: model.url,
     [TestEnv.ModelKey]: model.key,
     // What the application reads to stay inside the stack (a bot connection on the mock transport).
@@ -224,7 +256,9 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
 
     const serverBuilt = await ports.buildServer(record.apps.map(app => app.name))
     if (serverBuilt != null) return await fail(record, `the build failed:\n${serverBuilt}`)
-    for (const app of record.apps) {
+    // The browser bundles are the stack's unless its caller said no browser opens it (`web: false`, a server-side test
+    // call): then the servers run alone, and the web port answers each app's api by its mount and serves no page.
+    for (const app of record.web ? record.apps : []) {
       if (record.cancelled) return await halt(record)
       const error = await ports.buildWeb(app, webEnv(), ownWeb(record, app))
       if (error != null) return await fail(record, `the web build of ${app.name} failed:\n${error}`)
@@ -232,12 +266,8 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     if (record.cancelled) return await halt(record)
 
     await fsp.mkdir(p.dirname(record.ticket), { recursive: true })
-    const ticket: TestProbeTicket = {
-      secret: randomBytes(TEST_PROBE_SECRET_BYTES).toString('hex'),
-      // The ticket admits nothing past the stack's own life.
-      expiresAt: Date.parse(record.startedAt) + maxAge,
-    }
-    await fsp.writeFile(record.ticket, JSON.stringify(ticket), { mode: 0o600 })
+    record.secret = randomBytes(TEST_PROBE_SECRET_BYTES).toString('hex')
+    const ticket = await writeTicket(record)
     // A `down` during the write: its teardown ran before the ticket landed, and the phase stays `down`.
     if (record.cancelled) return await halt(record)
     record.phase = 'starting'
@@ -377,6 +407,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       root,
       ai: args.ai as TestAiMode,
       level,
+      web: args.web !== false,
       // The app a run is about first: the stack's first app is the one a test that names none reaches.
       apps: lead == null ? chosen : [...chosen.filter(app => app.name === lead), ...chosen.filter(app => app.name !== lead)],
       args,
@@ -392,6 +423,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       persisting: Promise.resolve(),
       backend: {},
       watchdog: null,
+      until: Date.now() + maxAge,
     }
     // Claimed before the first await: a second `up` of this tree is refused as busy from here on.
     stacks.set(root, record)
@@ -417,12 +449,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       idOf: name => TEST_STACK_ID_PATTERN.test(name) ? name : null,
       exclude: new Set(existing != null ? [stackId, existing.stackId] : [stackId]),
     })
-    // A stack nobody takes down (its run's agent was redeployed) still ends: its ticket admits nothing past this age.
-    record.watchdog = setTimeout(() => {
-      record.cancelled = true
-      void fail(record, `it outlived its maximum age (${Math.round(maxAge / 60_000)} min)`)
-    }, maxAge)
-    record.watchdog.unref?.()
+    arm(record)
     await persist(record)
     log.info('Test stack coming up', { stackId, ai: record.ai, apps: record.apps.map(app => app.name) })
     void bringUp(record)
@@ -446,6 +473,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       if (record.phase === 'ready') {
         const exited = record.processes.find(proc => proc.exited)
         if (exited != null) await fail(record, await exitReason(exited))
+        await used(record)
       }
 
       return answerOf(record)
@@ -492,6 +520,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     if (record.phase !== 'ready' || record.stack == null || record.model == null) {
       return record.error ?? `${TestStackError.Unavailable}: stack ${stackId} is not ready (${record.phase})`
     }
+    await used(record)
 
     return record
   }

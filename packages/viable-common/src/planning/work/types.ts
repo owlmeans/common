@@ -30,7 +30,10 @@ export interface ViableWorkHelper {
 
   // ── The work flow's statuses (`ViableWorkcardStatus`); a status another flow declares answers `false`. ──
 
-  /** A run works on the card: `in-design` (its design run), `in-progress` (its development) or `in-testing` (a test run). */
+  /**
+   * A run works on the card: `in-design` (its design run), `in-progress` (its development), `fixing-gaps` (a Fix gaps
+   * run) or `in-testing` (a test run).
+   */
   isRunning: (status?: string | null) => boolean
   /** The design stage: `in-design`, `design-failed` or `designed`. */
   isDesignStage: (status?: string | null) => boolean

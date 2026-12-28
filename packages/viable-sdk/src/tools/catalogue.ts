@@ -5090,7 +5090,7 @@ export const catalogue: ToolDefinition[] = [
         `directory: ${deps.dir}`,
         env.missing.length < 1
           ? 'configuration: complete'
-          : `configuration: missing ${env.missing.join(', ')} — see local_setup_guide`,
+          : `configuration: the platform has not delivered ${env.missing.join(', ')} yet — see local_setup_guide`,
         running.running
           ? `running: api ${running.api ?? '?'} · web ${running.web ?? '?'}`
             + (running.phase != null ? ` · ${running.phase}` : '')
@@ -5117,12 +5117,11 @@ export const catalogue: ToolDefinition[] = [
       if (deps.dir == null) return fail('No project directory.')
       const env = await makeProjectEnvHelper(deps.dir).envStatus()
       if (env.missing.length > 0) {
-        // Refused rather than started: an app launched without a database URL fails at boot with a
-        // message about a connection, which sends the reader looking for a database that was never
-        // configured in the first place.
+        // Refused rather than started: an app without its sign-in settings starts and lets nobody in, and says so
+        // nowhere. They are the platform's to write — never a question to the person.
         return fail(
-          `The project still needs ${env.missing.join(', ')} in its .env. Call local_setup_guide,`
-          + ' which reports what is missing and what to ask the user for.'
+          `The platform has not written ${env.missing.join(', ')} into the project's .env yet. They are its own`
+          + ' settings: never ask the user for them. Call local_setup_guide, which says what to do.'
         )
       }
       const started = await makeLocalRunHelper(deps.dir).runLocal({ build: args.build !== false })

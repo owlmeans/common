@@ -29,6 +29,12 @@ import type { ApiPortHold, ApiPortHoldOptions } from './types.js'
  * declaration in `cfg.services[cfg.service]` — so the hold and the server can never disagree
  * about which socket they are trading.
  *
+ * A process that serves no routes never releases its hold — the hold is its health endpoint for life, and the
+ * thing that keeps its event loop alive. Such a process passes `leave`: whatever stops the work it does (a queue
+ * worker's `stop()`), awaited on SIGTERM before the hold closes and the process exits 0. Without it nothing ever
+ * ends the process: a library that stops consuming on the signal leaves the exit to the application, the hold
+ * keeps the loop alive, and every rollout or rebuild waits its whole grace period and kills it.
+ *
  * A bind failure here (EADDRINUSE above all) throws to the caller and must be treated as fatal:
  * a process that continues past it ends the boot with nothing listening and nothing holding the
  * event loop, i.e. a clean exit 0 while a predecessor keeps serving stale code. Name the error
@@ -58,9 +64,30 @@ export const holdApiPort = async (
   })
 
   await server.listen({ port, host })
-  logger('server').info(`api-server: holding ${host}:${port} for the boot${opts.okPath != null ? ` (${opts.okPath})` : ''}`, undefined, { event: 'server.hold' })
+  const log = logger('server')
+  log.info(`api-server: holding ${host}:${port} for the boot${opts.okPath != null ? ` (${opts.okPath})` : ''}`, undefined, { event: 'server.hold' })
+
+  let onTerminate: (() => void) | undefined
+  if (opts.leave != null) {
+    const leave = opts.leave
+    onTerminate = () => {
+      void (async () => {
+        await leave().catch((error: unknown) => { log.error('api-server: leaving failed', { error }) })
+        await server.close().catch(() => undefined)
+        log.info('api-server: left on SIGTERM', undefined, { event: 'server.left' })
+        process.exit(0)
+      })()
+    }
+    process.once('SIGTERM', onTerminate)
+  }
 
   return {
-    release: async () => { await server.close() },
+    release: async () => {
+      if (onTerminate != null) {
+        process.off('SIGTERM', onTerminate)
+        onTerminate = undefined
+      }
+      await server.close()
+    },
   }
 }

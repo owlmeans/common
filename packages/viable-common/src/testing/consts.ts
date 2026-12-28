@@ -45,6 +45,15 @@ export enum CheckJobError {
 }
 
 /**
+ * How long one test of a level may take when it names no limit of its own. The levels over a running stack wait for its
+ * worker and its pages: bun's own 5 s ends such a test before the wait it is in says what it waited for (the kit's job
+ * waits end at 30 s, naming the jobs still busy). A unit test keeps bun's.
+ */
+export const TEST_CASE_TIMEOUT_MS: Readonly<Partial<Record<TestLevel, number>>> = Object.freeze({
+  [TestLevel.Integration]: 60_000, [TestLevel.E2e]: 60_000,
+})
+
+/**
  * The argv marker of a check job's process: `--viable-check=<jobId>`. `bun test` and `bun run` both ignore a flag
  * they do not know (placed before the script name for `bun run`), so the marker never reaches the target's code; a
  * stop finds the job's processes by it after a restart.
@@ -170,11 +179,12 @@ export const CRITERIA_TAG_CARD_PATTERN = '[A-Za-z0-9][A-Za-z0-9_-]*'
 export const CRITERIA_TAG_CRITERION_PATTERN = '[A-Za-z0-9][A-Za-z0-9_.-]*'
 
 /**
- * The browser commands' limits: at most two sessions at once, closed after five minutes idle or thirty
- * minutes in all; one wait at most thirty seconds.
+ * The browser commands' limits: at most four sessions at once — two walks through the application side by side, each
+ * with two people signed in —, closed after five minutes idle or thirty minutes in all; one wait at most thirty seconds.
+ * Every session is a context of the slot's one browser, so its memory bounds the count.
  */
 export const BROWSER_SESSION_LIMITS = Object.freeze({
-  sessions: 2,
+  sessions: 4,
   idleMs: 5 * 60_000,
   totalMs: 30 * 60_000,
   waitMs: 30_000,

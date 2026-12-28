@@ -7,7 +7,7 @@ import { CONNECT_ENV_BEGIN, CONNECT_ENV_END } from '@owlmeans/viable-common'
 
 import { makeProjectEnvHelper } from './env.js'
 import { probeHelper } from './probe.js'
-import { ROOT_ENV_FILE } from './consts.js'
+import { REQUIRED_ENV_KEYS, ROOT_ENV_FILE } from './consts.js'
 import type { ServiceState, SetupReport } from './types.js'
 import type { SetupHelper, SetUserEnvResult } from './setup/types.js'
 
@@ -78,6 +78,7 @@ export const createSetupHelper = (): SetupHelper => {
       needsWorker: makeLayoutHelper(dir).hasWorker(),
       database,
       queue,
+      settings: REQUIRED_ENV_KEYS.filter(key => (values[key] ?? '') === ''),
       tools: { bun, git, docker },
       platform: process.platform,
       envIgnored,

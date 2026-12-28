@@ -12,7 +12,7 @@ import {
   AgentRunStatus, AgentRunTransition, agentRunFlow, conversationFor,
 } from '@owlmeans/agent-common'
 import {
-  AGENT_INBOX_PREFIX, AGENT_STOP_INSTRUCTION, AGENT_STOP_SUMMARY_TIMEOUT_MS, AGENT_STOPPED_NOTE,
+  AGENT_CALL_IDLE_MS, AGENT_INBOX_PREFIX, AGENT_STOP_INSTRUCTION, AGENT_STOP_SUMMARY_TIMEOUT_MS, AGENT_STOPPED_NOTE,
   AGENT_STOPPED_TOOL_RESULT, DEFAULT_ACTION, DEFAULT_ENTRYPOINT, DEFAULT_MAX_TURNS, DEFAULT_PLUGIN_ORDER,
 } from './consts.js'
 import { AgentLoopExhaustedError, AgentMissconfiguredError } from './errors.js'
@@ -23,6 +23,7 @@ import type {
 import { toolHelper } from './helpers/tools.js'
 import { compactionHelper } from './helpers/compaction.js'
 import { deadlineHelper } from './helpers/deadline.js'
+import { streamHelper } from './helpers/stream.js'
 import { loopMediaUtils } from './utils/media.js'
 import type { AnsweringRung } from './utils/media/types.js'
 import { AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, AGENT_IDLE_NUDGES } from './model/consts.js'
@@ -136,7 +137,7 @@ const textOnly = (message: AIMessage): AIMessage => new AIMessage({
 export const makeAgentModel = (options: AgentOptions): AgentModel => {
   const {
     exec, tools, entrypoint: entrypointName = DEFAULT_ENTRYPOINT,
-    maxTurns = DEFAULT_MAX_TURNS, autoFinish = true, spectate, readOnly, idleNudges = AGENT_IDLE_NUDGES,
+    maxTurns: turnLimit = DEFAULT_MAX_TURNS, autoFinish = true, spectate, readOnly, idleNudges = AGENT_IDLE_NUDGES,
   } = options
 
   const agentModel = options.agentModel ?? (exec as HelperExecution).model
@@ -204,8 +205,10 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const provider = rung.index === 0 ? primaryProvider : llmPluginRegistry.resolveFor(answering)
       // The provider's request limits, checked before any plugin or prompt side call spends a request.
       loopMediaUtils.render([opening], rung)
-      const deadlineAt = deadlineHelper.earliest(options.deadlineAt, args.deadlineAt)
-      const expired = (): boolean => deadlineHelper.passed(deadlineAt)
+      // Read at each check: the options' deadline may be one that moves.
+      const expired = (): boolean => deadlineHelper.passed(deadlineHelper.earliest(
+        typeof options.deadlineAt === 'function' ? options.deadlineAt() : options.deadlineAt, args.deadlineAt,
+      ))
 
       const chain = ordered()
       const flow: FlowModel = await makeFlowModel(agentRunFlow)
@@ -274,7 +277,8 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
       const stop = args.stop
       const halted = (): boolean => stop?.aborted === true
       // A record, not a `let`: it is written inside the entrypoint closure and read after it.
-      const loop = { stopped: false, expired: false }
+      const turnsOf = (): number => typeof turnLimit === 'function' ? turnLimit() : turnLimit
+      const loop = { stopped: false, expired: false, exhausted: false }
 
       // The caller's hook first, then the plugins' in their order; a read-only run asks no plugin.
       const idleHooks: Array<{ alias: string, hook: AgentIdleHook }> = [
@@ -345,11 +349,12 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             ? marker?.loopCache?.(wire, current.model, hints)
             : undefined
 
-          // No signal at all — neither the person's stop nor the run's deadline: an abort inside this task
-          // fails the whole run, an aborted call is never billed or traced although the provider charges for
-          // it, and a client watching the stream would be left showing an open run. The deadline is met
-          // between calls instead: none starts after it (above), and one that started before it answers in
-          // full and is spectated like any other.
+          // No signal of the person's stop nor of the run's deadline: an abort inside this task fails the whole
+          // run, an aborted call is never billed or traced although the provider charges for it, and a client
+          // watching the stream would be left showing an open run. The deadline is met between calls instead:
+          // none starts after it (above), and one that started before it answers in full and is spectated like
+          // any other. The one signal a call gets is its own idle limit (`callIdleMs`): a stream held open in
+          // silence delivers nothing to bill or trace, and nothing else would ever end it.
           const callOptions = {
             ...patch?.options,
             runName: action,
@@ -363,7 +368,12 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
 
           let final: AIMessageChunk | undefined
           try {
-            const stream = await tooled.stream((patch?.messages ?? wire) as BaseMessageLike[], callOptions)
+            const stream = streamHelper.guarded(
+              async signal => await tooled.stream(
+                (patch?.messages ?? wire) as BaseMessageLike[], { ...callOptions, signal } as typeof callOptions,
+              ),
+              options.callIdleMs ?? AGENT_CALL_IDLE_MS,
+            )
             for await (const chunk of stream) {
               final = final != null ? final.concat(chunk) : chunk
             }
@@ -373,7 +383,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             }
             if (summary) {
               // Narration about work already done: a failed summary costs the summary, never the run.
-              log.warn('Agent stop summary failed', { action, error: e })
+              log.warn(loop.exhausted ? 'Agent final answer failed' : 'Agent stop summary failed', { action, error: e })
 
               return new AIMessage({ content: '' })
             }
@@ -429,8 +439,8 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             log.warn('Agent plugin failed on turn', e)
           }
 
-          if (loop.stopped) {
-            // The summary has answered. Nothing runs after it.
+          if (loop.stopped || loop.exhausted) {
+            // The summary — or the one answer of a run out of rounds — has answered. Nothing runs after it.
             break
           }
 
@@ -476,8 +486,9 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             break
           }
 
-          if (++turn > maxTurns) {
-            throw new AgentLoopExhaustedError(`${maxTurns}`)
+          const turns = turnsOf()
+          if (++turn > turns) {
+            throw new AgentLoopExhaustedError(`${turns}`)
           }
           flow.updatePayload({ runId: run.id, turn })
 
@@ -514,6 +525,15 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             // is still waiting.
             loop.stopped = true
             messages = addMessages(messages, [new HumanMessage({ content: AGENT_STOP_INSTRUCTION })])
+            response = await ask({ messages, turn, summary: true })
+            continue
+          }
+
+          if (options.finalAnswer != null && turn >= turns) {
+            // The rounds are spent and the caller asked for an answer rather than a failure: ONE call, which may
+            // choose no tool, ends the run. It drains nothing — what waits stays with its holder.
+            loop.exhausted = true
+            messages = addMessages(messages, [new HumanMessage({ content: options.finalAnswer })])
             response = await ask({ messages, turn, summary: true })
             continue
           }
@@ -567,7 +587,10 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
 
       try {
         let last: Record<string, unknown> = {}
-        for await (const step of await agent.stream([opening])) {
+        // The mode is named, never inherited: a run inside a pipeline step would take the pipeline's own mode, whose
+        // steps are the values themselves — the transcript would read as missing and the run would answer an empty
+        // message over an opening-only transcript, whatever the model said.
+        for await (const step of await agent.stream([opening], { streamMode: 'updates' })) {
           last = step as Record<string, unknown>
         }
 
@@ -584,6 +607,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
           run: { id: run.id, conversation, finish },
           ...(loop.stopped ? { stopped: true } : {}),
           ...(loop.expired ? { expired: true } : {}),
+          ...(loop.exhausted ? { exhausted: true } : {}),
         }
 
         if (autoFinish) {

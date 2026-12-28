@@ -52,6 +52,8 @@ export const RESULTS_EVERY_STEP = '*'
  *
  * `DEFAULT_STEP_ATTEMPTS` is 1 because retry budgets in this family multiply: an outer retry around
  * a model's own inner retry is their product, not their sum.
+ *
+ * `DEFAULT_STEP_TIMEOUT` is a value a host may declare; no runner applies it — a step that declares no `timeout` has none.
  */
 export const DEFAULT_MAX_STATE_CHARS = 256_000
 export const DEFAULT_STEP_ATTEMPTS = 1

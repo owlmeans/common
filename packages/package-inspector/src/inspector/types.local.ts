@@ -1,6 +1,6 @@
 import type {
-  PackageAdvisories, PackageAdvisory, PackageChosenVersion, PackageCoordinate, PackageFacts, PackageFinding, PackageInsights,
-  PackageInspectorThresholds, PackageInstallFacts, PackageLockAudit, PackageRegistry, PackageVersionInsight,
+  PackageAdvisories, PackageAdvisory, PackageBoundBinary, PackageChosenVersion, PackageCoordinate, PackageFacts, PackageFinding, PackageInsights,
+  PackageInspectorThresholds, PackageInstallFacts, PackageLockAudit, PackageLockEntry, PackageRegistry, PackageVersionInsight,
   RepositoryManifest,
 } from '../types.js'
 
@@ -26,9 +26,28 @@ export interface InspectorSourcesDeps {
   insights: PackageInsights | null
 }
 
+export interface PackageTreeDeps {
+  registry: PackageRegistry
+  /** How many packages one tree may ask about. */
+  maxLookups: number
+}
+
+/** One package still to ask about: the packages leading to it, itself last. */
+export interface PackageTreeNode {
+  path: string[]
+  version?: string
+}
+
+/** What a release brings with it, as the registry tells it. */
+export interface PackageTree {
+  /** The first native binary of the tree that runs on one C library only; `null` when none is found. */
+  bound: (name: string, version: string | undefined) => Promise<PackageBoundBinary | null>
+}
+
 export interface InstallRulesDeps {
   registry: PackageRegistry
   sources: InspectorSources
+  tree: PackageTree
   thresholds: Readonly<PackageInspectorThresholds>
   now: () => number
   minReleaseAgeDays: number
@@ -47,6 +66,8 @@ export interface InstallJudgeInput {
   /** The repository-mismatch rule fired. */
   mismatch: boolean
   sources: string[]
+  /** Where the package will run (`server`, `browser`). */
+  side?: string
 }
 
 export interface InstallJudgement {
@@ -70,6 +91,6 @@ export interface LockAuditDeps {
 
 /** The transitive audit behind `PackageInspector.auditLock`. */
 export interface LockAudit {
-  audit: (entries: PackageCoordinate[]) => Promise<PackageLockAudit[]>
+  audit: (entries: PackageLockEntry[]) => Promise<PackageLockAudit[]>
 }
 

@@ -2,7 +2,7 @@ import type { ErrorObject } from 'ajv'
 import { LlmModelError, LlmOutputRejection, LlmSchemaRejection } from '../errors.js'
 import {
   CORRECTION_HEADER, CORRECTION_INSTRUCTION, CORRECTION_VALUE_LABEL, FILTER_REJECTED, MAX_CORRECTION_ERRORS,
-  MAX_FRAGMENT_CHARS, ROOT_PATH_LABEL, VALIDATION_FAILED, VALIDATION_SUMMARY_ERRORS,
+  MAX_FAILURE_CHARS, MAX_FRAGMENT_CHARS, ROOT_PATH_LABEL, VALIDATION_FAILED, VALIDATION_SUMMARY_ERRORS,
 } from './refusal/consts.js'
 import type { RefusalUtils } from './refusal/types.js'
 
@@ -134,7 +134,17 @@ export const createRefusalUtils = (): RefusalUtils => {
     return `${FILTER_REJECTED}:${error instanceof Error ? error.name : typeof error}`
   }
 
-  return { rejectionOf, signatureOf, pathsOf, segmentsOf, pointerOf, valueAt, correctionOf, reasonOf }
+  const failureOf = (error: unknown): string => {
+    if (error instanceof LlmModelError) {
+      if (error.message.includes(`${VALIDATION_FAILED}:`) || error.message.includes(`${FILTER_REJECTED}:`)) return reasonOf(error)
+      return error.message.replace(/^llm:model:/, '').split(':')[0]!
+    }
+    if (!(error instanceof Error)) return typeof error
+
+    return `${error.name}: ${(error.message.split('\n')[0] ?? '').slice(0, MAX_FAILURE_CHARS)}`
+  }
+
+  return { rejectionOf, signatureOf, pathsOf, segmentsOf, pointerOf, valueAt, correctionOf, reasonOf, failureOf }
 }
 
 export const refusalUtils = createRefusalUtils()
