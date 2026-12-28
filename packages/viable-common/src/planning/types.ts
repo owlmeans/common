@@ -1,5 +1,6 @@
 import type { Card, Project, Specification } from '@owlmeans/planning'
 import type { BotKit, CapabilityGrantKey, WorkKind } from '../stack/consts.js'
+import type { AppBlueprintsEntry } from '../stack/app-blueprints/types.js'
 import type { AreaKey, ViableTenancyDecision } from '../areas/types.js'
 import type { ViableAppsDecision } from '../topology/apps/types.js'
 import type { ViableStructureDecision } from '../topology/structure/types.js'
@@ -122,6 +123,13 @@ export type ViableProjectFields = {
    * `creationModeHelper.inForce` reads it as `CREATION_MODE_DEFAULT`.
    */
   creationMode?: CreationMode | null
+  /**
+   * What single apps are built under beside the project's blueprint: an app's OWN blueprint (installed for it)
+   * and up to `APP_BLUEPRINTS_EXTRA_MAX` secondary ones (advice). Settled on the structure step and fixed
+   * after the confirm, like the structure. ABSENT: every app is the project's blueprint. Never part of a
+   * connector's response.
+   */
+  appBlueprints?: AppBlueprintsEntry[] | null
 }
 
 /**
@@ -229,6 +237,12 @@ export type ViableWorkcardFields = {
   testFrom?: ViableTestFrom | null
   /** The card's verification counters, written by its run terminals — see {@link ViableWorkTally}. */
   tally?: ViableWorkTally | null
+  /**
+   * What single apps are built under for this card and the cards inside it, where it differs from what its
+   * containers and the project say. The nearest level naming an app wins as a whole
+   * (`appBlueprintsHelper.inForce`). ABSENT: nothing of the card's own.
+   */
+  appBlueprints?: AppBlueprintsEntry[] | null
 }
 
 // Kept as types: card fields must satisfy `Record<string, unknown>` (see above).
@@ -246,6 +260,12 @@ export type ViableSpecCardFields = {
   e2e?: boolean | null
   testFrom?: ViableTestFrom | null
   tally?: ViableWorkTally | null
+  /**
+   * What single apps are built under for this card and the cards inside it, where it differs from what its
+   * containers and the project say. The nearest level naming an app wins as a whole
+   * (`appBlueprintsHelper.inForce`). ABSENT: nothing of the card's own.
+   */
+  appBlueprints?: AppBlueprintsEntry[] | null
 }
 
 /** What a `viable:feature` keeps under `fields`: one capability for one role. */
@@ -263,6 +283,12 @@ export type ViableFeatureFields = {
   e2e?: boolean | null
   testFrom?: ViableTestFrom | null
   tally?: ViableWorkTally | null
+  /**
+   * What single apps are built under for this card and the cards inside it, where it differs from what its
+   * containers and the project say. The nearest level naming an app wins as a whole
+   * (`appBlueprintsHelper.inForce`). ABSENT: nothing of the card's own.
+   */
+  appBlueprints?: AppBlueprintsEntry[] | null
 }
 
 /** What a `viable:improvement` keeps under `fields`. */
@@ -279,6 +305,12 @@ export type ViableImprovementFields = {
   e2e?: boolean | null
   testFrom?: ViableTestFrom | null
   tally?: ViableWorkTally | null
+  /**
+   * What single apps are built under for this card and the cards inside it, where it differs from what its
+   * containers and the project say. The nearest level naming an app wins as a whole
+   * (`appBlueprintsHelper.inForce`). ABSENT: nothing of the card's own.
+   */
+  appBlueprints?: AppBlueprintsEntry[] | null
 }
 
 /** What a `viable:bugfix` keeps under `fields` — an improvement's fields. */

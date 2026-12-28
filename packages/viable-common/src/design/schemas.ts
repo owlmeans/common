@@ -535,6 +535,7 @@ export const WorkcardDesignSchema: JSONSchemaType<WorkcardDesign> = {
         projectHash: { type: 'string' },
         registryHash: { type: 'string' },
         requirementsHash: { type: 'string', nullable: true },
+        blueprintsHash: { type: 'string', nullable: true },
         paths: {
           type: 'array',
           items: {

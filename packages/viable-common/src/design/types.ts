@@ -301,6 +301,12 @@ export interface WorkcardDesignProvenance {
    * (`requirementsHelper.digest`). Absent on a design written without any — read as `''`.
    */
   requirementsHash?: string
+  /**
+   * The digest of what the apps were built under when the design was written (`appBlueprintsHelper.hashOf`
+   * of the entries in force). Absent where nothing was — read as `''`. Another digest means the card is
+   * designed again before it is built.
+   */
+  blueprintsHash?: string
 }
 
 /**

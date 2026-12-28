@@ -9,10 +9,9 @@ metadata:
 # @owlmeans/viable-common — Verification
 
 A target's tests run on three hosts — the publisher inside a slot, `@owlmeans/viable-sdk`'s local
-executor on a laptop, the library's isolated host — and each composes the command, reads the
-result and bounds the report through the SAME pure helpers declared here (`src/testing/` in the
-barrel; the commands and the port plan in `./slot`; the test tree in `./integrity`), so a run reads
-the same whichever host ran it.
+executor on a laptop, the library's isolated host — and each composes the command, reads the result and
+bounds the report through the SAME pure helpers declared here (`src/testing/` in the barrel; the commands
+and the port plan in `./slot`; the test tree in `./integrity`).
 
 ## Levels, check jobs and the test environment
 
@@ -27,19 +26,15 @@ the same whichever host ran it.
   the job; the command deadlines below bound only its start, status and stop. `criteria` selects by
   tag (below); `baseline` asks for a run on the tree before the change.
 - **`testCommandHelper.checkStart(args, { apps, idOf, now? })`** reads a start once for every executor:
-  a `CheckJobStartRefusal { jobId, error: CheckJobError.Invalid, reason }` (no arguments, an unknown
-  kind, a missing or passed deadline, an unknown `ai`, `proxied` off e2e, an app the tree does not
-  serve, `files` not a list or outside the scope, empty names, a malformed criteria ref or pattern, a
-  stack on a unit or diagnostics job, a request outside the project) or a `CheckJobStartPlan` (the
-  normalized kind, level, scope, files, pattern, request, stack). The executor launches the plan; it
-  never re-validates. The executors' shared wire words live here too: `CheckJobError`,
+  a `CheckJobStartRefusal { jobId, error: CheckJobError.Invalid, reason }` (every malformed argument, a
+  passed deadline, `proxied` off e2e, an app the tree does not serve, files outside the scope, a stack on a
+  unit or diagnostics job, a request outside the project) or a `CheckJobStartPlan` (the normalized kind,
+  level, scope, files, pattern, request, stack), which the executor launches and never re-validates. The executors' shared wire words live here too: `CheckJobError`,
   `TestStackError`, `CHECK_JOB_MARKER` / `CHECK_JOB_DIR` / `DIAG_JOB_DIR` / `CHECK_JOB_FILES`,
   `TEST_STACK_MARKER` / `TEST_STACK_DIR`; each executor keeps its own stack file map.
-- **A refusal is text, read once.** Every executor answers a refused check-job, test-stack or browser
-  command with `error` = `<domain>:<code>: <reason>` (`${CheckJobError.Busy}: …`); the codes are
-  shared across domains. A caller reads it only with `checkJobAnswerHelper.parse(error)` →
-  `{ domain, code, reason } | null` and keys its own mapping by `checkJobAnswerHelper.codeOf(CheckJobError.X)`
-  — never a regex of its own.
+- **A refusal is text, read once**: `error` = `<domain>:<code>: <reason>` for a check job, a test stack and a browser
+  command alike, read only with `checkJobAnswerHelper.parse(error)` → `{ domain, code, reason } | null` and keyed by
+  `checkJobAnswerHelper.codeOf(CheckJobError.X)`, never by a regex.
 - **`TestAiMode`**: `scripted` (the fake model) or `proxied` (the per-run relay of a dev preview).
 - **`TestEnv`** — the names a test process receives, provider-neutral; **`TEST_ENV_TABLE`** says which
   levels get each: `VIABLE_MODEL_URL` / `VIABLE_MODEL_KEY` (the fake or the relay and its per-run
@@ -55,14 +50,13 @@ the same whichever host ran it.
   (`viable-probe.json` in the test api's `TMPDIR`), `BROWSER_SESSION_LIMITS` (2 sessions, 5 min idle,
   30 min in all, 30 s per wait).
 - What the target's test kit (`@owlmeans/viable-test-kit`, connect) and the platform's IAM mock
-  (`@owlmeans/test-iam`, internal) must agree on, defined here once and imported by both:
+  (`@owlmeans/test-iam`, internal) both import:
   `TEST_IAM_PERSONA_COOKIE` (`'test-iam-persona'`, the cookie that signs a browser in without the
   picker), `TEST_OWNER_PERSONA` (`'owner'`, the owner the kit derives and the mock makes owner),
   `TEST_DISPATCHER_PATH` (`'/dispatcher'`, the sign-in screen and the OIDC callback), the dispatcher's
   selectors (`TEST_LOGIN_METHOD_SELECTOR`, `TEST_LOGIN_TERMS_SELECTOR`, `TEST_REQUIRE_AUTH_SELECTOR`,
   `TEST_MARKETING_CONSENT_SELECTOR` — also what viable-browser-session's dispatcher sign-in presses),
-  `ADMIN_PERMISSION` (the owner marker) and the `TestIdentity` / `TestIdentityCookie` shape of the
-  `VIABLE_TEST_IDENTITIES` file. Neither package carries its own copy.
+  `ADMIN_PERMISSION` (the owner marker) and the shapes of the `VIABLE_TEST_IDENTITIES` file.
 
 ## The slot commands and their capabilities
 
@@ -112,7 +106,7 @@ the same whichever host ran it.
   3. `failed` when a case failed (the synthetic between-tests cases included);
   4. `error` for any other failing exit; else `passed`.
 
-  A reader treats `error` as the run's setup or the method being unavailable, never as an app failure.
+  `error` is the run's setup or an unavailable method, never an app failure.
 - **`reportBoundHelper`** — `message(text, bytes?)` (cut never inside a character, the mark included),
   `report(report, bounds?)` (failing cases kept first past the case bound, `truncated` counts the
   cut), `summary(report, reportRef)` → `TestRunSummary` (counts over every case, the failing ones
@@ -181,10 +175,6 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
 
 ## Tests
 
-`slot-test-commands.spec.ts` (commands, deadlines, capabilities, payload schema, environment) ·
-`testing-command.spec.ts` ·
-`testing-junit.spec.ts` · `testing-report.spec.ts` (the status rule, a failing exit with every case
-passed reading `error`) · `testing-bound.spec.ts` · `testing-tags.spec.ts` (`tagOf` / `refOf` null
-where `tag` / `ref` throw) · `target-ports.spec.ts` (offset 0 = today, blocks disjoint) ·
-`integrity-test-tree.spec.ts` (vocabulary, scopes, the reference rule, identities and sidecar) ·
-`integrity-tests.spec.ts` (`DiagScript`, pre/post hooks of pinned scripts, the test tree never a workspace).
+`slot-test-commands` (commands, deadlines, capabilities, payload schema, environment) · `testing-command`,
+`testing-junit`, `testing-report` (the status rule), `testing-bound`, `testing-tags` · `target-ports` ·
+`integrity-test-tree` (the reference rule, identities, sidecar) · `integrity-tests` (`DiagScript`, script hooks).

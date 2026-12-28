@@ -5,6 +5,7 @@ import { TARGET_AREA_MAX } from '../topology/apps/consts.js'
 import { ViableAppsDecisionSchema } from '../topology/schemas.js'
 import { ViableStructureDecisionSchema } from '../topology/structure/schemas.js'
 import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX, BotKit, CapabilityGrantKey, CASE_QUOTE_MAX, WorkKind } from '../stack/consts.js'
+import { AppBlueprintsSchema } from '../stack/app-blueprints/schemas.js'
 import { WORKCARD_UNDELIVERED_LABEL_MAX, WORKCARD_UNDELIVERED_MAX } from './rerun/consts.js'
 import { REQUIREMENTS_VERSION, UserStoryKind } from '../ba/consts.js'
 import { RequirementsDocumentSchema } from '../ba/schemas.js'
@@ -153,6 +154,8 @@ export const ViableProjectFieldsSchema = {
     },
     // The person's choice on the structure step — absent (or `null`) is `CREATION_MODE_DEFAULT`.
     creationMode: { type: 'string', enum: [...Object.values(CreationMode), null], nullable: true },
+    // Absent: every app is the project's blueprint. An unknown key is the agent's check, never the schema's.
+    appBlueprints: { ...AppBlueprintsSchema, nullable: true },
   },
   required: [],
   additionalProperties: false,
@@ -239,6 +242,7 @@ export const ViableWorkcardFieldsSchema = {
     e2e: e2eProperty(),
     testFrom: testFromProperty(),
     tally: tallyProperty(),
+    appBlueprints: { ...AppBlueprintsSchema, nullable: true },
   },
   required: ['area', 'primary'],
   additionalProperties: false,
@@ -257,6 +261,7 @@ export const ViableSpecCardFieldsSchema = {
     e2e: e2eProperty(),
     testFrom: testFromProperty(),
     tally: tallyProperty(),
+    appBlueprints: { ...AppBlueprintsSchema, nullable: true },
   },
   required: [],
   additionalProperties: false,
@@ -280,6 +285,7 @@ export const ViableFeatureFieldsSchema = {
     e2e: e2eProperty(),
     testFrom: testFromProperty(),
     tally: tallyProperty(),
+    appBlueprints: { ...AppBlueprintsSchema, nullable: true },
   },
   required: [],
   additionalProperties: false,
@@ -300,6 +306,7 @@ export const ViableImprovementFieldsSchema = {
     e2e: e2eProperty(),
     testFrom: testFromProperty(),
     tally: tallyProperty(),
+    appBlueprints: { ...AppBlueprintsSchema, nullable: true },
   },
   required: [],
   additionalProperties: false,

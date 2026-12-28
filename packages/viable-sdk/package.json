@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/viable-sdk",
-  "version": "0.2.9-rc.22",
+  "version": "0.2.9-rc.24",
   "license": "MIT",
   "description": "Drive the OwlMeans Viable platform from outside it — the connector session, the local slot executor, the tool catalogue and the model-task protocol an external coding agent answers.",
   "homepage": "https://owlmeans.com/docs/",
@@ -89,7 +89,7 @@
     "@owlmeans/planning": "^0.2.9-rc.1",
     "@owlmeans/route": "^0.2.8",
     "@owlmeans/socket": "^0.2.9-rc.0",
-    "@owlmeans/viable-common": "^0.2.9-rc.18",
+    "@owlmeans/viable-common": "^0.2.9-rc.20",
     "ajv": "^8.20.0",
     "fs-extra": "^11.4.1",
     "globby": "^16.2.4",

@@ -7,6 +7,7 @@ import type { AppMap } from '../topology/apps/types.js'
 import type { StructureRef } from '../topology/structure/types.js'
 import { StackPatchKind, LandingGatePreference } from './consts.js'
 import type { CapabilityGrantKey } from './consts.js'
+import type { AppBlueprintsRef } from './app-blueprints/types.js'
 
 /**
  * A BLUEPRINT is everything that decides what kind of project the pipeline is building — the
@@ -330,5 +331,19 @@ export interface StackRef {
    * every project granted nothing serializes exactly as it did before grants existed.
    */
   grants?: CapabilityGrantKey[]
+  /**
+   * What single apps are built under beside the project's blueprint, keys only: an app's own blueprint and
+   * its secondary ones (`appBlueprintsHelper.refOf` of the entries in force for the run — the card's, its
+   * containers', the project's). An app it does not name works under {@link StackRef.case}.
+   *
+   * Absent for every project without one, whose run row serializes exactly as before. An EMPTY list is said
+   * on purpose: a card that takes back what its project gives.
+   */
+  appBlueprints?: AppBlueprintsRef[]
+  /**
+   * The PROJECT's blueprint, present only where {@link StackRef.case} is one app's own instead — a run
+   * narrowed to that app. Absent, `case` is the project's.
+   */
+  projectCase?: string
   overrides?: StackPatch
 }
