@@ -1,6 +1,9 @@
 /** What a work status admits — one row of the helper's exhaustive status table. */
 export interface ViableWorkStatusTraits {
-  /** A run works on the card: a design run (`in-design`) or a development (`in-progress`). */
+  /**
+   * A run works on the card: a design run (`in-design`), a development (`in-progress`), a Fix gaps run (`fixing-gaps`)
+   * or a test run (`in-testing`).
+   */
   running: boolean
   /** The design stage: in design, its design failed, or designed and waiting. */
   designStage: boolean

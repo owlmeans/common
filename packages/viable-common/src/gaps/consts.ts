@@ -1,4 +1,4 @@
-import type { GapAnswer, GapAuthor, GapFixKind, GapHint, GapKind, GapStatus } from './types.js'
+import type { GapAnswer, GapAuthor, GapCauseKind, GapEditor, GapFixKind, GapHint, GapKind, GapStatus } from './types.js'
 
 /** The shape version of a stored `gaps` document. */
 export const CARD_GAPS_VERSION = 1
@@ -13,6 +13,10 @@ export const GAP_ID_PATTERN = '^G[0-9]+$'
 export const GAP_KINDS: readonly GapKind[] =
   Object.freeze(['conflict', 'capability', 'missing-artifact', 'failing-test', 'decision-needed', 'stall'])
 
+/** Every {@link GapCauseKind}, for a schema's `enum`. */
+export const GAP_CAUSE_KINDS: readonly GapCauseKind[] =
+  Object.freeze(['finding', 'check', 'test', 'capability', 'design', 'unbuilt', 'outage', 'decision', 'circle'])
+
 /** Every {@link GapStatus}, for a schema's `enum`. */
 export const GAP_STATUSES: readonly GapStatus[] = Object.freeze(['open', 'fixed', 'waived'])
 
@@ -21,6 +25,9 @@ export const GAP_REMOVABLE_STATUSES: readonly GapStatus[] = Object.freeze(['fixe
 
 /** Every {@link GapAuthor}, for a schema's `enum`. */
 export const GAP_AUTHORS: readonly GapAuthor[] = Object.freeze(['engine', 'person'])
+
+/** Every {@link GapEditor}, for a schema's `enum`. */
+export const GAP_EDITORS: readonly GapEditor[] = Object.freeze(['person'])
 
 /**
  * The open gap kinds that make a criterion `failing` rather than `blocked`: a test fails, and the

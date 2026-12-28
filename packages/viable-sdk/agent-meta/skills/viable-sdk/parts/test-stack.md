@@ -61,8 +61,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
 - **Fail tears down first, then reports** `test-stack:failed: <reason>` — a build, a missing build
   output, a process that exited (with its log's tail), a terminal health answer, the ready window — so a
   caller reading the error finds every process gone and the directory free.
-- **A stack lives at most `maxAgeMs`** (default `TEST_STACK_MAX_AGE`, 4 h): a stack nobody takes down
-  (its run's agent was redeployed) is cancelled, torn down and failed `test-stack:failed: it outlived its
+- **A stack lives `maxAgeMs` past its last use** (default `TEST_STACK_MAX_AGE`, 4 h): a status read of a ready stack or
+  a job on it gives it its whole age again, and rewrites its probe ticket under the same secret (renamed into place), so
+  a run of any length keeps the stack it tests on. One nobody uses or takes down is failed with `it outlived its
   maximum age …`.
 - **Status** fails a ready stack whose process exited; a live phase a gone process recorded is
   `test-stack:unknown`. **Down** is idempotent: it cancels a bring-up, kills every process, closes the
@@ -80,7 +81,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   app's queue store in `backend`. `personaCookies(stackId, persona)` are the sign-in's.
 - **Proxied:** the model comes from the relay port (`tests.relay(stackId)` locally, the agent's relay in
   the command's arguments in a slot; none offered → `test-stack:unavailable`) and a token the host can
-  release dies with the stack — `release(stackId)` once, at down or at failure.
+  release dies with the stack — `release(stackId)` once, at down or at failure. The provider keys
+  (`TEST_STACK_PROVIDER_KEYS`: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) are blank in a proxied stack's servers, so
+  only the relay can spend.
 
 ## `LocalTestOptions` — what the hosting process hands over
 

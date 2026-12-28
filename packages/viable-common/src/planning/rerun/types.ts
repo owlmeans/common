@@ -34,7 +34,7 @@ export interface WorkRerunHelper {
    * The members a re-run of `scope` builds, in the order given: `failed` — the failed ones (`failed`,
    * `design-failed` and `gaps`) and the completed ones a run left UNDELIVERED ({@link WorkRerunHelper.isUndelivered});
    * `unfinished` — every one not completed (planned, design-failed, designed, failed or gaps), and the undelivered
-   * completed ones. A member that runs (`in-design`, `in-progress`, `in-testing`) is never taken, nor one in its
+   * completed ones. A member that runs (`in-design`, `in-progress`, `fixing-gaps`, `in-testing`) is never taken, nor one in its
    * test stage (`developed`: built code stands behind it, its tests continue it — a rebuild would leave it
    * `developed` and the offer would repeat), and a feature takes only its user stories (what a feature's planned
    * run builds; its improvements and tasks are not built by it).
@@ -43,9 +43,8 @@ export interface WorkRerunHelper {
   membersOf: <T extends WorkRerunMember>(container: Pick<Workcard, 'type'>, members: readonly T[], scope: WorkRerunScope) => T[]
 
   /**
-   * What blocks every re-run of the container now: `running` — the container runs (`in-design` or
-   * `in-progress`); `member` — one of its members runs alone (in design or in development). `null` when
-   * nothing does.
+   * What blocks every re-run of the container now: `running` — the container runs (`viableWorkHelper.isRunning`);
+   * `member` — one of its members runs alone. `null` when nothing does.
    */
   blockOf: (container: Pick<Workcard, 'status'>, members: readonly Pick<Workcard, 'status'>[]) => WorkRerunBlock | null
 

@@ -11,8 +11,11 @@ export type WorkcardCapabilityKind = `${CapabilityGrantKey}` | 'library'
 /** The package a piece using a capability lives in — a v2 target's role, `frontend` never. */
 export type WorkcardCapabilitySide = 'common' | 'backend' | 'api' | 'web' | 'worker'
 
-/** Where a grant comes from: the library's grant table, a published OwlMeans package, or a vetted npm package. */
-export type WorkcardCapabilitySource = 'stack' | 'owlmeans' | 'npm'
+/**
+ * Where a grant comes from: the library's grant table, a published OwlMeans package, a vetted npm package, or the
+ * application's own code (`own-code` — no package: the card writes it).
+ */
+export type WorkcardCapabilitySource = 'stack' | 'owlmeans' | 'npm' | 'own-code'
 
 /**
  * How far a grant got: `planned` — decided, not installed yet; `researching` — an npm package is being
@@ -52,6 +55,10 @@ export interface WorkcardCapabilityNeed {
    * every design of one story.
    */
   units?: string[]
+  /** The flow steps that need it, by hop (`F1#2`). Absent on a need no step names, and on a design written before the field. */
+  hops?: string[]
+  /** The criteria that depend on it, by id — what stays unmet while the need is open. Absent as `hops` is. */
+  criteria?: string[]
 }
 
 /** One package a grant installs. */
@@ -71,8 +78,9 @@ export interface WorkcardCapabilityGrant {
   /** The {@link WorkcardCapabilityNeed.key} it answers. */
   need: string
   source: WorkcardCapabilitySource
-  /** The capability granted — a `stack` grant's key; absent for a package of its own. */
+  /** The capability granted — a `stack` grant's key; absent for a package of its own and for own code. */
   capability?: CapabilityGrantKey
+  /** Empty for an `own-code` grant. */
   packages: WorkcardCapabilityPackage[]
   status: WorkcardCapabilityStatus
   /** Why it was refused, or what the research found — one sentence. */

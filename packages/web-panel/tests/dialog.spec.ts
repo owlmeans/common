@@ -362,6 +362,28 @@ describe('@owlmeans/web-panel/dialog — RecordDialog and useRecordDialog', () =
     }
   }, TIMEOUT)
 
+  test('Edit opens the form when Save is the form\'s own submit button: the press never sends the form', async () => {
+    const { page, close } = await at('/dialog?form=1')
+    try {
+      const content = page.locator(RECORD)
+      await page.locator('[data-open="r1"]').click()
+      await content.waitFor()
+      await page.locator('#record-edit').click()
+      await page.locator('#shelf-name').waitFor()
+      expect(await content.getAttribute('data-mode')).toBe('edit')
+      expect(await page.locator('#record-saves').textContent()).toBe('0')
+      expect(await state(page)).toEqual({ open: true, id: 'r1', mode: 'edit' })
+
+      await page.locator('#shelf-name').fill('Fiction and poetry')
+      await page.locator('#record-save').click()
+      await page.waitForFunction(() => document.querySelector('[data-record-dialog]')?.getAttribute('data-mode') === 'view')
+      expect(await page.locator('#record-saves').textContent()).toBe('1')
+      expect(await page.locator('[data-row-name="r1"]').textContent()).toBe('Fiction and poetry')
+    } finally {
+      await close()
+    }
+  }, TIMEOUT)
+
   test('busy blocks Escape, an outside click and the close button until the save ends', async () => {
     const { page, close } = await at('/dialog?slow=1')
     try {

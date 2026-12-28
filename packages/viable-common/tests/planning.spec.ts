@@ -98,10 +98,10 @@ const designed = (): WorkcardDesign => workcardDesignHelper.emptyWorkcardDesign(
 describe('viable-common - the story flow', () => {
   test('keeps the status keys every stored story, selector and frontmatter already carries, and adds the design stage', () => {
     expect(Object.values(ViableWorkcardStatus) as string[]).toEqual([
-      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'completed', 'failed', 'developed', 'in-testing', 'gaps',
+      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'fixing-gaps', 'completed', 'failed', 'developed', 'in-testing', 'gaps',
     ])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.map(status => status.key)).toEqual([
-      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'developed', 'in-testing', 'completed', 'gaps', 'failed',
+      'planned', 'in-design', 'design-failed', 'designed', 'in-progress', 'fixing-gaps', 'developed', 'in-testing', 'completed', 'gaps', 'failed',
     ])
     expect(VIABLE_WORKCARD_FLOW_SCHEMA.statuses.filter(status => status.initial === true)
       .map(status => status.key)).toEqual(['planned'])
@@ -217,7 +217,7 @@ describe('viable-common - the viable types', () => {
       ViableSpecCategory.Design, ViableSpecCategory.Requirements, ViableSpecCategory.Plan,
       ViableSpecCategory.Operations, ViableSpecCategory.Proposals, ViableSpecCategory.Summary,
       ViableSpecCategory.RunDesign, ViableSpecCategory.Acceptance, ViableSpecCategory.Gaps, ViableSpecCategory.TestReport,
-      ViableSpecCategory.RunReport, ViableSpecCategory.SubSpec, ViableSpecCategory.Specification,
+      ViableSpecCategory.RunReport, ViableSpecCategory.Attempts, ViableSpecCategory.SubSpec, ViableSpecCategory.Specification,
     ])
 
     const categories = VIABLE_TYPE_SCHEMAS.flatMap(type => type.specifications.map(slot => slot.category))

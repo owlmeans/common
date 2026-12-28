@@ -128,6 +128,12 @@ The rules behind it:
 The form's submit button sits in the footer and points at the form with `form="<form id>"`, so
 the footer stays pinned while the form scrolls.
 
+`RecordDialog` mounts its footer anew whenever the mode changes, so the Edit a person presses is
+never turned into the form's submit button inside its own click (React would otherwise keep the
+pressed element, and the browser would send the form the press just opened). It knows the mode only
+from `{...dialog.props}` — always spread them. A dialog of your own that swaps a view footer for a
+form footer gives the two `DialogFooter`s different `key`s for the same reason.
+
 ## WRONG
 
 ```tsx

@@ -30,7 +30,7 @@ export const WORKCARD_CAPABILITY_SIDES: readonly WorkcardCapabilitySide[] =
   Object.freeze(['common', 'backend', 'api', 'web', 'worker'])
 
 /** Every {@link WorkcardCapabilitySource}, for a schema's `enum`. */
-export const WORKCARD_CAPABILITY_SOURCES: readonly WorkcardCapabilitySource[] = Object.freeze(['stack', 'owlmeans', 'npm'])
+export const WORKCARD_CAPABILITY_SOURCES: readonly WorkcardCapabilitySource[] = Object.freeze(['stack', 'owlmeans', 'npm', 'own-code'])
 
 /** Every {@link WorkcardCapabilityStatus}, for a schema's `enum`. */
 export const WORKCARD_CAPABILITY_STATUSES: readonly WorkcardCapabilityStatus[] =

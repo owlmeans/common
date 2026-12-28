@@ -104,6 +104,11 @@ export interface CardOutcome {
   built: BuiltInventory
   /** Project-relative paths the build removed. */
   removed: string[]
+  /**
+   * The keys of the plan items that were not finished. A card with one is not done, whatever its criteria say.
+   * Absent — a build from before it was recorded, or nothing was left.
+   */
+  unbuilt?: string[]
   usage: UsageSummary
 }
 

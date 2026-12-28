@@ -127,6 +127,24 @@ describe.skipIf(!HAS_GIT)('viable-sdk — local git', () => {
       expect(written).toContain('.viable/local.json')
     })
 
+    test('the copies a repair try keeps are never committed, and the project marker still is', async () => {
+      const root = await sandbox({
+        '.gitignore': 'node_modules/\n',
+        'app.ts': 'export {}\n',
+        '.viable/connect.json': '{}',
+        '.viable/attempts/try-1/1.json': '{"path":"app.ts"}',
+      })
+
+      await commit(root, 'feat: app')
+
+      const tracked = execFileSync('git', ['ls-files'], { cwd: root }).toString().split('\n')
+      expect(tracked).toContain('app.ts')
+      // The project's identity: a clone of the repository is recognised by it.
+      expect(tracked).toContain('.viable/connect.json')
+      expect(tracked.filter(file => file.startsWith('.viable/attempts'))).toEqual([])
+      expect(IGNORE_BASELINE).not.toContain('.viable/')
+    })
+
     test('an identity the developer already configured is left alone', async () => {
       // `git config --get` consults local, global and system. Writing the platform's name
       // unconditionally would re-author every commit made in that directory afterwards.

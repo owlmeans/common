@@ -12,8 +12,11 @@ export type GapKind = 'conflict' | 'capability' | 'missing-artifact' | 'failing-
 /** `open` until fixed (the evidence then proves it) or waived by the person. */
 export type GapStatus = 'open' | 'fixed' | 'waived'
 
-/** Who last wrote the gap: the engine (a run, its restoration) or a person (a reported gap, a waiver). */
+/** Who REPORTED the gap: the engine (a run, its restoration) or a person. An edit never changes it — `Gap.editedBy` says that. */
 export type GapAuthor = 'engine' | 'person'
+
+/** Who rewrote a gap's words after it was reported. Only a person's edit is marked. */
+export type GapEditor = 'person'
 
 /**
  * What a restoration would do about a gap: enter its slice again (`reenter`), reword or add a criterion
@@ -31,6 +34,25 @@ export type GapAnswer = 'accept' | 'waive' | 'keep'
  * values or the case (`example`), or a part of the card that builds it (`scope` — a container whose members carry the work).
  */
 export type GapHint = 'empty' | 'outcome' | 'place' | 'actor' | 'example' | 'scope'
+
+/**
+ * What produced a gap: a finding of an audit or a review (`finding`), the agent's check in the running app (`check`), a
+ * test (`test`), a capability nothing provides (`capability`), a design that disagrees with itself or with what was asked
+ * (`design`), a part no run built (`unbuilt`), a service that did not answer (`outage`), a decision the person has to
+ * take (`decision`) — or the agent itself, which tried, went in a circle and closed it (`circle`).
+ */
+export type GapCauseKind = 'finding' | 'check' | 'test' | 'capability' | 'design' | 'unbuilt' | 'outage' | 'decision' | 'circle'
+
+/** Why a gap is there. Only the engine writes it. */
+export interface GapCause {
+  kind: GapCauseKind
+  /** One or two plain sentences saying what produced the gap. */
+  text: string
+  /** The address of the evidence, or of the finding rule, behind it. */
+  ref?: string
+  /** The id of ANOTHER gap of the same card that caused this one: the gap is shown under it (`gapTextHelper.groups`). */
+  root?: string
+}
 
 /** Where the unmet part lives — the slice that owns it and the files and symbols it concerns. */
 export interface GapOwner {
@@ -124,10 +146,16 @@ export interface GapInduction {
  *
  * A person edits `proposedFix` and `note`, waives an open gap, reports one of their own and removes a FIXED
  * one; a start of Fix gaps removes the ones fixed before it. An open or a waived gap is never removed.
+ *
+ * A gap is read with four texts — `title`, `cause`, `proposedFix` and `note`; the ones it was stored without are filled
+ * by `gapTextHelper.complete` — but for the fix and the note of a gap a person edited (`editedBy`).
  */
 export interface Gap {
   /** `G<n>`, unique in the card. */
   id: string
+  /** The gap in a few words. Only the engine writes it. */
+  title?: string
+  cause?: GapCause
   /** The criterion it leaves unmet, by id (card-local). */
   criterion?: string
   /** The stated requirement it leaves unmet, by id. */
@@ -142,6 +170,8 @@ export interface Gap {
   /** A person's note. */
   note?: string
   by?: GapAuthor
+  /** A person rewrote this gap's proposed fix or note; the engine keeps those words, a text they emptied included. */
+  editedBy?: GapEditor
   /** What the last restoration proposed and nothing has worked on yet, with the person's question when there is one. */
   proposal?: GapProposal
   /** A person's gap naming no criterion: the criterion induced from it, or the hint of what it lacks. */

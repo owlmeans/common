@@ -8,7 +8,7 @@ import {
 import * as root from '../src/index.js'
 import Ajv from 'ajv'
 
-const { Planned, InDesign, InProgress, Completed, Failed, Developed, InTesting, Gaps, Designed } = ViableWorkcardStatus
+const { Planned, InDesign, InProgress, FixingGaps, Completed, Failed, Developed, InTesting, Gaps, Designed } = ViableWorkcardStatus
 const T = ViableWorkcardTransition
 const flow = VIABLE_WORKCARD_FLOW_SCHEMA
 
@@ -20,9 +20,19 @@ describe('viable-common — the verify stage of the work flow', () => {
     expect([Developed, InTesting, Gaps].map(status => statusHelper.statusDefinitionOf(flow, status)?.tone))
       .toEqual([ViableTone.Teal, ViableTone.Teal, ViableTone.Orange])
     expect([Developed, InTesting, Gaps].map(status => VIABLE_WORK_LANE_OF[status]))
-      .toEqual([ViableWorkLane.Testing, ViableWorkLane.Testing, ViableWorkLane.Gaps])
-    expect([ViableWorkLane.Testing, ViableWorkLane.Gaps] as string[]).toEqual(['testing', 'gaps'])
+      .toEqual([ViableWorkLane.Developed, ViableWorkLane.Testing, ViableWorkLane.Gaps])
+    expect([ViableWorkLane.Developed, ViableWorkLane.Testing, ViableWorkLane.Gaps] as string[]).toEqual(['developed', 'testing', 'gaps'])
     expect(flow.version).toBe(1)
+  })
+
+  test('fixing-gaps: its wire key, in progress like a development, one lane and one tone with it', () => {
+    expect(FixingGaps as string).toBe('fixing-gaps')
+    expect(statusHelper.intrinsicOf(flow, FixingGaps)).toBe(IntrinsicStatus.InProgress)
+    expect(statusHelper.statusDefinitionOf(flow, FixingGaps)?.tone).toBe(ViableTone.Yellow)
+    expect(VIABLE_WORK_LANE_OF[FixingGaps]).toBe(VIABLE_WORK_LANE_OF[InProgress])
+    expect(viableWorkHelper.isRunning(FixingGaps)).toBe(true)
+    expect(viableWorkHelper.isTestStage(FixingGaps)).toBe(false)
+    expect(viableWorkHelper.isFailed(FixingGaps)).toBe(false)
   })
 
   test('eight new transitions with their wire names', () => {
@@ -41,19 +51,31 @@ describe('viable-common — the verify stage of the work flow', () => {
     expect(statusHelper.ruleOf(flow, T.FinishTests, InProgress)?.to).toBe(Developed)
     expect(statusHelper.ruleOf(flow, T.Park, InTesting)?.to).toBe(Gaps)
     expect(statusHelper.ruleOf(flow, T.Park, InProgress)?.to).toBe(Gaps)
+    // A built card with an open gap in its document is a card with gaps, not one waiting for tests — the platform's move.
+    expect(statusHelper.ruleOf(flow, T.Park, Developed)).toMatchObject({ to: Gaps })
+    expect(statusHelper.ruleOf(flow, T.Park, Developed)?.explicit).not.toBe(true)
     // A test run's stop returns the card to built; a developed card's Start continues its tests.
     expect(statusHelper.ruleOf(flow, T.Reset, InTesting)?.to).toBe(Developed)
     expect(statusHelper.ruleOf(flow, T.Start, Developed)?.to).toBe(InTesting)
   })
 
   test('a gaps card leaves by Fix gaps, a Start, a Design or Accept gaps; a completed card takes the test starts', () => {
-    expect(statusHelper.ruleOf(flow, T.Restore, Gaps)?.to).toBe(InProgress)
+    expect(statusHelper.ruleOf(flow, T.Restore, Gaps)?.to).toBe(FixingGaps)
     expect(statusHelper.ruleOf(flow, T.Start, Gaps)?.to).toBe(InProgress)
     expect(statusHelper.ruleOf(flow, T.StartDesign, Gaps)?.to).toBe(InDesign)
     expect(statusHelper.ruleOf(flow, T.Accept, Gaps)?.to).toBe(Completed)
     for (const transition of VIABLE_TEST_START_TRANSITIONS) {
       for (const from of [Developed, Completed, Gaps]) expect(statusHelper.ruleOf(flow, transition, from)?.to).toBe(InTesting)
-      for (const from of [Planned, Designed, InProgress, Failed, InTesting]) expect(statusHelper.canTransit(flow, transition, from)).toBe(false)
+      for (const from of [Planned, Designed, InProgress, FixingGaps, Failed, InTesting]) expect(statusHelper.canTransit(flow, transition, from)).toBe(false)
+    }
+  })
+
+  test('a restoration hands over to the tests, completes, parks, fails or stops', () => {
+    expect([T.Test, T.Complete, T.FinishTests, T.Park, T.Fail, T.Reset].map(name => statusHelper.ruleOf(flow, name, FixingGaps)?.to))
+      .toEqual([InTesting, Completed, Developed, Gaps, Failed, Gaps])
+    // Nothing starts on a card its run holds.
+    for (const name of [T.Start, T.StartDesign, T.Design, T.Rebuild, T.Restore, T.Accept]) {
+      expect(statusHelper.canTransit(flow, name, FixingGaps)).toBe(false)
     }
   })
 
@@ -84,6 +106,7 @@ describe('viable-common — the verify stage of the work flow', () => {
     expect(workVerificationHelper.testFromOf(Developed)).toBe(Developed)
     expect(workVerificationHelper.testFromOf(Gaps)).toBe(Gaps)
     expect(workVerificationHelper.testFromOf(InProgress)).toBe(Developed)
+    expect(workVerificationHelper.testFromOf(FixingGaps)).toBe(Developed)
     expect(workVerificationHelper.testFromOf(Failed)).toBeUndefined()
     expect(workVerificationHelper.recordedTestFromOf({ fields: { testFrom: 'completed' } })).toBe(Completed)
     expect(workVerificationHelper.recordedTestFromOf({ fields: { testFrom: 'failed' } })).toBeUndefined()

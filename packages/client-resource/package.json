@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-resource",
-  "version": "0.2.9-rc.2",
+  "version": "0.2.9-rc.3",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -33,7 +33,7 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "@owlmeans/client-context": "^0.2.9-rc.1",
+    "@owlmeans/client-context": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/resource": "^0.2.8",
     "@scure/base": "^2.4.0"
