@@ -33,9 +33,9 @@
   },
   "dependencies": {
     "@owlmeans/auth-common": "^0.2.9-rc.2",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/route": "^0.2.8"
+    "@owlmeans/route": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

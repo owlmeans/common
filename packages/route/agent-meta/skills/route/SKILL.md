@@ -32,6 +32,8 @@ user-invocable: false
 | `CommonServiceRoute` / `ResolvedServiceRoute` | A service entry, and one that knows its host |
 | `normalizePath(path)`, `SEP`, `PARAM` | Path primitives |
 | `streamBody({ maxBytes, types? })` | HTTP `protocolOptions` declaring a raw streamed request body (`StreamBodyDeclaration`) |
+| `binaryAnswer()` | HTTP `protocolOptions` declaring a raw binary answer (`BinaryAnswerDeclaration`) |
+| `isBinaryAnswer(route)` | Whether the route declares one |
 | `streamBodyOf(route)` | The route's `StreamBody` `{ maxBytes, types }` (default type filled in), or `null` |
 | `STREAM_BODY`, `DEFAULT_STREAM_TYPE` | `'stream'` and `'application/octet-stream'` |
 
@@ -71,6 +73,11 @@ route('material:upload', '/materials/:id/file', backend({
   protocolOptions: streamBody({ maxBytes: 12 * 1024 * 1024, types: ['application/octet-stream'] }),
 }))
 ```
+
+**A binary answer** — `protocolOptions: binaryAnswer()`, the answer typed `typed<Uint8Array>()`: the handler returns a
+`Buffer`, a typed array or a stream, `@owlmeans/api` hands the caller a 2xx answer as a `Uint8Array`, and a refusal keeps its
+typed error. Without the declaration a client reads every answer as JSON or text, which breaks bytes. A route with both
+spreads both: `{ ...streamBody({ maxBytes }), ...binaryAnswer() }`.
 
 ## Subpath Exports
 

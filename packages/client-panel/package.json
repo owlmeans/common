@@ -52,12 +52,12 @@
     "@owlmeans/client-entrypoint": "^0.2.9-rc.2",
     "@owlmeans/client-route": "^0.2.9-rc.2",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8"
+    "@owlmeans/entrypoint": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/client-auth": "^0.2.9-rc.5",
-    "@owlmeans/config": "^0.2.8",
+    "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/i18n": "^0.2.8",
     "@owlmeans/router": "^0.2.8",
     "ajv": "*",
@@ -77,7 +77,7 @@
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/client-auth": "^0.2.9-rc.5",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/route": "^0.2.8",
+    "@owlmeans/route": "^0.2.9-rc.0",
     "@types/react": "^19.3.0",
     "nodemon": "^3.1.14",
     "react-hook-form": "^7.91.0",

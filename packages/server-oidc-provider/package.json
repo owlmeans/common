@@ -45,14 +45,14 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.4.0",
-    "@owlmeans/config": "^0.2.8",
+    "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/oidc": "^0.2.9-rc.2",
-    "@owlmeans/route": "^0.2.8",
+    "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@scure/base": "^2.4.0",
     "jose": "6.2.14",
     "oidc-provider": "9.13.3"

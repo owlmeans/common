@@ -46,7 +46,7 @@
     "@owlmeans/client": "^0.2.9-rc.5",
     "@owlmeans/client-auth": "^0.2.9-rc.5",
     "@owlmeans/client-flow": "^0.2.9-rc.5",
-    "@owlmeans/config": "^0.2.8",
+    "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/web-client": "^0.2.9-rc.5"

@@ -10,10 +10,9 @@ metadata:
 # @owlmeans/viable-common — Verification
 
 A target's tests run on three hosts — the publisher inside a slot, `@owlmeans/viable-sdk`'s local
-executor on a laptop, the library's isolated host — and each composes the command, reads the
-result and bounds the report through the SAME pure helpers (`src/testing/` in the
-barrel; the commands and the port plan in `./slot`; the test tree in `./integrity`), so a run reads
-the same whichever host ran it.
+executor on a laptop, the library's isolated host — and each composes the command, reads the result and
+bounds the report through the SAME pure helpers (`src/testing/` in the barrel; the commands
+and the port plan in `./slot`; the test tree in `./integrity`).
 
 ## Levels, check jobs and the test environment
 
@@ -36,11 +35,9 @@ the same whichever host ran it.
   never re-validates. The shared wire words live here too: `CheckJobError`,
   `TestStackError`, `CHECK_JOB_MARKER` / `CHECK_JOB_DIR` / `DIAG_JOB_DIR` / `CHECK_JOB_FILES`,
   `TEST_STACK_MARKER` / `TEST_STACK_DIR`; each executor keeps its own stack file map.
-- **A refusal is text, read once.** Every executor answers a refused check-job, test-stack or browser
-  command with `error` = `<domain>:<code>: <reason>` (`${CheckJobError.Busy}: …`); the codes are
-  shared across domains. A caller reads it only with `checkJobAnswerHelper.parse(error)` →
-  `{ domain, code, reason } | null` and keys its own mapping by `checkJobAnswerHelper.codeOf(CheckJobError.X)`
-  — never a regex of its own.
+- **A refusal is text, read once**: `error` = `<domain>:<code>: <reason>` for a check job, a test stack and a browser
+  command alike, read only with `checkJobAnswerHelper.parse(error)` → `{ domain, code, reason } | null` and keyed by
+  `checkJobAnswerHelper.codeOf(CheckJobError.X)`, never by a regex.
 - **`TestAiMode`**: `scripted` (the fake model) or `proxied` (the per-run relay of a dev preview).
 - **`TestEnv`** — the names a test process receives, provider-neutral; **`TEST_ENV_TABLE`** says which
   levels get each: `VIABLE_MODEL_URL` / `VIABLE_MODEL_KEY` (the fake or the relay and its per-run
@@ -111,7 +108,7 @@ the same whichever host ran it.
   3. `failed` when a case failed (the synthetic between-tests cases included);
   4. `error` for any other failing exit; else `passed`.
 
-  A reader treats `error` as the run's setup or the method being unavailable, never as an app failure to repair.
+  `error` is the run's setup or an unavailable method, never an app failure to repair.
 - **`reportBoundHelper`** — `message(text, bytes?)` (cut never inside a character, the mark included),
   `report(report, bounds?)` (failing cases kept first past the case bound, `truncated` counts the
   cut), `summary(report, reportRef)` → `TestRunSummary` (counts over every case, the failing ones

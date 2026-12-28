@@ -41,12 +41,12 @@
     "@owlmeans/client-flow": "^0.2.9-rc.5",
     "@owlmeans/client-i18n": "^0.2.9-rc.5",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/flow": "^0.2.8",
+    "@owlmeans/flow": "^0.2.9-rc.0",
     "@owlmeans/i18n": "^0.2.8",
-    "@owlmeans/oauth": "^0.2.8",
-    "@owlmeans/route": "^0.2.8"
+    "@owlmeans/oauth": "^0.2.9-rc.0",
+    "@owlmeans/route": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "@radix-ui/react-label": "*",

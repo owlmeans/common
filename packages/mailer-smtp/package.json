@@ -34,7 +34,7 @@
   "dependencies": {
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/mailer": "^0.2.9-rc.0",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "nodemailer": "^10.2.1"
   },
   "devDependencies": {

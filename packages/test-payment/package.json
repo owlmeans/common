@@ -38,7 +38,7 @@
     "@owlmeans/payment": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/server-payment": "^0.2.9-rc.6"
   },
   "devDependencies": {

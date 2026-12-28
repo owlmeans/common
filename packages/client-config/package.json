@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/client-config",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -31,7 +31,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/config": "^0.2.8"
+    "@owlmeans/config": "^0.2.9-rc.0"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",

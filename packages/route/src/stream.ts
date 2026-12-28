@@ -1,5 +1,5 @@
-import { DEFAULT_STREAM_TYPE, RouteProtocols, STREAM_BODY } from './consts.js'
-import type { RouteDeclaration, StreamBody, StreamBodyDeclaration, StreamBodyOptions } from './types.js'
+import { BINARY_ANSWER, DEFAULT_STREAM_TYPE, RouteProtocols, STREAM_BODY } from './consts.js'
+import type { BinaryAnswerDeclaration, RouteDeclaration, StreamBody, StreamBodyDeclaration, StreamBodyOptions } from './types.js'
 
 const assertMaxBytes = (maxBytes: unknown, where: string): number => {
   if (typeof maxBytes !== 'number' || !Number.isSafeInteger(maxBytes) || maxBytes <= 0) {
@@ -53,4 +53,24 @@ export const streamBodyOf = (route: Pick<RouteDeclaration, 'alias' | 'protocol' 
     maxBytes: assertMaxBytes(options.maxBytes, route.alias),
     types: typesOf(options.types, route.alias),
   }
+}
+
+/**
+ * Declare an HTTP route's answer as raw bytes — put the result in the route's `protocolOptions`, the answer in the
+ * protocol as `typed<Uint8Array>()`:
+ *
+ *     protocol(route(alias, '/:id/file', backend({ protocolOptions: binaryAnswer() })), contract(typed<Uint8Array>()))
+ *
+ * The handler returns a `Buffer`, a typed array or a stream. A refusal keeps its error: only a 2xx answer is bytes.
+ */
+export const binaryAnswer = (): BinaryAnswerDeclaration => Object.freeze({ answer: BINARY_ANSWER })
+
+/** Whether an HTTP route declares its answer as raw bytes. Read by `@owlmeans/api`. */
+export const isBinaryAnswer = (route: Pick<RouteDeclaration, 'protocol' | 'protocolOptions'>): boolean => {
+  if (route.protocol != null && route.protocol !== RouteProtocols.WEB) {
+    return false
+  }
+  const options = route.protocolOptions as Partial<BinaryAnswerDeclaration> | null | undefined
+
+  return options != null && typeof options === 'object' && options.answer === BINARY_ANSWER
 }

@@ -47,14 +47,14 @@
     }
   },
   "dependencies": {
-    "@owlmeans/bot": "^0.2.8",
+    "@owlmeans/bot": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-entrypoint": "^0.2.8"
+    "@owlmeans/server-entrypoint": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "ajv": "*"

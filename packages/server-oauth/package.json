@@ -35,18 +35,18 @@
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/auth-common": "^0.2.9-rc.2",
-    "@owlmeans/auth-token": "^0.2.8",
-    "@owlmeans/config": "^0.2.8",
+    "@owlmeans/auth-token": "^0.2.9-rc.0",
+    "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/mongo-resource": "^0.2.9-rc.2",
-    "@owlmeans/oauth": "^0.2.8",
+    "@owlmeans/oauth": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/route": "^0.2.8",
+    "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/server-api": "^0.2.9-rc.3",
     "@owlmeans/server-auth-token": "^0.2.9-rc.3",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/static-resource": "^0.2.8"
   },
   "peerDependencies": {
@@ -54,7 +54,7 @@
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/redis-resource": "^0.2.9-rc.2",
+    "@owlmeans/redis-resource": "^0.2.9-rc.3",
     "@owlmeans/server-auth-identity": "^0.2.9-rc.2",
     "@types/bun": "^1.4.4",
     "ajv": "^8.20.0",

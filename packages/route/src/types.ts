@@ -1,5 +1,5 @@
 import type { AppType, EntrypointReference } from '@owlmeans/context'
-import type { RouteProtocols, RouteMethod, STREAM_BODY } from './consts'
+import type { BINARY_ANSWER, RouteProtocols, RouteMethod, STREAM_BODY } from './consts'
 
 /** A built-in or package-owned transport identifier. */
 export type RouteProtocol = RouteProtocols | (string & {})
@@ -94,4 +94,13 @@ export interface StreamBody {
   readonly maxBytes: number
   /** Never empty; the first one is what a client sends a binary body as when the call names none. */
   readonly types: readonly string[]
+}
+
+/**
+ * `protocolOptions` of an HTTP (`RouteProtocols.WEB`) route whose successful answer is raw bytes: the client hands the
+ * caller a `Uint8Array` instead of reading the answer as JSON or text. Made with `binaryAnswer()`; a route with a streamed
+ * body as well spreads both: `{ ...streamBody({ maxBytes }), ...binaryAnswer() }`.
+ */
+export interface BinaryAnswerDeclaration {
+  readonly answer: typeof BINARY_ANSWER
 }

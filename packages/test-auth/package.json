@@ -36,7 +36,7 @@
     "@owlmeans/basic-envelope": "^0.2.9-rc.2",
     "@owlmeans/basic-keys": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/test": "^0.2.9-rc.2"
   },

@@ -40,7 +40,7 @@
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/storage-common": "^0.2.8",
     "file-type": "^22.2.0",
     "@owlmeans/file-inspector": "^0.2.9-rc.0"

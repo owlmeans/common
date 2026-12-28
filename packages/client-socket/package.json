@@ -49,7 +49,7 @@
     "@owlmeans/client-context": "^0.2.9-rc.2",
     "@owlmeans/client-entrypoint": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/socket": "^0.2.9-rc.0"
   },

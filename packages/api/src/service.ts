@@ -4,7 +4,7 @@ import type { ApiClient } from './types.js'
 import axios, { AxiosHeaders } from 'axios'
 import type { AxiosProgressEvent, AxiosRequestConfig, AxiosRequestTransformer, AxiosResponse } from 'axios'
 import type { CommonEntrypoint, TransferProgressListener } from '@owlmeans/entrypoint'
-import { RouteMethod, streamBodyOf } from '@owlmeans/route'
+import { isBinaryAnswer, RouteMethod, streamBodyOf } from '@owlmeans/route'
 import { logger, logThrottle } from '@owlmeans/log'
 import { DEFAULT_ALIAS, UNAUTHORIZED_ERROR } from './consts.js'
 import { responseUtils } from './utils/response.js'
@@ -115,6 +115,8 @@ export const createApiService = (alias: string = DEFAULT_ALIAS): ApiClient => {
         data: body.data,
         headers: requestHeaders,
         transformRequest: transformer,
+        // Bytes read as text lose what is no text: a route that declares its answer binary gets them whole.
+        ...(isBinaryAnswer(route) ? { responseType: 'arraybuffer', transformResponse: responseUtils.answerOfBytes } : {}),
         validateStatus: () => true,
         // Per-request timeout (ms); axios aborts the request and rejects on expiry.
         // Omitted/0 = no timeout (axios default), preserving existing callers.

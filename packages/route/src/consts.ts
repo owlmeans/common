@@ -24,5 +24,8 @@ export enum RouteProtocols {
 /** `protocolOptions.body` of an HTTP route whose request body is handed to the handler as a raw stream. */
 export const STREAM_BODY = 'stream'
 
+/** `protocolOptions.answer` of an HTTP route whose successful answer is raw bytes. */
+export const BINARY_ANSWER = 'binary'
+
 /** The content type a streamed-body route accepts when its declaration names none. */
 export const DEFAULT_STREAM_TYPE = 'application/octet-stream'

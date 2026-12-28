@@ -34,12 +34,12 @@
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/iam": "^0.2.9-rc.3",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/oidc": "^0.2.9-rc.2",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/server-oidc-rp": "^0.2.9-rc.5"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/flow",
-  "version": "0.2.8",
+  "version": "0.2.9-rc.0",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
-    "@owlmeans/config": "^0.2.8",
+    "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/i18n": "^0.2.8",
     "@owlmeans/resource": "^0.2.8",

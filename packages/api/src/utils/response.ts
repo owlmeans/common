@@ -38,6 +38,20 @@ export const createResponseUtils = (): ResponseUtils => {
     }
   }
 
+  const answerOfBytes: ResponseUtils['answerOfBytes'] = (data, _headers, status) => {
+    const bytes = data instanceof ArrayBuffer ? new Uint8Array(data)
+      : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : null
+    if (bytes == null || (status != null && status >= 200 && status < 300)) {
+      return bytes ?? data
+    }
+    const text = new TextDecoder().decode(bytes)
+    try {
+      return JSON.parse(text)
+    } catch {
+      return text
+    }
+  }
+
   /**
    * The error a non-2xx answer rejects with — always carrying the HTTP status and, when the server
    * sent one, its incident id.
@@ -119,7 +133,7 @@ export const createResponseUtils = (): ResponseUtils => {
     reply.resolve(response.headers, outcome)
   }
 
-  return { processResponse, statusError, headerOf, isAppAnswer }
+  return { processResponse, answerOfBytes, statusError, headerOf, isAppAnswer }
 }
 
 export const responseUtils = createResponseUtils()

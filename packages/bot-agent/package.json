@@ -33,7 +33,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/bot": "^0.2.8",
+    "@owlmeans/bot": "^0.2.9-rc.0",
     "@owlmeans/server-bot": "^0.2.9-rc.4"
   },
   "peerDependencies": {

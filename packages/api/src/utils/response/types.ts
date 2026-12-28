@@ -7,6 +7,11 @@ export interface ResponseUtils {
   /** Resolves `reply` with a 2xx answer's value, or rejects it with the failure of any other status. */
   processResponse: (response: AxiosResponse, reply: AbstractResponse<any>) => void
   /**
+   * The body of a route whose answer is declared binary, as axios's `transformResponse`: a 2xx answer's bytes as a
+   * `Uint8Array`, a failure's read as JSON or text — what every other route's failure is read from.
+   */
+  answerOfBytes: (data: unknown, headers: unknown, status?: number) => unknown
+  /**
    * The typed error of a bare status: `ServerCrashedError` (500), `ServerAuthError` (401),
    * `ApiClientError('forbidden[:<id>]')` (403), `ApiUnavailableError` for a 408/502/503/504 with no
    * incident id, `ApiStatusError` (`api:client:status:<n>[:<id>]`) for every other one.

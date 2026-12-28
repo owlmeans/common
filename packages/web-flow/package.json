@@ -38,7 +38,7 @@
     "@owlmeans/client-resource": "^0.2.9-rc.3",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
-    "@owlmeans/flow": "^0.2.8"
+    "@owlmeans/flow": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "react": "*"

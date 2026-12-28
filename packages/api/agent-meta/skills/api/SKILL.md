@@ -104,6 +104,9 @@ included, comes back and is mapped here.
 | 201 / 204 | Resolves with the body, or with the response headers when the body is empty |
 | any other | Rejects |
 
+The body is read as JSON, else as text. A route declared `binaryAnswer()` (`/route`) resolves a 2xx with the body's bytes as
+a `Uint8Array`; its refusals are read as every other route's.
+
 Every rejection keeps the HTTP status and, when the server sent one, its incident id (the
 `X-Incident-ID` header, read from `AxiosHeaders` or a plain object, else a bare UUID body — a
 browser reads that header cross-origin only when the server exposes it, the body covers the rest):

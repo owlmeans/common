@@ -45,7 +45,7 @@
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/mongo-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@scure/base": "^2.4.0",
     "mongodb": "^7.7.0"
   },

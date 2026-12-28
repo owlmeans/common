@@ -36,15 +36,15 @@
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/auth-common": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/marketing-consent": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-api": "^0.2.9-rc.3",
     "@owlmeans/server-auth-token": "^0.2.9-rc.3",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
-    "@owlmeans/server-entrypoint": "^0.2.8"
+    "@owlmeans/server-context": "^0.2.9-rc.1",
+    "@owlmeans/server-entrypoint": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "ajv": "*"

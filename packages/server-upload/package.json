@@ -35,23 +35,23 @@
   "dependencies": {
     "@owlmeans/auth-common": "^0.2.9-rc.2",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/file-inspector": "^0.2.9-rc.0",
     "@owlmeans/file-streams": "^0.2.9-rc.2",
     "@owlmeans/log": "^0.2.9-rc.0",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-entrypoint": "^0.2.8",
+    "@owlmeans/server-entrypoint": "^0.2.9-rc.0",
     "@owlmeans/storage-common": "^0.2.8",
-    "@owlmeans/upload": "^0.2.9-rc.0"
+    "@owlmeans/upload": "^0.2.9-rc.1"
   },
   "devDependencies": {
     "@owlmeans/api": "^0.2.9-rc.2",
     "@owlmeans/client-context": "^0.2.9-rc.2",
     "@owlmeans/client-entrypoint": "^0.2.9-rc.2",
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/route": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/route": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/static-resource": "^0.2.8",
     "@owlmeans/test-auth": "^0.2.9-rc.2",
     "@types/bun": "^1.4.4",

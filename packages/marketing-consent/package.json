@@ -34,8 +34,8 @@
   },
   "dependencies": {
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
-    "@owlmeans/route": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
+    "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/i18n": "^0.2.8"
   },

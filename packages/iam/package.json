@@ -34,10 +34,10 @@
   "dependencies": {
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/oidc": "^0.2.9-rc.2",
-    "@owlmeans/route": "^0.2.8"
+    "@owlmeans/route": "^0.2.9-rc.0"
   },
   "peerDependencies": {
     "ajv": "*"

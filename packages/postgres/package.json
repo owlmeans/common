@@ -36,7 +36,7 @@
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/postgres-resource": "^0.2.9-rc.3",
     "@owlmeans/resource": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/log": "^0.2.9-rc.0",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"

@@ -33,14 +33,14 @@
     }
   },
   "dependencies": {
-    "@owlmeans/common-voice": "^0.2.8",
+    "@owlmeans/common-voice": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/entrypoint": "^0.2.8",
+    "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/log": "^0.2.9-rc.0",
-    "@owlmeans/route": "^0.2.8",
+    "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-entrypoint": "^0.2.8",
+    "@owlmeans/server-entrypoint": "^0.2.9-rc.0",
     "@owlmeans/server-socket": "^0.2.9-rc.5",
     "@owlmeans/socket": "^0.2.9-rc.0"
   },
@@ -50,7 +50,7 @@
   "devDependencies": {
     "@owlmeans/auth": "^0.2.8",
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/server-context": "^0.2.9-rc.0",
+    "@owlmeans/server-context": "^0.2.9-rc.1",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
     "ajv": "^8.20.0",

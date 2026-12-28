@@ -29,7 +29,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/planning": "^0.2.9-rc.1"
+    "@owlmeans/planning": "^0.2.9-rc.2"
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
