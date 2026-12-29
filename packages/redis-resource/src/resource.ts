@@ -9,6 +9,8 @@ import {
 import { appendContextual, assertContext } from '@owlmeans/context'
 import { createIdOfLength, idHelper } from '@owlmeans/basic-ids'
 import type { Config, Context } from './types.local.js'
+import { STREAM_START } from './consts.local.js'
+import { streamEndOf } from './stream.js'
 
 const log = logger('redis-resource')
 
@@ -349,7 +351,7 @@ export const makeRedisResource = <
       const block = opts?.block ?? DEFAULT_STREAM_BLOCK
 
       if (group == null) {
-        let id = '$'
+        let id = await streamEndOf(resource.db.client, streamKey)
         do {
           const resp = await resource.db.client.xread('BLOCK', block, 'STREAMS', streamKey, id)
           if (!resp) continue
@@ -376,7 +378,7 @@ export const makeRedisResource = <
         const reclaim = async function* (): AsyncGenerator<R> {
           try {
             const [, entries] = await resource.db.client.xautoclaim(
-              streamKey, group, consumer, RECLAIM_IDLE, '0-0', 'COUNT', RECLAIM_COUNT
+              streamKey, group, consumer, RECLAIM_IDLE, STREAM_START, 'COUNT', RECLAIM_COUNT
             )
             for (const [id, fields] of entries as [string, string[]][]) {
               try {

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/did",
-  "version": "0.2.9-rc.1",
-  "generatedAt": "2026-12-17T00:10:05.130Z",
+  "version": "0.2.9-rc.2",
+  "generatedAt": "2026-12-27T21:58:17.557Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

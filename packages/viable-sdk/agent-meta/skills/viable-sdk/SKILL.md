@@ -9,7 +9,7 @@ user-invocable: false
 
 **Layer:** Tooling (Node/Bun; not a browser or React package)
 **Install:** `"@owlmeans/viable-sdk": "^0.2.8"` in `dependencies`
-**Subpaths:** `.` · `./executor` · `./run` · `./tools` · `./task`
+**Subpaths:** `.` · `./executor` · `./test-host` · `./source-host` · `./run` · `./tools` · `./task`
 **Contracts:** `@owlmeans/viable-common` (`./connect`, `./slot`, `./integrity`, and the planning
 vocabulary — the work-card types and their one flow) and `@owlmeans/planning` (the planning protocol tree
 and facade) — every name on the wire is declared there, so the SDK and the platform cannot spell one
@@ -43,9 +43,10 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `ToolHostKind` (`Stdio`/`Http`) · `ToolHost` (`client?`, `profile?` beside `extensions?`) · `ToolDeps` (`detach?`, `release?`, `inflight?` beside `attach`) · `ToolAnnotations` · `toolHostHelper` (`anyHost`/`localTarget`/`cloudTarget`/`withExecutor`/`delegatedLlm`/`sessionCapable`/`performsModelTasks`/`readsDisk`/`uploadsMaterials`) | The host description and the availability predicates |
 | `materialsToolHelper` (`inputsOf`/`precheck`/`send`/`renderOutcomes`/`renderCatalogue`/`renderText`/`reasonPhrase`) · `MaterialOutcome` · `MaterialsUploadOptions` | A new project's files: the disk read, the precheck against `MATERIALS_UPLOAD_POLICY`, the send-and-seal, the words |
 | `batchesToolHelper` (`prepare`/`send`/`renderOutcomes`/`renderBatch`/`pathOf`/`fileOf`) | The files of a work card, a request or a steering message (a batch): the precheck against the kind's policy, send then seal, the card batch's rendering — part [materials](parts/materials.md) |
-| `./executor`: `makeLocalSlotExecutor(dir, { log?, ports?, tests? })` (`LocalPortOptions`, `LocalTestOptions`), `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` included), `createLocalShellHelper(files, subproject?, { ports? })` (`buildWeb(app?, env?)` beside the slot commands), `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir, { ports? })` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` (`reclaimPort`, `killGroupAndWait`/`killPidGroupAndWait`, …), `childEnvHelper` (`compose`/`composeCommand`) · `TEST_CHILD_ENV_KEYS` · `TEST_CHILD_ENV_PREFIXES` · `TEST_CHILD_ENV_DENIED` · `CHILD_ENV_REGISTRY_KEYS` | The publisher's workload, on somebody's laptop |
+| `./executor`: `makeLocalSlotExecutor(dir, { log?, ports?, tests? })` (`LocalPortOptions`, `LocalTestOptions`), `createLocalFileHelper` (the publisher's file commands, `writeBinaryFile`/`readBinaryFile` and the source commands included), `createLocalShellHelper(files, subproject?, { ports? })` (`buildWeb(app?, env?)` beside the slot commands), `makeLocalGitHelper(dir).dispatchGitCommand`, `integrityHelper` (`verifyTarget`/`collectTargetFiles`/`readTargetFiles`/`forgetIntegrity`), `makeLayoutHelper(dir)` (`targetPaths`/`apps`/`apiPath(app?)`/`webPath(app?)`/`workerPath`), `makeTargetEnvHelper(dir, { ports? })` (`backendEnv(app?)`/`frontendEnv(app?)`), `healthHelper` (`classifyTargetHealth`/`readTargetHealth`), `runBootCheck`, `confineToProject`, `spawnHelper` (`reclaimPort`, `killGroupAndWait`/`killPidGroupAndWait`, …), `childEnvHelper` (`compose`/`composeCommand`) · `TEST_CHILD_ENV_KEYS` · `TEST_CHILD_ENV_PREFIXES` · `TEST_CHILD_ENV_DENIED` · `CHILD_ENV_REGISTRY_KEYS` | The publisher's workload, on somebody's laptop |
 | `./executor` (tests): `makeCheckJobHelper(dir, deps)` · `makeTestStackHelper(dir, deps)` (`LocalTestStackUpArgs`, `TestStackEnv`) · the core `makeCheckJobSupervisor` / `makeTestStackSupervisor` (`CheckJobPorts`, `TestStackPorts`, `TestHostPorts`) · `testRunRegistry` · `makeDetachedRecordUtils` · `checkReportHelper` · `CheckJobError` · `TestStackError` · `CHECK_JOB_MARKER` · `TEST_STACK_MARKER` · `CHECK_JOB_DIR` · `DIAG_JOB_DIR` · `CHECK_JOB_FILES` · `TEST_STACK_DIR` · `TEST_STACK_FILES` · `TEST_CHROMIUM_ARGS` · `TEST_KIT_PRELOAD` · `TEST_STACK_READY_WINDOW` | The check jobs — part [test-commands](parts/test-commands.md); the hermetic test stack — part [test-stack](parts/test-stack.md) |
 | `./test-host`: the test commands' core alone (`makeCheckJobSupervisor`, `makeTestStackSupervisor`, their consts and types, `createTestRunRegistry`, `makeDetachedRecordUtils`, `childEnvHelper`) — node built-ins and viable-common only, bundleable | What a host other than the local executor (a slot's publisher) runs the check jobs and the test stack with, on its own ports — part [test-commands](parts/test-commands.md) |
+| `./source-host`: `makeSourceToolsHelper({ root, files, list, refused, searchMs? })` (`SourceToolsHelper`, `SourceToolsHost`) · `makeTreeFileHelper({ resolve, escaped })` (`TreeFileHelper`: `within`/`exclusive`/`replace`) — bundleable like `./test-host` | The core of the source commands for the local executor and a slot's publisher alike: a behaviour change goes here, never into a host's copy |
 | `./run`: `makeLocalRunHelper(dir, { ports? })` (`runLocal`, `stopLocal`, `localStatus`), `createLocalServer(getWebDir, { apiPort?, apps? })`, `makeRunStateHelper(dir, { ports? })` (`startApi(env?, app?)`/`startWorker`/`restartApi(app?)`, `readRun`/`writeRun`/`clearRun`), `runProcessHelper.stopProcess` | Building and running the generated app locally — every app of a split project on the one web port |
 | `makeMarkerHelper(dir)` (`readMarker`/`writeMarker`/`discoverProject`/`isViableTree`) · `makeProjectEnvHelper(dir)` (`readEnv`/`writeEnv`/`envStatus`) · `dotenvHelper.replaceManagedBlock` | The `.viable/connect.json` marker and the managed `.env` block |
 | `SdkError`, `SdkAuthError`, `SdkMisconfigured`, `SdkUnsupported` | Registered `ResilientError` classes |
@@ -416,10 +417,28 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
 | `run_cards_together { projectId?, cards[], title? }` | `cards.together { cards: ids, start: true }` over cards that are not running (planned, design-failed, designed or failed, in no spec), then the spec's status | write |
 | `run_all_cards { projectId?, confirm? }` | without `confirm`: `cards.plan` rendered, remembered for 30 min, nothing run; with `confirm: true`: the remembered proposal (else a fresh one) → `cards.runAll` | write |
 | `rerun_card { projectId?, cardId, scope: failed\|unfinished }` | `cards.rerun { card, scope }` (`CARD_RERUN_SCOPES` = the wire values of `WorkRerunScope`): a spec or a feature started as the person's Start for exactly its failed cards (their design or their development — `failed`, `design-failed`) or its unfinished ones (planned, designed, design-failed, failed; a feature: its user stories) — spends credits like `run_card` for a spec or a feature, no `confirm` (as `run_card`); answered `renderRerun` + the card's status | write |
-| `repair_card { projectId?, cardId }` | `cards.repair { card }` (an absent member → `CARDS_UNSUPPORTED`): a failed card whose design a design-repair contradiction blocked — the platform's free flight fixes the code that contradicts the type catalogue, then starts the card's last assignment (Design or Start) again; spends credits (the free-flight floor, then the card's own gate), no `confirm`; answered `renderRepair` (accepted: followed through `project_activity`, never repeated — `CARD_REPAIR_FOLLOW`) + the card's status | write |
+| `repair_card { projectId?, cardId }` | `cards.repair { card }` (an absent member → `CARDS_UNSUPPORTED`): a failed card the project itself holds up, told by a lead in its warning (`REPAIR_LEADS`: `project-repair:broken`, and the `design-repair:` leads stored cards still carry) — the platform mends the project, then starts the card's last assignment (Design or Start) again; spends credits (the free-flight floor, then the card's own gate), no `confirm`; answered `renderRepair` (accepted: followed through `project_activity`, never repeated — `CARD_REPAIR_FOLLOW`) + the card's status | write |
 | `card_status { projectId?, cardId }` | `cards.status`: members, plan, open proposals, a task's inputs `set`/`missing` with `inputsUrl` (where the USER types a secret), run, question, `next:` | read-only |
 | `card_design { projectId?, cardId }` | `cardsToolHelper.designOf` → `renderDesign`: the card's current design digested, what its development learned, a container's overview, `next:` | read-only |
+| `card_flow { projectId?, cardId }` | `cards.flow` (an optional member; absent or 404 → `CARD_FLOW_UNSUPPORTED`): the card's runs, oldest first, each with the steps done, the one it is at or failed at, those ahead | read-only |
 | `delete_card { projectId?, cardId }` | the delete, then the two unlocked observations `delete_story` waits for | destructive |
+
+**The `records` group** (`tools/records.ts`, `recordsToolHelper`) is what the project knows about itself — entities with attributes,
+screens, layouts, tests (`viable-common` § records):
+
+| Tool | What it does | Annotation |
+|---|---|---|
+| `list_records { projectId?, kind? }` | `records.list`: a line per record — key, title, state, hint | read-only |
+| `get_record { projectId?, kind, key }` | `records.get`: the record whole, the open cards that use it, its `seq` | read-only |
+| `save_record { projectId?, kind, key?, record, seq? }` | `records.save { record, expect: seq ?? null }`: the WHOLE record; no `seq` → a new one, its key spelled from its name (`RECORD_UNNAMED` when none can be); the lists its kind always holds are filled in (`RECORD_LISTS`). `saved: false` (another `seq`) → an error answer with the record as it stands | write |
+| `delete_record { projectId?, kind, key }` | `records.remove`; an open card's record is refused (`record-in-use`) | destructive |
+
+- `ConnectorApi.records` and `cards.flow` are optional members: a connector or a platform older than them answers
+  `RECORDS_UNSUPPORTED` / `CARD_FLOW_UNSUPPORTED`, never an error.
+- `version`, `key`, `origin`, `state` and a test's last run are the platform's: what a caller sends for them is ignored.
+- A body its kind does not have arrives as `planning:fields-invalid:body:…`; that marker, `record-in-use` and `record-key` stand
+  before the generic story refusals in `tools/refusal.ts`, so nobody is told about a story.
+- Spec: `tests/records-tools.spec.ts`.
 
 - **Story tools are untouched**: their names, inputs, bodies and answers stay as they were; `create_story`
   never sends the marker, so a story stays a story.
@@ -513,7 +532,7 @@ the renderers, `routeMissing`, `currentDocument` / `designOf` / `renderDesign`) 
   instructions (`instructionsHelper.compose`) give the story flow (planned → in-design → designed →
   in-progress → completed | failed, design-failed) and `run_card` / `design_card` / `card_design`, and
   `PLATFORM_CATALOGUE.capabilities` `stories` and `cards` say the same.
-- Spec: `tests/cards-tools.spec.ts` (the group of thirteen, the marker, inputs without values, members, the start and
+- Spec: `tests/cards-tools.spec.ts` (the group whole, the marker, inputs without values, members, the start and
   its status, `design_card`'s move and its refusals, a designed card's next action, `card_design`'s digest,
   overview, absent and outdated design, the per-gate phrases, Run together, Run all's proposal and its
   confirm, a container's re-run and its refusals, a blocked card's repair (its route, the member-less connector, its
@@ -766,9 +785,10 @@ move of an area with nothing built is reversible and a repeat is refused; output
   (`layout.apiPath(app)`) with its env (`targetEnv.backendEnv(app)`: the app map's port, base and mount,
   the boot-check port and schema over it) and polls its own health path (`appMapHelper.healthPath`);
   each app has its own job and verdict (`bootCheckStatus({ app })`, job key `<dir>#<app>`, main's
-  `<dir>`), and the checks share the boot-check port, so callers run them one after another. Absent or
-  `main`: main's check, unchanged. Without a `DATABASE_URL` in the root `.env` the check answers
-  `Boot check skipped: .env declares no DATABASE_URL` (phase `schema`) instead of booting. Spec:
+  `<dir>`), and the checks of one project share the boot-check port, so callers run them one after another. Absent or
+  `main`: main's check, unchanged. Without a `DATABASE_URL` in the root `.env`, or with nothing listening
+  where it points, the check starts nothing and answers `Boot check skipped: …` (phase `schema`): the engine reads
+  that prefix (`START_SKIPPED`) as "not tried here", never as a fault of the code. Spec:
   `tests/executor-boot-apps.spec.ts` (fixture `tests/split-tree-fixture.ts`).
 - **`restart_project_app { projectId?, app, web? }`** — cloud: `api.sandbox.restartApp` (`web: true` →
   `{ api: true, web: true }`, else `{}`); local: the run record must hold the app, then
@@ -1387,6 +1407,12 @@ Rules for the local executor:
   enter the browser environment. The platform's local configure uses the web port for both
   `FRONTEND_PORT` and `BACKEND_PORT`, with `/api` proxied to the backend port.
 
+- **A person is asked for a database and a queue store, never for the platform's settings.** `REQUIRED_ENV_KEYS`
+  (`OIDC_ISSUER_URL`, `OIDC_CLIENT`, `OIDC_SECRET`) are written by the platform's configure push; while one is absent the
+  setup report names it in `settings`, the guide prints `LOCAL_SETTINGS_ABSENT` (wait, never ask, never write one) instead
+  of calling the project ready, `run_local` refuses, and the presented `missing` carries `settings`. No text of these
+  tools tells an agent to ask the user for such a name (`tests/setup.spec.ts`).
+
 - **Every child starts from `childEnvHelper`'s allow-list, never from the host's whole environment.**
   A developer's shell or a library host holds the LLM proxy's secret, registry passwords and provider
   keys; a generated app, its tests and the model they reach see none of them. `compose(extra)` takes
@@ -1440,6 +1466,14 @@ Rules for the local executor:
   that resolves out of the project is a `SandboxPathError` — the name is confined, then what it
   resolves to; a directory, an oversized file or a bad payload is a `FileCommandRefused`; a missing
   file is the filesystem's ENOENT. `executor-binary.spec.ts` drives both through the dispatcher.
+- **The source commands (`SearchSources`, `ReadRange`, `HashFiles`, `WriteFileIf`, `ApplyEdits`) have one core, `source.ts`**,
+  its text rules viable-common's `sourceTextHelper` (`executor-source.spec.ts`). Paths go through `TreeFileHelper.within`; every
+  change of a file, plain writes included, through its `exclusive`, so nothing lands between the compared hash and the write.
+- **Where a search may go is viable-common's `searchScopeHelper`**, shared with the engine's fallback and in-memory files: no installed
+  or built folder, except inside ONE package named as a folder (`node_modules/<name>`), whose `build` is all there is to read.
+- **A caller's regular expression runs in a child process that is killed** (`source/pattern-probe.ts`): Bun cannot terminate a
+  worker inside one, and answers "no match" when it gives up. An undecided file is `skipped` and the answer `truncated`.
+- **`RuntimeInfo` lists `LOCAL_RUNTIME_CAPABILITIES`** (`source-tools`), never `tests`: the platform would verify cards here.
 - **An absolute path from elsewhere on the machine is re-rooted inside the project**, not refused —
   the publisher's own behaviour, kept deliberately and pinned by a test. Concatenating it onto the
   root instead builds a shadow tree: the write reports success, a later read of the same name
@@ -1512,10 +1546,14 @@ Two rules, both ported from the publisher because a laptop needs them more than 
   port (the socket's inode in `/proc/net/tcp{,6}`, found among `/proc/<pid>/fd`). Never a port alone —
   a process this connector did not start is not its to signal — and never a marker alone: reclaiming
   sends SIGKILL, a marker on its own matches any command line that mentions it, and another port
-  block runs the very same command lines beside this one. It answers `false` when the port stays busy
+  block runs the very same command lines beside this one. With a third argument, `root`, it kills only a process working
+  inside that folder: ANOTHER PROJECT'S boot check or test stack runs the same command line on the same default port and
+  is at work, not left over. The boot check and the test stack always pass it. It answers `false` when the port stays busy
   with nothing of ours holding it; where `/proc` cannot be read nothing is reclaimed.
   `killPidGroupAndWait(pid)` is the group wait for a process known only by its pid (found by its
   marker after its spawner is gone). `executor-ports.spec.ts` pins two blocks side by side.
+- A port somebody else holds is no fault of the application: the boot check and the test stack go on to the next of
+  `PORT_SHIFTS` (`executor/consts.local.ts`), and a check that finds all of them taken answers `Boot check skipped: …`.
 
 ## Running the generated app locally
 

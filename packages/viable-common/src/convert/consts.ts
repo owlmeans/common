@@ -377,6 +377,8 @@ export enum PlatformFlow {
   OrganizationSwitch = 'organization-switch',
   /** Creating a new organization of one's own — inside the same switch. Tenanted origins only. */
   OrganizationCreate = 'organization-create',
+  /** Work on the application itself — started, built, tested, seeded, deployed, watched — by its developers and operators. */
+  Operations = 'operations',
 }
 
 /**
@@ -514,7 +516,6 @@ export const CONVERSION_SUMMARY_ROOT = 'root'
 export const CONVERSION_SEED_DIR = `${CONVERSION_DIR}/seed`
 /** The carried seed data itself, beside its description. */
 export const CONVERSION_SEED_DATA_DIR = `${CONVERSION_SEED_DIR}/data`
-
 
 /**
  * The two agent-memory nodes a conversion writes into the TARGET's own harness.
@@ -739,8 +740,3 @@ export const CONVERSION_INQUIRY = {
   areasMap: 'convert.areas.map',
   originRelocate: 'convert.origin.relocate',
 } as const
-
-/** The reasons a convertibility verdict can carry, for a consumer building its own enum check. */
-export const ConvertibilityReasonValues = Object.values(ConvertibilityReason)
-export const ConvertibilityVerdictValues = Object.values(ConvertibilityVerdict)
-export const EstimateSliceValues = Object.values(EstimateSlice)

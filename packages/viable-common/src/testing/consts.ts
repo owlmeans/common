@@ -255,3 +255,6 @@ export const TEST_REPORT_CASE_NAMES = Object.freeze({
  * `PROBE_TICKET_FILE`: the executor writes it, the target's probe identity and the test kit read it.
  */
 export const TEST_PROBE_TICKET_FILE = 'viable-probe.json'
+
+/** The personas' sign-in identities of a stack, in the same directory: what {@link TestEnv.Identities} names for a job on it. */
+export const TEST_IDENTITIES_FILE = 'identities.json'

@@ -2,7 +2,8 @@ import type { ResourceRecord } from '@owlmeans/resource'
 import type { MongoResource } from '../types.js'
 import type { Collection, Document } from 'mongodb'
 import { logger } from '@owlmeans/log'
-import { REPORTED_FIELDS } from './consts.local.js'
+import { mongoBootUtils } from './boot.js'
+import { INDEX_NOT_FOUND, REPORTED_FIELDS } from './consts.local.js'
 import type { MongoIndexUtils } from './indexes/types.js'
 
 const log = logger('mongo-resource')
@@ -41,11 +42,11 @@ export const createMongoIndexUtils = (): MongoIndexUtils => {
         }
         log.debug('Recreate index', { resource: resource.alias, index: index.name })
         try {
-          await collection.dropIndex(index.name)
+          await mongoBootUtils.whenFree(async () => await collection.dropIndex(index.name))
         } catch (e) {
           // IndexNotFound: another process booting alongside this one dropped it first — it is
           // recreating the same declaration, so there is nothing here to fail over.
-          if ((e as { code?: number }).code !== 27) throw e
+          if ((e as { code?: number }).code !== INDEX_NOT_FOUND) throw e
         }
         await create()
       }

@@ -447,6 +447,7 @@ export const makePipeline = <S extends PipelineState, C>(
         const step = declared.step
         const index = order.indexOf(step) + 1
         const handler = handlers.get(step)!
+        const askedHere = (): boolean => outcome.stopped === 'inquiry' && outcome.inquiry?.step === step
 
         if (outcome.stopped == null && args.stop?.aborted === true) {
           // The cooperative stop: no step starts once it is aborted. Recorded rather than thrown — a
@@ -549,6 +550,13 @@ export const makePipeline = <S extends PipelineState, C>(
             // failure nor an optional warning — either would be written to a row it no longer holds.
             outcome.lost ??= e as PipelineClaimLost
             throw e
+          }
+          if (askedHere() && pipelineStopHelper.reasonOf(e) !== 'inquiry') {
+            // The step that asked did not leave with its question: a branch of it parked while its other work went on,
+            // and that work met a stop, a spent budget or a fault. The run ends by what ended the step.
+            outcome.stopped = null
+            outcome.inquiry = null
+            row.inquiry = undefined
           }
           if (isStop(e)) {
             // Its own boundary check, a question parked, a composed child that stopped short, or the

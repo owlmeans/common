@@ -158,9 +158,8 @@ export enum ModelTier {
 /**
  * Role → tier.
  *
- * Keyed by the role names the platform's model presets use (`ChatModelPurpose` in
- * `@owlmeans/viable`), listed here because the parent-facing contract must not depend on the
- * library that defines them. A role absent from this table gets {@link ModelTier.Standard}.
+ * Keyed by the values of `ModelRole`. The platform stamps the tier onto the task, so a client needs no table of its own. A role
+ * absent from it gets {@link ModelTier.Standard}.
  */
 export const MODEL_TIER_ROLES: Record<string, ModelTier> = {
   'senior-ba': ModelTier.Strong,
@@ -168,14 +167,10 @@ export const MODEL_TIER_ROLES: Record<string, ModelTier> = {
   'senior-ui-developer': ModelTier.Strong,
   'senior-designer': ModelTier.Strong,
   'dev-orchestrator': ModelTier.Strong,
-  'backend-domain-architect': ModelTier.Strong,
   'data-architect': ModelTier.Strong,
   'api-architect': ModelTier.Strong,
   'view-architect': ModelTier.Strong,
-  'state-architect': ModelTier.Strong,
-  'navigation-architect': ModelTier.Strong,
   'middle-ba': ModelTier.Standard,
-  'middle-developer': ModelTier.Standard,
   'middle-designer': ModelTier.Standard,
   'product-manager': ModelTier.Standard,
   'utility': ModelTier.Cheap,
@@ -190,7 +185,6 @@ export const MODEL_TIER_ROLES: Record<string, ModelTier> = {
   'flow-architect': ModelTier.Strong,
   'restorer': ModelTier.Strong,
   'judge': ModelTier.Strong,
-  'research-agent': ModelTier.Cheap,
 }
 
 /** What the model task asks the parent's subagent to produce. */
@@ -976,7 +970,7 @@ export const connect = Object.freeze({
    * failed or unfinished members (the person's Start, the container's gate); `repair` fixes the project's
    * code a card's design was blocked by (a design-repair contradiction) in a free-flight run, then starts
    * the card's last assignment again (the web's Repair project); `developOnly` is the person's Start without the
-   * browser tests (the web's Develop only: `fields.e2e: false`).
+   * browser tests (the web's Develop only: `fields.e2e: false`); `flow` reads where a card's runs stand, step by step.
    */
   cards: Object.freeze({
     status: 'viable:manager-api:connect:cards:status',
@@ -986,6 +980,7 @@ export const connect = Object.freeze({
     rerun: 'viable:manager-api:connect:cards:rerun',
     repair: 'viable:manager-api:connect:cards:repair',
     developOnly: 'viable:manager-api:connect:cards:develop-only',
+    flow: 'viable:manager-api:connect:cards:flow',
     /**
      * A card's batch: read (`get` — the batch or `null`) and one of its files' text (`read`, the
      * materials read's answer). Its files are uploaded through `project.batches`.
@@ -996,6 +991,17 @@ export const connect = Object.freeze({
     }),
     /** Whether the card's text is read for links, "search online" requests and packages at its Start. */
     references: 'viable:manager-api:connect:cards:references',
+  }),
+  /**
+   * What the project knows about itself — its entities with their attributes, screens, layouts and tests: listed, read,
+   * written whole against the `seq` that was read, removed. The web's Knowledge screen under the same rules (a run that
+   * holds the project, a record in use, the content gate).
+   */
+  records: Object.freeze({
+    list: 'viable:manager-api:connect:records:list',
+    get: 'viable:manager-api:connect:records:get',
+    save: 'viable:manager-api:connect:records:save',
+    remove: 'viable:manager-api:connect:records:remove',
   }),
   convert: Object.freeze({
     create: 'viable:manager-api:connect:convert:create',

@@ -13,6 +13,7 @@ import { promptUtils } from '../utils/prompt.js'
 import { pluginUtils } from './utils.js'
 import { llmTransportRegistry } from './transport.js'
 import {
+  ANSWER_CUT_SHORT,
   CacheBoundary, CacheDialect, OPENAI_EFFORT_SUPPORT, OPENAI_EXPLICIT_CACHE_PREFIXES, OPENAI_FAMILY,
   OPENAI_HIDDEN_PROPERTY_NAMES, OPENAI_MEDIA_LIMITS, OpenAiMediaDialect, REASONING_MIN_MAX_TOKENS, RESPONSES_API_PREFIXES,
 } from './consts.js'
@@ -331,6 +332,12 @@ export const openAiFamily: OpenAiFamily = {
     }
 
     return calls
+  },
+
+  discards: message => {
+    const { id, status, output } = (message.response_metadata ?? {}) as { id?: unknown, status?: unknown, output?: unknown }
+
+    return typeof id === 'string' && status == null && output == null ? ANSWER_CUT_SHORT : undefined
   },
 
   media: (part: MediaPart): unknown => part.type === 'image'

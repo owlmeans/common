@@ -144,6 +144,9 @@ base). An app never reads, resumes or discards another app's landing; a record u
   parameters (`/records/:id` → `{ id }`), stored only when there are some — `@owlmeans/client-auth`'s login
   facade parks `useLogin(target)`'s screen with it. One record, one reader: the later write replaces
   the earlier, whichever helper wrote it. `false` when `FLOW_STATE` is not registered.
+- `.settled()` resolves once every landing whose suspending was asked for in this document is written or has failed
+  (also one whose flow model is still being built), for at most 2 s. Whoever leaves the page awaits it first: an
+  unfinished write is lost with the document, and the person lands on `HOME` instead of where they were going.
 - `.discardSuspendedLanding()` deletes the record unread — for a sign-in that ended without
   signing anyone in, so its landing cannot hijack the next, unrelated one. A no-op with nothing there.
 - `.resumeSuspendedFlow()` returns `{ entrypoint, params?, query }` (`params` only when the landing was

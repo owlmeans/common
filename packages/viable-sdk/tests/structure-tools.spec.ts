@@ -452,6 +452,10 @@ describe('viable-sdk — project_structure and update_project_structure', () => 
       .toContain('waits for the person\'s decision')
     expect(refusalHelper.refusalPhrase(new Error('preliminary:agreement-required:rounds')))
       .toContain('free advice rounds of this project are used up')
+    // A confirm that came too early says what to wait for.
+    expect(refusalHelper.refusalPhrase(new Error('preliminary:incomplete:vision:running'))).toContain('not drafted yet, so there is nothing to confirm')
+    expect(refusalHelper.refusalPhrase(new Error('preliminary:incomplete:structure:awaiting'))).toContain('waits for the person\'s decision')
+    expect(refusalHelper.refusalPhrase(new Error('preliminary:ledger-open:R3,M2'))).toContain('nowhere (R3,M2)')
   })
 })
 

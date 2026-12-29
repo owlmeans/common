@@ -330,7 +330,28 @@ export enum ViableSpecCategory {
   Ledger = 'ledger',
   /** What the analysis drafted before confirm, for the person to approve (`CreationPlan`, `CREATION_PLAN_VERSION`). */
   CreationPlan = 'creation-plan',
+  /** A card's role specifications, beside its `vision`: the analyst's, the UX and UI designers', the architect's. */
+  Analysis = 'analysis',
+  Ux = 'ux',
+  Ui = 'ui',
+  Architecture = 'architecture',
+  /** How every action of a card is performed and who may do it (`ActionSheet`). */
+  Actions = 'actions',
+  /** Every attempt to make a card's failing tests pass (`FixLedger`). Read-only. */
+  FixLedger = 'fix-ledger',
+  /** What the steps of a card's last run told each other (`HandoffDocument`). Read-only. */
+  Handoff = 'handoff',
+  /** The project's own records, one document each, `ref` = the record's key. */
+  Entity = 'entity',
+  Screen = 'screen',
+  Layout = 'layout',
+  Test = 'test',
 }
+
+/** The role specifications of a work card, in the order they are written. */
+export const VIABLE_ROLE_SPEC_CATEGORIES: readonly ViableSpecCategory[] = Object.freeze([
+  ViableSpecCategory.Vision, ViableSpecCategory.Analysis, ViableSpecCategory.Ux, ViableSpecCategory.Ui, ViableSpecCategory.Architecture,
+])
 
 /** How many revisions of a `design`, `run-design`, `summary`, `scaffold` or `requirements` document the history must be able to answer. */
 export const VIABLE_DESIGN_REVISIONS_KEPT = 3
@@ -347,6 +368,11 @@ export enum ViableRelationship {
   Follows = 'follows',
   SharesWidget = 'shares-widget',
   SharesScreen = 'shares-screen',
+  /** The project's records a card deals with — from the card to the record's document. */
+  UsesEntity = 'uses-entity',
+  UsesScreen = 'uses-screen',
+  UsesLayout = 'uses-layout',
+  VerifiedBy = 'verified-by',
 }
 
 /**

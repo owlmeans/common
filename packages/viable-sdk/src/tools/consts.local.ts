@@ -268,14 +268,16 @@ export const CHANGE_GATE = 'change'
 export const SPEC_FLOOR_CREDITS = 100_000
 
 /**
- * The leads of a design the platform refused because the project's code contradicts its type catalogue —
- * `design-repair:blocked: <reasons>` before any model call, `design-repair:unresolved: <reasons>` when its
- * repair step still found one. Read off a failed card's warning (wrapped and capped, so matched anywhere in
- * it): such a card is offered `repair_card`, never `run_card` alone, which fails the same way again.
+ * The leads of a card the project's own state holds up: `project-repair:broken: <what fails>` — the project does not
+ * build, even with everything of the card's run taken back — and two an earlier engine wrote for a design the project's
+ * code contradicted, still found on stored cards: `design-repair:blocked: <reasons>` and `design-repair:unresolved:
+ * <reasons>`. Read off a failed card's warning (wrapped and capped, so matched anywhere in it): such a card is offered
+ * `repair_card`, never `run_card` alone, which fails the same way again.
  */
+export const PROJECT_REPAIR_BROKEN_LEAD = 'project-repair:broken:'
 export const DESIGN_REPAIR_BLOCKED_LEAD = 'design-repair:blocked:'
 export const DESIGN_REPAIR_UNRESOLVED_LEAD = 'design-repair:unresolved:'
-export const DESIGN_REPAIR_LEADS: readonly string[] = Object.freeze([DESIGN_REPAIR_BLOCKED_LEAD, DESIGN_REPAIR_UNRESOLVED_LEAD])
+export const REPAIR_LEADS: readonly string[] = Object.freeze([PROJECT_REPAIR_BROKEN_LEAD, DESIGN_REPAIR_BLOCKED_LEAD, DESIGN_REPAIR_UNRESOLVED_LEAD])
 
 /** Why a retype was refused (`retype:<why>`), in words. */
 export const RETYPE_REFUSALS: Readonly<Record<string, string>> = {

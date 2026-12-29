@@ -1,8 +1,9 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { SlotCommandType, SlotShellCommand } from '@owlmeans/viable-common'
 import { integrityHelper, makeLocalSlotExecutor } from '../src/executor/index.js'
+import { makeListeningFixture } from './listening-fixture.js'
 import { makeSplitTreeFixture } from './split-tree-fixture.js'
 
 /**
@@ -15,6 +16,8 @@ import { makeSplitTreeFixture } from './split-tree-fixture.js'
  * package, env or path fails at once instead of waiting out the ready window.
  */
 const { splitTree, materialize, cleanup } = makeSplitTreeFixture('sdk-boot-apps-spec', 'viable-sdk-boot-')
+
+const database = makeListeningFixture()
 
 /** Each app's api package and the api base its env must carry (`appMapHelper.apiBase`). */
 const APIS: Record<string, { pkg: string, base: string }> = {
@@ -38,7 +41,7 @@ Bun.serve({ port: Number(process.env.BACKEND_PORT), hostname: '127.0.0.1', fetch
 /** A split tree whose `app` api is the only one that can come up. */
 const tree = async (app: string): Promise<string> => {
   const root = await materialize(splitTree())
-  await writeFile(path.join(root, '.env'), 'DATABASE_URL=postgres://boot:check@127.0.0.1:5999/boot\n')
+  await writeFile(path.join(root, '.env'), `DATABASE_URL=postgres://boot:check@127.0.0.1:${database.port()}/boot\n`)
   for (const [name, { pkg, base }] of Object.entries(APIS)) {
     await mkdir(path.join(root, 'sources', pkg, 'dist'), { recursive: true })
     await writeFile(path.join(root, 'sources', pkg, 'dist', 'index.js'), server(pkg, base, name === app))
@@ -62,8 +65,12 @@ const boot = async (root: string, app?: string): Promise<{ result: string | null
   }
 }
 
+beforeAll(database.open)
 beforeEach(() => { integrityHelper.forgetIntegrity() })
-afterAll(async () => { await cleanup() })
+afterAll(async () => {
+  database.close()
+  await cleanup()
+})
 
 describe('viable-sdk — the local boot check of a tree split into apps', () => {
   test('main boots from sources/api on /api/healtz — the one-app path, unchanged', async () => {
@@ -77,6 +84,14 @@ describe('viable-sdk — the local boot check of a tree split into apps', () => 
     expect(asMain.phase).toBe('boot')
     expect(asMain.result).toContain('package api asked /api/healtz with base api')
   }, 90_000)
+
+  test('without a database to reach nothing is started, and the answer says so', async () => {
+    const root = await tree('main')
+    await writeFile(path.join(root, '.env'), 'DATABASE_URL=postgres://boot:check@127.0.0.1:1/boot\n')
+    const { result, phase } = await boot(root)
+    expect(phase).toBe('schema')
+    expect(result).toStartWith('Boot check skipped: nothing is listening at 127.0.0.1:1')
+  }, 30_000)
 
   test('a verdict belongs to its app: another app\'s status reads its own job', async () => {
     const root = await tree('backoffice')

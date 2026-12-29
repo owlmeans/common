@@ -37,6 +37,12 @@ export const AGENT_STOP_INSTRUCTION = 'The person stopped you. Do not call any t
  */
 export const AGENT_CALL_IDLE_MS = 10 * 60_000
 
+/**
+ * How often one round is asked again of the same model after an answer its provider plugin threw away
+ * (`LlmPlugin.discards`). Past it the answer is a failed call like any other.
+ */
+export const AGENT_DISCARDED_RETRIES = 2
+
 /** What a call cut on its idle limit fails with. */
 export const AGENT_CALL_STALLED = 'agent:call-stalled'
 

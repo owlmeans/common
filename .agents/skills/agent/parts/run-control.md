@@ -1,9 +1,9 @@
 ---
 name: run-control
-description: Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).
+description: Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), shortening old tool results (shortenResults), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).
 metadata:
   purposes: agent, job
-  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, callIdleMs, AGENT_CALL_IDLE_MS, AGENT_CALL_STALLED, streamHelper, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, fallbacks, deadlineHelper
+  mentions: deadlineAt, AgentResult.expired, AGENT_EXPIRED_NOTE, AGENT_EXPIRED_TOOL_RESULT, callIdleMs, AGENT_CALL_IDLE_MS, AGENT_CALL_STALLED, onRetry, AGENT_DISCARDED_RETRIES, AgentCallDiscardedError, streamHelper, onIdle, AgentIdleHook, idleNudges, AGENT_IDLE_NUDGES, shortenResults, AgentResultsHook, fallbacks, deadlineHelper
 ---
 
 # @owlmeans/agent — Run control
@@ -27,6 +27,10 @@ the EARLIER of the two applies (`deadlineHelper.earliest`).
   provider held the run, and the person's stop with it, for as long as the connection lived. A caller that
   must answer sooner than a call may take (a tool with its own time) bounds its own wait for the run and
   leaves it behind.
+- An answer whose stream ended without its provider's end mark is no answer (`LlmPlugin.discards`): it is spectated, none of its calls
+  runs, and the same model is asked the same round again, `AGENT_DISCARDED_RETRIES` times; past that it is a failed call
+  (`AgentCallDiscardedError`) like any other. `AgentOptions.onRetry({ error, action, model })` is told of every call whose round is
+  asked again, for whatever reason: the only place a host can count failures that the run survived.
 - An answer that arrives past the deadline is kept, but nothing it asks for starts: each of its tool
   calls is answered unrun with `AGENT_EXPIRED_TOOL_RESULT`, and the run ends.
 - A run that meets it ends with what it did so far: `AgentResult.expired: true`, `message` = the
@@ -50,6 +54,17 @@ from all of them lets the run end as it always did. A hook that throws is logged
 - Use it for "you stopped before the work is done" checks (an unfinished plan, a missing finish
   call), never to stretch a run past its budget — the deadline still ends it.
 
+## Shortening tool results — `shortenResults`
+
+After every round of tools, before the model is asked again, `shortenResults(messages, turn)` may answer new text
+for tool results, by `tool_call_id`; `null` leaves the transcript as it is. A result keeps its place, its call and
+its status, and the transcript keeps the new text: every later round is asked over it, and `AgentResult.messages`
+holds it. A hook that throws is logged and counts as `null`; an id no result carries is ignored.
+
+- A change re-writes the provider's prompt cache from the first changed message on. Shorten many old results in one
+  round, once a budget is passed — never one a round.
+- Leave in the text what the model needs to ask again: which tool, which target, how to read it whole.
+
 ## Model fallbacks inside the loop — `fallbacks`
 
 `AgentOptions.fallbacks: BaseChatModel[]` answers the run after the answering model failed a call
@@ -58,6 +73,11 @@ next fallback that accepts what the transcript carries (media), with the run's t
 and the run stays on that model. Its provider plugin marks the rounds from then on (one cache
 prefix rewrite). A `fatal` error never switches; the last fallback's failure fails the run; absent
 or empty, the first failure fails the run. The spectator and billing see the answering model's id.
+
+A RATE LIMIT is not a failure: when no other model is left to ask, the round waits (2–10 s at a time, up to
+`RATE_LIMIT_WAIT_BUDGET_MS` a round) and is asked again (`helpers/busy.ts`, the patience `retryHelper.withRetry` gives
+a single call). A stop or the deadline met while waiting ends the run there, `stopped` or `expired`, without a further
+call. A caller therefore never repeats a run for a 429.
 
 ## Absolute deadlines — `deadlineHelper`
 
@@ -72,5 +92,5 @@ means the same instant to every step, child run, tool and port it reaches. All m
 | `remaining(deadlineAt?)` | milliseconds left, never negative |
 | `passed(deadlineAt?)` | whether it has passed — never without one |
 
-Specs: `agent-deadline.spec.ts`, `agent-idle.spec.ts`, `agent-fallbacks.spec.ts`,
-`pipeline-deadline.spec.ts` (the helper too).
+Specs: `agent-deadline.spec.ts`, `agent-idle.spec.ts`, `agent-results.spec.ts`, `agent-fallbacks.spec.ts`,
+`agent-busy.spec.ts`, `pipeline-deadline.spec.ts` (the helper too).

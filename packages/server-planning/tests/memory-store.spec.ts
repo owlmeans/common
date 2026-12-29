@@ -104,6 +104,18 @@ describe('@owlmeans/server-planning — the memory store', () => {
     expect((await planning.specifications.current(task.id!, 'design'))?.body).toBe('{}')
   })
 
+  test('a card loaded without its log goes on from the sequence it holds', async () => {
+    const first = await makeTestPlanning()
+    const project = await createProject(first.facade())
+    const task = (await createTask(first.facade(), project.id!)).card!
+    await first.facade().execute({ card: task.id!, action: TransitionAction.Update, changes: { title: 'Renamed' } }, { wait: true })
+    const cards = (await first.store.cards.list({ entityId: ENTITY }, { size: 0 })).items
+
+    const { facade } = await makeTestPlanning({}, { seed: { cards } })
+    const receipt = await facade().execute({ card: task.id!, action: TransitionAction.Update, changes: { title: 'Again' } }, { wait: true, timeout: 500 })
+    expect([receipt.card?.title, receipt.card?.seq]).toEqual(['Again', 3])
+  })
+
   test('byKey answers the first transition under that key, within its entity only', async () => {
     const { facade, store } = await makeTestPlanning()
     const planning = facade()

@@ -165,6 +165,11 @@ trace what the writer actually assigns.
 4. present → run `Post`
 5. present → reconcile declared references (probe + repair — the double check)
 
+Several processes may boot over one collection at once. While one of them builds an index the server refuses
+`collMod` and `dropIndex` (code 12587), so both wait for it, up to `DEF_MIGRATION_WAIT`; a collection somebody
+created after the probe is updated instead of created. A maintenance script that alters a collection of a
+running environment has to expect the same refusal.
+
 Steps 4 and 5 belong to the existing-collection path alone: a collection this boot created is
 already at head and carries no legacy strings to repair.
 

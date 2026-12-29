@@ -1,11 +1,10 @@
 import type { ProjectArea } from '../areas/consts.js'
 import type { ProjectTenancy } from '../areas/types.js'
 import type { SubProject } from '../slot/consts.js'
-import type { ViablePersona, ViableSkill } from '../skills/consts.js'
 import type { TopologyDescriptor } from '../topology/types.js'
 import type { AppMap } from '../topology/apps/types.js'
 import type { StructureRef } from '../topology/structure/types.js'
-import { StackPatchKind, LandingGatePreference } from './consts.js'
+import { LandingGatePreference } from './consts.js'
 import type { CapabilityGrantKey } from './consts.js'
 
 /**
@@ -82,12 +81,10 @@ export interface FrameworkLayer {
   framework: string
   /** The arrangement a new project of this stack is created with. */
   topology: TopologyDescriptor
-  /** The skills every prompt of this stack carries, before any per-helper persona. */
-  skills: ViableSkill[]
 }
 
 /**
- * The seed: what is laid over the scaffolder's output, and what is then patched.
+ * The seed: what is laid over the scaffolder's output.
  *
  * `overlay` is a REFERENCE, never a path — the host resolves it, because the same blueprint is
  * read in an agent container, in a test and (eventually) from a published package, and a path
@@ -111,8 +108,6 @@ export interface TemplateLayer {
    * something it used to supersede.
    */
   remove?: string[]
-  /** Deterministic patches applied after the overlay, in order. */
-  patches: StackPatchSpec[]
   /** Overlay subtrees that belong to one role only — the per-package half of a template. */
   perRole?: Partial<Record<SubProject, string>>
   /**
@@ -122,12 +117,6 @@ export interface TemplateLayer {
    * over an earlier one, so a variant lists its base seed first and itself after it.
    */
   seeds?: string[]
-}
-
-export interface StackPatchSpec {
-  /** Target path, relative to the project root. */
-  path: string
-  kind: StackPatchKind
 }
 
 /** Which scaffolder runs first, and how. */
@@ -142,28 +131,17 @@ export interface CreateAppLayer {
 }
 
 /**
- * The dependency choices — and therefore the prompts and skills those choices imply.
+ * The dependency choices.
  *
  * This is the layer that makes "postgres or mongo" a blueprint question rather than a hardwired
- * catalogue. `capabilities` is what a design stage gates on; `libraries` is what a coder prompt is
- * allowed to import; `skills` is what gets loaded on top of the stack's.
+ * catalogue. `capabilities` is what a design stage gates on; `libraries` is what the code is
+ * allowed to import.
  */
 export interface PackagesLayer {
   id: string
   capabilities: StackCapabilities
-  /** Per-topic allow-lists, rendered verbatim into coder prompts. */
+  /** Per-topic allow-lists. */
   libraries: Record<string, string[]>
-  skills: ViableSkill[]
-  /**
-   * Skills added to ONE persona, rather than to every prompt of the blueprint.
-   *
-   * The additive twin of `skillsForStack` (in `@owlmeans/viable`), which subtracts. `skills`
-   * above is what is true of the whole stack; this is what is true of one performer — the analyst
-   * who has to know that a game brief is a core loop rather than a numbered flow, the architect who
-   * has to know when a tool loop is warranted. Without it a case could only change what a CODER is
-   * told, and a case changes the product analysis first.
-   */
-  personaSkills?: Partial<Record<ViablePersona, ViableSkill[]>>
   /** Extra dependencies a role's manifest carries, beyond what the overlay ships. */
   deps?: Partial<Record<SubProject, Record<string, string>>>
 }
@@ -278,8 +256,7 @@ export type StackPatch = {
  * What an EXECUTION carries — an id and an override patch, never the resolved blueprint.
  *
  * An execution state is serialized into a pipeline run row at every step boundary, and that row
- * holds keys, never artifacts. A resolved blueprint is an artifact: it embeds a whole topology, a
- * patch list and two skill sets, and it is reconstructible from these two fields at any time.
+ * holds keys, never artifacts. A resolved blueprint is an artifact: it embeds a whole topology, and it is reconstructible from these two fields at any time.
  */
 export interface StackRef {
   id: string
@@ -292,6 +269,11 @@ export interface StackRef {
    * which is the only reading that cannot silently take a capability away from a live project.
    */
   case?: string
+  /**
+   * The case of that blueprint: a kind of work, of game, of bot — the project card's `workKind`, `gameKind` or
+   * `botKit`. It adds nothing to the resolved stack; it chooses the guidance a step reads.
+   */
+  kind?: string
   /**
    * Whether the product splits its audiences into tenant organizations — the project card's
    * decision, resolved into `experience.tenancy`.
@@ -325,7 +307,7 @@ export interface StackRef {
    * `fields.capabilities.grants`, joined by a run with what its own design granted.
    *
    * Keys like the case beside them, resolved on demand by the library's grant table (`applyGrant` in
-   * `@owlmeans/viable`), which UNIONS each key's flags, dependencies and skills into the resolved stack
+   * `@owlmeans/viable`), which UNIONS each key's flags and dependencies into the resolved stack
    * and never replaces what the blueprint or its case set. Absent or empty applies nothing: a run row of
    * every project granted nothing serializes exactly as it did before grants existed.
    */

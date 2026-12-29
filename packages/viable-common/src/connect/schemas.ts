@@ -64,6 +64,8 @@ import type {
   ConnectCardParams, ConnectCardsDevelopOnlyBody, ConnectCardsRepairBody, ConnectCardsRerunBody, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectProposalParams, ConnectProposalsAcceptBody,
 } from './cards/types.js'
+import type { ConnectRecordParams, ConnectRecordSaveBody, ConnectRecordsQuery } from './records/types.js'
+import { RECORD_KEY_MAX, RECORD_KEY_PATTERN, RECORD_KINDS } from '../records/consts.js'
 import { CatalogueChoiceSchema } from '../stack/choice/schemas.js'
 import { BOT_PLATFORM_ID_FORMAT, BOT_PLATFORMS_MAX } from '../stack/consts.js'
 import { ProjectStructureSchema } from '../topology/structure/schemas.js'
@@ -1098,6 +1100,37 @@ export const ConnectCardParamsSchema = {
   required: ['id', 'cardId'],
   additionalProperties: false,
 } as JSONSchemaType<ConnectCardParams>
+
+/** All records or one kind of them. */
+export const ConnectRecordsQuerySchema = {
+  type: 'object',
+  properties: { kind: { type: 'string', enum: [...RECORD_KINDS] } },
+  required: [],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectRecordsQuery>
+
+/** One record a record route addresses, by kind and key, under its project. */
+export const ConnectRecordParamsSchema = {
+  type: 'object',
+  properties: {
+    id: idValue,
+    kind: { type: 'string', enum: [...RECORD_KINDS] },
+    key: { type: 'string', pattern: RECORD_KEY_PATTERN, maxLength: RECORD_KEY_MAX },
+  },
+  required: ['id', 'kind', 'key'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectRecordParams>
+
+/** A record's own shape is judged by its kind's schema where it is stored; here it is any object. */
+export const ConnectRecordSaveBodySchema = {
+  type: 'object',
+  properties: {
+    record: { type: 'object', required: [], additionalProperties: true },
+    expect: { type: 'integer', minimum: 0, nullable: true },
+  },
+  required: ['record', 'expect'],
+  additionalProperties: false,
+} as unknown as JSONSchemaType<ConnectRecordSaveBody>
 
 /** One proposal a proposals route addresses, under its project. */
 export const ConnectProposalParamsSchema = {

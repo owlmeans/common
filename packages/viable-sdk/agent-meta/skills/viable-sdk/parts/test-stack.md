@@ -51,8 +51,12 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   with nothing of the tree started.
   It is `ready` when every process's health answers ready for its boot id within `readyWindowMs`
   (default `TEST_STACK_READY_WINDOW`, 120 s).
-- **A port must be free or reclaimed** from a process carrying `dist/index.js` and `--viable-test=` that
-  holds its listening socket; a port any other process holds fails the stack.
+- **Its ports are settled before anything is built** (a browser bundle carries its port): each must be free, or
+  reclaimed from a process carrying `dist/index.js` and `--viable-test=` that holds its listening socket and
+  works inside this tree. A port anybody else holds, another project's stack included, moves the WHOLE stack to the next of `PORT_SHIFTS` (+500, +1500, +2500 — half
+  a port block off, where no other block binds), so a service of the machine never keeps a project from its tests.
+  Read a stack's addresses from its answer (`stack.apps`), never from the port plan. All shifts taken, or a port
+  taken during the build, fails the stack.
 - **One stack per directory** — `building`, `starting`, `ready`, or still winding down is
   `test-stack:busy`. The stack claims the directory BEFORE its integrity check, so two `up`s at once
   never both start (a refused one gives the directory back). While a stack is `building`, the regular
@@ -61,8 +65,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
 - **Fail tears down first, then reports** `test-stack:failed: <reason>` — a build, a missing build
   output, a process that exited (with its log's tail), a terminal health answer, the ready window — so a
   caller reading the error finds every process gone and the directory free.
-- **A stack lives at most `maxAgeMs`** (default `TEST_STACK_MAX_AGE`, 4 h): a stack nobody takes down
-  (its run's agent was redeployed) is cancelled, torn down and failed `test-stack:failed: it outlived its
+- **A stack lives `maxAgeMs` past its last use** (default `TEST_STACK_MAX_AGE`, 4 h): a status read of a ready stack or
+  a job on it gives it its whole age again, and rewrites its probe ticket under the same secret (renamed into place), so
+  a run of any length keeps the stack it tests on. One nobody uses or takes down is failed with `it outlived its
   maximum age …`.
 - **Status** fails a ready stack whose process exited; a live phase a gone process recorded is
   `test-stack:unknown`. **Down** is idempotent: it cancels a bring-up, kills every process, closes the
@@ -80,7 +85,9 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   app's queue store in `backend`. `personaCookies(stackId, persona)` are the sign-in's.
 - **Proxied:** the model comes from the relay port (`tests.relay(stackId)` locally, the agent's relay in
   the command's arguments in a slot; none offered → `test-stack:unavailable`) and a token the host can
-  release dies with the stack — `release(stackId)` once, at down or at failure.
+  release dies with the stack — `release(stackId)` once, at down or at failure. The provider keys
+  (`TEST_STACK_PROVIDER_KEYS`: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`) are blank in a proxied stack's servers, so
+  only the relay can spend.
 
 ## `LocalTestOptions` — what the hosting process hands over
 

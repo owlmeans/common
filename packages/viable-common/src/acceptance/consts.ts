@@ -6,9 +6,6 @@ import type {
 /** The shape version of a stored `acceptance` document. */
 export const ACCEPTANCE_VERSION = 1
 
-/** The one flow of a story card: its criteria are `C<n>`, with no flow prefix. */
-export const ACCEPTANCE_STORY_FLOW = 'F1'
-
 /** The pseudo-flow of a monolithic spec's cross-flow rules: criteria `X.C<m>`. */
 export const ACCEPTANCE_CROSS_FLOW = 'X'
 

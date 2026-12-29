@@ -14,8 +14,7 @@ import type { FlowContract } from './flow/types.js'
 /**
  * One screen, as the design decided it.
  *
- * Every name here is ALLOCATED — through the project's name registry — rather than invented by
- * whoever writes the file later. That is the difference between a design and a wish: two runs days
+ * Every name here is decided by the design rather than invented by whoever writes the file later. That is the difference between a design and a wish: two runs days
  * apart address the same file because the design named it, not because they guessed alike.
  */
 export interface WorkcardDesignScreen {
@@ -114,7 +113,7 @@ export interface WorkcardDesignType {
    */
   units?: string[]
   /**
-   * The attributes this story ADDS to a shared type — what the type catalogue grows by once the story is
+   * The attributes this story ADDS to a shared type — what that entity grows by once the story is
    * built. Absent (every design written before it, and a story that adds none) adds nothing.
    */
   attributes?: WorkcardDesignTypeAttribute[]
@@ -125,8 +124,8 @@ export interface WorkcardDesignTypeAttribute {
   /** camelCase, English, ASCII. */
   name: string
   /**
-   * The type catalogue's notation: a scalar (`string`, `number`, `boolean`, `date`), `list of <X>`, a closed
-   * set written `one of a | b | c`, or the name of another catalogued type.
+   * The notation of a type: a scalar (`string`, `number`, `boolean`, `date`), `list of <X>`, a closed
+   * set written `one of a | b | c`, or the name of another entity.
    */
   type: string
   /**
@@ -429,29 +428,6 @@ export interface WorkcardDesignUnit {
   dropped?: string
 }
 
-/** Who wrote a design revision and why — recorded on the transition, never in the design. */
-export interface WorkcardDesignPutOptions {
-  runId?: string
-  cause?: string
-}
-
-/**
- * How the implementation stage reaches the design, without knowing where it lives.
- *
- * A port rather than a resource for the usual reason: two questions is the whole of what an
- * implementation step needs, and a port that small is satisfiable by a planning facade, a file,
- * or a test. Both methods are addressed by a CARD id — the story card for a story design, the
- * project card for a scaffold plan — and the port decides which specification slot of that card
- * holds the payload. The code a design carries is the target's vocabulary; it never addresses a
- * record.
- */
-export interface WorkcardDesignPort {
-  /** The card's current design and its revision; `null` when none was written or its version differs. */
-  current: (cardId: string) => Promise<{ revision: number, design: WorkcardDesign } | null>
-  /** Write a design as the card's next revision and answer the revision number it received. */
-  put: (cardId: string, design: WorkcardDesign, opts?: WorkcardDesignPutOptions) => Promise<number>
-}
-
 /** One queued unit of work. */
 export interface WorkcardDesignJob {
   /** The queue it is enqueued onto. */
@@ -526,9 +502,8 @@ export interface WorkcardDesignJobSchedule {
 /**
  * The record write that produces a job (`WorkcardDesignJob.trigger`): a record of `type` is created, moves
  * INTO `status`, or (a planning document) gets a new revision. Never a plain field update — a processor
- * writing its result back onto the record would start its own job again. It carries no representation: the
- * engine reads that from the type catalogue whenever it writes the producer, so a later rebind of the type
- * never leaves it stale.
+ * writing its result back onto the record would start its own job again. It carries no representation: that is
+ * read from the entity whenever the producer is written, so a later change of it never leaves this stale.
  */
 export interface WorkcardDesignJobTrigger {
   /**

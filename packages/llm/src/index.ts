@@ -27,7 +27,7 @@ export { createLlmTransportRegistry, llmTransportRegistry } from './plugins/tran
 export { anthropicPlugin, anthropicSupportOf, rejectsForcedTool, rejectsSampling, thinkingOffFor } from './plugins/anthropic.js'
 export { anthropicSupportHelper, createAnthropicSupportHelper } from './plugins/anthropic/support.js'
 export {
-  ANTHROPIC_FAMILY, ANTHROPIC_MODEL_SUPPORT, NO_SAMPLING_PREFIXES, ThinkingOff, CacheBoundary, CacheDialect,
+  ANSWER_CUT_SHORT, ANTHROPIC_FAMILY, ANTHROPIC_MODEL_SUPPORT, NO_SAMPLING_PREFIXES, ThinkingOff, CacheBoundary, CacheDialect,
   OPENAI_EXPLICIT_CACHE_PREFIXES, ANTHROPIC_MEDIA_LIMITS, OPENAI_MEDIA_LIMITS, OpenAiMediaDialect,
 } from './plugins/consts.js'
 export type { AnthropicModelSupport } from './plugins/types.js'

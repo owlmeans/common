@@ -16,6 +16,7 @@ import { llmTransportRegistry } from './transport.js'
 import type { LlmFetch } from './transport/types.js'
 import { ANTHROPIC_AUTOMATIC_MARKER, ANTHROPIC_MARKABLE_BLOCKS, CACHEABLE_PREFIX } from './consts.local.js'
 import {
+  ANSWER_CUT_SHORT,
   ADAPTIVE_MIN_MAX_TOKENS, ANTHROPIC_FAMILY, ANTHROPIC_MEDIA_LIMITS, CacheDialect, SCHEMA_ENFORCEMENT_FAILED, type ThinkingOff,
 } from './consts.js'
 import type { AnthropicKwargs, ContentBlock, WireOutputConfig, WireThinking } from './types.local.js'
@@ -332,9 +333,11 @@ export const anthropicPlugin: LlmPlugin = {
   isFatal: e => e instanceof BadRequestError || pluginUtils.isBadRequest(e) ? e as Error : null,
 
   discards: message => {
-    const reason = (message.additional_kwargs as { stop_reason?: string } | undefined)?.stop_reason
+    const { type, stop_reason: reason } = (message.additional_kwargs ?? {}) as { type?: string, stop_reason?: string | null }
+    if (reason === SCHEMA_ENFORCEMENT_FAILED) return reason
 
-    return reason === SCHEMA_ENFORCEMENT_FAILED ? reason : undefined
+    // `message_start` came, the `message_delta` that says why it stopped did not.
+    return type === 'message' && reason == null ? ANSWER_CUT_SHORT : undefined
   },
 
   search: anthropicSearch,

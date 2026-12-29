@@ -337,6 +337,49 @@ export const CardDesignOutput = {
   }).optional(),
 }
 
+/** `card_flow`: the runs of a card with their steps, oldest first. */
+export const CardFlowOutput = {
+  projectId: z.string(),
+  card: z.string(),
+  code: z.string().optional(),
+  runs: z.array(z.object({
+    flow: z.string(),
+    app: z.string().optional(),
+    status: z.string(),
+    completed: z.array(z.string()),
+    pending: z.array(z.string()),
+    current: z.string().optional(),
+    failedAt: z.string().optional(),
+    startedAt: z.string().optional(),
+  })),
+}
+
+/** `list_records`: every record the project keeps about itself, a line each. */
+export const RecordListOutput = {
+  projectId: z.string(),
+  items: z.array(z.object({
+    kind: z.string(), key: z.string(), title: z.string(), state: z.string(), hint: z.string().optional(),
+  })),
+}
+
+const RecordView = {
+  kind: z.string(),
+  key: z.string(),
+  /** What `save_record` names to change this record. */
+  seq: z.number(),
+  revision: z.number().optional(),
+  record: z.record(z.string(), z.unknown()),
+  cards: z.array(z.string()),
+}
+
+/** `get_record`: one record whole. */
+export const RecordOutput = { projectId: z.string(), ...RecordView }
+
+/** `save_record`: whether it was written, and the record as it stands now. */
+export const RecordSavedOutput = { projectId: z.string(), saved: z.boolean(), record: z.object(RecordView).optional() }
+
+export const RecordRemovedOutput = { projectId: z.string(), kind: z.string(), key: z.string(), removed: z.boolean() }
+
 export const CardsRunAllOutput = {
   projectId: z.string(),
   placements: z.array(z.object({ card: z.string(), container: z.string().optional(), order: z.number(), reason: z.string().optional() })),

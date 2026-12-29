@@ -1,4 +1,4 @@
-import type { ArchitectureCase, StackId, TaxonomyKind } from '../consts.js'
+import type { ArchitectureCase, StackId } from '../consts.js'
 
 /** The origin tree inside a target, and the standing card that describes it. */
 export interface ConversionOriginHelper {
@@ -32,12 +32,4 @@ export interface OriginCard {
   flows: string[]
   conventions: string[]
   chars: number
-}
-
-/** One line of the origin→target map the target's own agent memory keeps. */
-export interface OriginMapEntry {
-  origin: string
-  target?: string
-  kind: TaxonomyKind
-  story?: string
 }

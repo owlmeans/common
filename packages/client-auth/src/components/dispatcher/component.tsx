@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { DispatcherRendererProps, TDispatcherHOC } from './types.js'
 import { AUTH_QUERY, DISPATCHER } from '@owlmeans/auth'
 import type { ClientEntrypoint } from '@owlmeans/client-entrypoint'
-import { HOME } from '@owlmeans/context'
 import { DEFAULT_ALIAS, DEFAULT_ENTITY } from '../../consts.js'
 import type { AuthService } from '@owlmeans/auth-common'
 import { useNavigate } from '@owlmeans/client'
@@ -62,18 +61,14 @@ export const DispatcherHOC: TDispatcherHOC = Renderer => ({ context, params, ali
       // A sign-in that started elsewhere — a device or authorization-code consent screen, most
       // commonly — suspended itself here before leaving, or a registered step still has
       // something to collect (a marketing-consent screen, say). `landAfterLogin` is the whole
-      // post-sign-in landing decision (steps, landing hooks, the suspended flow, then HOME) and
-      // takes priority over the ordinary HOME landing, resolved BEFORE `alias` is overwritten,
-      // because once it is `HOME` there is no way back to tell the cases apart.
+      // post-sign-in landing decision: steps, landing hooks, the suspended flow, then HOME with
+      // nothing. Its params and query go along whatever screen it names: a screen that parked
+      // itself may well be the home page.
       const landing = await loginLandingOf(context).landAfterLogin()
-      if (landing.alias !== HOME) {
-        await navigator.navigate(
-          context.entrypoint<ClientEntrypoint<string>>(landing.alias),
-          { params: landing.params, query: landing.query }
-        )
-        return
-      }
-      alias = HOME
+      await navigator.navigate(
+        context.entrypoint<ClientEntrypoint<string>>(landing.alias),
+        { params: landing.params, query: landing.query }
+      )
     } else {
       // A concrete destination already exists (an OIDC `?code=` return, etc.) — a registered step
       // still gets to interject, but `resumeSuspendedFlow` must not run a second time: this
@@ -89,12 +84,7 @@ export const DispatcherHOC: TDispatcherHOC = Renderer => ({ context, params, ali
         context.entrypoint<ClientEntrypoint<string>>(landing.alias),
         { params: landing.params, query: landing.query }
       )
-      return
     }
-    const module = context.entrypoint<ClientEntrypoint<string>>(alias)
-    params = {}
-    query = {}
-    await navigator.navigate(module, { params, query })
   }, [forwarding])
 
   useEffect(() => {

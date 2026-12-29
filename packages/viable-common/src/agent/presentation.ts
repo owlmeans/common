@@ -1,6 +1,6 @@
 
-import { agentLoopActions, codeActions, contractActions, documentActions, HYBRID_LOOP_ACTION_PREFIX, structuredActions } from './consts.local.js'
-import { AgentCodeLanguage, AgentMarkdownKind, AgentMessageCategory, AgentMessageRole, AgentStructuredKind } from './consts.js'
+import { agentLoopActions, codeActions, contractActions, documentActions, HYBRID_LOOP_ACTION_PREFIX, STEP_MESSAGE_ROLES, structuredActions } from './consts.local.js'
+import { AgentCodeLanguage, AgentMarkdownKind, AgentMessageCategory, AgentMessageRole, AgentStructuredKind, STEP_ACTION_PREFIX } from './consts.js'
 import type { RecordValue } from './types.local.js'
 import type { AgentMessageClassificationInput, AgentMessagePresentation } from './types.js'
 import type { AgentPresentationHelper } from './presentation/types.js'
@@ -30,6 +30,11 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
     const source = sourceOf(input)
     const action = actionOf(input)
 
+    if (action.startsWith(STEP_ACTION_PREFIX)) {
+      const step = action.slice(STEP_ACTION_PREFIX.length)
+      const known = Object.keys(STEP_MESSAGE_ROLES).filter(start => step.startsWith(start)).toSorted((a, b) => b.length - a.length)[0]
+      return known != null ? STEP_MESSAGE_ROLES[known] : AgentMessageRole.Technical
+    }
     if (action === 'arbitrary-modification' || source.includes('orchestrator')) return AgentMessageRole.Orchestrator
     if (source.includes('fix')) return AgentMessageRole.Repair
     if (source.includes('coder') || source.includes('developer') || codeActions.has(action)) return AgentMessageRole.Developer
@@ -149,9 +154,9 @@ export const createAgentPresentationHelper = (): AgentPresentationHelper => {
     return listItems >= 2 ? AgentMarkdownKind.Documentation : undefined
   }
 
-  /** An unconstrained tool-calling loop's action, or a hybrid step's conversation round (`hybrid:<step>:<phase>`). */
+  /** An unconstrained tool-calling loop's action, a flow step's, or a hybrid step's of an older record. */
   const isLoopAction = (action: string): boolean =>
-    agentLoopActions.has(action) || action.startsWith(HYBRID_LOOP_ACTION_PREFIX)
+    agentLoopActions.has(action) || action.startsWith(STEP_ACTION_PREFIX) || action.startsWith(HYBRID_LOOP_ACTION_PREFIX)
 
   const isGenericStructure = (kind: AgentStructuredKind | undefined): boolean =>
     kind == null || kind === AgentStructuredKind.GenericRecord || kind === AgentStructuredKind.GenericList ||

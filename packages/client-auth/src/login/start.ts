@@ -1,5 +1,7 @@
 import { DISPATCHER } from '@owlmeans/auth'
 import type { AuthService } from '@owlmeans/auth-common'
+import type { ClientContext } from '@owlmeans/client'
+import { flowLandingOf } from '@owlmeans/client-flow'
 import { DEFAULT_ALIAS as AUTH_ALIAS } from '../consts.js'
 import { LOGIN_SERVICE, LoginOutcome } from './consts.js'
 import type { LoginContext, LoginService } from './types.js'
@@ -33,8 +35,12 @@ export const makeLoginStartHelper = (ctx: LoginContext): LoginStartHelper => {
       url,
       target,
       // Only a component may call `useNavigate`, so the in-app continuation is handed to the
-      // plugin rather than reinvented by it.
-      navigate: () => { void go(DISPATCHER) },
+      // plugin rather than reinvented by it. The dispatcher may be another document: a landing the caller
+      // parked in the same click is written first, or it is lost with this one.
+      navigate: async () => {
+        await flowLandingOf(ctx as unknown as ClientContext).settled()
+        void go(DISPATCHER)
+      },
     })
   }
 

@@ -1,14 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  REQUESTED_USER_STORY_CAP, REQUIREMENTS_CAP, REQUIREMENTS_CHUNK_CHARS, REQUIREMENTS_REVIEW_THRESHOLD, RequirementKind,
-  RequirementPart, RequirementSource, STORY_REQUIREMENTS_SOFT_MAX, USER_STORY_SPLIT_CAP,
+  REQUESTED_USER_STORY_CAP, REQUIREMENTS_REVIEW_THRESHOLD, RequirementKind,
+  RequirementPart, RequirementSource,
 } from '../src/ba/consts.js'
 import { ledgerHelper } from '../src/ba/ledger.js'
 import { requirementsHelper } from '../src/ba/requirements.js'
 import { REQUIREMENTS_CARD_EMPHASIS_TAG } from '../src/ba/requirements/consts.js'
 import type { StatedRequirement } from '../src/ba/types.js'
 import { SubProject } from '../src/slot/consts.js'
-import { SPEC_GROUPING_MAX } from '../src/work/consts.js'
 import * as barrel from '../src/index.js'
 
 const item = (id: string, quote: string, extra: Partial<StatedRequirement> = {}): StatedRequirement => ({
@@ -183,12 +182,9 @@ describe('viable-common - requirementsHelper.card with emphasis', () => {
 })
 
 describe('viable-common - analysis constants', () => {
-  test('the new constants and the deprecated caps are exported from the barrel', () => {
-    expect(barrel.REQUIREMENTS_CHUNK_CHARS).toBe(REQUIREMENTS_CHUNK_CHARS)
-    expect(REQUIREMENTS_CHUNK_CHARS).toBe(6000)
+  test('the constants are exported from the barrel', () => {
     expect(REQUIREMENTS_REVIEW_THRESHOLD).toBe(80)
-    expect(STORY_REQUIREMENTS_SOFT_MAX).toBe(6)
-    expect([REQUIREMENTS_CAP, REQUESTED_USER_STORY_CAP, USER_STORY_SPLIT_CAP, SPEC_GROUPING_MAX]).toEqual([40, 12, 3, 24])
+    expect(REQUESTED_USER_STORY_CAP).toBe(12)
     expect(typeof barrel.requirementsHelper.reconcileIds).toBe('function')
   })
 })

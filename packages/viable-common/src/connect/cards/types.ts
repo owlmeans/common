@@ -110,6 +110,31 @@ export interface ConnectCardsDevelopOnlyView {
   started: boolean
 }
 
+/** Where one run of a card stands (`connect.cards.flow`): the steps behind it, the one it is at, those ahead. */
+export interface ConnectCardFlowRun {
+  runId: string
+  /** The run this one is a part of. */
+  parent?: string
+  flow: string
+  /** The app of the project it works on, when the project has several. */
+  app?: string
+  status: string
+  completed: string[]
+  pending: string[]
+  current?: string
+  failedAt?: string
+  /** The question it waits on: `next_question` reads it. */
+  question?: string
+  startedAt: string
+  updatedAt: string
+}
+
+/** The runs of a card, oldest first — the design, the development and the tests each their own. */
+export interface ConnectCardFlow {
+  card: string
+  runs: ConnectCardFlowRun[]
+}
+
 /** The card a card route addresses, under its project. */
 export interface ConnectCardParams {
   id: string

@@ -23,6 +23,10 @@ export interface LoginStartHelper {
    *   consent screen, then the parked target) brings the person there signed in. Navigating to a
    *   guarded target instead is what used to land a person on it signed out.
    *
+   * The dispatcher is reached only after every landing parked in this document is written
+   * (`flowLandingOf(ctx).settled()`), so a control that parks its own screen and starts a plain sign-in in the
+   * same click keeps it.
+   *
    * NOT async, and nothing is awaited before `begin`: the surrogate plugin opens its window inside
    * this call, and a window opened after the gesture has been handled is eaten by the popup blocker.
    */

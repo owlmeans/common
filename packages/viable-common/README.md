@@ -7,8 +7,8 @@ about every name involved — the platform API services, the agent, the publishe
 slot, and the connector SDK on a developer's machine — so each of those names is declared here
 once and imported by all of them. There is no runtime in this package: no `@langchain/*`, no
 filesystem, no inference SDK. It is safe to import from a browser bundle, so it holds names and
-shapes only: data that only the agent library reads (skill bodies, persona prompts, the blueprint
-case table, BA model-answer schemas) belongs in the platform's private agent package
+shapes only: data that only the agent library reads (skill and guidance texts, the flow and step
+catalogues, the blueprint case table) belongs in the platform's private agent package
 (`@owlmeans/viable`, not published to npm), not here. An application outside the OwlMeans Platform
 has no use for it. The package's skills are `viable-common` and
 `agent-presentation`.
@@ -23,7 +23,7 @@ bun add @owlmeans/viable-common@^0.2.8
 
 | Subpath | Contents |
 |---|---|
-| `.` | The shapes a generated project is described by: the planning module (the platform's card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles and personas, blueprint types, moderation categories, slot metadata, the agent-output presentation taxonomy, the materials contract (files and references — links, online research, package skills — attached to a new project). Re-exports every subpath except `./intent` |
+| `.` | The shapes a generated project is described by: the planning module (the platform's card types and flows), user stories and entities, the design and scaffold plans, UX/UI specs, the `docs/` metadata paths, the four user areas and the tenancy decision, model roles, blueprint types, the engine's contracts (flow schemas, agent steps and roles, project records, run telemetry), moderation categories, slot metadata, the agent-output presentation taxonomy, the materials contract (files and references — links, online research, package skills — attached to a new project). Re-exports every subpath except `./intent` |
 | `@owlmeans/viable-common/slot` | The slot command vocabulary — file (binary write and read included), shell, git and database commands, the binary transport ceiling, the sub-project roles and layouts, the target's ports and process markers |
 | `@owlmeans/viable-common/connect` | The connector protocol: sessions, operations, model tasks, questions, domain statuses, capabilities, the error family, and `connectProtocols()` — the one declaration both the platform and the SDK bind |
 | `@owlmeans/viable-common/convert` | Converting an application that already exists: the stages and their transitions, the origin and stack taxonomy, the census classifiers, and the `docs/conversion/` layout |
@@ -170,8 +170,11 @@ The full export list is the package's `src/` barrel; the groups an app reaches f
 | Planning | `VIABLE_PROJECT_TYPE`, `VIABLE_USER_STORY_TYPE`, `VIABLE_SPEC_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `ViableWorkcardStatus`, `ViableProjectStatus`, `ViableChannel`, `ViableProjectCard`, `ViableWorkcard`, `viableCardHelper`, `viableSpecHelper`, `landingSentenceHelper` |
 | Project refusals | `ProjectNotFound`, `ProjectPermissionError`, `ProjectWorkcardNotFound`, `ProjectWorkcardMissconfigured`, `ProjectAgentOccupied` and their bases |
 | Areas and tenancy | `ProjectArea`, `AREA_PATHS`, `AREA_ACCESS`, `AREA_TIER`, `ADMIN_PERMISSION`, `OPERATOR_PERMISSION`, `ProjectTenancy`, `ViableTenancyDecision`, `NO_TENANCY`, `tenancyHelper`, `TENANCY_QUOTE_MAX` |
-| Blueprint and skills | `Blueprint`, `StackRef`, `Blueprint`, `GameKind`, `WorkKind`, `landingGatePreferenceOf`, `ViableSkill`, `ViablePersona` |
-| Design and scaffold | `WorkcardDesign`, `ScaffoldPlan`, `ScaffoldPlanSchema`, `landingPlanHelper`, `WorkcardDesignPort`, `AccessBlock`, `PermissionDefault` |
+| Blueprints | `Blueprint`, `StackRef`, `GameKind`, `WorkKind`, `BotKit`, `landingGatePreferenceOf` |
+| Flows and steps | `FlowSchema`, `FlowNode`, `FlowTransition`, `FlowBinding`, `FlowDocument`, `flowGraphHelper`, `ViableFlow`, `StepSpec`, `StepOutcome`, `Handoff`, `AgentRole`, `ActionSheet`, `FixLedger` |
+| Project records | `RecordKind`, `EntityRecord`, `AttributeRecord`, `ScreenRecord`, `LayoutRecord`, `TestRecord`, `RECORD_CATEGORY`, `RECORD_TYPE`, `RECORD_RELATIONSHIP`, `recordHelper`, `KnowledgeProfile` |
+| Run telemetry | `FlowRunRecord`, `FlowActivationRecord`, `FlowEventRecord`, `FlowSchemaRecord`, `FlowRunStatus`, `FlowTrigger` |
+| Design and scaffold | `WorkcardDesign`, `ScaffoldPlan`, `ScaffoldPlanSchema`, `AccessBlock`, `PermissionDefault` |
 | Slot metadata | `SlotMetadata`, `metadataConfigs`, `metadataLists`, `metadataSecrets`, `APP_SECRET_ENV`, `BRANDING_ENV_KEYS`, `brandingEnv` |
 | Agent output | `agentPresentationHelper`, `AgentMessageCategory`, `AgentStructuredKind`, `AgentCodeLanguage`, `AgentMarkdownKind`, `AgentMessageRole` |
 | Materials | `MaterialPurpose`, `MaterialStatus`, `MaterialRemoval`, `MaterialUseBy`, `MaterialUseTarget`, `ProjectMaterialRecord`, `ProjectMaterialRecordSchema`, `MaterialIndexEntry`, `MaterialIndexEntrySchema`, `materialIndexHelper`, `MATERIALS_DIR`, `MATERIALS_INDEX`, `MATERIALS_ASSETS_DIR`, `MATERIALS_ASSET_PURPOSES`, `MATERIALS_KEEP`, `MATERIALS_LIMITS`, `MATERIALS_BRIEF_TOKENS` |

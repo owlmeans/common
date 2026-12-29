@@ -5,7 +5,7 @@ import {
 import type { PipelineSpec } from '@owlmeans/agent-common'
 import { INQUIRY_STATE_TEXT_CHARS, InquiryKind, inquiryHelper } from '@owlmeans/llm-common'
 import type { Inquiry, InquiryAnswer } from '@owlmeans/llm-common'
-import { createMemoryPipelineRunStore, makePipeline } from '../src/index.js'
+import { createMemoryPipelineRunStore, makePipeline, pipelineStopHelper } from '../src/index.js'
 import type { PipelineModel, PipelineRunStore } from '../src/index.js'
 
 /**
@@ -119,6 +119,39 @@ describe('agent — a pipeline that asks', () => {
     const row = await runs.load('r')
     expect(row?.status).toBe(PipelineRunStatus.Waiting)
     expect(row?.inquiry?.inquiry.id).toBe('q1')
+  })
+
+  test('a step that parked a branch and left for another reason ends the run by that reason', async () => {
+    const leaving = async (thrown: Error, fatal = false) => {
+      const runs = createMemoryPipelineRunStore()
+      const model = makePipeline<State, Deps>(spec, {
+        runs, ...(fatal ? { fatal: (e: unknown) => e === thrown } : {}),
+        steps: [
+          { step: 'choose', run: async (_state, ctx) => {
+            // One branch asks and nobody is there; the branch beside it goes on until something ends it.
+            await ctx.ask(q1).catch(() => undefined)
+            throw thrown
+          } },
+          { step: 'apply', run: async () => {} },
+        ],
+      })
+      const result = await model.invoke({}, { runId: 'r1', deps: deps() }).catch(() => null)
+
+      return { result, row: await runs.load('r1') }
+    }
+
+    const stopped = await leaving(pipelineStopHelper.signal())
+    expect(stopped.result?.status).toBe(PipelineRunStatus.Aborted)
+    expect(stopped.result?.stopped).toBe('stop')
+    expect(stopped.row?.inquiry).toBeUndefined()
+
+    const broken = await leaving(new Error('the other branch broke'))
+    expect(broken.result?.status).toBe(PipelineRunStatus.Failed)
+
+    const spent = await leaving(new Error('no money'), true)
+    expect(spent.result).toBeNull()
+    expect(spent.row?.status).toBe(PipelineRunStatus.Failed)
+    expect(spent.row?.inquiry).toBeUndefined()
   })
 
   test('a resume MERGES its answers over the ones the run already had, and finishes', async () => {

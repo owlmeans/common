@@ -80,6 +80,7 @@ same two places — `date-time` and optional nested objects. Cover both when you
 | `update` | **replaces** the whole record — use `patch` to merge |
 | `load(where, { sort })` / `get(where, { sort })` | one `SELECT … ORDER BY … LIMIT 1`, so "the newest matching row" is one statement rather than a list whose head is taken |
 | `delete` / `take` | one `DELETE … RETURNING`: the row is handed back by the statement that removed it. `take` **deletes** and throws `UnknownRecordError` on a miss |
+| an id or an equality (`$eq`, `$ne`, `$in`, `$nin`) of the wrong shape for its `uuid`, `integer` or `bigint` column | answered, not sent: nothing equals it, so `load` is `null` and `get` throws `UnknownRecordError` (404). Postgres would refuse the statement (`22P02`), a 500 for an address typed by hand — a handler needs no shape check of its own |
 | `purge` | `DELETE … RETURNING` over the criteria; refuses an empty criteria object (`UnsupportedArgumentError('purge:no-criteria')`) rather than truncating the table |
 | `count` | `count(*)` over the criteria, no rows carried back |
 | `countBy(criteria, fields)` | one `GROUP BY` over the named properties: `[{ ...group values, count }]` (a group value is `null` where absent); refuses no field, a field named `count`, and an unknown property |

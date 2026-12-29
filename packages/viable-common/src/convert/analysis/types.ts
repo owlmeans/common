@@ -149,14 +149,6 @@ export interface OriginFlowList {
   flows: OriginFlow[]
 }
 
-/** What the origin's styles say about its design, in the terms the target's theme is written in. */
-export interface DesignInference {
-  concept: string
-  palette: string[]
-  radius?: string
-  font?: string
-}
-
 /**
  * What KIND of story a conversion produced.
  *

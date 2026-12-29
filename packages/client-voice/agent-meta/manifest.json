@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client-voice",
-  "version": "0.2.9-rc.5",
-  "generatedAt": "2026-12-24T14:29:47.647Z",
+  "version": "0.2.9-rc.9",
+  "generatedAt": "2026-12-28T14:17:34.855Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

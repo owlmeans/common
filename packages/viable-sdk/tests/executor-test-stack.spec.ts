@@ -181,6 +181,28 @@ describe('viable-sdk — the local test stack', () => {
     expect(await command<TestStackAnswer>(executor, SlotShellCommand.TestStackDown, { stackId: up.stackId })).toEqual({ stackId: up.stackId, ready: false })
   })
 
+  test('a service of the machine on one of its ports moves the whole stack before anything is built, its pages with it', async () => {
+    const stranger = Bun.serve({ port: WEB, fetch: () => new Response('somebody else') })
+    try {
+      const executor = executorOf(await stackTree())
+      const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted' })
+      live.push({ executor, stackId: up.stackId })
+      const ready = await settle(executor, up.stackId)
+      expect(ready.error).toBeUndefined()
+      const moved = targetPortsHelper.plan(OFFSET + 500).test
+      expect(ready.stack?.apps).toEqual([
+        { name: 'main', webUrl: `http://localhost:${moved.web.base}/`, apiUrl: `http://localhost:${moved.api.base}/api` },
+      ])
+      expect(await (await fetch(`http://127.0.0.1:${moved.web.base}/`)).text()).toContain(`port=${moved.web.base}`)
+      expect(await json(`http://127.0.0.1:${moved.web.base}/api/env`)).toMatchObject({
+        port: moved.api.base, WORKER_PORT: `${moved.worker}`, VIABLE_MODEL_URL: `http://127.0.0.1:${moved.model}/v1`,
+      })
+      expect(await (await fetch(`http://127.0.0.1:${WEB}/`)).text()).toBe('somebody else')
+    } finally {
+      await stranger.stop(true)
+    }
+  })
+
   test('up: build, the hermetic servers on the test ports, the stack\'s own web; a job reaches it; down frees it all', async () => {
     const root = await stackTree()
     const executor = executorOf(root)

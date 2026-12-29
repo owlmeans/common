@@ -16,17 +16,18 @@ export const StatedRequirementSchema = {
   type: 'object',
   title: 'StatedRequirement',
   properties: {
-    id: { type: 'string', pattern: REQUIREMENT_ID_PATTERN },
-    quote: { type: 'string' },
-    statement: { type: 'string' },
+    id: { type: 'string', pattern: REQUIREMENT_ID_PATTERN, description: 'R1, R2… in the order they were stated' },
+    quote: { type: 'string', description: 'The person\'s own words, copied exactly' },
+    statement: { type: 'string', description: 'The same as one sentence that can be tested' },
     kind: { type: 'string', enum: Object.values(RequirementKind) },
     parts: {
       type: 'object',
+      description: 'What each discipline has to do for it; only those it touches',
       properties: {
-        tech: { type: 'string', nullable: true },
-        ba: { type: 'string', nullable: true },
-        ux: { type: 'string', nullable: true },
-        ui: { type: 'string', nullable: true },
+        tech: { type: 'string', nullable: true, description: 'Architecture, code and packages' },
+        ba: { type: 'string', nullable: true, description: 'Entities, rules and who may do what' },
+        ux: { type: 'string', nullable: true, description: 'Screens, behaviour and the way through' },
+        ui: { type: 'string', nullable: true, description: 'Look and feel' },
       },
       required: [],
       additionalProperties: false,
@@ -34,6 +35,7 @@ export const StatedRequirementSchema = {
     packages: {
       type: 'array',
       nullable: true,
+      description: 'npm packages the person named, and the part of the project each belongs to',
       items: {
         type: 'object',
         properties: {
@@ -44,10 +46,10 @@ export const StatedRequirementSchema = {
         additionalProperties: false,
       },
     },
-    note: { type: 'string', nullable: true },
-    stories: { type: 'array', items: { type: 'string' }, nullable: true },
-    source: { type: 'string', enum: Object.values(RequirementSource) },
-    alsoQuoted: { type: 'array', items: { type: 'string' }, nullable: true },
+    note: { type: 'string', nullable: true, description: 'What is done instead, when it cannot be built as stated' },
+    stories: { type: 'array', items: { type: 'string' }, nullable: true, description: 'The codes of the cards it applies to, once there are cards' },
+    source: { type: 'string', enum: Object.values(RequirementSource), description: 'Where the person said it' },
+    alsoQuoted: { type: 'array', items: { type: 'string' }, nullable: true, description: 'Other places where they said the same, word for word' },
   },
   required: ['id', 'quote', 'statement', 'kind', 'parts', 'source'],
   additionalProperties: false,

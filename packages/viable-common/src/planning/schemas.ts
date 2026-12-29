@@ -27,7 +27,11 @@ import { WorkcardDesignSchema } from '../design/schemas.js'
 import { ScaffoldPlanSchema } from '../scaffold/schemas.js'
 import { CONTAINER_SUMMARY_VERSION, TASK_OPERATIONS_VERSION, WORK_PLAN_VERSION, WORK_PROPOSALS_VERSION } from '../work/consts.js'
 import { ContainerSummarySchema, TaskOperationsSchema, WorkPlanSchema, WorkProposalsSchema } from '../work/schemas.js'
-import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX, VIABLE_TEST_FROM_STATUSES } from './consts.js'
+import { RECORD_CATEGORY, RECORD_KINDS, RECORD_RELATIONSHIP, RECORD_REVISIONS_KEPT, RECORD_TYPE, RECORD_VERSION, RecordKind } from '../records/consts.js'
+import { RECORD_SCHEMAS } from '../records/schemas.js'
+import { ACTION_SHEET_VERSION, FIX_LEDGER_VERSION, HANDOFF_VERSION } from '../roles/consts.js'
+import { ActionSheetSchema, FixLedgerSchema, HandoffDocumentSchema } from '../roles/schemas.js'
+import { VIABLE_BUG_CODE, VIABLE_BUG_TYPE, VIABLE_BUGFIX_CODE, VIABLE_BUGFIX_TYPE, VIABLE_DESIGN_REVISIONS_KEPT, VIABLE_FEATURE_CODE, VIABLE_FEATURE_MEMBERS, VIABLE_FEATURE_TYPE, VIABLE_IMPROVEMENT_CODE, VIABLE_IMPROVEMENT_TYPE, VIABLE_PROJECT_CODE, VIABLE_PROJECT_FLOW, VIABLE_PROJECT_TYPE, VIABLE_REQUIREMENT_CODE, VIABLE_REQUIREMENT_TYPE, VIABLE_ROLE_SPEC_CATEGORIES, VIABLE_SPEC_CARD_CODE, VIABLE_SPEC_CARD_MEMBERS, VIABLE_SPEC_CARD_TYPE, VIABLE_SPEC_FLOW, VIABLE_SPEC_TYPE, VIABLE_TASK_CODE, VIABLE_TASK_TYPE, VIABLE_USER_STORY_CODE, VIABLE_WORK_FLOW, VIABLE_WORK_TYPES, VIABLE_WORKCARD_FLOW, VIABLE_USER_STORY_TYPE, ViableProjectStatus, ViableProjectTransition, ViableRelationship, ViableInitScope, ViableSpecCategory, ViableSpecOrigin, ViableSpecStatus, ViableTypeBy, ViableWorkcardStatus, ViableWorkcardTransition, ViableTone, VIABLE_TYPE_REASON_MAX, VIABLE_BLUEPRINT_SOURCES, VIABLE_CAPABILITY_SOURCES, VIABLE_PROJECT_SUMMARY_MAX, VIABLE_TEST_FROM_STATUSES } from './consts.js'
 
 /**
  * The `fields` schema of a `viable:project` card.
@@ -580,21 +584,35 @@ const requirementsSlot = (): SpecificationSlot => slot(ViableSpecCategory.Requir
   version: REQUIREMENTS_VERSION,
 })
 
+const revisionedText = (category: ViableSpecCategory, extra: Partial<SpecificationSlot> = {}): SpecificationSlot =>
+  slot(category, SpecificationFormat.Markdown, { revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT, ...extra })
+
+/** A kind of project record: one document per record, of its own type, `ref` = the record's key. */
+const recordSlot = (kind: RecordKind): SpecificationSlot => slot(RECORD_CATEGORY[kind], SpecificationFormat.Json, {
+  type: RECORD_TYPE[kind],
+  multiple: true,
+  revisioned: true,
+  keepRevisions: RECORD_REVISIONS_KEPT,
+  schema: RECORD_SCHEMAS[kind],
+  version: RECORD_VERSION,
+})
+
 /**
  * The brief a person confirms, the plan the scaffold draws from it, the stated requirements, the display
- * snapshot of the requirement ledger a gate wrote (`ledger`) and what the analysis drafted for the person to
- * approve before confirm (`creation-plan`).
+ * snapshot of the requirement ledger a gate wrote (`ledger`), what the analysis drafted for the person to
+ * approve before confirm (`creation-plan`), and the project's records: entities, screens, layouts, tests.
  */
 export const VIABLE_PROJECT_SLOTS: SpecificationSlot[] = [
-  slot(ViableSpecCategory.Specification, SpecificationFormat.Markdown, { required: true }),
-  slot(ViableSpecCategory.Vision, SpecificationFormat.Markdown),
-  slot(ViableSpecCategory.DesignSystem, SpecificationFormat.Markdown),
+  revisionedText(ViableSpecCategory.Specification, { required: true }),
+  revisionedText(ViableSpecCategory.Vision),
+  revisionedText(ViableSpecCategory.DesignSystem),
   slot(ViableSpecCategory.Scaffold, SpecificationFormat.Json, {
     revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT, schema: ScaffoldPlanSchema,
   }),
   requirementsSlot(),
   revisionedJson(ViableSpecCategory.Ledger, RequirementLedgerSchema, REQUIREMENT_LEDGER_VERSION),
   revisionedJson(ViableSpecCategory.CreationPlan, CreationPlanSchema, CREATION_PLAN_VERSION),
+  ...RECORD_KINDS.map(recordSlot),
 ]
 
 /**
@@ -605,7 +623,9 @@ export const VIABLE_PROJECT_SLOTS: SpecificationSlot[] = [
  * platform-only `run-design` — the working copy of a design a run writes and publishes to `design`
  * only on success. Then what verification adds: the card's flows and criteria (`acceptance`), its gaps
  * (`gaps`), the last results per method (`test-report`) and the last run's digest (`run-report`); and a
- * monolithic spec's own text (`specification`) with one `sub-spec` per app (`ref` = the app's key).
+ * monolithic spec's own text (`specification`) with one `sub-spec` per app (`ref` = the app's key). A design adds the
+ * role specifications (`vision`, `analysis`, `ux`, `ui`, `architecture`) and the architect's `actions`; a run its
+ * `handoff`, the testing stage its `fix-ledger`. A card designed before them holds none.
  */
 export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.Design, WorkcardDesignSchema, WORKCARD_DESIGN_VERSION),
@@ -620,13 +640,13 @@ export const VIABLE_WORK_SLOTS: SpecificationSlot[] = [
   revisionedJson(ViableSpecCategory.TestReport, TestReportDocumentSchema, TEST_REPORT_VERSION),
   revisionedJson(ViableSpecCategory.RunReport, RunReportDocumentSchema, RUN_REPORT_VERSION),
   // One app's part of a monolithic spec: one document per app, its key in the document's `ref`.
-  slot(ViableSpecCategory.SubSpec, SpecificationFormat.Markdown, {
-    multiple: true, revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT,
-  }),
+  revisionedText(ViableSpecCategory.SubSpec, { multiple: true }),
   // A monolithic spec's own text (the product, its main flow, domain and flows told in prose).
-  slot(ViableSpecCategory.Specification, SpecificationFormat.Markdown, {
-    revisioned: true, keepRevisions: VIABLE_DESIGN_REVISIONS_KEPT,
-  }),
+  revisionedText(ViableSpecCategory.Specification),
+  ...VIABLE_ROLE_SPEC_CATEGORIES.map(category => revisionedText(category)),
+  revisionedJson(ViableSpecCategory.Actions, ActionSheetSchema, ACTION_SHEET_VERSION),
+  revisionedJson(ViableSpecCategory.FixLedger, FixLedgerSchema, FIX_LEDGER_VERSION),
+  revisionedJson(ViableSpecCategory.Handoff, HandoffDocumentSchema, HANDOFF_VERSION),
 ]
 
 /** A user story's documents — the work set. */
@@ -639,6 +659,9 @@ export const VIABLE_WORKCARD_RELATIONSHIPS: RelationshipType[] = [
   workcardLink(ViableRelationship.Follows),
   workcardLink(ViableRelationship.SharesWidget),
   workcardLink(ViableRelationship.SharesScreen),
+  ...RECORD_KINDS.map((kind): RelationshipType => ({
+    name: RECORD_RELATIONSHIP[kind], from: [...VIABLE_WORK_TYPES], to: [RECORD_TYPE[kind]], multiple: true,
+  })),
 ]
 
 export const VIABLE_PROJECT_TYPE_SCHEMA: ProjectTypeSchema = {
@@ -713,6 +736,11 @@ export const VIABLE_SPEC_TYPE_SCHEMA: WorkcardTypeSchema = {
   specifications: [],
 }
 
+/** One document type per kind of project record. */
+export const VIABLE_RECORD_TYPE_SCHEMAS: WorkcardTypeSchema[] = RECORD_KINDS.map(kind => ({
+  ...VIABLE_SPEC_TYPE_SCHEMA, type: RECORD_TYPE[kind],
+}))
+
 const reserved = (type: string, code: WorkcardTypeSchema['code']): WorkcardTypeSchema => ({
   type,
   kind: WorkcardKind.Card,
@@ -745,6 +773,7 @@ export const VIABLE_TYPE_SCHEMAS: AnyTypeSchema[] = [
   VIABLE_PROJECT_TYPE_SCHEMA,
   ...VIABLE_WORK_TYPE_SCHEMAS,
   VIABLE_SPEC_TYPE_SCHEMA,
+  ...VIABLE_RECORD_TYPE_SCHEMAS,
   ...VIABLE_RESERVED_TYPE_SCHEMAS,
 ]
 

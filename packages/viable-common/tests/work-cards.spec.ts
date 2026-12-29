@@ -47,6 +47,14 @@ describe('viable-common — work card types', () => {
       [ViableSpecCategory.RunReport, SpecificationFormat.Json, true],
       [ViableSpecCategory.SubSpec, SpecificationFormat.Markdown, true],
       [ViableSpecCategory.Specification, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Vision, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Analysis, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Ux, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Ui, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Architecture, SpecificationFormat.Markdown, true],
+      [ViableSpecCategory.Actions, SpecificationFormat.Json, true],
+      [ViableSpecCategory.FixLedger, SpecificationFormat.Json, true],
+      [ViableSpecCategory.Handoff, SpecificationFormat.Json, true],
     ])
   })
 

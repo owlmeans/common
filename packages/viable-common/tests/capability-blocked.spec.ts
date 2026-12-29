@@ -3,7 +3,7 @@ import Ajv from 'ajv'
 import { CapabilityGrantKey } from '../src/stack/index.js'
 import type { StackCapabilities } from '../src/stack/index.js'
 import {
-  WORKCARD_CAPABILITY_GRANTED, WORKCARD_CAPABILITY_NEEDS_MAX, WORKCARD_CAPABILITY_STATUSES, WorkcardDesignCapabilitiesSchema,
+  WORKCARD_CAPABILITY_GRANTED, WORKCARD_CAPABILITY_STATUSES, WorkcardDesignCapabilitiesSchema,
   workcardCapabilitiesHelper,
 } from '../src/design/index.js'
 import type { WorkcardCapabilityNeed, WorkcardDesignCapabilities } from '../src/design/index.js'
@@ -61,7 +61,4 @@ describe('viable-common — the A3 grant contract', () => {
     expect(workcardCapabilitiesHelper.blockedNeedsOf(null)).toEqual([])
   })
 
-  test('the needs clamp is deprecated, its value kept', () => {
-    expect(WORKCARD_CAPABILITY_NEEDS_MAX).toBe(4)
-  })
 })

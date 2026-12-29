@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/planning-postgres",
-  "version": "0.2.9-rc.7",
-  "generatedAt": "2026-12-24T14:29:47.648Z",
+  "version": "0.2.9-rc.12",
+  "generatedAt": "2026-12-28T14:17:34.858Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

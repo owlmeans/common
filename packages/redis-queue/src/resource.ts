@@ -1,5 +1,5 @@
 import { type Criteria, type FirstOptions, type ListOptions, type ListResult, type SubscribeOptions, type Ttl, type Unsubscribe, type WriteOptions, MisshapedRecord, UnsupportedArgumentError, UnsupportedMethodError, recordQueryHelper } from '@owlmeans/resource'
-import { DEFAULT_DB_ALIAS, type RedisDbService } from '@owlmeans/redis-resource'
+import { DEFAULT_DB_ALIAS, type RedisDbService, streamEndOf } from '@owlmeans/redis-resource'
 import { type FlowSpec, type JobEvent, type JobRecord, DEFAULT_ALIAS, DEFAULT_JOB_TIMEOUT, JobEventType, JobState, QueueTimeout, UnknownJob } from '@owlmeans/queue'
 import { appendContextual, assertContext } from '@owlmeans/context'
 import { ResilientError } from '@owlmeans/error'
@@ -82,12 +82,23 @@ export const makeRedisQueueResource = <D = unknown, R = unknown>(
     return await bull
   }
 
-  /** The events consumer blocks on a stream read, so it gets a connection of its own. */
+  /**
+   * The events consumer blocks on a stream read, so it gets a connection of its own.
+   *
+   * It reads on from the event that is the last one NOW. Left to itself bullmq starts at `$` — the
+   * events after its first read, which it does not wait for — and whatever is published before that
+   * read, or between two reads that brought nothing, is never delivered.
+   */
   const bullEvents = async (): Promise<QueueEvents> => {
     if (events == null) {
-      events = connect().then(
-        ({ blocking, prefix }) => watched(new QueueEvents(queue, { connection: blocking as unknown as ConnectionOptions, prefix }))
-      )
+      events = Promise.all([connect(), bullQueue()]).then(async ([{ client, blocking, prefix }, bullQ]) => {
+        const lastEventId = await streamEndOf(client, bullQ.toKey('events'))
+
+        return watched(new QueueEvents(queue, { connection: blocking as unknown as ConnectionOptions, prefix, lastEventId }))
+      }).catch(error => {
+        events = undefined
+        throw error
+      })
     }
 
     return await events
@@ -342,10 +353,11 @@ export const makeRedisQueueResource = <D = unknown, R = unknown>(
     /**
      * Wait for a job's return value.
      *
-     * The wait survives a job that finished before it started: bullmq subscribes first and then
-     * reads the finished state, so nothing falls between the two. What it cannot survive is a job
-     * REMOVED after finishing — the result is gone with it — which is why this driver leaves
-     * completed jobs in place unless a queue asks otherwise.
+     * The wait survives a job that finished before it started, and one that finishes while it
+     * starts: the events are read on from a position taken before the finished state is read, so
+     * nothing falls between the two. What it cannot survive is a job REMOVED after finishing — the
+     * result is gone with it — which is why this driver leaves completed jobs in place unless a
+     * queue asks otherwise.
      *
      * @throws {UnknownJob} {@link QueueTimeout}, and the processor's own error as its own class.
      */

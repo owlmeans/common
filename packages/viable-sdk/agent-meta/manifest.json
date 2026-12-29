@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-sdk",
-  "version": "0.2.9-rc.16",
-  "generatedAt": "2026-12-24T14:29:47.652Z",
+  "version": "0.2.9-rc.32",
+  "generatedAt": "2026-12-28T23:31:26.088Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

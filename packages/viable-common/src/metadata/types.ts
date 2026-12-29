@@ -1,4 +1,3 @@
-
 import type { RequirementPart, SpecCategory } from '../ba/consts.js'
 import { MetadataKind, MetadataListKind, RegistryKind } from './consts.js'
 
@@ -126,23 +125,6 @@ export interface WorkcardMeta extends Record<string, unknown> {
     action: string
     type: string
   }>
-}
-
-/** Frontmatter for co-located <screen>.spec.md */
-export interface ScreenMeta extends Record<string, unknown> {
-  interactions?: import('../interaction/types.js').RecordInteractionPlan[]
-  name: string
-  stories: string[]
-  area?: string
-  section?: string
-  components: string[]
-}
-
-/** Frontmatter for co-located <component>.spec.md */
-export interface ComponentMeta extends Record<string, unknown> {
-  name: string
-  stories: string[]
-  entities: string[]
 }
 
 /**

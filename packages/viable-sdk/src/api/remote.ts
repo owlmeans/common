@@ -18,6 +18,8 @@ import {
   type ConvertCheck, type InquiryAnswerPayload, type ConnectCardStatus, type ConnectCardsPlanView,
   type ConnectCardsRepairBody, type ConnectCardsRepairView, type ConnectCardsRerunBody, type ConnectCardsRerunView,
   type ConnectCardsDevelopOnlyBody, type ConnectCardsDevelopOnlyView,
+  type ConnectCardFlow, type ConnectRecordRemoved, type ConnectRecordSaveBody, type ConnectRecordSaved, type ConnectRecordsView,
+  type ConnectRecordView, type RecordKind,
   type ConnectCardsRunAllBody, type ConnectCardsTogetherBody, type ConnectCardsTogetherView,
   type ConnectRequestView, type CatalogueChoice, type ConnectCreateWithChoiceBody,
   type ConnectConvertCreateWithChoiceBody, type ConnectProjectStructure, type ConnectStructureSubmitBody,
@@ -333,6 +335,19 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.story.status).call({ params: { id, storyId: workcardId }, timeout }),
     },
 
+    records: {
+      list: async (id: string, kind?: RecordKind): Promise<ConnectRecordsView> => await context
+        .entrypoint(connectRef.records.list).call({ params: { id }, ...(kind != null ? { query: { kind } } : {}), timeout }),
+      get: async (id: string, kind: RecordKind, key: string): Promise<ConnectRecordView> => await context
+        .entrypoint(connectRef.records.get).call({ params: { id, kind, key }, timeout }),
+      save: async (id: string, kind: RecordKind, key: string, body: ConnectRecordSaveBody): Promise<ConnectRecordSaved> => await context
+        .entrypoint(connectRef.records.save).call({
+          params: { id, kind, key }, body: { record: body.record, expect: body.expect }, timeout,
+        }),
+      remove: async (id: string, kind: RecordKind, key: string): Promise<ConnectRecordRemoved> => await context
+        .entrypoint(connectRef.records.remove).call({ params: { id, kind, key }, timeout }),
+    },
+
     cards: {
       status: async (id: string, cardId: string): Promise<ConnectCardStatus> => await context
         .entrypoint(connectRef.cards.status).call({ params: { id, cardId }, timeout }),
@@ -358,6 +373,8 @@ export const makeRemoteConnectorApi = (context: Ctx, opts: RemoteConnectorOption
         .entrypoint(connectRef.cards.repair).call({ params: { id }, body: { card: body.card }, timeout }),
       developOnly: async (id: string, body: ConnectCardsDevelopOnlyBody): Promise<ConnectCardsDevelopOnlyView> => await context
         .entrypoint(connectRef.cards.developOnly).call({ params: { id }, body: { card: body.card }, timeout }),
+      flow: async (id: string, cardId: string): Promise<ConnectCardFlow> => await context
+        .entrypoint(connectRef.cards.flow).call({ params: { id, cardId }, timeout }),
       materials: {
         get: async (id: string, cardId: string): Promise<ConnectCardMaterials> => await context
           .entrypoint(connectRef.cards.materials.get).call({ params: { id, cardId }, timeout }),

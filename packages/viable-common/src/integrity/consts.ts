@@ -166,7 +166,7 @@ export const TARGET_TEST_TSCONFIG = `${TARGET_TEST_DIR}/tsconfig.json`
 
 /**
  * The package every test of a target reaches the platform through — a ROOT dev dependency, never a
- * workspace package's: nothing under the packages directory imports it ({@link IntegrityRule.TestReference}).
+ * workspace package's: nothing under the packages directory imports it.
  */
 export const TARGET_TEST_KIT_PACKAGE = '@owlmeans/viable-test-kit'
 
@@ -224,11 +224,4 @@ export enum IntegrityRule {
    * template's when it is there, so a tree no migration has brought current yet still verifies.
    */
   DiagScript = 'diag-script',
-  /**
-   * A file under the packages directory imports the test tree ({@link TARGET_TEST_DIR}) or the test kit
-   * ({@link TARGET_TEST_KIT_PACKAGE}), or a package's manifest declares the kit: the application never
-   * reaches its tests, so no build graph and no production bundle carries them
-   * (`targetTestTreeHelper.verifyReferences`).
-   */
-  TestReference = 'test-reference',
 }

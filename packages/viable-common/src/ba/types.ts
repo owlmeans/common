@@ -5,15 +5,6 @@ import type { WorkcardActor } from "../design/consts.js"
 import type { SubProject } from "../slot/consts.js"
 import type { RequirementDecision } from './ledger/types.js'
 
-export interface EntityList {
-  entities: string[]
-}
-
-export interface UserStoryList {
-  /** In flow order — story N implements numbered step N of the main flow. */
-  stories: WorkcardDraft[]
-}
-
 /**
  * A story that CONNECTS two numbered steps of the main flow to each other.
  *
@@ -26,10 +17,6 @@ export interface ConnectingUserStoryDraft extends WorkcardDraft {
   kind: ConnectingUserStoryKind
   /** 1-based index into the flow story list that was passed in. Never 0, never past its end. */
   after: number
-}
-
-export interface ConnectingUserStoryList {
-  stories: ConnectingUserStoryDraft[]
 }
 
 /**
@@ -76,7 +63,7 @@ export interface StatedRequirement {
   packages?: RequirementPackage[]
   /** `platform` / `unsupported`: what the platform does instead. */
   note?: string
-  /** The story CODES it applies to — on the project document only. */
+  /** The CODES of the cards it applies to — on the document of a project, or of a card that holds members. */
   stories?: string[]
   source: RequirementSource
   /**
@@ -195,13 +182,4 @@ export interface AgentProject {
    * extended in another compiles, passes its tests, and is a mixed interface.
    */
   language?: string
-}
-
-export interface MainUserStoryProbability {
-  story: string
-  probability: number
-}
-
-export interface MainUserStoryCandidates {
-  candidates: MainUserStoryProbability[]
 }

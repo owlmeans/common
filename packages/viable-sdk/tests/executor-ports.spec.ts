@@ -1,14 +1,15 @@
-import { afterAll, beforeEach, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
 import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import {
-  SlotCommandType, SlotShellCommand, TARGET_API_BASE, TARGET_API_PORT, TARGET_WEB_PORT, TARGET_WORKER_PORT,
+  SlotCommandType, SlotShellCommand, TARGET_API_BASE, TARGET_API_PORT, TARGET_BOOTCHECK_MARKER, TARGET_WEB_PORT, TARGET_WORKER_PORT,
   appMapHelper, targetPortsHelper,
 } from '@owlmeans/viable-common'
 import { integrityHelper, makeLocalSlotExecutor, makeTargetEnvHelper, spawnHelper } from '../src/executor/index.js'
 import { makeLocalRunHelper } from '../src/run/local.js'
 import { makeRunStateHelper } from '../src/run/state.js'
+import { makeListeningFixture } from './listening-fixture.js'
 import { makeSplitTreeFixture } from './split-tree-fixture.js'
 
 /**
@@ -44,8 +45,14 @@ const withServers = async (root: string, packages: string[]): Promise<string> =>
   return root
 }
 
+const database = makeListeningFixture()
+
+beforeAll(database.open)
 beforeEach(() => { integrityHelper.forgetIntegrity() })
-afterAll(async () => { await cleanup() })
+afterAll(async () => {
+  database.close()
+  await cleanup()
+})
 
 describe('viable-sdk — the ports option', () => {
   test('offset 0 and no option compose today\'s environment byte for byte', async () => {
@@ -111,6 +118,7 @@ describe('viable-sdk — the ports option', () => {
     const offset = targetPortsHelper.blockOffset(21)
     const plan = targetPortsHelper.plan(offset)
     const root = await withServers(await materialize(oneAppTree()), ['api'])
+    await writeFile(path.join(root, '.env'), ROOT_ENV.replace('5999', `${database.port()}`))
     const executor = makeLocalSlotExecutor(root, { ports: offset })
     const started = await executor.execute({ type: SlotCommandType.Shell, command: SlotShellCommand.BootCheck, args: { skipBuild: true } }) as { started?: boolean }
     expect(started.started).toBe(true)
@@ -174,6 +182,44 @@ describe('viable-sdk — the ports option', () => {
     }
     expect(await spawnHelper.probeListening(plan.web)).toBe(false)
   }, 60_000)
+  test('a boot check ends its own project\'s left-over and leaves another project\'s check at work, beside which it finds a port', async () => {
+    const ports = targetPortsHelper.blockOffset(17)
+    const { bootCheck } = targetPortsHelper.plan(ports)
+    const [mine, other] = [await withServers(await materialize(oneAppTree()), ['api']), await withServers(await materialize(oneAppTree()), ['api'])]
+    const held = async (root: string): Promise<number> => {
+      const lane = spawn('bun', ['dist/index.js', TARGET_BOOTCHECK_MARKER], {
+        cwd: path.join(root, 'sources', 'api'), detached: true, stdio: 'ignore', env: { ...process.env, BACKEND_PORT: `${bootCheck}` },
+      })
+      for (let tries = 0; tries < 100 && !await spawnHelper.probeListening(bootCheck); tries++) {
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+      expect(await spawnHelper.probeListening(bootCheck)).toBe(true)
+
+      return lane.pid!
+    }
+    const checked = async (): Promise<unknown> => {
+      const args = { skipBuild: true, wait: true }
+      const executor = makeLocalSlotExecutor(mine, { ports })
+
+      return await executor.execute({ type: SlotCommandType.Shell, command: SlotShellCommand.BootCheck, args })
+    }
+    await writeFile(path.join(mine, '.env'), `DATABASE_URL=postgres://ports:spec@127.0.0.1:${database.port()}/ports\n`)
+
+    const leftover = await held(mine)
+    expect(await checked()).toMatchObject({ result: null })
+    expect(spawnHelper.isAlive(leftover)).toBe(false)
+
+    const atWork = await held(other)
+    try {
+      expect(await checked()).toMatchObject({ result: null })
+      expect(spawnHelper.isAlive(atWork)).toBe(true)
+      expect(await spawnHelper.probeListening(bootCheck)).toBe(true)
+      expect(await spawnHelper.probeListening(bootCheck + 500)).toBe(false)
+    } finally {
+      await spawnHelper.killPidGroupAndWait(atWork, { term: 2_000, kill: 2_000 })
+    }
+  }, 90_000)
+
   test('two port blocks do not interfere: a reclaim in one block kills only the holder of its own port', async () => {
     // Composed at runtime, so this file's own text never matches a search for it — and no real lane's
     // process carries it either.

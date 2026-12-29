@@ -26,6 +26,7 @@ import type {
   ConnectAppAddBody, ConnectAppRestartBody, ConnectAppsChangeView, ConnectAppsView, ConnectAreaAddBody, ConnectAreaBindBody,
   ConnectCardStatus, ConnectCardsPlanView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectCardsRepairBody, ConnectCardsRepairView, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView,
+  ConnectCardFlow, ConnectRecordRemoved, ConnectRecordSaveBody, ConnectRecordSaved, ConnectRecordsView, ConnectRecordView, RecordKind,
   ConnectRequestView, ViableImplementChoice, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
   ConnectBatchOpenBody, ConnectCardMaterials, ConnectCardReferencesBody, ConnectRequestWithMaterialsBody,
   ConnectSteerWithMaterialsBody, MaterialsBatchView,
@@ -323,6 +324,18 @@ export interface ConnectorApi {
    * Work cards of every type — what planning cannot answer alone. The cards themselves are read and
    * written through {@link planning}; a platform older than these routes answers 404.
    */
+  /**
+   * What the project knows about itself: entities, screens, layouts, tests. Optional: an implementation written before the
+   * routes has none, and a platform older than them answers 404.
+   */
+  records?: {
+    list: (projectId: string, kind?: RecordKind) => Promise<ConnectRecordsView>
+    get: (projectId: string, kind: RecordKind, key: string) => Promise<ConnectRecordView>
+    /** Written whole against the `seq` that was read (`expect`), `null` for a new one. */
+    save: (projectId: string, kind: RecordKind, key: string, body: ConnectRecordSaveBody) => Promise<ConnectRecordSaved>
+    remove: (projectId: string, kind: RecordKind, key: string) => Promise<ConnectRecordRemoved>
+  }
+
   cards: {
     /** One card composed: its members, plan, open proposals, a task's inputs (set or missing — never a value) and its run. */
     status: (projectId: string, cardId: string) => Promise<ConnectCardStatus>
@@ -341,8 +354,8 @@ export interface ConnectorApi {
      */
     rerun: (projectId: string, body: ConnectCardsRerunBody) => Promise<ConnectCardsRerunView>
     /**
-     * Repair project: a card whose design a design-repair contradiction blocked (`design-repair:blocked` /
-     * `design-repair:unresolved` in its warning) — a free-flight run fixes the project's code, then the card's
+     * Repair project: a failed card the project itself holds up (`project-repair:broken`, or an earlier engine's
+     * `design-repair:` lead, in its warning) — a run mends the project, then the card's
      * last assignment (its Design or its Start) starts again as the person's own, spending credits. Answers once
      * the platform accepted it; the repair runs detached. Optional: an implementation written before it has
      * none, and a platform older than the route answers 404.
@@ -354,6 +367,11 @@ export interface ConnectorApi {
      * and a platform older than the route answers 404.
      */
     developOnly?: (projectId: string, body: ConnectCardsDevelopOnlyBody) => Promise<ConnectCardsDevelopOnlyView>
+    /**
+     * The runs of a card with their steps. Optional: an implementation written before it has none, and a platform older
+     * than the route answers 404.
+     */
+    flow?: (projectId: string, cardId: string) => Promise<ConnectCardFlow>
     /**
      * A card's files and links (`connect.cards.materials.*`): its batch — `null` for a card nothing was ever
      * attached to — and one of its files' text. Optional: an implementation written before them has none, and

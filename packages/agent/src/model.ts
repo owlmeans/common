@@ -15,11 +15,12 @@ import {
   AGENT_CALL_IDLE_MS, AGENT_INBOX_PREFIX, AGENT_STOP_INSTRUCTION, AGENT_STOP_SUMMARY_TIMEOUT_MS, AGENT_STOPPED_NOTE,
   AGENT_STOPPED_TOOL_RESULT, DEFAULT_ACTION, DEFAULT_ENTRYPOINT, DEFAULT_MAX_TURNS, DEFAULT_PLUGIN_ORDER,
 } from './consts.js'
-import { AgentLoopExhaustedError, AgentMissconfiguredError } from './errors.js'
+import { AgentCallDiscardedError, AgentLoopExhaustedError, AgentMissconfiguredError } from './errors.js'
 import type {
   AgentIdleHook, AgentInbox, AgentInboxEntry, AgentModel, AgentOptions, AgentPlugin, AgentResult, AgentRun,
   AgentRunOutcome, AgentToolSet,
 } from './types.js'
+import { makeBusyWait } from './helpers/busy.js'
 import { toolHelper } from './helpers/tools.js'
 import { compactionHelper } from './helpers/compaction.js'
 import { deadlineHelper } from './helpers/deadline.js'
@@ -307,6 +308,29 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
         return texts.length > 0 ? texts.join('\n\n') : null
       }
 
+      /** The transcript with the results the caller wants shortened: same messages, same places, other text. */
+      const shortened = async (messages: BaseMessage[], turn: number): Promise<BaseMessage[]> => {
+        try {
+          const texts = await options.shortenResults?.(messages, turn)
+          if (texts == null || Object.keys(texts).length === 0) {
+            return messages
+          }
+
+          return messages.map(message => {
+            const content = ToolMessage.isInstance(message) ? texts[message.tool_call_id] : undefined
+
+            return content == null ? message : new ToolMessage({
+              id: message.id, name: message.name, tool_call_id: (message as ToolMessage).tool_call_id,
+              status: (message as ToolMessage).status, content,
+            })
+          })
+        } catch (e) {
+          log.warn('Agent results hook failed', { action, error: e })
+
+          return messages
+        }
+      }
+
       /** What waits in the inbox. A failing inbox costs the messages, never the run. */
       const read = async (how: keyof AgentInbox): Promise<Array<string | AgentInboxEntry>> => {
         if (args.inbox == null) {
@@ -319,6 +343,14 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
         } catch (e) {
           log.warn('Agent inbox failed', { how, error: e })
           return []
+        }
+      }
+
+      const retried = (error: unknown, model?: string): void => {
+        try {
+          options.onRetry?.({ error, action, ...(model != null ? { model } : {}) })
+        } catch (e) {
+          log.warn('Agent retry hook failed', { action, error: e })
         }
       }
 
@@ -335,6 +367,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
         const [first, ...rest] = messages as BaseMessage[]
         const opening = composed?.tail != null && first != null ? withTail(first, composed.tail) : [first]
         const round = [...head, ...opening, ...rest].filter(message => message != null)
+        const busy = makeBusyWait({ action })
 
         while (true) {
           const { rung: current, provider: marker, tooled, choosable, modelId } = rungs.active()
@@ -377,7 +410,15 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             for await (const chunk of stream) {
               final = final != null ? final.concat(chunk) : chunk
             }
+            const discarded = final != null ? marker?.discards?.(final) : undefined
+            if (discarded != null) {
+              throw new AgentCallDiscardedError(discarded)
+            }
           } catch (e) {
+            if (final != null && e instanceof AgentCallDiscardedError) {
+              // What arrived is billed, and dropped: none of its calls runs, however whole one looks.
+              await spectate?.(messages as ModelInputItem[], new AIMessage(cacheHelper.withCacheTiers(final)), action, turn, startedAt, modelId)
+            }
             if (options.fatal?.(e) === true) {
               throw e
             }
@@ -393,13 +434,27 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
 
               return null
             }
-            if (!rungs.next(round)) {
+            const again = busy.again(e)
+            if (!again && rungs.next(round)) {
+              // The client's own retries are spent: the same round goes to the next fallback, and the run stays there.
+              log.warn('Agent model failed, a fallback answers', {
+                action, failed: modelId, fallback: rungs.active().modelId, error: e,
+              })
+              retried(e, modelId)
+              continue
+            }
+            if (again) {
+              log.warn('Agent model did not finish its answer, the same round is asked again', { action, model: modelId, error: e })
+            } else if (!await busy.over(e)) {
+              // No model is left to ask instead, and this one is not only out of capacity for now.
               throw e
             }
-            // The client's own retries are spent: the same round goes to the next fallback, and the run stays there.
-            log.warn('Agent model failed, a fallback answers', {
-              action, failed: modelId, fallback: rungs.active().modelId, error: e,
-            })
+            retried(e, modelId)
+            loop.expired = expired()
+            loop.stopped = halted()
+            if (loop.expired || loop.stopped) {
+              return null
+            }
             continue
           }
 
@@ -543,6 +598,7 @@ export const makeAgentModel = (options: AgentOptions): AgentModel => {
             // The run's answering rung decides: a part it cannot be handed goes as its fallback text.
             messages = addMessages(messages, [inboxTurn(waiting, rungs.active().rung, messages as BaseMessage[])])
           }
+          messages = await shortened(messages as BaseMessage[], turn)
           response = await ask({ messages, turn })
         }
 

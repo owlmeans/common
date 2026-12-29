@@ -7,9 +7,6 @@
  */
 export const DEFAULT_STACK_ID = 'owlmeans-fullstack-ts'
 
-/** Recorded on a project so a later run knows which blueprint drew it. */
-export const STACK_META_KEY = 'blueprint'
-
 /**
  * WHICH KIND of product is being built on a blueprint.
  *
@@ -207,32 +204,6 @@ export const BOT_PLATFORMS_MAX = 8
 export const CASE_QUOTE_MAX = 1024
 
 /**
- * The layers, lowest first. A higher layer's value replaces the same key from a lower one.
- *
- * The ordering is the point: `technology` overrides everything, because a change of language
- * invalidates every template, prompt and package below it. Nothing today has more than one
- * technology — the ladder exists so that adding one is a data change. `experience` is last and
- * optional: it shares no key with the five build layers, so its place decides nothing today.
- */
-export enum StackLayer {
-  Technology = 'technology',
-  Framework = 'framework',
-  Template = 'template',
-  CreateApp = 'create-app',
-  Packages = 'packages',
-  Experience = 'experience',
-}
-
-export const STACK_LAYER_ORDER: StackLayer[] = [
-  StackLayer.Technology,
-  StackLayer.Framework,
-  StackLayer.Template,
-  StackLayer.CreateApp,
-  StackLayer.Packages,
-  StackLayer.Experience,
-]
-
-/**
  * How strongly a product of this kind wants a LANDING GATE — the working entry into the key
  * end-user workflow drawn on the guest home, where a guest starts before signing in.
  *
@@ -247,13 +218,4 @@ export enum LandingGatePreference {
   Allow = 'allow',
   /** Products of this kind rarely have one — choose a gate only when the specification asks. */
   Discourage = 'discourage',
-}
-
-export enum StackPatchKind {
-  /** Deep-merge a JSON document — the manifests, the tsconfigs. */
-  JsonMerge = 'json-merge',
-  /** Rewrite the `<head>` of an HTML document from the project's identity. */
-  HtmlHead = 'html-head',
-  /** Write a document composed from the project's identity. */
-  Compose = 'compose',
 }

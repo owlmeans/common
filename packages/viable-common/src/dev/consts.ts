@@ -1,4 +1,3 @@
-
 export enum AccessLevel {
   Guest = 'guest',
   User = 'user',
@@ -52,10 +51,3 @@ export const ALIAS_PREFIX_WEB = 'web:'
 export const ENGLISH_NAME_NOTE = 'An ENGLISH name in ASCII: only the letters A-Z and a-z, the digits 0-9 and the'
   + ' separators this field allows - never the person\'s language and never another script; translate'
   + ' it into English, never transliterate it'
-
-/**
- * The prefix of a LAYOUT entrypoint — the parent a screen hangs under so the layout wraps it.
- * A layout is addressed like a screen and rendered by the same router, so it has to be excluded
- * explicitly wherever "the entrypoint of this screen" is being resolved.
- */
-export const ALIAS_PREFIX_WEB_LAYOUT = 'web:layout:'

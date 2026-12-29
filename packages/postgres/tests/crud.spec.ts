@@ -260,6 +260,21 @@ describe('@owlmeans/postgres — resource CRUD against a real context', () => {
     await expect(users.create({ email: 'a@b.c' })).rejects.toThrow(RecordExists)
   })
 
+  /** An address typed by hand reaches a handler as any text: that record is unknown, and nothing broke. */
+  it('knows no record under an id of the wrong shape', async () => {
+    expect(await users.load('nope')).toBeNull()
+    expect(await users.load({ id: 'nope', email: 'a@b.c' })).toBeNull()
+    await expect(users.get('nope')).rejects.toThrow(UnknownRecordError)
+    await expect(users.patch({ id: 'nope', age: 1 })).rejects.toThrow(UnknownRecordError)
+    expect(await users.delete('nope')).toBeNull()
+    await expect(users.take('nope')).rejects.toThrow(UnknownRecordError)
+
+    expect((await users.list({ id: { $in: ['nope', seeded.id as string] } })).items).toHaveLength(1)
+    expect(await users.count({ id: { $ne: 'nope' } })).toBe(await users.count())
+    /** Postgres takes an id without its hyphens too, and so does the check in front of it. */
+    expect((await users.load((seeded.id as string).replaceAll('-', '').toUpperCase()))?.id).toBe(seeded.id as string)
+  })
+
   it('takes a record by deleting it, atomically', async () => {
     const before = await users.count()
     expect(await posts.count()).toBe(1)

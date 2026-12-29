@@ -108,7 +108,9 @@ must pass a TTL again — otherwise the record becomes persistent.
   `notify-keyspace-events` enabled; it emits nothing otherwise.
 - `stream(key, value)` appends to a namespaced redis stream, trimmed approximately to
   `STREAM_MAX_LENGTH` so trimming stays cheap. `consume(key, { group?, consumer?, block? })` is the
-  async generator that reads it — with no `group` it tails from now with `XREAD`, with one it joins
+  async generator that reads it — with no `group` it tails from the entry that is the last one when
+  it starts (`streamEndOf(client, key)`, the position for any reader of its own: `$` is resolved by
+  each read anew and loses what lands before the first read or between two), with one it joins
   the consumer group and reclaims stale entries under the **passed** consumer name. Claiming them
   for a fixed name leaves them owned by a consumer that never reads.
 - Requires redis 6.2 or newer (`GETDEL`).

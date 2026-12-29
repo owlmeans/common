@@ -27,6 +27,18 @@ export interface AgentSpectateHook {
   ): Promise<unknown>
 }
 
+/** A model call that gave no usable answer, and whose round is asked again: of the same model, or of the next fallback. */
+export interface AgentRetry {
+  error: unknown
+  action: string
+  /** The model that failed. */
+  model?: string
+}
+
+export interface AgentRetryHook {
+  (retry: AgentRetry): void
+}
+
 /** A run's model rounds read anew at every round: a run whose work grows with what it finds to do. */
 export interface AgentTurns {
   (): number
@@ -52,6 +64,8 @@ export interface AgentOptions {
   /** LangGraph entrypoint name; shows up in traces. */
   entrypoint?: string
   spectate?: AgentSpectateHook
+  /** Told of every call whose round is asked again; a hook that throws is logged and counts as none. */
+  onRetry?: AgentRetryHook
   prompts?: () => PromptService
   /**
    * Cheap model offered to prompt plugins for a single side call while the run's system
@@ -126,11 +140,22 @@ export interface AgentOptions {
   /** How many times `onIdle` hooks may re-ask one run. Defaults to `AGENT_IDLE_NUDGES` (3). */
   idleNudges?: number
   /**
+   * Asked after every round of tools, before the model is asked again: the tool results to shorten — new text by
+   * `tool_call_id` — or `null` to leave the transcript as it is. The results stay in their places and the transcript
+   * keeps the new text, so every later round is asked over it. Each change re-writes the provider's prompt cache from
+   * that message on: a caller shortens many results at once and rarely, never one a round. A hook that throws is
+   * logged and counts as `null`. Absent: every result stays whole, exactly as before.
+   */
+  shortenResults?: AgentResultsHook
+  /**
    * Models that answer the run, in order, after the answering model failed a call with an error that is not
    * `fatal` (its client's own retries spent): the same round is asked again of the next fallback that
    * accepts what the transcript carries, with the run's tools bound to it, and the run stays on it. Its
    * provider marks the rounds from then on (one cache prefix rewrite). Absent or empty: the failure
    * fails the run, exactly as before.
+   *
+   * A RATE LIMIT that leaves no model to ask instead is waited for (2–10 s at a time, up to ten minutes a round);
+   * a stop or the deadline met meanwhile ends the run there, without a further call.
    */
   fallbacks?: BaseChatModel[]
 }
@@ -141,6 +166,11 @@ export interface AgentOptions {
  */
 export interface AgentIdleHook {
   (run: AgentRun, messages: readonly BaseMessage[]): Promise<string | null> | string | null
+}
+
+/** New texts for tool results of a running agent, by `tool_call_id` (`AgentOptions.shortenResults`). */
+export interface AgentResultsHook {
+  (messages: readonly BaseMessage[], turn: number): Promise<Record<string, string> | null> | Record<string, string> | null
 }
 
 /** What a read-only run (`AgentOptions.readOnly`) keeps of the tools, beside what each plugin declares itself. */

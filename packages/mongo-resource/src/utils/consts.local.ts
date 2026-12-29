@@ -33,3 +33,12 @@ export const HEX24 = /^[0-9a-fA-F]{24}$/
 export const OPAQUE_OPERATORS = ['$regex', '$options', '$type', '$size', '$mod', '$exists', '$where']
 
 export const LOGICAL_OPERATORS = ['$and', '$or', '$nor']
+
+/** `BackgroundOperationInProgressForNamespace` — the collection cannot be altered while an index is being built on it. */
+export const INDEX_BUILD_RUNNING = 12587
+
+/** `NamespaceExists` — the collection was created between the probe for it and the attempt to create it. */
+export const NAMESPACE_EXISTS = 48
+
+/** `IndexNotFound` — somebody dropped it first. */
+export const INDEX_NOT_FOUND = 27

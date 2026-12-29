@@ -24,7 +24,9 @@ import {
   ConnectCardsRunAllBodySchema,
   ConnectCardsTogetherBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
   ConnectFileOperationParamsSchema, ConnectFileOperationQuerySchema, ConnectFileOperationSchema,
+  ConnectRecordParamsSchema, ConnectRecordSaveBodySchema, ConnectRecordsQuerySchema,
 } from '../src/connect/schemas.js'
+import { RecordKind } from '../src/records/consts.js'
 import { WorkRerunScope } from '../src/planning/consts.js'
 import { connectProtocols } from '../src/connect/entrypoints.js'
 import { AGENT_STEER_PROMPT_MAX, AgentStopScope, WORKCARD_BATCH_MAX } from '../src/batch/consts.js'
@@ -91,7 +93,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     expect(tree.cards.materials.get.alias).toBe(connect.cards.materials.get)
     expect(tree.cards.materials.read.alias).toBe(connect.cards.materials.read)
     expect(tree.cards.references.alias).toBe(connect.cards.references)
-    expect(protocols(tree)).toHaveLength(161)
+    expect(protocols(tree)).toHaveLength(166)
     expect(new Set(protocols(tree).map(protocol => protocol.alias)).size).toBe(protocols(tree).length)
   })
 
@@ -102,10 +104,11 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
 
     expect(addresses).toEqual([
       'DELETE /:id/file/:file', 'DELETE /:id/file/:file', 'DELETE /project/:id', 'DELETE /project/:id/files/content',
+      'DELETE /project/:id/records/:kind/:key',
       'GET /:id', 'GET /:id', 'GET /:id/catalogue', 'GET /:id/content', 'GET /:id/view', 'GET /access-tokens', 'GET /blueprints', 'GET /branding', 'GET /call/:callId', 'GET /client', 'GET /convert/:id', 'GET /convert/:id/check',
       'GET /iam/users', 'GET /llm', 'GET /notifications', 'GET /pipeline/:id/:runId',
       'GET /privacy', 'GET /project', 'GET /project/:id/activity', 'GET /project/:id/apps', 'GET /project/:id/batch',
-      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/materials', 'GET /project/:id/cards/:cardId/materials/content',
+      'GET /project/:id/branding', 'GET /project/:id/cards/:cardId/flow', 'GET /project/:id/cards/:cardId/materials', 'GET /project/:id/cards/:cardId/materials/content',
       'GET /project/:id/cards/:cardId/status', 'GET /project/:id/cards/plan', 'GET /project/:id/config', 'GET /project/:id/files', 'GET /project/:id/files/changes',
       'GET /project/:id/files/content',
       'GET /project/:id/files/meta', 'GET /project/:id/files/operation/:operation', 'GET /project/:id/git', 'GET /project/:id/git/log', 'GET /project/:id/github/branches',
@@ -113,7 +116,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'GET /project/:id/iam/organizations/:entitySlug/groups', 'GET /project/:id/iam/organizations/:entitySlug/groups/:group/members',
       'GET /project/:id/iam/organizations/:entitySlug/members', 'GET /project/:id/iam/permissions', 'GET /project/:id/iam/users',
       'GET /project/:id/kits', 'GET /project/:id/llm', 'GET /project/:id/production',
-      'GET /project/:id/production/auth', 'GET /project/:id/proposals', 'GET /project/:id/status',
+      'GET /project/:id/production/auth', 'GET /project/:id/proposals', 'GET /project/:id/records', 'GET /project/:id/records/:kind/:key', 'GET /project/:id/status',
       'GET /project/:id/story/:storyId/status', 'GET /project/:id/structure', 'GET /session/:sessionId/ops', 'GET /slot',
       'POST /:id/draft', 'POST /:id/seal', 'POST /:id/seal',
       'POST /access-tokens/:id/revoke', 'POST /branding', 'POST /branding/backfill',
@@ -149,7 +152,7 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
       'POST /project/:id/production/domain/detach', 'POST /project/:id/production/domain/verify',
       'POST /project/:id/production/publish', 'POST /project/:id/production/restart', 'POST /project/:id/production/stop',
       'POST /project/:id/proposals/:messageId/accept', 'POST /project/:id/proposals/:messageId/dismiss',
-      'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request', 'POST /project/:id/request-with-materials',
+      'POST /project/:id/records/:kind/:key', 'POST /project/:id/reinit', 'POST /project/:id/rename', 'POST /project/:id/request', 'POST /project/:id/request-with-materials',
       'POST /project/:id/sandbox/apps/:app/restart', 'POST /project/:id/sandbox/rebuild', 'POST /project/:id/sandbox/restart', 'POST /project/:id/sandbox/run',
       'POST /project/:id/sandbox/stop', 'POST /project/:id/steer', 'POST /project/:id/steer-with-materials', 'POST /project/:id/stop',
       'POST /project/:id/structure', 'POST /project/:id/structure/accept',
@@ -950,6 +953,31 @@ describe('@owlmeans/viable-common — connector protocol tree', () => {
     const params = ajv.compile(ConnectCardParamsSchema)
     expect(params({ id: 'p', cardId: 'c' })).toBe(true)
     expect(params({ id: 'p' })).toBe(false)
+  })
+
+  test('the records wire: read, written whole against what was read, removed — by kind and key, no paid gate', () => {
+    const owned = connectProtocols({
+      guard: DEFAULT_GUARD,
+      gate: { alias: 'test-gate', params: ['owner'] },
+      localLlm: { alias: 'test-paid-llm', params: ['cap'] },
+    })
+    const routes = [owned.records.list, owned.records.get, owned.records.save, owned.records.remove, owned.cards.flow]
+    expect(routes.every(protocol => protocol.route.route.parent === connect.base)).toBe(true)
+    expect([connectRef.records.list, connectRef.records.get, connectRef.records.save, connectRef.records.remove, connectRef.cards.flow].map(ref => ref.alias))
+      .toEqual(routes.map(protocol => protocol.alias))
+
+    const ajv = new Ajv({ strict: false })
+    const query = ajv.compile(ConnectRecordsQuerySchema)
+    expect([query({}), query({ kind: RecordKind.Test }), query({ kind: 'story' })]).toEqual([true, true, false])
+    const params = ajv.compile(ConnectRecordParamsSchema)
+    expect(params({ id: 'p', kind: RecordKind.Entity, key: 'order-item' })).toBe(true)
+    expect(params({ id: 'p', kind: RecordKind.Entity, key: 'Order Item' })).toBe(false)
+    const save = ajv.compile(ConnectRecordSaveBodySchema)
+    expect(save({ record: { name: 'Order' }, expect: null })).toBe(true)
+    expect(save({ record: { name: 'Order' }, expect: 4 })).toBe(true)
+    // What was read has to be named: a write that forgot it would run over somebody else's.
+    expect(save({ record: { name: 'Order' } })).toBe(false)
+    expect(save({ record: 'Order', expect: null })).toBe(false)
   })
 
   test('the proposals of a request read beside a card run: their own routes under the owned base, no paid gate, a closed accept', () => {

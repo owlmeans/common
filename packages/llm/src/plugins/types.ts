@@ -247,9 +247,11 @@ export interface LlmPlugin {
   toolCallsOf?: (message: AIMessage | AIMessageChunk) => ToolCall[] | undefined
 
   /**
-   * Why a FINISHED completion must be thrown away — the provider answered 200 and says itself that the
-   * output does not match the schema it was asked for. None of its text or tool calls is used: the
-   * attempt is a null result and is retried. Omitted, or `undefined`: the completion stands.
+   * Why a completion must be thrown away although nothing raised: the provider answered 200 and says itself
+   * that the output does not match the schema it was asked for, or its stream ended without the provider's own
+   * end mark (`ANSWER_CUT_SHORT`) — a connection closed on the way looks like an answer that is over, and what
+   * arrived of its last tool call may even parse. None of its text or tool calls is used: the attempt is a null
+   * result and is retried. Omitted, or `undefined`: the completion stands.
    */
   discards?: (message: AIMessage | AIMessageChunk) => string | undefined
 
@@ -342,6 +344,11 @@ export interface OpenAiFamily {
   /** A 400 means the request itself is malformed — retrying re-sends the same shape. */
   isFatal: (e: unknown) => Error | null
   refine: (params: LlmRefineParams) => BaseChatModel
+  /**
+   * A Responses API stream that began (`response.created`) and never told its end (`response.completed`,
+   * `response.incomplete`). Chat completions is not judged: many a compatible server ends without a `finish_reason`.
+   */
+  discards: (message: AIMessage | AIMessageChunk) => string | undefined
   /**
    * The Responses API's own record of a streamed answer's function calls: the `function_call`
    * items of `response_metadata.output` (`response.completed`), arguments parsed, ids the call ids.

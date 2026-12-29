@@ -1,3 +1,6 @@
+import type {
+  ConnectRecordParams, ConnectRecordRemoved, ConnectRecordSaveBody, ConnectRecordSaved, ConnectRecordsQuery, ConnectRecordsView, ConnectRecordView,
+} from '../records/types.js'
 import type { StackCatalogue } from '../../stack/catalogue/types.js'
 import type { AgentSteerArgs, AgentSteerResult, AgentStopArgs, WorkcardBatchStartArgs, WorkcardBatchView } from '../../batch/types.js'
 import type {
@@ -35,7 +38,7 @@ import type {
 import type { MaterialsBatchView } from '../../materials/types.js'
 import type { UploadFileQuery, UploadFileResult, UploadSession } from '@owlmeans/upload'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardFlow, ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
   ConnectCardsRepairBody, ConnectCardsRepairView, ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
   ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
@@ -205,6 +208,13 @@ export interface ConnectReferences {
       read: ConnectReference<{ params: ConnectCardParams, query: ConnectMaterialQuery }, ConnectMaterialText>
     }
     references: ConnectReference<{ params: ConnectCardParams, body: ConnectCardReferencesBody }, ConnectCardMaterials>
+    flow: ConnectReference<{ params: ConnectCardParams }, ConnectCardFlow>
+  }
+  records: {
+    list: ConnectReference<{ params: { id: string }, query?: ConnectRecordsQuery }, ConnectRecordsView>
+    get: ConnectReference<{ params: ConnectRecordParams }, ConnectRecordView>
+    save: ConnectReference<{ params: ConnectRecordParams, body: ConnectRecordSaveBody }, ConnectRecordSaved>
+    remove: ConnectReference<{ params: ConnectRecordParams }, ConnectRecordRemoved>
   }
   files: {
     list: ConnectReference<{ params: { id: string } }, string[]>

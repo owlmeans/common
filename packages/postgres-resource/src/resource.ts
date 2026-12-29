@@ -36,7 +36,7 @@ export const makePostgresResource = <
   const location = `postgres-resource:${alias}`
   const declaration = pgDeclarationHelper.getDeclaration(alias)
   const { pgErrorToResourceError } = pgErrorHelper
-  const { criteriaToSql, sortToSql } = pgCriteriaHelper
+  const { criteriaToSql, sortToSql, canHold } = pgCriteriaHelper
   const { recordToFullValues, recordToValues, resultToRecord, rowToRecord } = pgMarshalHelper
 
   /** Set by `init()`; every data method goes through `ensure()`, which guarantees them. */
@@ -87,7 +87,11 @@ export const makePostgresResource = <
   /** `WHERE <column> = <value>` for one property, by its schema name. */
   const identify = (
     table: TableSpec, from: PgRuntimeTable, property: string, value: unknown
-  ): SQL => eq(from[columnOf(table, property).property], value)
+  ): SQL => {
+    const column = columnOf(table, property)
+
+    return canHold(column, value) ? eq(from[column.property], value) : sql`FALSE`
+  }
 
   /**
    * The condition a read or a write is keyed on. A string is the record's id; a criteria

@@ -47,6 +47,9 @@ export enum AgentMarkdownKind {
   Documentation = 'documentation',
 }
 
+/** Before a step's id in the action its model calls are named by: `step:design.vision`. */
+export const STEP_ACTION_PREFIX = 'step:'
+
 /** The family of specialist that produced an output, not an authorization role. */
 export enum AgentMessageRole {
   Technical = 'technical',

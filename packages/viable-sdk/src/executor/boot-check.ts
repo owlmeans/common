@@ -31,7 +31,7 @@ import type { BootCheckDeps, BootCheckJob, BootCheckReport } from './types.js'
  */
 export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport> => {
   const {
-    port, marker, cwd, env, bootId, build,
+    port, marker, cwd, env, bootId, build, root, spare = [],
     readHealth = healthHelper.readTargetHealth,
     spawn = nodeSpawn,
     ddlWindowMs = 10_000,
@@ -42,9 +42,17 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
 
   const deadline = Date.now() + timeoutMs
   let child: ChildProcess | null = null
+  let at = port
   let log = ''
   const record = (chunk: string): void => {
     log = (log + chunk).slice(-STARTUP_LOG_CAP)
+  }
+  const freeOf = async (ports: readonly number[]): Promise<number | null> => {
+    for (const one of ports) {
+      if (await spawnHelper.waitForPortFree(one, 2_000) || await spawnHelper.reclaimPort(one, marker, root)) return one
+    }
+
+    return null
   }
 
   try {
@@ -56,7 +64,12 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
     // Before the spawn, not only after it. The leftover this reclaims belongs to a run that never
     // finished, so it is already holding the port by the time anything asks for a fresh check —
     // and the target refuses to start on a taken port rather than stealing it, correctly.
-    if (!await spawnHelper.waitForPortFree(port, 2_000)) await spawnHelper.reclaimPort(port, marker)
+    // Another project's check, or any service of the machine, keeps its port: this one goes elsewhere.
+    const free = await freeOf([port, ...spare])
+    if (free == null) {
+      return { ok: false, phase: 'schema', error: `Boot check skipped: the ports ${[port, ...spare].join(', ')} are in use by other processes` }
+    }
+    at = free
 
     child = spawn('bun', ['dist/index.js', marker], {
       cwd,
@@ -64,7 +77,7 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
       // The allow-list and the check's own values, never the host's whole environment (D4).
-      env: childEnvHelper.compose({ ...env, BACKEND_BOOT_ID: bootId }),
+      env: childEnvHelper.compose({ ...env, BACKEND_PORT: `${at}`, BACKEND_BOOT_ID: bootId }),
     })
     child.stdout?.on('data', chunk => record(chunk.toString()))
     child.stderr?.on('data', chunk => record(chunk.toString()))
@@ -89,7 +102,7 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
       if (exited) {
         return { ok: false, phase: 'boot', error: `The target backend exited while initializing:\n${log}` }
       }
-      const health = await readHealth(port, bootId, 2_000)
+      const health = await readHealth(at, bootId, 2_000)
       if (health.ready) return { ok: true, phase: 'ready', error: null, dbOk: health.dbOk }
       reason = health.reason
       // A self-reported failure is terminal — no point waiting out the window for a target that
@@ -118,7 +131,7 @@ export const runBootCheck = async (deps: BootCheckDeps): Promise<BootCheckReport
       // detached child alive, and every later check then fails with the target's own "the api port
       // is already in use" — which reads as a defect in the generated app rather than as a stray
       // process from a run that never finished.
-      if (!await spawnHelper.waitForPortFree(port)) await spawnHelper.reclaimPort(port, marker)
+      if (child != null && !await spawnHelper.waitForPortFree(at)) await spawnHelper.reclaimPort(at, marker, root)
     } catch {
       // Nothing else to do — the next check reclaims by marker anyway.
     }

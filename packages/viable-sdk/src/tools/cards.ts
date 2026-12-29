@@ -8,7 +8,7 @@ import {
   type ConnectCardStatus, type ConnectCardsPlanView, type ContainerSummary, type WorkcardDesign,
 } from '@owlmeans/viable-common'
 import { NOT_FOUND } from '../api/consts.local.js'
-import { DESIGN_REPAIR_LEADS } from './consts.local.js'
+import { REPAIR_LEADS } from './consts.local.js'
 import { refusalHelper } from './refusal.js'
 import {
   CARD_DESIGN_NAMES_MAX, CARD_DOCUMENT_PAGE, CARD_INPUTS_HEADING, CARD_INPUT_NOTE_MAX,
@@ -93,9 +93,9 @@ export const createCardsToolHelper = (): CardsToolHelper => {
     return lines
   }
 
-  /** A failed card whose design a design-repair contradiction blocked — `repair_card` is its way out, not `run_card`. */
+  /** A failed card the project itself holds up — `repair_card` is its way out, not `run_card`. */
   const repairBlocked = (status: string, warning: string | undefined): boolean => viableWorkHelper.isFailed(status)
-    && warning != null && DESIGN_REPAIR_LEADS.some(lead => warning.includes(lead))
+    && warning != null && REPAIR_LEADS.some(lead => warning.includes(lead))
 
   const nextOf = (status: ConnectCardStatus): string => {
     const card = `"projectId": "${status.projectId}", "cardId": "${status.card.id}"`

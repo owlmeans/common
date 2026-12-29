@@ -583,14 +583,19 @@ export const LISTING_TOOLS: Readonly<Record<string, ListingToolPresentation>> = 
   },
   repair_card: {
     annotations: REWRITES,
-    description: 'Fix the project\'s code that a card\'s design is blocked by, then start the card again: the platform\'s'
-      + ' agent changes the files that contradict the project\'s type catalogue, and the card\'s last run (its design or'
-      + ' its start) begins again. Only for a failed card whose design a design-repair contradiction blocked — card_status'
+    description: 'Fix what in the project itself holds a card up, then start the card again: the platform\'s agent mends'
+      + ' the project where it does not build or contradicts itself, and the card\'s last run (its design or its start)'
+      + ' begins again. Only for a failed card whose warning says so (project-repair or design-repair) — card_status'
       + ' shows the warning; run_card alone would fail the same way. It takes many minutes and spends credits: the repair'
       + ' is an open-ended change (a positive balance) and the card\'s restart spends like run_card; nothing new starts'
       + ' while the organization is in debt. Refused for a card that is not blocked or while the project is busy; calling'
       + ' it again after the repair ended repairs and spends again.',
   },
+  card_flow: { annotations: READ },
+  list_records: { annotations: READ },
+  get_record: { annotations: READ },
+  save_record: { annotations: REPLACES },
+  delete_record: { annotations: REPLACES },
   delete_card: { annotations: REPLACES },
   steer_agent: {
     annotations: ADDS,

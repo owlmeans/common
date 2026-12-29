@@ -29,9 +29,10 @@ import {
   ConnectCardsTogetherBodySchema,
   ConnectCreateWithChoiceBodySchema, ConnectConvertCreateWithChoiceBodySchema, ConnectStructureSubmitBodySchema,
   ConnectStructureAcceptBodySchema, ConnectProposalParamsSchema, ConnectProposalsAcceptBodySchema,
+  ConnectRecordParamsSchema, ConnectRecordSaveBodySchema, ConnectRecordsQuerySchema,
 } from './schemas.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardFlow, ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
   ConnectCardsRepairBody, ConnectCardsRepairView,
   ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
@@ -86,6 +87,9 @@ import type {
 } from './production/types.js'
 import type { ConnectPullQuery, ConnectSessionOpen, ConnectSessionParams } from './session/types.js'
 import type { ConnectLlmBody, ConnectProfileSettingsView, ConnectProjectLlmBody, ConnectProjectSettings } from './settings/types.js'
+import type {
+  ConnectRecordParams, ConnectRecordRemoved, ConnectRecordSaveBody, ConnectRecordSaved, ConnectRecordsQuery, ConnectRecordsView, ConnectRecordView,
+} from './records/types.js'
 import type { ConnectSlotView } from './slot/types.js'
 import type { ConnectClientView } from './client/types.js'
 import type {
@@ -779,6 +783,38 @@ export const connectProtocols = (opts: ConnectEntrypointOptions) => {
           params: typed<ConnectCardParams>(ConnectCardParamsSchema),
           body: typed<ConnectCardReferencesBody>(ConnectCardReferencesBodySchema),
         }, typed<ConnectCardMaterials>())
+      ),
+      // Where the card's runs stand, step by step — a read, as the web's card shows it.
+      flow: protocol(
+        route(connect.cards.flow, '/project/:id/cards/:cardId/flow', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<ConnectCardParams>(ConnectCardParamsSchema) }, typed<ConnectCardFlow>())
+      ),
+    },
+
+    // The project's records — entities, screens, layouts, tests — as the web's Knowledge screen reads and writes
+    // them: the ownership gate alone, the planning rules of a person's write.
+    records: {
+      list: protocol(
+        route(connect.records.list, '/project/:id/records', { parent: base, method: RouteMethod.GET }),
+        contract.request({
+          params: typed<{ id: string }>(ConnectProjectIdSchema),
+          query: typed<ConnectRecordsQuery>(ConnectRecordsQuerySchema),
+        }, typed<ConnectRecordsView>())
+      ),
+      get: protocol(
+        route(connect.records.get, '/project/:id/records/:kind/:key', { parent: base, method: RouteMethod.GET }),
+        contract.request({ params: typed<ConnectRecordParams>(ConnectRecordParamsSchema) }, typed<ConnectRecordView>())
+      ),
+      save: protocol(
+        route(connect.records.save, '/project/:id/records/:kind/:key', { parent: base, method: RouteMethod.POST }),
+        contract.request({
+          params: typed<ConnectRecordParams>(ConnectRecordParamsSchema),
+          body: typed<ConnectRecordSaveBody>(ConnectRecordSaveBodySchema),
+        }, typed<ConnectRecordSaved>())
+      ),
+      remove: protocol(
+        route(connect.records.remove, '/project/:id/records/:kind/:key', { parent: base, method: RouteMethod.DELETE }),
+        contract.request({ params: typed<ConnectRecordParams>(ConnectRecordParamsSchema) }, typed<ConnectRecordRemoved>())
       ),
     },
 

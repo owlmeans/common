@@ -44,6 +44,12 @@ export interface FlowLandingHelper {
    */
   suspendLanding: (landing: SuspendedLanding, opts: { expiresAt: number }) => Promise<boolean>
   /**
+   * Resolves once every landing whose suspending was asked for in this document is written, or has failed. A write
+   * ends with the document that started it, so whoever is about to leave the page awaits this first — also for a
+   * landing another caller started and did not wait for. Bounded: a storage that never answers holds nobody back.
+   */
+  settled: () => Promise<void>
+  /**
    * Drop a suspended landing without acting on it — for a sign-in that ended before it signed anyone
    * in (a refused popup, a window the person closed), so the landing it parked cannot hijack the next,
    * unrelated sign-in. Safe to call when nothing is suspended or nowhere to keep it exists.

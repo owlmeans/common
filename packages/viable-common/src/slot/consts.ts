@@ -175,7 +175,47 @@ export enum SlotFileCommand {
   Relocate = 'relocate',
   /** Delete a directory and everything under it. The purge of a relocated origin. */
   RemoveTree = 'removeTree',
+  /**
+   * Search the tree's text files: `SearchSourcesArgs` → `SearchSourcesResult`. The answer says how much of the
+   * tree was read, so a search that was cut short is never taken for "there is none". This command and the four
+   * below are answered only by a runtime listing {@link SlotRuntimeCapability.SourceTools}.
+   */
+  SearchSources = 'searchSources',
+  /** Read some lines of one file: `ReadRangeArgs` → `ReadRangeResult`. */
+  ReadRange = 'readRange',
+  /** The content hashes of several files: `HashFilesArgs` → `HashFilesResult`. */
+  HashFiles = 'hashFiles',
+  /** Write a file only if it is still what the writer read: `WriteFileIfArgs` → `WriteFileIfResult`. */
+  WriteFileIf = 'writeFileIf',
+  /** Replace passages of a file the writer read, all of them or none: `ApplyEditsArgs` → `ApplyEditsResult`. */
+  ApplyEdits = 'applyEdits',
 }
+
+/** The bounds of the source tools. */
+export const SOURCE_TOOL_LIMITS = {
+  /** Hits of one search. */
+  maxHits: 200,
+  /** Lines shown before and after a hit. */
+  maxContext: 5,
+  /** Characters of one shown line. */
+  maxLineChars: 400,
+  /** A file larger than this is not searched. */
+  maxFileBytes: 1024 * 1024,
+  /** Files one search reads. */
+  maxFiles: 20_000,
+  /** Lines of one range. */
+  maxLines: 2_000,
+  maxHashes: 500,
+  maxEdits: 100,
+} as const
+
+/** Folders no search enters: installed and generated files. */
+export const SOURCE_SEARCH_SKIPPED: readonly string[] = Object.freeze([
+  'node_modules', '.git', 'dist', 'build', '.viable', '.cache',
+])
+
+/** The same inside one installed package a search names: what is built there is the package. */
+export const PACKAGE_SEARCH_SKIPPED: readonly string[] = Object.freeze(['node_modules', '.git', '.cache'])
 
 export enum SlotShellCommand {
   Bun = 'bun',
@@ -333,12 +373,14 @@ export enum SlotRuntimeCapability {
    * documents a tester describes. Without it every `upload` is refused, whatever the application does.
    */
   Uploads = 'uploads',
+  /** It answers the source tools ({@link SlotFileCommand.SearchSources} … {@link SlotFileCommand.ApplyEdits}). */
+  SourceTools = 'source-tools',
 }
 
 /**
  * Every capability a runtime of this version reports through {@link SlotShellCommand.RuntimeInfo}.
  *
- * Not every {@link SlotRuntimeCapability}: `tests`, `browser`, `diagnostics` and `uploads` are reported only by
+ * Not every {@link SlotRuntimeCapability}: `tests`, `browser`, `diagnostics`, `uploads` and `source-tools` are reported only by
  * a runtime that implements them, so a publisher reporting this list never claims a command it cannot
  * answer.
  */
@@ -500,6 +542,7 @@ export const FILE_COMMAND_DEADLINES: Partial<Record<SlotFileCommand, number>> = 
   // One bounded read, so the default figure — STATED, because a materials pass reads one per file
   // and the number is then a decision rather than an inheritance.
   [SlotFileCommand.ReadBinaryFile]: 30_000,
+  [SlotFileCommand.SearchSources]: 60_000,
 }
 
 /** What every other file command gets. The value the type-level branch used to hard-code. */
@@ -589,6 +632,7 @@ export const FILE_COMMAND_TIMEOUTS: Partial<Record<SlotFileCommand, number>> = {
   [SlotFileCommand.RemoveTree]: 160_000,
   [SlotFileCommand.ReadHead]: 70_000,
   [SlotFileCommand.ReadBinaryFile]: 70_000,
+  [SlotFileCommand.SearchSources]: 100_000,
 }
 
 /** The database commands' caller ceilings: each executor deadline plus the same 40 s margin. */

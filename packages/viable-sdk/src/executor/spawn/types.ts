@@ -82,9 +82,11 @@ export interface SpawnHelper {
    * a process that carries the script and the marker AND holds a listening socket on `port` is killed
    * (Linux `/proc/net/tcp{,6}` → `/proc/<pid>/fd`). Several port blocks run the same command lines
    * side by side (one lane each), and a lane reclaiming its own port must leave the others' alone.
+   * With `root`, only a process working inside that folder: every project's check runs the same command line, and another
+   * project's is at work, not left over.
    * `false` when the port stays busy — nothing of ours holds it.
    */
-  reclaimPort: (port: number, marker: string) => Promise<boolean>
+  reclaimPort: (port: number, marker: string, root?: string) => Promise<boolean>
   /**
    * The pids whose command line carries a marker.
    *

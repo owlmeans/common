@@ -6,7 +6,7 @@ import {
   ProjectStatusOutput, QuestionOutput, RunLocalOutput, SetupReportOutput, SlotListOutput, SteerOutput, StopOutput,
   WorkcardBatchCancelOutput, WorkcardBatchOutput, WorkcardOutput, WorkcardPageOutput, WorkcardStatusOutput,
   CardDeletedOutput, CardDesignOutput, CardOutput, CardPageOutput, CardStatusOutput, CardsRunAllOutput, RequestStatusOutput,
-  ProposalResultOutput, ProposalsOutput,
+  ProposalResultOutput, ProposalsOutput, CardFlowOutput, RecordListOutput, RecordOutput, RecordRemovedOutput, RecordSavedOutput,
 } from './work/schemas.js'
 import type { WorkPresentation } from './work/types.js'
 
@@ -71,7 +71,13 @@ export const createWorkPresentation = (): WorkPresentation => {
     repair_card: cardStatus,
     card_status: cardStatus,
     card_design: { output: CardDesignOutput, present: p.cardDesign },
+    card_flow: { output: CardFlowOutput, present: p.cardFlow },
     delete_card: { output: CardDeletedOutput, present: p.cardDeleted },
+
+    list_records: { output: RecordListOutput, present: p.recordList },
+    get_record: { output: RecordOutput, present: p.record },
+    save_record: { output: RecordSavedOutput, present: p.recordSaved },
+    delete_record: { output: RecordRemovedOutput, present: p.recordRemoved },
 
     start_story_batch: workcardBatch,
     story_batch_status: workcardBatch,

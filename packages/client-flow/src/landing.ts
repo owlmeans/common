@@ -5,8 +5,12 @@ import type { ClientResource } from '@owlmeans/client-resource'
 import { memoHelper } from '@owlmeans/context'
 import type { FlowModel } from '@owlmeans/flow'
 import { FLOW_STATE, RESUME_FLOW } from './consts.js'
+import { LANDING_SETTLE_LIMIT } from './consts.local.js'
 import type { SuspendedLanding, SuspendedLandingRecord } from './types.js'
 import type { FlowLandingHelper } from './landing/types.js'
+
+/** The landings being written in this document, whichever context asked: they all go to the origin's one storage. */
+const writes = new Set<Promise<unknown>>()
 
 export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientContext<C>>(
   context: T
@@ -46,12 +50,30 @@ export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientCo
     if (resource == null) return false
 
     const params = landing.params != null && Object.keys(landing.params).length > 0 ? { ...landing.params } : undefined
-    await resource.save({
+    const write = resource.save({
       id: recordId(), entrypoint: landing.entrypoint, ...(params != null ? { params } : {}),
       query: landing.query, expiresAt: opts.expiresAt,
     })
+    writes.add(write)
+    try {
+      await write
+    } finally {
+      writes.delete(write)
+    }
 
     return true
+  }
+
+  const settled = async (): Promise<void> => {
+    // A caller that builds its flow first starts the write a few microtasks after it asked for it.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    if (writes.size === 0) return
+
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      Promise.allSettled([...writes]), new Promise(resolve => { timer = setTimeout(resolve, LANDING_SETTLE_LIMIT) }),
+    ])
+    clearTimeout(timer)
   }
 
   const discardSuspendedLanding = async (): Promise<void> => {
@@ -83,7 +105,7 @@ export const makeFlowLandingHelper = <C extends ClientConfig, T extends ClientCo
     return { entrypoint: record.entrypoint, ...(params != null ? { params } : {}), query: record.query }
   }
 
-  return { suspendFlow, suspendLanding, discardSuspendedLanding, resumeSuspendedFlow }
+  return { suspendFlow, suspendLanding, settled, discardSuspendedLanding, resumeSuspendedFlow }
 }
 
 export const flowLandingOf = memoHelper.oncePer(makeFlowLandingHelper)

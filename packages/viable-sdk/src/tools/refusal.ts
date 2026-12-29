@@ -2,7 +2,7 @@ import { ResilientError } from '@owlmeans/error'
 import { AGENT_NOT_RUNNING_MARKER, ConnectConfirmationRequired, ConnectConsentRequired, ConnectOutOfCredits, WORKCARD_BATCH_ACTIVE_MARKER, WORKCARD_BATCH_EMPTY_MARKER, type ConnectConfirmation } from '@owlmeans/viable-common'
 import { settingsHelper } from './settings.js'
 import {
-  BATCH_LOCKED_REFUSALS, CAPABILITY_LABELS, CHANGE_GATE, DESIGN_REPAIR_BLOCKED_LEAD, DESIGN_REPAIR_UNRESOLVED_LEAD, LIMIT_EXHAUSTED_FIELDS,
+  BATCH_LOCKED_REFUSALS, CAPABILITY_LABELS, CHANGE_GATE, DESIGN_REPAIR_BLOCKED_LEAD, DESIGN_REPAIR_UNRESOLVED_LEAD, LIMIT_EXHAUSTED_FIELDS, PROJECT_REPAIR_BROKEN_LEAD,
   MARKER_SHAPE, MODERATION, PROTECTED_FILE_DETAIL, RETYPE_REFUSALS, SPEC_FLOOR_CREDITS, SPEC_GATE, STACK_FRAME,
 } from './consts.local.js'
 import { CHOICE_ISSUE_WORDS, STRUCTURE_ADVICE_COST, STRUCTURE_AGREEMENT_REQUIRED, STRUCTURE_UNSUPPORTED_SUBMISSION } from './structure/consts.local.js'
@@ -428,6 +428,21 @@ export const createRefusalHelper = (): RefusalHelper => {
         + ' (accept or dismiss) and nothing else of it changes; a plan and a task\'s operations are never written by hand.',
     },
     {
+      // Before the generic refusals below: a record of the project, not a card of it.
+      marker: 'viable-project:story:missconfigured:record-in-use:',
+      phrase: key => `The record${key !== '' ? ` "${key}"` : ''} stays: a card that is not finished uses it. get_record names its cards.`,
+    },
+    {
+      marker: 'viable-project:story:missconfigured:record-key:',
+      phrase: key => `A record is known by one key${key !== '' ? ` ("${key}")` : ''}: lower-case words joined by dashes, one of its kind, and`
+        + ' it never changes. list_records shows the keys in use.',
+    },
+    {
+      marker: 'planning:fields-invalid:body:',
+      phrase: detail => `The record does not have the shape its kind asks for${aside(detail)}. save_record says what each kind`
+        + ' holds; get_record shows one that does.',
+    },
+    {
       // A batch of files that takes no change now: a card running or completed, a request's batch already sent.
       marker: 'materials-batch:locked:',
       phrase: why => BATCH_LOCKED_REFUSALS[why.split(/[\s:|]/)[0] ?? '']
@@ -625,23 +640,39 @@ export const createRefusalHelper = (): RefusalHelper => {
       phrase: why => STRUCTURE_AGREEMENT_REQUIRED[why.split(/[\s:]/)[0] ?? ''] ?? STRUCTURE_AGREEMENT_REQUIRED.decision!,
     },
     {
+      // The first confirm of a project whose brief is not finished: `<phase>:<status>`.
+      marker: 'preliminary:incomplete:',
+      phrase: at => 'The project is not drafted yet' + (at.includes(':failed') ? ', since its drafting failed' : at.includes(':awaiting')
+        ? ': its structure waits for the person\'s decision, which project_structure shows' : '') + ', so there is nothing to confirm and nothing was'
+        + ' changed. Read project_status, and confirm once the draft is complete.',
+    },
+    {
+      marker: 'preliminary:ledger-open:',
+      phrase: ids => `The plan places some of the stated requirements nowhere${aside(ids)}, so nothing was confirmed. Ask the person whether they`
+        + ' still want them: say so in the specification, or take their markers out of it, and confirm again.',
+    },
+    {
       marker: 'preliminary:unsupported:',
       phrase: what => STRUCTURE_UNSUPPORTED_SUBMISSION[what.split(/[\s:]/)[0] ?? ''] ?? `The structure step does not take that submission from a connector${aside(what)}; project_structure shows what it holds.`,
     },
 
-    // ── A card's design blocked by the project's own code ───────────────────────────────────────
-    // A failed card's warning (or its run's error): the design refused before any model call, or after its repair
-    // step, because code outside the card contradicts the type catalogue — every retry fails the same way.
+    // ── A card the project's own state holds up ─────────────────────────────────────────────────
+    // A failed card's warning (or its run's error): what stops it lies outside the card, so every retry fails the same way.
+    {
+      marker: PROJECT_REPAIR_BROKEN_LEAD,
+      phrase: faults => `The project itself does not build, with or without this card${aside(faults)}, so running the card`
+        + ' again fails the same way. repair_card mends the project, then starts the card again; it spends credits.',
+    },
     {
       marker: DESIGN_REPAIR_BLOCKED_LEAD,
-      phrase: reasons => 'The card\'s design is blocked: the project\'s code contradicts its type catalogue (docs/types.md)'
-        + ` outside this card${aside(reasons)}, so designing or running it again fails the same way. repair_card fixes`
+      phrase: reasons => 'The card\'s design is blocked: the project\'s code contradicts itself outside this card'
+        + `${aside(reasons)}, so designing or running it again fails the same way. repair_card fixes`
         + ' that code, then starts the card again; it spends credits.',
     },
     {
       marker: DESIGN_REPAIR_UNRESOLVED_LEAD,
-      phrase: reasons => 'The card\'s design still contradicts the project\'s type catalogue (docs/types.md) after its repair'
-        + ` step${aside(reasons)}, so designing or running it again fails the same way. repair_card fixes the project's`
+      phrase: reasons => 'The card\'s design still contradicts the project\'s code'
+        + `${aside(reasons)}, so designing or running it again fails the same way. repair_card fixes the project's`
         + ' code, then starts the card again; it spends credits.',
     },
 
@@ -693,10 +724,10 @@ export const createRefusalHelper = (): RefusalHelper => {
       phrase: () => 'Nothing was started: every card inside it is completed, so nothing is left to run.',
     },
     {
-      // Before the batch's own refusal below: a repair asked for a card no design-repair contradiction blocked.
+      // Before the batch's own refusal below: a repair asked for a card the project does not hold up.
       marker: `${WORKCARD_BATCH_EMPTY_MARKER}:repair:not-blocked`,
-      phrase: () => 'Nothing was started: that card is not blocked by a contradiction between the project\'s code and its'
-        + ' type catalogue, so repair_card has nothing to fix. card_status shows where it stands; run_card runs a failed'
+      phrase: () => 'Nothing was started: nothing in the project itself holds that card up,'
+        + ' so repair_card has nothing to fix. card_status shows where it stands; run_card runs a failed'
         + ' card again (the web application\'s Retry).',
     },
     {

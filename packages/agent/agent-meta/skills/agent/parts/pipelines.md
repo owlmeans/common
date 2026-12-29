@@ -122,14 +122,12 @@ which one ended it (`budget` | `signal` | `stop`, and `inquiry` for a `Waiting` 
 | `stop` | the person's cooperative stop, never linked to LangGraph | at every node's entry, and after each step commits | `Aborted`, `stopped: stop` |
 
 `signal` is never a person's stop: LangGraph returns at once while the running step carries on
-detached and unattended, writing files after the caller moved on and saving its row after the rows
-were cleared. `stop` lets the running steps finish and commit; at a node's entry it is RECORDED, not
+detached, writing files and saving its row after the caller moved on. `stop` lets the running steps finish and commit; at a node's entry it is RECORDED, not
 thrown — every remaining node returns empty and the run ends `Aborted` once the graph drains — and
 after a commit it is thrown, like the budget. A later `resume` (or `invoke` of the same run id)
 continues from the next step. Steps see it as `ctx.stop` — present only when the caller passed one —
 and hand it to the work they start (a nested agent loop, a composed child); a step never returns
-early on it, and may end itself on it, uncompleted, between two pieces of its work
-(`pipelineStopHelper.check(ctx)`, above).
+early on it, and may end itself on it between two pieces of its work (`check(ctx)`, above).
 
 **A stop thrown after a commit lets LangGraph cancel the steps running beside it.** A parallel
 sibling still in its `run` is abandoned by the graph: its body carries on detached, its result is
@@ -139,9 +137,8 @@ discarded, and its own commit can still land on the row after the terminal write
 **A composed child that ends `Aborted` stops the parent.** `asStep` throws the runner's stop with the
 child's reason, so the composing step is NOT committed and the parent ends `Aborted` with the same
 `stopped`; a resume re-enters the composing step and the child continues from its own row.
-`mapping.output` sees only a `Done` child (or a `Failed` one `tolerate` accepts). Broke when violated:
-a child out of budget had its partial state mapped, the composing step was committed complete, and
-the child's remaining steps never ran.
+`mapping.output` sees only a `Done` child (or a `Failed` one `tolerate` accepts): mapping a partial
+state would commit the composing step and the child's remaining steps would never run.
 
 **One invocation holds a run, and its attempt is counted before any step runs.** Every entry
 (`invoke` on an unfinished row, `resume`) writes the row BEFORE its first step: attempts counted, a
@@ -173,10 +170,11 @@ parks the run, a composing step throws it when its child stopped short, and a st
 itself at the cooperative stop (`pipelineStopHelper.signal()`, or `check(ctx)`). A step that catches it
 and goes on is committed complete and a resume skips it. An adapter that must turn it into a value (a
 person port answering "parked") recognizes it with `pipelineStopHelper.is(e)` (by name,
-`PIPELINE_STOP_SIGNAL`, so a signal from another copy of the package counts too — the runner itself
-matches it the same way — a stop thrown through another copy ends the run `Aborted`, never as a step
-failure; `pipelineStopHelper` is its only public name), reads
-`reasonOf(e)` (`PIPELINE_STOP_REASONS`), keeps it, and rethrows it once its step has ended.
+`PIPELINE_STOP_SIGNAL`, as the runner does, so a signal from another copy of the package counts too),
+reads `reasonOf(e)` (`PIPELINE_STOP_REASONS`), keeps it, and rethrows it once its step has ended.
+A step with branches may hold the signal of a parked one while the others work; what the step finally
+leaves with decides the run's end: a stop, a spent budget or a fault ends it as that and the question
+is asked again by a resume; only the question itself leaves the run `Waiting`.
 
 **A pipeline state is scalars and KEYS.** Ids, revisions, markers, lists of codes — never an
 artifact. The state is serialized into the row at every step boundary, so a field carrying a
@@ -193,10 +191,8 @@ rethrown, so an exhausted budget cannot become a result a caller carries on from
 asked of an error `fatal` called fatal; a non-empty answer is its reason, and the run's terminal line
 is `warn` `Pipeline stopped` (`reason`, `step`, `message`, no stack; event `job.stop`) instead of
 `error` `Pipeline failed` (`job.fail`). Logging only — the row, `failedAt` and the rethrow are a fatal
-error's either way, so a resume continues from the step. The runner knows no reason of its own: the
-application passes the classifier beside its `fatal` (a platform names an exhausted balance
-`out of credits`). Absent, answering nothing, or throwing (`Pipeline stop classifier failed`, warn),
-the fatal error stays an `error` line.
+error's either way, so a resume continues from the step. The application passes the classifier beside its
+`fatal`; absent, answering nothing or throwing, the fatal error stays an `error` line.
 
 **No default retry.** `attempts` defaults to 1, because retry budgets in this family MULTIPLY — an
 outer retry around a model's own inner retry is their product. `attempts > 1` on a `nonIdempotent`
@@ -210,3 +206,9 @@ refuses to re-enter a completed one without `force`.
 `entrypoint` inside `invoke()`.** Its state is an unbounded message list whose tool results are side
 effects already applied to the world: re-entering a turn re-applies them. What IS resumable is a
 pipeline — and an agent run belongs inside one of its steps.
+
+**A run inside a step answers what it answers alone.** A graph started inside another graph's node
+inherits that graph's stream mode unless it names its own, and a pipeline streams `values`: the
+loop reads its result from its stream as `updates` and says so (`agent.stream(…, { streamMode:
+'updates' })`). Read without the mode, the result is missing inside a step and the run silently answers an
+empty `message`. Any code that reads a LangGraph stream names the mode it reads (`tests/agent-nested.spec.ts`).

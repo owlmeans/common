@@ -194,8 +194,10 @@ describe('agent — the run deadline (deadlineAt)', () => {
 
   test('a deadline given as a function is asked at every check: moved on while the run works, it cuts nothing; left where it was, it ends it', async () => {
     const turns = () => [{ toolCalls: [{ name: 'slow', args: {} }] }, { content: 'finished' }]
-    let until = Date.now() + 40
-    const growing: AgentToolSet[string] = { ...slowTool(120), invoke: async () => { until = Date.now() + 60_000; await Bun.sleep(120); return 'done' } } as never
+    // Wide enough for a loaded machine to reach the tool, which then works past it.
+    const first = Date.now() + 1_000
+    let until = first
+    const growing: AgentToolSet[string] = { ...slowTool(120), invoke: async () => { until = Date.now() + 60_000; await Bun.sleep(first + 100 - Date.now()); return 'done' } } as never
     const moved = scriptedModel(turns())
     const kept = await makeAgentModel({ exec: execution(), agentModel: moved.model, tools: { slow: growing }, deadlineAt: () => until })
       .invoke('use the slow tool')

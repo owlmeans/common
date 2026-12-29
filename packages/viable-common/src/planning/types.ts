@@ -54,7 +54,7 @@ export type ViableProjectFields = {
   origin?: ProjectOrigin
   /** Who performs a run's model calls on this project; absent inherits the owner's preference. */
   connectLlmMode?: ConnectLlm
-  /** How this project's pipeline steps work; absent inherits the environment's default (hybrid). */
+  /** Left by an earlier engine; no run reads it. */
   workMode?: WorkMode
   /**
    * The landing-gate decision: which story a guest can start on the landing page.

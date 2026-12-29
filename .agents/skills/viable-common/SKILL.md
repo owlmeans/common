@@ -1,6 +1,6 @@
 ---
 name: viable-common
-description: How to use @owlmeans/viable-common — the Viable platform's runtime-free contracts — planning cards and flows (work-card types, containment, documents, landing-gate and tenancy fields), refusals, the app map and project structure, slot commands, layouts and metadata keys, target integrity and the test tree, connector routes, client editions, the intent hand-off (`./intent`), legal dates (`./legal`), conversion vocabulary, materials, stack, blueprint and grant vocabulary, skill and persona names, design and scaffold shapes, stated requirements and the requirement ledger, acceptance criteria, gaps, run outcomes and reports, the creation plan, the testing contract (check jobs, test stack, report readers, criteria tags, port plan), schema and wire-version rules. Auto-invoked when importing a viable card type or flow, a slot command, a material, connector, client or conversion type, an acceptance, gap, outcome, report, ledger or testing helper, a target-integrity helper, or any *Schema this package exports.
+description: "How to use @owlmeans/viable-common — the Viable platform's runtime-free contracts: planning cards and flows (types, containment, documents, tenancy), the engine's contracts (flow schemas, steps, roles, project records, telemetry), refusals, the app map and project structure, slot commands, layouts and metadata keys, target integrity, connector routes and client editions, the intent hand-off (`./intent`), legal dates (`./legal`), conversion, materials, stack, blueprint and grant vocabulary, design and scaffold shapes, stated requirements and their ledger, acceptance criteria, gaps, outcomes and reports, the testing contract (check jobs, test stack, report readers, port plan), schema and wire-version rules. Auto-invoked when importing a viable card type or flow, a slot command, a flow, record or role type, a material, connector, client or conversion type, an acceptance, gap, outcome, report, ledger or testing helper, a target-integrity helper, or any *Schema this package exports."
 user-invocable: false
 ---
 
@@ -20,10 +20,10 @@ declaration. A vocabulary copied instead of imported is how one tree gets two to
 two spellings and one ceiling two values.
 
 **Names, not agent-only data.** The BROWSER imports this package, so everything in it ships in
-every visitor's bundle. Data only the AI agent library reads — skill bodies and their order,
-persona prompt policies, the blueprint table and its resolution, the BA model-answer schemas
+every visitor's bundle. Data only the AI agent library reads — the flow, step and role catalogues,
+skill and guidance texts, the blueprint table and its resolution, the schemas of a step's answers
 — belongs in `@owlmeans/viable`. What stays here is what another package's contract references by
-type: the `ViableSkill` / `ViablePersona` enums and the `Blueprint` types and vocabulary that
+type: the shape of a flow, a step, a role and a record, and the `Blueprint` vocabulary that
 execution state and card fields name.
 
 
@@ -38,19 +38,18 @@ each allocated component. Roles are collection/detail/editor/owned-section/suppo
 bind several entities. `WorkcardDesignApi.operations` optionally limits an endpoint group to the
 current card's required list/get/create/update/remove operations. These additions preserve old plans.
 Optional `interaction` fields on scaffold, design and target metadata preserve legacy reads; the
-scaffold model answer requires one for each user story. `recordInteractionHelper` separates host menu
-eligibility from editor route parameters. These are runtime-free contracts; generation prompts and
-wiring implementations belong to viable-agent. Pipeline and shape-version constants remain 1.
+scaffold model answer requires one for each user story. These are runtime-free contracts; what is
+built from them belongs to viable-agent. Shape-version constants remain 1.
 
 ## Key Exports
 
 | Subpath | What it declares |
 |---|---|
-| `.` (barrel) | The planning module (`VIABLE_*_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_WORK_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `VIABLE_WORK_TYPES` / `VIABLE_CONTAINER_TYPES` / `VIABLE_LEAF_TYPES`, `VIABLE_WORK_FLOW`, `VIABLE_WORK_SLOTS`, `ViableWorkcardStatus`/`ViableProjectStatus` and their transitions, `ViableSpecCategory`, `ViableRelationship`, `ViableChannel`, `ViableTypeBy`, `ViableSpecOrigin`, `ViableInitScope`, `ViableProjectCard`/`ViableWorkcard` and the other work cards (`AnyViableWorkCard`), the card helpers and `viableWorkHelper` (its status predicates), the board lanes (`ViableWorkLane`, `VIABLE_WORK_LANE_OF`, `VIABLE_WORK_LANES`, `workLaneHelper`), a container's re-run (`WorkRerunScope` `failed` (`failed` and `design-failed`) \| `unfinished` (every member not completed) — a wire value — and `workRerunHelper`: `membersOf` the members a scope builds (a feature: its user stories; never one running, never one in the test stage — `developed` belongs to its card's own test run), `blockOf` `running` \| `member` (in design or in progress), `scopesOf` what a card menu offers, `isScope`), the landing sentence helpers, the `Project*` refusals); the work documents and exchange shapes (`src/work/`: `WorkPlan(Schema)`, `TaskOperations(Schema)`, `WorkProposals(Schema)`, `ContainerSummary(Schema)`, `SpecGrouping`, `LooseCardAssignment`, `TriageResult`, `TypeFitAnswer`, below); `SlotMetadata` and the three metadata vocabularies (`metadataConfigs`, `metadataLists`, `metadataSecrets`), `BRANDING_ENV_KEYS` / `brandingEnv`; `ProjectArea` / `AREA_PATHS` / `AREA_ACCESS` / `AREA_TIER`, `ADMIN_PERMISSION` / `OPERATOR_PERMISSION`; the app map (`AreaKey`, `AreaDescriptor`, `STANDARD_AREAS`, `AREA_KEY_PATTERN`, `AREA_DEFAULT_LABELS`, `AppDescriptor`, `AppMap`, `ViableAppsDecision`, `SlotAppClaim`, `AppEndpoints`, `appMapHelper`, `MAIN_APP`, `APP_NAME_PATTERN`, `RESERVED_APP_NAMES`, `RESERVED_MOUNTS`, `TARGET_APP_MAX_INDEX`, `APP_DEFAULT_SPLIT`, the record schemas `AreaDescriptorSchema` / `AppDescriptorSchema` / `ViableAppsDecisionSchema` / `SlotAppClaimSchema` — below); the project structure (`ProjectStructure`, `StructurePart(Keys)`, `StructurePartKind`, `StructureRef`, `ViableStructureDecision`, `StructureIssue(Code)`, `StructureChange`, `projectStructureHelper`, `STRUCTURE_*`, their `*Schema`s — below); the person's choice (`CatalogueChoice` + `CatalogueChoiceSchema`); the tenancy contract (`ProjectTenancy`, `ViableTenancyDecision` (+ `origin?`), `OriginTenancyFacts`, `NO_TENANCY`, `tenancyHelper` (`tenancyOf`, `tenantedArea`), `TENANCY_QUOTE_MAX`, `ORIGIN_TENANCY_WORD_MAX` / `ORIGIN_TENANCY_LIST_MAX`); `ModelRole` and the viable `ExecutionState` (+ `originTenancy?`, `work?`), `WorkMode` / `WorkPolicy`; the `ViableSkill` / `ViablePersona` enums; the `Blueprint` layer types, `StackRef` / `StackPatch` (deep-partial per layer, `StackLayerPatch`), `Blueprint` / `GameKind` / `WorkKind` / `BotKit` / `BotKitAction`, `BOT_PLATFORM_ID_FORMAT` / `BOT_PLATFORMS_MAX` (the card's platform ids), the deprecated `BotPlatform` enum (a verbatim 0.1 copy for code written against it — never new code), `CASE_QUOTE_MAX`, `DEFAULT_STACK_ID` / `STACK_META_KEY`, `landingGatePreferenceOf`; the target topology (`TopologyDescriptor` (+ `areas?`, `apps?`, `structure?`; a package's `part?` / `partKind?` / `purpose?`), `LAYOUT_TOPOLOGIES`, `topologyHelper` (`resolveTopology`, `packageForRole`), `topologyCardHelper` (`parseTopologyMeta`, `parseTopologyFile`, `frontmatterOf`, `renderTopologyCard`) — meaning in `/stacks`); the BA shapes (`connectingUserStoryHelper.mergeConnectingUserStories`; the stated requirements — `StatedRequirement`, `RequirementsDocument`, `RequirementPart` / `RequirementKind` / `RequirementSource`, `requirementsHelper`, `RequirementsDocumentSchema` / `StatedRequirementSchema`), the dev (`AccessBlock`, `AccessLevel`, `PermissionDefault`), UX, design and scaffold shapes and their schemas (with `WorkcardDesignBotHandler` / `WorkcardDesignBotTrigger`, `WORKCARD_BOT_TRIGGERS`, `workcardRuntimeHelper.botHandlersOf`; a job's schedule — `WorkcardDesignJobSchedule`, `jobScheduleHelper`, `ScheduleProblem`, `CRON_SHAPE`, `SCHEDULE_DEFAULT_TZ`; its planning trigger — `WorkcardDesignJobTrigger`, `JobTriggerOn`, `JOB_TRIGGER_TYPE`, `jobTriggerHelper`), `WorkcardDesignPort`; the content gate's vocabulary (`ModerationCategory`, `ModerationSubject`, `ModerationReviewer`, `ModerationInput`, the screen `ModerationScreen` / `ModerationScreenItem` and the rewrite `ModerationRewriteInput` / `ModerationRewrite` with their `*Schema`s, `moderationVerdictHelper.decideModeration`; reviewers resolve `ModelRole.SecurityExpert` / `JuniorSecurityExpert` — viable-agent `/moderation-gate`); the `docs/` metadata paths; `PreviewEventType` (error kinds plus `Analytics` — an analytics event a target's web posted through the preview reporter's channel; the target-side plugins live in `@owlmeans/viable-log`) and the `OwlMeansAnalyticsPayload` shape; the agent-output taxonomy (`agentPresentationHelper` — `classifyAgentMessage`, `isAgentMessageHidden`; `/agent-presentation`) and the spectator entry types; the card batch and the agent controls (`src/batch/`, below); the materials contract (`src/materials/` — `MaterialPurpose`/`Status`/`Removal`/`UseBy`/`UseTarget`, `ProjectMaterialRecord(Schema)`, `MaterialIndexEntry(Schema)`, `materialIndexHelper`, `MATERIALS_*`; the references — `MaterialLinkIntent`, `MATERIALS_LINK_LIMITS` / `_POLICY`, `MATERIALS_LINKS_PREFIX`, the `references.json` ledger (`ReferencesLedger(Schema)`, `referencesLedgerHelper`), `MaterialLinkDetails` + `materialLinkOf`, `materialPathHelper`, `referenceScanHelper`, `ModelRole.Researcher`; the batches of files attached after initialization — `MaterialsBatchKind`/`State`, `MaterialsBatchRef`/`Record`/`View`/`Summary` and their `*Schema`s, `MATERIALS_BATCH_*`, `MATERIALS_CARDS_DIR`/`_MAP` + `MaterialsCardsMap(Schema)`, `materialsBatchHelper`; part [materials](parts/materials.md)); the documents that make a delivery checkable (`src/{acceptance,gaps,outcome,reports,creation}/`, `src/ba/ledger*`, `src/design/flow/` — `AcceptanceDocument`, `criterionStatusHelper`, `makeAcceptanceModel` and `AcceptanceSlicesInvalid`, `acceptanceIdHelper` (new ids, never reused), `CardGapsDocument` / `Gap`, `TestReportDocument`, `RunReportDocument`, `RunOutcome` / `CardOutcome` / `Unavailability`, `FlowContract`, `CreationPlan` / `CreationMode` / `creationModeHelper`, `RequirementDecision`, `RequirementLedger` and `ledgerHelper`, their `*_VERSION` constants and `*Schema`s; parts [work-documents](parts/work-documents.md) and [creation-ledger](parts/creation-ledger.md)); the testing contract (`src/testing/` — `TestLevel`, `CheckJobKind`, `TestEnv` / `TEST_ENV_TABLE`, the check-job, test-stack and browser bodies, `TestRunReport` / `TestRunSummary`, `testReportHelper`, `testCommandHelper`, `checkJobAnswerHelper`, `junitHelper`, `reportBoundHelper`, `criteriaTagHelper`, `TestIdentity`, `TestArtifactsSidecar`, `TEST_*` and `BROWSER_SESSION_LIMITS`; part [verification](parts/verification.md)) |
+| `.` (barrel) | The engine's contracts — flow schemas, steps, roles, project records, telemetry: part [flows-and-records](parts/flows-and-records.md). The planning module (`VIABLE_*_TYPE`, `VIABLE_TYPE_SCHEMAS`, `VIABLE_WORK_TYPE_SCHEMAS`, `VIABLE_FLOW_SCHEMAS`, `VIABLE_WORK_TYPES` / `VIABLE_CONTAINER_TYPES` / `VIABLE_LEAF_TYPES`, `VIABLE_WORK_FLOW`, `VIABLE_WORK_SLOTS`, `ViableWorkcardStatus`/`ViableProjectStatus` and their transitions, `ViableSpecCategory`, `ViableRelationship`, `ViableChannel`, `ViableTypeBy`, `ViableSpecOrigin`, `ViableInitScope`, `ViableProjectCard`/`ViableWorkcard` and the other work cards (`AnyViableWorkCard`), the card helpers and `viableWorkHelper` (its status predicates), the board lanes (`ViableWorkLane`, `VIABLE_WORK_LANE_OF`, `VIABLE_WORK_LANES`, `workLaneHelper`), a container's re-run (`WorkRerunScope` `failed` (`failed` and `design-failed`) \| `unfinished` (every member not completed) — a wire value — and `workRerunHelper`: `membersOf` the members a scope builds (a feature: its user stories; never one running, never one in the test stage — `developed` belongs to its card's own test run), `blockOf` `running` \| `member` (in design or in progress), `scopesOf` what a card menu offers, `isScope`), the landing sentence helpers, the `Project*` refusals); the work documents and exchange shapes (`src/work/`: `WorkPlan(Schema)`, `TaskOperations(Schema)`, `WorkProposals(Schema)`, `ContainerSummary(Schema)`, `SpecGrouping`, `LooseCardAssignment`, `TriageResult`, `TypeFitAnswer`, below); `SlotMetadata` and the three metadata vocabularies (`metadataConfigs`, `metadataLists`, `metadataSecrets`), `BRANDING_ENV_KEYS` / `brandingEnv`; `ProjectArea` / `AREA_PATHS` / `AREA_ACCESS` / `AREA_TIER`, `ADMIN_PERMISSION` / `OPERATOR_PERMISSION`; the app map (`AreaKey`, `AreaDescriptor`, `STANDARD_AREAS`, `AREA_KEY_PATTERN`, `AREA_DEFAULT_LABELS`, `AppDescriptor`, `AppMap`, `ViableAppsDecision`, `SlotAppClaim`, `AppEndpoints`, `appMapHelper`, `MAIN_APP`, `APP_NAME_PATTERN`, `RESERVED_APP_NAMES`, `RESERVED_MOUNTS`, `TARGET_APP_MAX_INDEX`, `APP_DEFAULT_SPLIT`, the record schemas `AreaDescriptorSchema` / `AppDescriptorSchema` / `ViableAppsDecisionSchema` / `SlotAppClaimSchema` — below); the project structure (`ProjectStructure`, `StructurePart(Keys)`, `StructurePartKind`, `StructureRef`, `ViableStructureDecision`, `StructureIssue(Code)`, `StructureChange`, `projectStructureHelper`, `STRUCTURE_*`, their `*Schema`s — below); the person's choice (`CatalogueChoice` + `CatalogueChoiceSchema`); the tenancy contract (`ProjectTenancy`, `ViableTenancyDecision` (+ `origin?`), `OriginTenancyFacts`, `NO_TENANCY`, `tenancyHelper` (`tenancyOf`, `tenantedArea`), `TENANCY_QUOTE_MAX`, `ORIGIN_TENANCY_WORD_MAX` / `ORIGIN_TENANCY_LIST_MAX`); `ModelRole` and the viable `ExecutionState` (+ `originTenancy?`); the `Blueprint` layer types, `StackRef` / `StackPatch` (deep-partial per layer, `StackLayerPatch`), `Blueprint` / `GameKind` / `WorkKind` / `BotKit` / `BotKitAction`, `BOT_PLATFORM_ID_FORMAT` / `BOT_PLATFORMS_MAX` (the card's platform ids), the deprecated `BotPlatform` enum (a verbatim 0.1 copy for code written against it — never new code), `CASE_QUOTE_MAX`, `DEFAULT_STACK_ID`, `landingGatePreferenceOf`; the target topology (`TopologyDescriptor` (+ `areas?`, `apps?`, `structure?`; a package's `part?` / `partKind?` / `purpose?`), `LAYOUT_TOPOLOGIES`, `topologyHelper` (`resolveTopology`, `packageForRole`), `topologyCardHelper` (`parseTopologyMeta`, `parseTopologyFile`, `frontmatterOf`, `renderTopologyCard`) — meaning in `/stacks`); the BA shapes (`connectingUserStoryHelper.mergeConnectingUserStories`; the stated requirements — `StatedRequirement`, `RequirementsDocument`, `RequirementPart` / `RequirementKind` / `RequirementSource`, `requirementsHelper`, `RequirementsDocumentSchema` / `StatedRequirementSchema`), the dev (`AccessBlock`, `AccessLevel`, `PermissionDefault`), UX, design and scaffold shapes and their schemas (with `WorkcardDesignBotHandler` / `WorkcardDesignBotTrigger`, `WORKCARD_BOT_TRIGGERS`, `workcardRuntimeHelper.botHandlersOf`; a job's schedule — `WorkcardDesignJobSchedule`, `CRON_SHAPE`; its planning trigger — `WorkcardDesignJobTrigger`, `JobTriggerOn`, `JOB_TRIGGER_TYPE`); the content gate's vocabulary (`ModerationCategory`, `ModerationSubject`, `ModerationReviewer`, `ModerationInput`, the screen `ModerationScreen` / `ModerationScreenItem` and the rewrite `ModerationRewriteInput` / `ModerationRewrite` with their `*Schema`s, `moderationVerdictHelper.decideModeration`; reviewers resolve `ModelRole.SecurityExpert` / `JuniorSecurityExpert` — viable-agent `/moderation-gate`); the `docs/` metadata paths; `PreviewEventType` (error kinds plus `Analytics` — an analytics event a target's web posted through the preview reporter's channel; the target-side plugins live in `@owlmeans/viable-log`) and the `OwlMeansAnalyticsPayload` shape; the agent-output taxonomy (`agentPresentationHelper` — `classifyAgentMessage`, `isAgentMessageHidden`; `/agent-presentation`) and the spectator entry types; the card batch and the agent controls (`src/batch/`, below); the materials contract (`src/materials/` — `MaterialPurpose`/`Status`/`Removal`/`UseBy`/`UseTarget`, `ProjectMaterialRecord(Schema)`, `MaterialIndexEntry(Schema)`, `materialIndexHelper`, `MATERIALS_*`; the references — `MaterialLinkIntent`, `MATERIALS_LINK_LIMITS` / `_POLICY`, `MATERIALS_LINKS_PREFIX`, the `references.json` ledger (`ReferencesLedger(Schema)`, `referencesLedgerHelper`), `MaterialLinkDetails` + `materialLinkOf`, `materialPathHelper`, `referenceScanHelper`, `ModelRole.Researcher`; the batches of files attached after initialization — `MaterialsBatchKind`/`State`, `MaterialsBatchRef`/`Record`/`View`/`Summary` and their `*Schema`s, `MATERIALS_BATCH_*`, `MATERIALS_CARDS_DIR`/`_MAP` + `MaterialsCardsMap(Schema)`, `materialsBatchHelper`; part [materials](parts/materials.md)); the documents that make a delivery checkable (`src/{acceptance,gaps,outcome,reports,creation}/`, `src/ba/ledger*`, `src/design/flow/` — `AcceptanceDocument`, `criterionStatusHelper`, `acceptanceIdHelper` (new ids, never reused), `CardGapsDocument` / `Gap`, `TestReportDocument`, `RunReportDocument`, `RunOutcome` / `CardOutcome` / `Unavailability`, `FlowContract`, `CreationPlan` / `CreationMode` / `creationModeHelper`, `RequirementDecision`, `RequirementLedger` and `ledgerHelper`, their `*_VERSION` constants and `*Schema`s; parts [work-documents](parts/work-documents.md) and [creation-ledger](parts/creation-ledger.md)); the testing contract (`src/testing/` — `TestLevel`, `CheckJobKind`, `TestEnv` / `TEST_ENV_TABLE`, the check-job, test-stack and browser bodies, `TestRunReport` / `TestRunSummary`, `testReportHelper`, `testCommandHelper`, `checkJobAnswerHelper`, `junitHelper`, `reportBoundHelper`, `criteriaTagHelper`, `TestIdentity`, `TestArtifactsSidecar`, `TEST_*` and `BROWSER_SESSION_LIMITS`; part [verification](parts/verification.md)) |
 | `./slot` | `SlotCommandType` and the `SlotFileCommand` / `SlotShellCommand` / `SlotGitCommand` / `SlotDatabaseCommand` sets; the shared Git results (`SlotGitStatus`, `SlotGitCommitResult`, `SlotGitCloneResult`, `SlotGitLogResult`) and the read-only `Changes` command (`SlotGitChangesArgs` → `SlotGitChanges` with `SlotGitChangedFile` entries); the binary pair's shapes (`SlotWriteBinaryFileArgs`, `SlotReadBinaryFileArgs`, `SlotReadBinaryFileResult`) and its one ceiling (`SLOT_BINARY_MAX_BYTES`, `SLOT_BINARY_MAX_BASE64_CHARS`); `SlotDatabaseInfo`, `SlotDatabaseQueryArgs` / `SlotDatabaseQueryResult`, `DATABASE_READ_LIMITS` (Info/Query inspect; repairs belong in target migrations), and the one task exception — `Change` (one DML statement, one transaction, idempotency key, row cap: `SlotDatabaseChangeArgs` / `SlotDatabaseChangeResult`, `DATABASE_CHANGE_LIMITS`), `Dump` / `Restore` of the app schema behind a fingerprint (`SlotDatabaseDump`, `SlotDatabaseDumpTable`, `SlotDatabaseDumpResult`, `SlotDatabaseRestoreArgs` / `SlotDatabaseRestoreResult`, `DATABASE_BACKUP_LIMITS`), failures as data (`SlotDatabaseError`), per-command `DATABASE_COMMAND_DEADLINES` / `DATABASE_COMMAND_TIMEOUTS`; the per-command deadlines and timeouts (`slotCommandHelper` — `commandDeadline`, `commandTimeout`, each taking a `SlotCommandScale { apps?, parts? }` that adds `APP_BUILD_DEADLINE_STEP` per extra app and `PART_BUILD_DEADLINE_STEP` per runnable part to a `Build`), the app scope `SlotShellArgs.app` and part scope `SlotShellArgs.part`, `SlotRuntimeCapability` / `SLOT_RUNTIME_CAPABILITIES`, `SlotRuntimeApp`, `SlotRuntimePart`, `TargetPaths.apps?` / `TargetAppPaths`, `SubProject`, `LAYOUTS` / `ROLE_DIRS` / `slotLayoutHelper.subprojectDirOf`, `WorkloadKind`, the target ports and process markers, `slotOriginHelper` (`slotOrigin` / `targetRedirectUrisForOrigin`); the check-job, test-stack and browser commands (`CheckJobStart`/`Status`/`Stop`, `TestStackUp`/`Status`/`Down`, `BrowserOpen`/`Act`/`Close`) and `SlotRuntimeCapability.Tests` / `.Browser` / `.Diagnostics`; the port plan (`targetPortsHelper`, `TargetPortPlan`, `TARGET_PORT_BLOCK`, `TARGET_PORT_MAX`, `TARGET_TEST_*_PORT` — part [verification](parts/verification.md)) |
 | `./connect` | `ConnectTarget`, `ConnectLlm`, `ConnectHarness`, `ConnectExecutor`, `ConnectOpKind`, `ConnectProjectStatus`, `ConnectStoryStatus`, `ConnectPipelineState`, `ConnectWaitReason`, `ConnectProjectBranding` / `ConnectProjectBrandingSave` / `ConnectProjectBrandingFields` / `ConnectBrandingCredit` / `ConnectBrandingCreditBody`, the configuration contract (`ConnectScopeQuery`, `ConnectConfigScope`, `ConnectProjectConfig`, `ConnectConfigVariable`, `ConnectFrontendVariable`, `ConnectConfigValue`, `ConnectConfigSaveBody`, `CONNECT_CONFIG_*`), the organization's defaults (`ConnectOrganizationBranding(Save)`, `ConnectBrandingBackfill`), the planning-kit views (`PlanningKitView`, `ConnectKitDescribe`, `ConnectKitApplyBody`, `ConnectKitApplyResult` and their `*Schema`s), `ModelTier` + `modelTierHelper` (`tierOfRole`/`clampTier`), `ModelTask*`, `InquiryPayload` + `ConnectInquiryKind`, the session and domain-status views, the convert bodies (`ConnectConvertCreateBody`, `ConnectConvertStartBody`, `ConnectConvertProceedBody` + `ConnectConvertProceedUpdate`), `ConnectAgentLock`, the apps views (`ConnectAppsView`, `ConnectAppView`, `ConnectAreaView`, `connectAppsHelper` — `areasOf(map)`, `ConnectAppParams`, `ConnectAppRestartBody`, `CONNECT_APP_CAUSE_MAX`), `ConnectPaidGate` + `ConnectGateRef` + `ConnectEntrypointOptions`, the call collection (`CONNECT_CALL_HEADER`, `CONNECT_CALL_ACCEPT_MS`, `CONNECT_CALL_COLLECT_WAIT_SEC`, `CONNECT_CALL_LOST_MS`, `ConnectCallState`, `ConnectCallPending`, `ConnectCallResult`, `ConnectCallCollectParams` / `ConnectCallCollectQuery` and their `*Schema`s), the client editions (`ConnectClientKind`, `CONNECT_CLIENT_HEADER`, `CONNECT_CLIENT_VERSION_MAX` / `CONNECT_CLIENT_RAW_MAX`, `CONNECT_CLIENT_NO_INFERENCE`, `ConnectClient`, `ConnectClientView`, `connectClientHelper` — `format` / `parse` / `mayInfer`), the `Connect*` error family with `ConnectConfirmation` / `ConnectConfirmationAction`, `connectProtocols(opts)` and every `*Schema` behind them |
-| `./convert` | `ConversionStage`/`Status`/`Decision` and the `conversionStageHelper` transitions (`stageAfter`/`decisionFor`/`canEnter`), `OriginKind`/`OriginShape`/`OriginState`, `StackId` + `STACK_FAMILY`, `ArchitectureCase`, `ConvertibilityVerdict`/`ConvertibilityReason`, the census classifiers (`censusHelper` — `fileClassOf`, `sizeClassOf`, `entropyClassOf`, `binaryByExtension`), the `docs/conversion/` paths, `CONVERTED_ORIGIN_DIR`, `SOURCE_LIST_EXCLUSIONS`, `CENSUS_SKIP_DIRS`, `RELOCATE_ALWAYS_KEEP`, the flow census and its consolidation (`OriginFlowEntry` — a census flow without proofs, `OriginFlowConsolidation(Schema)`, the settled `OriginWorkcardPlan`, `OriginFlowDisposition`, the CLOSED `PlatformFlow` — its two organization flows only through `TENANT_PLATFORM_FLOWS`), the origin's tenancy (`OriginTenancy`, `OriginTenant`, `OriginTenancyPart`, `OriginTenancyRecord`, the model-facing `OriginTenancyAnswer(Schema)`, `CONVERSION_TENANCY_FILE`), the whole-file summaries (`FileSummary` and its parts, the model-facing `FileSummaryAnswer` / `FileSummaryBatch(Schema)`, `CONVERSION_SUMMARY_DIR`, `CONVERSION_SUMMARY_ROOT`, `SummaryDocMeta`), the origin's own types (`OriginTypeSpec` and its `OriginTypeAttribute` / `OriginTypeRelation`, `OriginDefinition`, `OriginTypeRepresentation`, the definitions facts `OriginDefinitionFacts` — type, flow, container, card — with `OriginFieldSchema`, `OriginTypesRecord`, `OriginTypesDocMeta`, `originTypesHelper` (`recordOf`, `definitionsOf`, `entityOf`), `CONVERSION_TYPES_FILE`, `ORIGIN_DEFINITIONS_SECTION`), the estimator's `RolePlanEntry` (`perStory`, `perWindow`), and the model-answer schemas the conversion asks with |
-| `./integrity` | `TargetLayout` + `TARGET_LAYOUTS`, `targetLayoutHelper` (`detectTargetLayout`, `isLegacyLayout`, `targetPackageName`), `targetIntegrityHelper` (`verifyTargetShape(files, tree?)`, `readPlan`, `collectTargetFiles`, `protectedFilesOf`, `buildOrderOf`, `formatIntegrityReport`), `TARGET_INTEGRITY_FILES`, `TARGET_PROTECTED_FILES`, `TARGET_LIBRARY_BUILD_SCRIPT`, `TargetIntegrityTree` / `TargetIntegrityPlan` / `TargetFileCollection`; the test tree (`TARGET_TEST_DIR`, `TargetTestKind`, `TARGET_TEST_TSCONFIG`, `TARGET_TEST_KIT_PACKAGE`, `TARGET_VERIFY_DIR`, `TARGET_DIAG_SCRIPT*`, `targetTestTreeHelper`, the rules `DiagScript` and `TestReference` — part [verification](parts/verification.md)) |
+| `./convert` | `ConversionStage`/`Status`/`Decision` and the `conversionStageHelper` transitions (`stageAfter`/`decisionFor`/`canEnter`), `OriginKind`/`OriginShape`/`OriginState`, `StackId` + `STACK_FAMILY`, `ArchitectureCase`, `ConvertibilityVerdict`/`ConvertibilityReason`, the census classifiers (`censusHelper` — `fileClassOf`, `sizeClassOf`, `entropyClassOf`, `binaryByExtension`), the `docs/conversion/` paths, `CONVERTED_ORIGIN_DIR`, `SOURCE_LIST_EXCLUSIONS`, `CENSUS_SKIP_DIRS`, `RELOCATE_ALWAYS_KEEP`, the flow census and its consolidation (`OriginFlowEntry` — a census flow without proofs, `OriginFlowConsolidation(Schema)`, the settled `OriginWorkcardPlan`, `OriginFlowDisposition`, the CLOSED `PlatformFlow` — its two organization flows only through `TENANT_PLATFORM_FLOWS`), the origin's tenancy (`OriginTenancy`, `OriginTenant`, `OriginTenancyPart`, `OriginTenancyRecord`, the model-facing `OriginTenancyAnswer(Schema)`, `CONVERSION_TENANCY_FILE`), the whole-file summaries (`FileSummary` and its parts, the model-facing `FileSummaryAnswer` / `FileSummaryBatch(Schema)`, `CONVERSION_SUMMARY_DIR`, `CONVERSION_SUMMARY_ROOT`), the origin's own types (`OriginTypeSpec` and its `OriginTypeAttribute` / `OriginTypeRelation`, `OriginDefinition`, `OriginTypeRepresentation`, the definitions facts `OriginDefinitionFacts` — type, flow, container, card — with `OriginFieldSchema`, `OriginTypesRecord`, `originTypesHelper` (`recordOf`, `definitionsOf`, `entityOf`), `CONVERSION_TYPES_FILE`, `ORIGIN_DEFINITIONS_SECTION`), the estimator's `RolePlanEntry` (`perStory`, `perWindow`), and the model-answer schemas the conversion asks with |
+| `./integrity` | `TargetLayout` + `TARGET_LAYOUTS`, `targetLayoutHelper` (`detectTargetLayout`, `isLegacyLayout`, `targetPackageName`), `targetIntegrityHelper` (`verifyTargetShape(files, tree?)`, `readPlan`, `collectTargetFiles`, `protectedFilesOf`, `buildOrderOf`, `formatIntegrityReport`), `TARGET_INTEGRITY_FILES`, `TARGET_PROTECTED_FILES`, `TARGET_LIBRARY_BUILD_SCRIPT`, `TargetIntegrityTree` / `TargetIntegrityPlan` / `TargetFileCollection`; the test tree (`TARGET_TEST_DIR`, `TargetTestKind`, `TARGET_TEST_TSCONFIG`, `TARGET_TEST_KIT_PACKAGE`, `TARGET_VERIFY_DIR`, `TARGET_DIAG_SCRIPT*`, the rule `DiagScript` — part [verification](parts/verification.md)) |
 | `./intent` | `intent` (the six aliases), `makeIntentProtocols(opts?)`, `intentFlow` + `IntentFlowStep` + `INTENT_PAYLOAD_REF`, `IntentStashBodySchema` / `IntentPickupBodySchema`, the `INTENT_*` constants (`INTENT_IMPORT_PATH`, `INTENT_PRO_PATH`, `INTENT_IMPORT_KIND` included), `IntentDraft` / `IntentImportDraft`, `IntentExpired` (404) / `IntentThrottled` (429) |
 | `./iam-console` | The owner console's IAM contract both doors share (the browser's `back.iam`, the connector's `connect.iam`): the route params (`IamProjectParams`, `IamProjectUserParams`, `IamOrganizationParams`, `IamMemberParams`, `IamGroupParams`), `IamScoped`, the bodies (`IamDefinitionUpdate`, `IamStaffSync`, `IamAssignGrant` / `IamRevokeGrant`, `IamGrantsQuery`, `IamProjectUserInvite` / `Update`, `IamOrganizationEdit`, `IamProjectMemberInvite` / `Update`, `IamGroupCreate` / `Edit`, `IamGroupMembersChange`), the answers (`IamListResponse` + `external`, `IamUsersResponse`, `IamPermissionsResponse` + `IamTenancy`, …, `IamStaffSyncResponse`), every `Iam*Schema` (with `IamScopedSchema`, `IamGroupRefSchema`), `IAM_REFUSED`, and the `@owlmeans/iam` vocabulary re-exported (`IamDefaultClass`, `IamGrantMode`, `IamGrantOrigin`, `IamRemovalPolicy`, `IAM_AREAS`, `IAM_MEMBERS_GROUP`, the record types). The refusal's CLASS (`IamRefused`, 409) is the platform's |
 | `./legal` | `OWLMEANS_LEGAL_DATES`, `LegalDocumentDates`, `PendingLegalDocumentDates`, `LegalDocumentDateMetadata`, `LegalDocumentKey` — active dates and pending metadata for public legal sources and acceptance |
@@ -349,12 +348,8 @@ kept when a duplicate is merged into the item) and, on the project document only
 codes it applies to. A `RequirementsDocument` carries `decisions?` — what was decided about a
 requirement that will not be built as stated (part [creation-ledger](parts/creation-ledger.md)).
 
-**Nothing a requester stated is cut.** A long text is read in chunks of `REQUIREMENTS_CHUNK_CHARS` (6,000,
-by paragraph or list item, each repeating the paragraph before it), never truncated; a story with more than
-`STORY_REQUIREMENTS_SOFT_MAX` (6) requirements gets a split PROPOSAL, keeping every requirement until the
-person accepts it; from `REQUIREMENTS_REVIEW_THRESHOLD` (80) stated `story` and `rule` requirements the
-approval gate advises splitting the project, never refuses. `REQUIREMENTS_CAP` and `USER_STORY_SPLIT_CAP`
-stay exported, deprecated and applied nowhere.
+**Nothing a requester stated is cut.** From `REQUIREMENTS_REVIEW_THRESHOLD` (80) stated `story` and `rule`
+requirements the approval gate advises splitting the project, never refuses.
 
 - A story no main-flow step covers is `UserStoryKind.Requested` — never primary, never a landing
   candidate; `requirementsHelper.mergeRequested(merged, requested, { cap? })` places
@@ -388,8 +383,7 @@ stay exported, deprecated and applied nowhere.
   `R` id dropped; sorted by id.
 - A design carries its card's `requirements` and records `provenance.requirementsHash` (the
   `digest`); `designStaleness` answers `Narrative` when the hash moved (absent reads as `''`), checked
-  right after the narrative itself. `emptyWorkcardDesign` adds neither key. A development's `prepare` reads
-  `DesignStaleness` (`Version` refuses; `Narrative` — text or requirements changed — and `Project`/`Tree` warn).
+  right after the narrative itself. `emptyWorkcardDesign` adds neither key.
 - A design a development aligned carries `learned?: WorkcardLearnedFact[]` (`{ kind: WorkcardLearnedKind —
   deferred, retried, undelivered, smoke, conformance, package, deviation; text; piece?; at? }`, at most
   `WORKCARD_LEARNED_MAX`), appended oldest first — additive under `WORKCARD_DESIGN_VERSION`.
@@ -403,7 +397,7 @@ stay exported, deprecated and applied nowhere.
   owner first. Both are additive under `WORKCARD_DESIGN_VERSION` and absent on every one-card design,
   including a member's own slice; the schema refuses a unit without its required keys or with another.
 
-### Card helpers and the design port
+### Card helpers
 
 `viableCardHelper.isViableProject` / `.isViableWorkcard` check kind AND type. `viableSpecHelper.projectBriefOf(project, specs)` assembles
 the `AgentProject` brief (highest revision per part, `''` for an unwritten part, `alias` from the
@@ -417,22 +411,9 @@ for moderation (planning-viable's artifact guard refuses with the first problem)
 `viableCardHelper.workcardDraftOf(card)` feeds the analysis prompts and moderation.
 `ExecutionState.projectCard` and `TaskExecutionState.card` carry the cards as plain data.
 
-### How a run works: `WorkMode`
-
-`WorkMode` (`linear` — the fixed recipe, each helper one model call;
-`hybrid` — every pipeline step a mini agent) is carried two ways, both optional, absent meaning hybrid:
-
-- project `fields.workMode` — the owner's pin (`enum: [...Object.values(WorkMode), null]`, nullable);
-  absent or `null` inherits the environment's default. It is written as a card field through the
-  ordinary planning update; no connector route has a field of its own for it.
-- `ExecutionState.work?: WorkPolicy { mode }` — STATE, not a collaborator: it rides every snapshot and
-  reaches every derived execution through the spread, so a resumed run keeps the mode it started in.
-  The platform resolves it once per run; `@owlmeans/viable` only reads it.
-
-`WorkcardDesignPort` is addressed by CARD id — `current(cardId)` and
-`put(cardId, design, { runId?, cause? })` answering the revision. The port picks the slot (`design`
-for a work card, `scaffold` for the project) and answers `null` for a stored design of another
-version; the code inside a design never addresses a record.
+A design is stored in the card's `design` slot, a project's scaffold in `scaffold`; both are addressed by CARD
+id, never by the code inside them. A project card may still hold `fields.workMode` from an earlier engine: the
+schema admits it and no run reads it.
 
 ## A schema here is written for the reader that will refuse it
 
@@ -478,11 +459,7 @@ schema, and a count the model should respect lives in the `description` and is c
 never as `minItems`/`maxItems`. The descriptions are what the planning model reads; `gate.target`
 is filled by code and described as such.
 
-**One reading of the landing page.** What a guest home draws is decided by the pure
-`landingPlanHelper` beside the schema, never re-derived by a consumer: `landingBandsOf` (the bands, in `LANDING_BAND_ORDER`,
-one presence rule each), `landingMenuOf` (the header menu: present bands only, page order, capped,
-padded to `LANDING_MENU.min`) and `homeSlotsOf` (the buttons a home link can attach to; a gate with
-fields removes `LANDING_GATE_SLOTS`). The optional bands (`useCases`, `differentiator`, `approach`,
+**The landing page.** The optional bands (`useCases`, `differentiator`, `approach`,
 `about`) each carry a `basis` copied word for word from a source and checked downstream;
 `testimonials` is optional; `links` absent/`null` means undecided, `[]` decided none.
 `linksDecided` (optional, nullable, strings) lists the story codes whose links were decided at
@@ -772,13 +749,13 @@ ONE host, over the shared `common`, `backend` and `worker`. `AppMap { areas, app
   the kind: `ViableWorkcardFields.area` (+ `areas?`), `WorkcardDraft.area` (and every draft built on it —
   connecting, merged, requested), `UserStory.area`, `WorkcardDesign.area` (+ `areas?`),
   `WorkcardDesignScreen.area?`, `ScaffoldAreaPlan.area`, `RegistryAllocation.area`, `WorkcardMeta.area`,
-  `NavEntry.area`, `TargetPackageDescriptor.areas?`, `ConversionWorkcardRef.area`, `WorkcardProofDocMeta.area`.
+  `NavEntry.area`, `TargetPackageDescriptor.areas?`, `ConversionWorkcardRef.area`.
   The four standard keys are the kinds' words, so a record written before custom areas (`area:
   'user'`) is a valid key unchanged and a standard project's values are byte-identical. Persisted
   schemas check the SHAPE (`type: string` + `AREA_KEY_PATTERN` + `AREA_KEY_MAX`) — whether the map knows
   the key is the writer's check; there is no separate `areaKey` field anywhere. Model-answer schemas keep
-  the closed four (`UserStoryDraftSchema`, `ScaffoldPlanAnswerSchema`'s area entry — a custom area's plan
-  entry is written by code); `@owlmeans/viable` widens an answer's enum to the project's keys.
+  the closed four (`ScaffoldPlanAnswerSchema`'s area entry — a custom area's plan entry is written by code);
+  `@owlmeans/viable` widens an answer's enum to the project's keys.
 - **The kind is the map's**: `appMapHelper.kindOf(map, key)` is THE derivation every kind rule uses
   (`areaOf` for the descriptor; an unknown custom key reads as a signed-in user area at its own
   segment); `hasArea(map, key)` — a standard key always, a custom one only where the map lists it (what a
@@ -894,7 +871,7 @@ hold).
   `SlotRuntimeOutdated` rather than send `part`).
 - Specs: `tests/{structure,structure-diff,schema-structure,integrity-structure,connect-structure}.spec.ts`.
 
-## Stack types, blueprints, skill and persona names
+## Stack types and blueprints
 
 The vocabulary is **Stack · Blueprint · Case**: a *stack* is the layered technology value
 (`owlmeans-fullstack-ts`), a *blueprint* the kind of product built on it (`web`, `game`,
@@ -958,7 +935,7 @@ side, system? (the outside system an `integration` need signs in to), units? }`,
 are read through `workcardCapabilitiesHelper` — `capabilitiesOf` (total),
 `grantKeysOf` (given statuses `planned`, `installed` by default, in key order), `refusedNeedsOf`,
 `blockedNeedsOf`, `unionGrantKeys`. A need's quote is the card's own words, and no count bounds the
-needs (`WORKCARD_CAPABILITY_NEEDS_MAX` stays exported, deprecated and applied nowhere). Status
+needs. Status
 `blocked` is an OPEN need — nothing met it yet (no package fits, an install failed, research did not
 settle): a gap and a question to the person, never a silent drop; `refused` is recorded only for the
 person's acceptance of a refusal, and the piece then answers a clear refusal instead of a fake. A need
@@ -970,36 +947,23 @@ A job the broker runs on its own carries `WorkcardDesignJob.schedule` (`StoryDes
 every?, tz?, immediately? }` — the queue's `declareSchedule` fields, `cron` standing for its `pattern`,
 a property name a provider hides): exactly one of `cron` (five fields, read in the IANA zone `tz`,
 which it requires) and `every` (milliseconds, no `tz`); `immediately` only with `cron`. Such a job has
-no endpoint producer — its schedule is the producer and its run carries no record id. Every reader asks
-`jobScheduleHelper.scheduleOf(job)` (or `.isScheduled`), which answers only a valid schedule: a job whose
-schedule fails `problemsOf` is an endpoint's to enqueue. `WorkcardDesignSchema` holds the shape
-(`CRON_SHAPE`, one-of under `if`, so `null` passes); the helper checks the values. A job whose record the
+no endpoint producer — its schedule is the producer and its run carries no record id. `WorkcardDesignSchema` holds
+the shape (`CRON_SHAPE`, one-of under `if`, so `null` passes). A job whose record the
 PLANNING mount stores, or an own record whose every write it follows — no endpoint of the application writes it,
 so none can enqueue — carries `WorkcardDesignJob.trigger` (`WorkcardDesignJobTrigger { type, on: JobTriggerOn,
 status? }`, `type` = a planning schema `app:<entity>` or an own record's resource alias `<entity>`): `create` (a
 record of the type is created), `status` (a record moves INTO `status`, which it requires) or `revision` (a planning
 document gets a new body revision); never a field update, which a processor's write-back would answer with its own
-job again. The trigger carries NO kind: the engine reads the representation from the type catalogue when it writes
-the producer and keeps `on` to what that representation offers (`@owlmeans/viable` `recordAccessHelper`). Its
+job again. Its
 producer is the target's planning producer chain (`sources/backend/src/planning/producers.ts`, an `after` commit
 hook) for a planning record, the record producers (`sources/backend/src/lib/record-producers.ts`) for an own
-record. Every reader asks `jobTriggerHelper.triggerOf(job)` (or `.isTriggered`), which answers only a valid trigger
-(the type `JOB_TRIGGER_TYPE`, a status only with `status`); a broken one reads as none — the job is an endpoint's.
-`WorkcardDesignSchema` holds the shape. A
+record. A
 `keywords` handler matches the message against the product's own keyword-group records, the type
 named in `records` (which also names the records an `intake` handler writes). `WorkcardDesignSchema` declares the block, so a design that
 carries one is not refused. `TemplateLayer.seeds` names blueprint seed directories under the overlay's `.cases/`, copied
-over the staged tree in order (names, never paths; a variant lists its base seed first). What a blueprint MEANS (`BLUEPRINTS`,
-`applyBlueprint`, `applyStackPatch` / `freezeStack`, `joinPersonaSkills`, the
-classification schema) lives in `@owlmeans/viable` (`/stacks`, `/blueprints`); that table
-is `Record<Blueprint, …>`, so a new member fails to compile there until it has a row.
-
-`src/skills/` holds two enums: `ViableSkill` (prompt-skill aliases) and `ViablePersona`, named by
-a `Stack`'s `framework.skills` / `packages.skills` / `personaSkills`. The catalogue (`VIABLE_SKILLS`,
-`SKILL_ORDER`, `FRAMEWORK_OWNED_SKILLS` / `skillsForStack`, `VIABLE_PERSONAS`) lives in
-`@owlmeans/viable` (`/personas-and-skills`). A new member is half a change: `SKILL_ORDER` and
-`VIABLE_PERSONAS` fail to compile without it, but `VIABLE_SKILLS` is a list and the prompt service
-skips an unresolved alias — a missing body is a rule no model receives.
+over the staged tree in order (names, never paths; a variant lists its base seed first). What a blueprint MEANS lives in `@owlmeans/viable`
+(`src/packs/`, with its guidance texts); its table is `Record<Blueprint, …>`, so a new member fails to compile there
+until it has a row.
 
 ## Closed sets that mean something
 
@@ -1063,7 +1027,7 @@ content — the per-file resume guard), `chars`, `lines`, `role`, `summary`, `ex
 the specifier otherwise), `tenancySignals[{signal, line}]`, and `failed` when no model summary could
 be written. Every `line` is 1-based in the whole file. They are stored one document per top-level
 package under `CONVERSION_SUMMARY_DIR`; the `CONVERSION_SUMMARY_ROOT` document's `packages` names
-the whole set (`SummaryDocMeta`: `package`, `packages`, `planned`, `skipped`, `entries`). Behaviour
+the whole set (`package`, `packages`, `planned`, `skipped`, `entries`). Behaviour
 — windows, packing, the guards, the purge — is the converter's (`/converter`).
 
 **`OriginTypeSpec` is one type of the origin**, assembled by the converter with no model
@@ -1082,7 +1046,7 @@ fields, `linked`, `numbered`). Both live in `docs/conversion/types.md`: the fron
 types WITHOUT proofs, `definitions`, and the proofs in its `origin` list (each with its `type` —
 what a purge drops); `originTypesHelper.recordOf(data)` is the ONE reading of it, checked field by
 field (a malformed type dropped alone, malformed definitions read as none), for the converter's
-store and the story checks alike. The mapping itself is `@owlmeans/viable`'s (`planningOriginHelper`).
+store and the story checks alike.
 
 ## The inquiry vocabulary is a deliberate COPY; the ceiling is not
 
@@ -1157,20 +1121,20 @@ the manager's `useErrorPhrase` read the same substrings. A marker change changes
 |---|---|
 | `planning.spec.ts` | the two flows and transition tables, type declarations, slots (the `requirements` slot on both cards), code policies, reserved types outside `cardTypes`, field schemas (null optionals, refused strays and closed-set values, no `converterLlmMode`, the closed `workMode`), landing fields and sentence, the tenancy decision, the work kind and bounded blueprint quote, the bot platforms and kit, card helpers, the `follows` anchor, refusal type names after a marshal |
 | `tenancy.spec.ts` | `NO_TENANCY` frozen, `tenancyHelper.tenancyOf` defaults and the literal-`true` rule, `.tenantedArea` |
-| `access-schema.spec.ts` | the model-facing access schema: model keys only, byte-identical |
-| `scaffold.spec.ts` | old- and new-shape plans passing the schema and slot, `null` optionals, no `minItems`, closed anchors/slots, the landing helpers |
+| `scaffold.spec.ts` | old- and new-shape plans passing the schema and slot, `null` optionals, no `minItems`, closed anchors and slots |
 | `blueprint.spec.ts` · `branding.spec.ts` | `landingGatePreferenceOf` defaults, the bot blueprints, kits, kit actions and re-exported platforms · the build env and metadata vocabulary |
 | `connect-entrypoints.spec.ts` · `connect-convert.spec.ts` | every route's method and path, aliases = `connectRef`, the paid kinds on the delegated session, the two preference writes and the credit switch alone, the account inference/token/privacy/intent routes and their closed bodies, the configuration routes and their closed bodies, the git and GitHub routes under the base with no paid gate and no completion route and their closed bodies, the production routes under the base each with its own paid kind, no secret or run verb, and their closed bodies, the IAM routes' count and addresses, the scope query, the account branding routes, no socket or story route, the create body's `sessionId`, branding body, the kit routes and their closed shapes, the collect route under the base and its timing constants, the pending/params/query/result shapes, the three feed routes (owned base / account base, GET, no paid gate, no socket) and the feed query shapes · conversion routes, the create body's `sessionId`, the start's body and both verbs' `confirm`, an unknown executor kind accepted |
 | `connect-client.spec.ts` | the header's parse/format (legacy, other with raw, dropped version), the no-inference set, `client.identify` GET under the base with no gate, the barrel exports, the session record's optional `client` and the open body closed to one |
 | `iam-console.spec.ts` | the owner-console schemas (one subject, closed bodies, `null` in nullable enums, `mode: inherit` on a revoke and — deliberately — on a grant body, the `inherit`/`bundle` values), the 22 `connect.iam` routes under the base with no paid gate, the customer-wide listing under the account base, POST writes with `scope` in the body and reads with it in the query, the connector's IAM params |
 | `convert.spec.ts` | the three structural walks over the barrel, nullable enums under Ajv, census classifiers, stage transitions, every document path (summaries included) under `CONVERSION_DIR` |
-| `schedule.spec.ts` | cron fields, IANA zones, the one-of rules, `scheduleOf` answering only a valid schedule, the design schema on a job's schedule |
-| `trigger.spec.ts` | `triggerOf` answering only a valid record trigger (`app:` schema or resource alias, `create`, `revision`, `status` with its status), the design schema on a job's trigger |
+| `schedule.spec.ts` | the design schema on a job's schedule |
+| `trigger.spec.ts` | the design schema on a job's trigger |
+| `flow-graph.spec.ts` · `records.spec.ts` · `slot-source.spec.ts` | a flow as a graph (edges, reach, endless cycles) · record keys, titles and index lines · the source commands (search, ranges, hashes, conditional writes) |
 | `design-edit.spec.ts` | `validateEdit`: every problem kind, a built card's renamed path, the moderated texts |
 | `design.spec.ts` | the design aggregate, staleness ranking (the requirements hash included), schema refusals, a runtime's bot handlers (schema — `keywords`, never `rules` — and `botHandlersOf`), `workcardDesignHelper.userStoryOfDesign` |
 | `requirements.spec.ts` | id order, the card's exact shape and scope stripping, sections 5–9 and retained markers, slices and frontmatter, `docs/requirements.md`, digest stability, requested-story placement / dedupe / the default cap and the `cap` option, the document schema |
-| `requirements-reconcile.spec.ts` | `reconcileIds` — exact quotes first, whole-word containment as the fallback (a quote that grew or shrank; the largest share first, a fragment under ⅓ new), prefixes never crossed, withdrawn and reserved ids never reused; `card` with `{ emphasis }`; the analysis constants (deprecated caps kept) |
-| `capabilities.spec.ts` · `capability-blocked.spec.ts` · `capability-kit-grants.spec.ts` | grant keys as wire values in order, optional stack flags, a design's needs and grants (`grantKeysOf`, `refusedNeedsOf`, `blockedNeedsOf`, `unionGrantKeys`), the `blocked` status never counted as given, the deprecated needs clamp, the `planning` and `bot` keys after `payment`, the project's recorded grants |
+| `requirements-reconcile.spec.ts` | `reconcileIds` — exact quotes first, whole-word containment as the fallback (a quote that grew or shrank; the largest share first, a fragment under ⅓ new), prefixes never crossed, withdrawn and reserved ids never reused; `card` with `{ emphasis }` |
+| `capabilities.spec.ts` · `capability-blocked.spec.ts` · `capability-kit-grants.spec.ts` | grant keys as wire values in order, optional stack flags, a design's needs and grants (`grantKeysOf`, `refusedNeedsOf`, `blockedNeedsOf`, `unionGrantKeys`), the `blocked` status never counted as given, the `planning` and `bot` keys after `payment`, the project's recorded grants |
 | `error-status.spec.ts` · `connect-errors.spec.ts` | declared statuses through a marshal · packed refusal fields fresh and after a round trip, the confirmation's `decode` |
 | `intent.spec.ts` | the four declarations without guards, schema cases incl. crafted refs, the flow walk and `flowLandingOf(context).suspendFlow` payload, error statuses |
 | `presentation.spec.ts` | the agent-output classifier (`/agent-presentation`), a hybrid step's rounds as loop activity |
@@ -1224,7 +1188,8 @@ project creation. Both MCP transports reuse the SDK's `describe_blueprints` tool
 
 | Part | Load it when |
 |---|---|
-| [work-documents](parts/work-documents.md) | reading or writing a card's acceptance criteria and their status or build order, gaps, a test or run report, a run outcome or unavailability record, a design's flow contract or type attributes |
+| [flows-and-records](parts/flows-and-records.md) | declaring or reading a flow schema, a step, a role, an action sheet, a fix ledger, a project record or its link, or a run's telemetry |
+| [work-documents](parts/work-documents.md) | reading or writing a card's acceptance criteria and their status, gaps, a test or run report, a run outcome or unavailability record, a design's flow contract or type attributes |
 | [creation-ledger](parts/creation-ledger.md) | the creation plan or mode before confirm, requirement decisions, the requirement ledger and its gates G1–G3, `mergeDecisions` |
 | [verification](parts/verification.md) | composing, running or reading a target's tests on any host: check jobs, the test stack, browser sessions, the test environment, the report status rule, criteria tags, test identities, the port plan, the test tree and its integrity rules |
 | [materials](parts/materials.md) | touching files or references (links, online research, package skills) attached to a new project, or the batches a work card, a request or a steering message carry: their record, the `docs/materials/index.md` catalogue, `references.json`, the `links/` prefix, the reference scan, the placement directories, the limits per kind |

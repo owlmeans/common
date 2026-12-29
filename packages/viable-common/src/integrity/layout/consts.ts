@@ -16,17 +16,6 @@ export const TARGET_LAYOUTS: Readonly<Record<TargetLayout, TargetLayoutManifest>
 }
 
 /**
- * The files whose presence tells the layouts apart.
- *
- * Each layout's probe is a path the other cannot have. They are members of their own layout's
- * file list too, so a caller that reads {@link TARGET_INTEGRITY_FILES} always has both in hand —
- * which is the whole reason detection works at all. It did not before: the probe for the legacy
- * layout was declared but never read, so `detectTargetLayout` could only ever answer `V2`.
- */
-export const TARGET_LAYOUT_PROBE_FILES: readonly string[] =
-  Object.values(TARGET_LAYOUTS).map(manifest => manifest.probe)
-
-/**
  * Files a caller must read and hand to `verifyTargetShape`.
  *
  * The UNION over every layout, because a caller reads before it knows which layout it is holding
@@ -71,14 +60,4 @@ export const TARGET_PROTECTED_FILES: readonly string[] = [
  */
 export const TARGET_BUILD_SCRIPTS: Readonly<Record<string, string>> = V2_MANIFEST.buildScripts
 
-export const TARGET_REQUIRED_DEPS: Readonly<Record<string, readonly string[]>> =
-  V2_MANIFEST.requiredDeps
-
-export const TARGET_WORKSPACE_DEPS: Readonly<Record<string, readonly string[]>> =
-  V2_MANIFEST.workspaceDeps
-
 export const TARGET_ENTRY_MARKERS: Readonly<Record<string, readonly string[]>> = V2_MANIFEST.markers
-
-export const TARGET_WORKSPACE_GLOB = V2_MANIFEST.workspaceGlob
-
-export const TARGET_WORKSPACE_ENTRIES: readonly string[] = V2_MANIFEST.workspaceEntries

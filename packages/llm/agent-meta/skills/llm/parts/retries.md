@@ -3,7 +3,7 @@ name: retries
 description: The rate-limit wait (a 429 waits a random 2–10 s and spends no attempt), the connection and progress deadlines (bytes vs content, the per-attempt traffic observer), escalation by failure class (climb vs attempt), passing an outer attempt into the escalator, isFatalError for loops above the model, guided regeneration and the default correction after a schema refusal, the repeat stop, opt-in pruning, ladder notices and the terminal failure observation hook.
 metadata:
   purposes: agent
-  mentions: rateLimitHelper, RATE_LIMIT_WAIT_BUDGET_MS, 429, MODEL_STREAM_TIMEOUT_MS, MODEL_PROGRESS_TIMEOUT_MS, streamTimeout, progressTimeout, LlmFetchObserver, observe, stream-stalled, escalation, LlmCallOptions, retryHelper, isFatalError, withRetry, RetryOptions, FALLBACK_AFTER_ATTEMPTS, LlmSpectator, LlmSpectatorNotice, LlmNoticeKind, LlmGuide, LlmOutputRejection, LlmSchemaRejection, LlmRetryExceededError, prune, climb
+  mentions: rateLimitHelper, RATE_LIMIT_WAIT_BUDGET_MS, 429, MODEL_STREAM_TIMEOUT_MS, MODEL_PROGRESS_TIMEOUT_MS, streamTimeout, progressTimeout, LlmFetchObserver, observe, stream-stalled, discards, ANSWER_CUT_SHORT, escalation, LlmCallOptions, retryHelper, isFatalError, withRetry, RetryOptions, FALLBACK_AFTER_ATTEMPTS, LlmSpectator, LlmSpectatorNotice, LlmNoticeKind, LlmGuide, LlmOutputRejection, LlmSchemaRejection, LlmRetryExceededError, prune, climb
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -45,6 +45,11 @@ a preset that must notice it sooner sets `progressTimeout` equal to its `streamT
 bounds retries: a fatal error misclassified as retryable still multiplies its own latency by
 `DEFAULT_MODEL_RETRIES`.
 
+**A stream that ends is not an answer that is over.** A connection closed on the way ends the iterator like a finished one, and half a
+tool call may still parse. Each plugin knows its provider's end mark (Responses API: `status` / `output` of `response.completed`;
+Anthropic: `stop_reason`), and `LlmPlugin.discards` answers `ANSWER_CUT_SHORT` for a stream that began and never told its end: a null
+result, retried. Chat completions is not judged, for compatible servers that send no `finish_reason`.
+
 ## A rate limit waits and spends no attempt
 
 A provider out of capacity for now (HTTP `429`, through a proxy too: `429 Codex model temporarily at capacity`)
@@ -62,8 +67,10 @@ The uncounted waits of one loop are capped at `RATE_LIMIT_WAIT_BUDGET_MS` (10 mi
 any failure, so a provider that stays at capacity ends the call instead of hanging the run. The provider's own
 `retry-after` is not read here (web search's backoff only applies to counted attempts). The wait line is
 `Rate limited, the same attempt is asked again after a wait` (`attempt`, `delayMs`, `waitedMs`, `reason`; warn
-under `outputErrors`, debug otherwise), and `Retry error on attempt` now carries `reason` — the formatter drops
-the error object itself. `createRetryHelper({ sleep, rateLimit })` injects both for tests (`tests/rate-limit.spec.ts`).
+under `outputErrors`, debug otherwise). `Retry error on attempt` (under `outputErrors`) and `Model retry attempt`
+(always) carry `reason` — the formatter drops the error object itself. The retry line's comes from
+`refusalUtils.failureOf` and never repeats what the model wrote: `validation-failed:/skills/0 required details`,
+`filter-rejected[:<reason>]`, `stream-stalled`, `empty-content`, `null-output`, else the error's name and first line. `createRetryHelper({ sleep, rateLimit })` injects both for tests (`tests/rate-limit.spec.ts`).
 
 ## Escalation follows the failure class
 

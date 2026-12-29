@@ -48,12 +48,15 @@ import type {
 } from './project/types.js'
 import type { ConnectReferences } from './references/types.js'
 import type {
-  ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
+  ConnectCardFlow, ConnectCardParams, ConnectCardStatus, ConnectCardsDevelopOnlyBody, ConnectCardsDevelopOnlyView, ConnectCardsPlanView,
   ConnectCardsRepairBody, ConnectCardsRepairView,
   ConnectCardsRerunBody, ConnectCardsRerunView, ConnectCardsRunAllBody, ConnectCardsTogetherBody,
   ConnectCardsTogetherView, ConnectRequestView,
   ConnectProposalParams, ConnectProposalResult, ConnectProposalsAcceptBody, ConnectProposalsView,
 } from './cards/types.js'
+import type {
+  ConnectRecordParams, ConnectRecordRemoved, ConnectRecordSaveBody, ConnectRecordSaved, ConnectRecordsQuery, ConnectRecordsView, ConnectRecordView,
+} from './records/types.js'
 import type {
   ConnectIamGroupParams, ConnectIamMemberParams, ConnectIamOrganizationParams, ConnectIamUserParams,
 } from './iam/types.js'
@@ -259,6 +262,13 @@ export const connectRef: ConnectReferences = {
     references: entrypointRef<{
       params: ConnectCardParams, body: ConnectCardReferencesBody
     }, ConnectCardMaterials>(connect.cards.references),
+    flow: entrypointRef<{ params: ConnectCardParams }, ConnectCardFlow>(connect.cards.flow),
+  },
+  records: {
+    list: entrypointRef<{ params: { id: string }, query?: ConnectRecordsQuery }, ConnectRecordsView>(connect.records.list),
+    get: entrypointRef<{ params: ConnectRecordParams }, ConnectRecordView>(connect.records.get),
+    save: entrypointRef<{ params: ConnectRecordParams, body: ConnectRecordSaveBody }, ConnectRecordSaved>(connect.records.save),
+    remove: entrypointRef<{ params: ConnectRecordParams }, ConnectRecordRemoved>(connect.records.remove),
   },
   convert: {
     create: entrypointRef<{ body: ConnectConvertCreateBody }, ConversionStatusView>(connect.convert.create),

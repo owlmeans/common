@@ -2,7 +2,7 @@ import { UnsupportedArgumentError, type Criteria, type FieldOperators, type Sort
 import { and, asc, desc, or, param, sql, type SQL } from 'drizzle-orm'
 
 import type { ColumnSpec, PgRuntimeTable, TableSpec } from '../types.js'
-import { COMPARISON } from './consts.local.js'
+import { COLUMN_TEXT, COMPARISON } from './consts.local.js'
 import type { PathTarget } from './types.local.js'
 import type { PgCriteriaHelper } from './criteria/types.js'
 
@@ -15,6 +15,9 @@ const value = (raw: unknown, column: ColumnSpec): SQL => {
 
   return sql`${raw}`
 }
+
+const canHold = (column: ColumnSpec, raw: unknown): boolean =>
+  typeof raw !== 'string' || (COLUMN_TEXT[column.sqlType]?.test(raw) ?? true)
 
 /** The operand of an array operator as a list — a scalar is the list of itself. */
 const listOf = (operand: unknown): unknown[] => Array.isArray(operand) ? operand : [operand]
@@ -69,14 +72,14 @@ const arrayOperator = (
 }
 
 const inList = (table: PgRuntimeTable, column: ColumnSpec, values: unknown[], negate: boolean): SQL => {
-  const present = values.filter(entry => entry != null)
-  const hasNull = present.length !== values.length
+  const present = values.filter(entry => entry != null && canHold(column, entry))
+  const hasNull = values.some(entry => entry == null)
 
   if (present.length < 1) {
     /** Postgres rejects an empty `IN ()`, and an empty set matches nothing (or everything, negated). */
     return hasNull
       ? sql`${columnRef(table, column)} IS ${negate ? sql`NOT` : sql``} NULL`
-      : negate ? sql`TRUE` : sql`FALSE`
+      : !negate ? sql`FALSE` : values.length > 0 ? sql`${columnRef(table, column)} IS NOT NULL` : sql`TRUE`
   }
 
   const list = sql.join(present.map(entry => value(entry, column)), sql`, `)
@@ -101,6 +104,11 @@ const operators = (
 ): SQL[] => {
   const conditions: SQL[] = []
   for (const [operator, operand] of Object.entries(spec)) {
+    if ((operator === '$eq' || operator === '$ne') && !canHold(column, operand)) {
+      /** Nothing equals it; everything that is there differs from it. */
+      conditions.push(operator === '$eq' ? sql`FALSE` : sql`${columnRef(table, column)} IS NOT NULL`)
+      continue
+    }
     if (operator in COMPARISON) {
       conditions.push(operand == null
         ? sql`${columnRef(table, column)} IS ${operator === '$ne' ? sql`NOT` : sql``} NULL`
@@ -353,7 +361,7 @@ export const createPgCriteriaHelper = (): PgCriteriaHelper => {
         conditions.push(sql`${columnRef(table, column)} @> ${JSON.stringify(raw)}`)
         continue
       }
-      conditions.push(sql`${columnRef(table, column)} = ${value(raw, column)}`)
+      conditions.push(canHold(column, raw) ? sql`${columnRef(table, column)} = ${value(raw, column)}` : sql`FALSE`)
     }
 
     return conditions
@@ -389,7 +397,7 @@ export const createPgCriteriaHelper = (): PgCriteriaHelper => {
     return order
   }
 
-  return { criteriaToSql, sortToSql }
+  return { criteriaToSql, sortToSql, canHold }
 }
 
 export const pgCriteriaHelper = createPgCriteriaHelper()

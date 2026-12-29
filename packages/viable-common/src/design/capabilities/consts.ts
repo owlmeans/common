@@ -13,14 +13,6 @@ export const NO_CAPABILITIES: WorkcardDesignCapabilities = Object.freeze({
   grants: Object.freeze([]) as unknown as WorkcardCapabilityGrant[],
 })
 
-/**
- * The most needs one design used to keep.
- *
- * @deprecated No longer applied anywhere: a card holds every need its words state (plan rule: no cap
- * decides what a card may need). Kept exported for the readers built against it.
- */
-export const WORKCARD_CAPABILITY_NEEDS_MAX = 4
-
 /** Every {@link WorkcardCapabilityKind}, for a schema's `enum`: the grantable keys, then `library`. */
 export const WORKCARD_CAPABILITY_KINDS: readonly WorkcardCapabilityKind[] =
   Object.freeze([...Object.values(CapabilityGrantKey), 'library'])

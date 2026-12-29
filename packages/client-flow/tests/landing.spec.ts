@@ -110,6 +110,44 @@ describe('suspendLanding / discardSuspendedLanding', () => {
   })
 })
 
+describe('settled', () => {
+  /** A storage whose write ends when the test says so. */
+  const held = (): [ReturnType<typeof makeTestContext>, () => void] => {
+    const context = makeTestContext(true, { store: 'client-flow-settled' })
+    const resource = context.resource<Resource<SuspendedLandingRecord>>(FLOW_STATE)
+    const save = resource.save.bind(resource)
+    let release = (): void => undefined
+    const gate = new Promise<void>(resolve => { release = resolve })
+    resource.save = async (...args) => { await gate; return await save(...args) }
+
+    return [context, release]
+  }
+
+  test('waits for a landing nobody awaited, one a flow is still being built for included', async () => {
+    const [context, release] = held()
+    void makeFlowModel(testFlow).then(async model => await flowLandingOf(context).suspendFlow(model, { expiresAt: Date.now() + 60_000 }))
+    let left = false
+    const leaving = flowLandingOf(context).settled().then(() => { left = true })
+
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(left).toBe(false)
+    release()
+    await leaving
+    expect(await flowLandingOf(context).resumeSuspendedFlow()).toEqual({ entrypoint: 'target-entrypoint', query: {} })
+  })
+
+  test('a failed write and none at all hold nobody back', async () => {
+    const context = makeTestContext()
+    await flowLandingOf(context).settled()
+    context.resource<Resource<SuspendedLandingRecord>>(FLOW_STATE).save = async () => { throw new Error('quota') }
+    const parked = flowLandingOf(context).suspendLanding({ entrypoint: 'guarded-screen', query: {} }, { expiresAt: Date.now() + 60_000 })
+      .catch(() => false)
+
+    await flowLandingOf(context).settled()
+    expect(await parked).toBe(false)
+  })
+})
+
 describe('a landing with path parameters', () => {
   test('parks and resumes the screen with its parameters and its query', async () => {
     const context = makeTestContext(true, { store: 'client-flow-params' })

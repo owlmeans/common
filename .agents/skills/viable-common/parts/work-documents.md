@@ -1,9 +1,9 @@
 ---
 name: work-documents
-description: "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading and the build order of slices, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type."
+description: "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type."
 metadata:
   purposes: planning, agent, data
-  mentions: AcceptanceDocument, AcceptanceCriterion, AcceptanceFlow, criterionStatusHelper, makeAcceptanceModel, AcceptanceModel, AcceptanceSlicesInvalid, CardGapsDocument, GapKind, TestReportDocument, RunReportDocument, RunOutcome, CardOutcome, Unavailability, FlowContract, FlowContractStep, WorkcardDesignTypeAttribute
+  mentions: AcceptanceDocument, AcceptanceCriterion, AcceptanceFlow, criterionStatusHelper, acceptanceIdHelper, CardGapsDocument, GapKind, TestReportDocument, RunReportDocument, RunOutcome, CardOutcome, Unavailability, FlowContract, FlowContractStep, WorkcardDesignTypeAttribute
 ---
 
 # @owlmeans/viable-common — Acceptance, gaps, reports and outcomes
@@ -35,7 +35,7 @@ service refuses a document in an undeclared slot.
 
 ## Acceptance — flows and criteria
 
-- **Ids** (`ACCEPTANCE_*_PATTERN`): a story card has one flow `F1` (`ACCEPTANCE_STORY_FLOW`) and
+- **Ids** (`ACCEPTANCE_*_PATTERN`): a story card has one flow `F1` and
   criteria `C<n>`; a monolithic spec has flows `F<n>` with `F<n>.C<m>`, the cross-flow rules `X`
   (`ACCEPTANCE_CROSS_FLOW`) with `X.C<m>`, and an app's own criteria under the app's name
   (`<app>.C<m>`). A criterion induced from a person's gap carries that gap's id
@@ -57,7 +57,7 @@ service refuses a document in an undeclared slot.
   explorers (`CriterionEvidence` — `kind`, `ref`, `runId`, `method`, `verdict` pass | fail, `at`,
   `flaky?`) and never edited; a person never writes it.
 - **`AcceptanceFlow`** `{ id, title, narrative, area?, app?, step?, dependsOn?, creates?, reads?,
-  requirements, criteria }`. `step` is the main-flow step that names it (ties in the build order);
+  requirements, criteria }`. `step` is the main-flow step that names it;
   `creates` / `reads` are entity names.
 - `specificationHash?` (a monolithic spec): a specification text whose digest differs was edited by a
   person since — the flows are stale until Realign re-derives them, keeping their ids.
@@ -70,23 +70,6 @@ failing test; `failing` while an open `failing-test` gap names it; then the late
 waived gap names it); every method of `verify` passing → `passing` (no method listed: any pass);
 `waived` when a waived gap names it; else `unverified`. `CRITERION_MET_STATUSES` (`passing`,
 `waived`) is what completion counts as met.
-
-**The build order.** A model over one document, built where it is needed and never stored:
-`makeAcceptanceModel(doc).slicePlan()` → `{ slices, unsliced }` (throws `AcceptanceSlicesInvalid`);
-`.sliceIssues()` never throws. Only `F<n>` flows are slices (`ACCEPTANCE_SLICE_FLOW_PATTERN`).
-
-- An explicit `dependsOn` is a HARD edge. Creator-before-reader is SOFT: a flow reading an entity
-  waits for the flows creating it (names trimmed, case-blind; a flow creating the entity itself waits
-  for no other creator), and an inferred edge that would close a circle is dropped — the edges that
-  agree with the build-order key are tried first, so of two flows that create and read each other's
-  entities the earlier is built first. Only a circle of explicit `dependsOn` is a `cycle`.
-- Ties: the earlier main-flow `step` (a flow without one last), then the lower flow number, then the id.
-- `AcceptanceSlice` `{ flow, order, title, area?, app?, step?, after, creates, reads, requirements,
-  criteria, rules }` — `after` the flows built first, `requirements` the flow's own plus its
-  criteria's, `rules` the cross-flow `X.C<m>` that verify a requirement placed on it. An app's own
-  criteria and the rules that attach to no slice are `unsliced` — the run gate proves them.
-- A cycle or a dangling `dependsOn` throws `AcceptanceSlicesInvalid` (a `ResilientError`, `issues`
-  of `AcceptanceSliceIssueKind` `cycle` | `dangling`); the approval gate lists the same issues as open.
 
 ## Gaps
 
@@ -163,8 +146,8 @@ deterministic validator checks that each exists and that neighbouring hops are w
 - `FlowContractPrerequisite { kind: record | config | credential | seed, name, note? }` — shown at
   confirm and on the card; a `record` is checked against an earlier step that produces it.
 - `FlowContractEntity { name, storage?, creator? }` — `creator` is a hop (`F1#2`; `US-1.F1#2` in a
-  run design that builds several units) or `FLOW_SEED_CREATOR` (`seed`).
-- Hop `n` of flow `F` is `hop:F#n` for a plan and its audit (`FLOW_HOP_PREFIX`).
+  run design that builds several units) or `seed`.
+- Hop `n` of flow `F` is `hop:F#n` for a plan and its audit.
 
 The contract is optional on a design, every field but the step's `text`, `actor` and `criteria` is
 optional in `FlowContractSchema`, and `WORKCARD_DESIGN_VERSION` does not change for it.

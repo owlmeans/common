@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/bot-postgres",
-  "version": "0.2.9-rc.3",
-  "generatedAt": "2026-12-24T14:29:47.655Z",
+  "version": "0.2.9-rc.5",
+  "generatedAt": "2026-12-28T02:28:39.070Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

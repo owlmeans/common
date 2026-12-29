@@ -213,14 +213,6 @@ export interface LandingGateAnswer {
 export type LandingAnchor = 'how' | 'features' | 'use-cases' | 'why' | 'approach' | 'community' | 'about'
 
 /**
- * The bands a landing page can carry, named in the house order `LANDING_BAND_ORDER` declares.
- * `problem` is the problem-and-solution band. Which of them a page draws is `landingBandsOf`.
- */
-export type LandingBand =
-  | 'hero' | 'steps' | 'features' | 'use-cases' | 'problem' | 'differentiator' | 'approach'
-  | 'testimonials' | 'about' | 'closing'
-
-/**
  * A button or link of the landing page that can open a user story — the place a {@link HomeLink}
  * attaches to. Which of them a given page actually draws is `homeSlotsOf`.
  */

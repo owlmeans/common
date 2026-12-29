@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/viable-common",
-  "version": "0.2.9-rc.13",
-  "generatedAt": "2026-12-24T14:29:47.665Z",
+  "version": "0.2.9-rc.26",
+  "generatedAt": "2026-12-28T23:31:26.122Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -44,6 +44,48 @@
             "ledgerHelper",
             "mergeDecisions",
             "REQUIREMENTS_REVIEW_THRESHOLD"
+          ]
+        },
+        {
+          "name": "flows-and-records",
+          "file": "skills/viable-common/parts/flows-and-records.md",
+          "description": "The contracts of the synaptic engine — the flow schema (nodes, bindings, transitions, conditions, routes, documents) and flowGraphHelper, a step's specification, plan, journal, pushback and hand-off, the agent roles and the documents they write (action sheet, fix ledger, hand-off), the project records (entities with typed attributes, screens, layouts, tests), how they are stored and linked, and the telemetry rows of a run.",
+          "purposes": [
+            "agent",
+            "planning",
+            "data"
+          ],
+          "mentions": [
+            "FlowSchema",
+            "FlowNode",
+            "FlowTransition",
+            "FlowBinding",
+            "FlowDocument",
+            "FlowRoute",
+            "flowGraphHelper",
+            "ViableFlow",
+            "StepSpec",
+            "ResolvedStep",
+            "StepPlan",
+            "StepOutcome",
+            "Handoff",
+            "AgentRole",
+            "RoleDefinition",
+            "ActionSheet",
+            "FixLedger",
+            "HandoffDocument",
+            "RecordKind",
+            "EntityRecord",
+            "AttributeRecord",
+            "ScreenRecord",
+            "LayoutRecord",
+            "TestRecord",
+            "KnowledgeProfile",
+            "recordHelper",
+            "FlowRunRecord",
+            "FlowActivationRecord",
+            "FlowEventRecord",
+            "FlowSchemaRecord"
           ]
         },
         {
@@ -119,7 +161,7 @@
         {
           "name": "verification",
           "file": "skills/viable-common/parts/verification.md",
-          "description": "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its reference and diagnostics-script rules (targetTestTreeHelper).",
+          "description": "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its diagnostics-script rule.",
           "purposes": [
             "test",
             "ops",
@@ -134,7 +176,6 @@
             "reportBoundHelper",
             "criteriaTagHelper",
             "targetPortsHelper",
-            "targetTestTreeHelper",
             "TestLevel",
             "CheckJobKind",
             "CheckJobStartArgs",
@@ -159,7 +200,7 @@
         {
           "name": "work-documents",
           "file": "skills/viable-common/parts/work-documents.md",
-          "description": "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading and the build order of slices, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type.",
+          "description": "The documents that make a card's delivery checkable — acceptance flows and criteria with the one criterion-status reading, gaps, the test and run reports, the run outcome with unavailability records, the design's flow contract, and the attributes a story adds to a shared type.",
           "purposes": [
             "planning",
             "agent",
@@ -170,9 +211,7 @@
             "AcceptanceCriterion",
             "AcceptanceFlow",
             "criterionStatusHelper",
-            "makeAcceptanceModel",
-            "AcceptanceModel",
-            "AcceptanceSlicesInvalid",
+            "acceptanceIdHelper",
             "CardGapsDocument",
             "GapKind",
             "TestReportDocument",

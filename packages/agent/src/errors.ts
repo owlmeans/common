@@ -28,6 +28,17 @@ export class AgentLoopExhaustedError extends AgentError {
   }
 }
 
+/** A model call ended with an answer its own provider plugin throws away (`LlmPlugin.discards`), such as one cut short on the way. */
+export class AgentCallDiscardedError extends AgentError {
+  public static override typeName: string = `CallDiscarded${AgentError.typeName}`
+
+  constructor(message: string = 'error') {
+    super(`call-discarded:${message}`)
+    this.type = AgentCallDiscardedError.typeName
+  }
+}
+
 ResilientError.registerErrorClass(AgentError)
 ResilientError.registerErrorClass(AgentMissconfiguredError)
 ResilientError.registerErrorClass(AgentLoopExhaustedError)
+ResilientError.registerErrorClass(AgentCallDiscardedError)

@@ -5,8 +5,8 @@ import { ProjectArea } from '../src/areas/consts.js'
 import { CapabilityGrantKey } from '../src/stack/index.js'
 import type { StackCapabilities, StackRef } from '../src/stack/index.js'
 import {
-  NO_CAPABILITIES, WORKCARD_ACTION_DEFAULT_METHOD, WORKCARD_CAPABILITY_GRANTED, WORKCARD_CAPABILITY_KINDS,
-  WorkcardDesignCapabilitiesSchema, WorkcardDesignSchema, workcardActionHelper, workcardCapabilitiesHelper, workcardDesignHelper,
+  NO_CAPABILITIES, WORKCARD_CAPABILITY_GRANTED, WORKCARD_CAPABILITY_KINDS,
+  WorkcardDesignCapabilitiesSchema, WorkcardDesignSchema, workcardCapabilitiesHelper, workcardDesignHelper,
 } from '../src/design/index.js'
 import type { WorkcardDesign, WorkcardDesignApi, WorkcardDesignCapabilities } from '../src/design/index.js'
 import {
@@ -141,20 +141,6 @@ describe('viable-common — a design\'s capabilities', () => {
 })
 
 describe('viable-common — action endpoint groups', () => {
-  test('a group without actions is read exactly as before; an action-only group has no CRUDL operation', () => {
-    const crudl: WorkcardDesignApi = { path: 'sources/api/src/app/deal', entity: 'Deal', type: 'sources/common/src/types/deal.ts', model: '', endpoints: [] }
-    expect(workcardActionHelper.actionsOf(crudl)).toEqual([])
-    expect(workcardActionHelper.isActionOnly(crudl)).toBe(false)
-    expect(workcardActionHelper.isActionOnly({ ...crudl, operations: [] })).toBe(false)
-    expect(workcardActionHelper.isActionOnly(ASK_GROUP)).toBe(true)
-    // Absent operations beside actions read as none: a group that never had actions keeps its legacy reading.
-    expect(workcardActionHelper.isActionOnly({ actions: ASK_GROUP.actions })).toBe(true)
-    // An export over a stored type's CRUDL group serves both.
-    expect(workcardActionHelper.isActionOnly({ ...crudl, operations: ['list'], actions: [{ name: 'export', purpose: 'Export deals.', method: 'GET' }] })).toBe(false)
-    expect(workcardActionHelper.methodOf({})).toBe(WORKCARD_ACTION_DEFAULT_METHOD)
-    expect(workcardActionHelper.methodOf({ method: 'GET' })).toBe('GET')
-  })
-
   test('the design schema accepts actions and refuses a method, a model mode or a key it does not know', () => {
     const validate = ajv.compile(WorkcardDesignSchema)
     expect(validate(design({ api: [ASK_GROUP] }))).toBe(true)

@@ -18,6 +18,7 @@ import { integrityHelper } from './integrity.js'
 import { makeLayoutHelper } from './layout.js'
 import { spawnHelper } from './spawn.js'
 import { NOT_INSTALLED_REASON } from './consts.js'
+import { PORT_SHIFTS } from './consts.local.js'
 
 /**
  * The shell half of the local executor — every `SlotShellCommand`, against a directory.
@@ -322,16 +323,25 @@ export const createLocalShellHelper = (
             error: `Boot check skipped: ${ROOT_ENV_FILE} declares no DATABASE_URL`,
           }
         }
+        // Whoever runs the project here provides its database, often after it was generated.
+        const database = probeHelper.serviceEndpoint(values.DATABASE_URL!)
+        if (database != null && !await probeHelper.probePort(database.host, database.port)) {
+          return {
+            ok: false, phase: 'schema',
+            error: `Boot check skipped: nothing is listening at ${database.host}:${database.port}, where DATABASE_URL in ${ROOT_ENV_FILE} points`,
+          }
+        }
 
         const api = layout.apiPath(scoped?.name)
 
         return await runBootCheck({
           port: plan.bootCheck,
+          spare: PORT_SHIFTS.slice(1).map(shift => plan.bootCheck + shift),
+          root,
           marker: TARGET_BOOTCHECK_MARKER,
           cwd: api,
           env: {
             ...await targetEnv.backendEnv(scoped ?? undefined),
-            BACKEND_PORT: `${plan.bootCheck}`,
             DATABASE_SCHEMA: TARGET_BOOTCHECK_SCHEMA,
           },
           bootId: randomUUID(),

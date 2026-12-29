@@ -30,9 +30,8 @@ Related: [[llm]], [[agent]], [[versioning]].
   (`connect.client.identify`); a header-less request is `legacy` and keeps its exact behaviour.
 - The `viable-sdk` local executor is the publisher's dispatcher re-implemented for a laptop —
   same commands, same "error text or null" answers — so the platform cannot tell which side answered.
-- `AccessBlock.defaultEnabledPermissions` stays a MODEL-written key even though the IAM's
-  permission model uses default classes: the library's access policy turns it into `defaults` /
-  `entityScoped` and empties it in a tenanted area.
+- What an agent does is data declared in `viable-common` (`src/{flow,synapse,roles,records,telemetry}`): the
+  engine, the Research panel and the Knowledge screen read one shape; a run is bound to its flow document by hash.
 - `agent/presentation.ts` is the runtime-free taxonomy for agent thinking/history output:
   category, language or semantic subtype, and specialist role are classified from source
   attribution plus content; `isAgentMessageHidden` suppresses source-extractor range selections.

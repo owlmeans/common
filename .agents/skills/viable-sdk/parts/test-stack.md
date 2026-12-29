@@ -50,8 +50,12 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   with nothing of the tree started.
   It is `ready` when every process's health answers ready for its boot id within `readyWindowMs`
   (default `TEST_STACK_READY_WINDOW`, 120 s).
-- **A port must be free or reclaimed** from a process carrying `dist/index.js` and `--viable-test=` that
-  holds its listening socket; a port any other process holds fails the stack.
+- **Its ports are settled before anything is built** (a browser bundle carries its port): each must be free, or
+  reclaimed from a process carrying `dist/index.js` and `--viable-test=` that holds its listening socket and
+  works inside this tree. A port anybody else holds, another project's stack included, moves the WHOLE stack to the next of `PORT_SHIFTS` (+500, +1500, +2500 — half
+  a port block off, where no other block binds), so a service of the machine never keeps a project from its tests.
+  Read a stack's addresses from its answer (`stack.apps`), never from the port plan. All shifts taken, or a port
+  taken during the build, fails the stack.
 - **One stack per directory** — `building`, `starting`, `ready`, or still winding down is
   `test-stack:busy`. The stack claims the directory BEFORE its integrity check, so two `up`s at once
   never both start (a refused one gives the directory back). While a stack is `building`, the regular

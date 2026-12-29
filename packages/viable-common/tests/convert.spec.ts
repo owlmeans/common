@@ -168,6 +168,7 @@ describe('viable-common - the conversion contracts', () => {
     expect(validate(answer('manage-users'))).toBe(false)
     expect(validate(answer(convert.PlatformFlow.RecoverAccount, { ordinal: 3 }))).toBe(false)
     expect(Object.values(convert.PlatformFlow).sort()).toEqual([
+      'operations',
       'organization-create', 'organization-switch', 'recover-account', 'sign-in', 'sign-out', 'sign-up',
       'verify-email',
     ])

@@ -640,6 +640,56 @@ export const createWorkPresenters = (): WorkPresenters => {
     })
   }
 
+  const cardFlow: Presenter = (structured, args) => {
+    const view = record(structured)
+
+    return compact({
+      projectId: projectIdOf(view, args),
+      card: required(view.card),
+      code: text(view.code),
+      runs: records(view.runs).map(run => compact({
+        flow: required(run.flow), app: text(run.app), status: required(run.status), completed: texts(run.completed),
+        pending: texts(run.pending), current: text(run.current), failedAt: text(run.failedAt), startedAt: text(run.startedAt),
+      })),
+    })
+  }
+
+  const recordList: Presenter = (structured, args) => {
+    const view = record(structured)
+
+    return {
+      projectId: projectIdOf(view, args),
+      items: records(view.items).map(item => compact({
+        kind: required(item.kind), key: required(item.key), title: required(item.title), state: required(item.state), hint: text(item.hint),
+      })),
+    }
+  }
+
+  const recordView = (value: unknown) => {
+    const view = record(value)
+
+    return compact({
+      kind: required(view.kind), key: required(view.key), seq: number(view.seq) ?? 0, revision: number(view.revision),
+      record: record(view.record), cards: texts(view.cards),
+    })
+  }
+
+  const projectRecord: Presenter = (structured, args) => ({ projectId: projectIdOf(record(structured), args), ...recordView(structured) })
+
+  const recordSaved: Presenter = (structured, args) => {
+    const view = record(structured)
+
+    return compact({
+      projectId: projectIdOf(view, args), saved: view.saved === true, record: isRecord(view.record) ? recordView(view.record) : undefined,
+    })
+  }
+
+  const recordRemoved: Presenter = (structured, args) => {
+    const view = record(structured)
+
+    return { projectId: projectIdOf(view, args), kind: required(view.kind), key: required(view.key), removed: view.removed === true }
+  }
+
   const cardDesign: Presenter = (structured, args) => {
     const view = record(structured)
     const design = record(view.design)
@@ -758,6 +808,7 @@ export const createWorkPresenters = (): WorkPresenters => {
     blueprints, projectStatus, projectList, projectDeleted, kits, kitApply, storyPage: workcardPage, storySearch: workcardSearch, storyCard: workcardRecord,
     storyStatus: workcardStatus, storyBatch: workcardBatch, steer, stop, pipeline, convertCheck, conversion, question, activity, notifications,
     fileChanges, intent, localStatus, runLocal, setupReport, slots, cardPage, card: cardRecord, cardStatus, cardDesign, cardsRunAll, cardDeleted,
+    cardFlow, recordList, record: projectRecord, recordSaved, recordRemoved,
     requestStatus, proposals, proposalResult,
   }
 }

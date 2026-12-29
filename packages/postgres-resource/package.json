@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/postgres-resource",
-  "version": "0.2.9-rc.2",
+  "version": "0.2.9-rc.4",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@owlmeans/dep-config": "^0.2.8",
-    "@owlmeans/test-integration": "^0.2.9-rc.1",
+    "@owlmeans/test-integration": "^0.2.9-rc.2",
     "@types/bun": "^1.4.4",
     "@types/node": "^26.6.5",
     "@types/pg": "^8.23.1",

@@ -113,6 +113,16 @@ export interface WorkPresenters {
   cardStatus: Presenter
   /** `card_design`: the card, its design digest, what was learned, a container's overview. */
   cardDesign: Presenter
+  /** `card_flow`: the runs of a card, each with its steps. */
+  cardFlow: Presenter
+  /** `list_records`. */
+  recordList: Presenter
+  /** `get_record`. */
+  record: Presenter
+  /** `save_record`: written or not, and the record as it stands. */
+  recordSaved: Presenter
+  /** `delete_record`. */
+  recordRemoved: Presenter
   /** `run_all_cards`: the placement, and the batch once confirmed. */
   cardsRunAll: Presenter
   /** `delete_card`. */

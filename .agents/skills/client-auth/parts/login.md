@@ -61,7 +61,10 @@ reached before sign-in renders signed out. The target travels as `LoginRequest.t
 `LOGIN_TARGET_TTL`) — the write is started, never awaited before the plugin, so a popup still opens
 inside the gesture — and holds the continuation until the write has landed. The dispatcher's
 `landAfterLogin` (landing hooks → pending steps such as a consent screen → the parked target) then
-ends on it. An attempt that signs nobody in (`Blocked`, `Failed`, `Gesture`) discards the parked
+ends on it. A control that parks its OWN landing (`flowLandingOf(ctx).suspendFlow`/`.suspendLanding`, unawaited, to
+stay inside the gesture) and starts a plain `useLogin()` in the same click keeps it too: `startLogin` reaches the
+dispatcher only after `flowLandingOf(ctx).settled()`, because the dispatcher may be another document and a write ends
+with the page that started it. An attempt that signs nobody in (`Blocked`, `Failed`, `Gesture`) discards the parked
 target; a refused precondition never parks it. A session already held (the auth service's in-memory
 `token`) goes straight to the target. Without a target, `useLogin()` is the plain sign-in to the
 ordinary landing. A caller of `login().begin` that passes a `target` without a `navigate` leaves the

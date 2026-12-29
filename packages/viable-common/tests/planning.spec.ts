@@ -5,7 +5,7 @@ import { ResilientError } from '@owlmeans/error'
 import { CodeScope, CodeStyle, IntrinsicStatus, makeSchemaRegistry, SpecificationFormat, TITLE_MAX, WorkcardKind, type Specification, statusHelper } from '@owlmeans/planning'
 import { ProjectArea } from '../src/areas/consts.js'
 import { BOT_PLATFORMS_MAX } from '../src/stack/consts.js'
-import { ConnectingUserStoryKind, REQUIREMENTS_VERSION, SpecCategory, UserStoryKind } from '../src/ba/consts.js'
+import { ConnectingUserStoryKind, REQUIREMENTS_VERSION, UserStoryKind } from '../src/ba/consts.js'
 import { RequirementsDocumentSchema } from '../src/ba/schemas.js'
 import { connectingUserStoryHelper } from '../src/ba/connecting.js'
 import { WORKCARD_DESIGN_VERSION, WorkcardActor } from '../src/design/consts.js'
@@ -192,7 +192,7 @@ describe('viable-common - the viable types', () => {
     }
   })
 
-  test('slots the brief, the plan and the requirements under a project, the work documents under a story, and no co-located spec', () => {
+  test('slots the brief, the plan, the requirements and the records under a project, the work documents and role specifications under a story', () => {
     const project = VIABLE_PROJECT_TYPE_SCHEMA.specifications
     const workcard = VIABLE_USER_STORY_TYPE_SCHEMA.specifications
     const requirements = expect.objectContaining({
@@ -203,7 +203,8 @@ describe('viable-common - the viable types', () => {
     expect(project.map(slot => slot.category)).toEqual([
       ViableSpecCategory.Specification, ViableSpecCategory.Vision, ViableSpecCategory.DesignSystem,
       ViableSpecCategory.Scaffold, ViableSpecCategory.Requirements, ViableSpecCategory.Ledger,
-      ViableSpecCategory.CreationPlan,
+      ViableSpecCategory.CreationPlan, ViableSpecCategory.Entity, ViableSpecCategory.Screen, ViableSpecCategory.Layout,
+      ViableSpecCategory.Test,
     ])
     expect(project.find(slot => slot.category === ViableSpecCategory.Specification)?.required).toBe(true)
     expect(project.find(slot => slot.category === ViableSpecCategory.Scaffold))
@@ -217,11 +218,10 @@ describe('viable-common - the viable types', () => {
       ViableSpecCategory.Design, ViableSpecCategory.Requirements, ViableSpecCategory.Plan,
       ViableSpecCategory.Operations, ViableSpecCategory.Proposals, ViableSpecCategory.Summary,
       ViableSpecCategory.RunDesign, ViableSpecCategory.Acceptance, ViableSpecCategory.Gaps, ViableSpecCategory.TestReport,
-      ViableSpecCategory.RunReport, ViableSpecCategory.SubSpec, ViableSpecCategory.Specification,
+      ViableSpecCategory.RunReport, ViableSpecCategory.SubSpec, ViableSpecCategory.Specification, ViableSpecCategory.Vision,
+      ViableSpecCategory.Analysis, ViableSpecCategory.Ux, ViableSpecCategory.Ui, ViableSpecCategory.Architecture,
+      ViableSpecCategory.Actions, ViableSpecCategory.FixLedger, ViableSpecCategory.Handoff,
     ])
-
-    const categories = VIABLE_TYPE_SCHEMAS.flatMap(type => type.specifications.map(slot => slot.category))
-    for (const coLocated of Object.values(SpecCategory)) expect(categories).not.toContain(coLocated)
   })
 
   test('mints US- codes within the project and takes a project code as a slug within the entity', () => {
@@ -231,7 +231,8 @@ describe('viable-common - the viable types', () => {
     expect(VIABLE_PROJECT_TYPE_SCHEMA.code).toEqual({ style: CodeStyle.Slug, uniqueWithin: CodeScope.Entity, mutable: true })
     expect(VIABLE_USER_STORY_TYPE_SCHEMA.code?.mutable).not.toBe(true)
     expect(VIABLE_USER_STORY_TYPE_SCHEMA.relationships?.map(link => link.name)).toEqual([
-      ViableRelationship.Follows, ViableRelationship.SharesWidget, ViableRelationship.SharesScreen,
+      ViableRelationship.Follows, ViableRelationship.SharesWidget, ViableRelationship.SharesScreen, ViableRelationship.UsesEntity,
+      ViableRelationship.UsesScreen, ViableRelationship.UsesLayout, ViableRelationship.VerifiedBy,
     ])
   })
 

@@ -22,6 +22,17 @@ export interface TestStackProcess {
   exitCode: number | null
 }
 
+/** Where a stack answers: every port it binds, at one offset of the port plan. */
+export interface TestStackAddress {
+  /** The one web port, and the origins a browser may name it by. */
+  web: number
+  origins: [string, string]
+  worker: number
+  iam: number
+  model: number
+  api: (app: SlotAppClaim) => number
+}
+
 /** A stack in a host's memory (its registry). */
 export interface TestStackRecord {
   stackId: string
@@ -31,6 +42,8 @@ export interface TestStackRecord {
   /** Whether the stack builds and serves its apps' browser bundles: false only when its caller said `web: false`. */
   web: boolean
   apps: SlotAppClaim[]
+  /** Its ports: the host's own, or the first shifted ones that were free when it came up. */
+  at: TestStackAddress
   /** The `TestStackUp` arguments as they came: the host's relay and sign-in read their own fields. */
   args: object
   phase: TestStackPhase

@@ -7,7 +7,7 @@ import type { OriginDefinition, OriginFieldSchema, OriginTypeRepresentation } fr
  *
  * Assembled WITHOUT a model from the whole-file summaries' schemas: one concept declared in several
  * places — a zod schema, a TypeScript interface, a database document model, a create/update DTO —
- * is ONE spec with the union of their attributes. A converted target's type catalogue FOLLOWS these
+ * is ONE spec with the union of their attributes. A converted project's entity records FOLLOW these
  * (same names, every attribute, the closed lists) instead of inventing types from story wording,
  * which once lost a card type's icon, colour and four of its five field kinds. The tenant, its
  * membership and invitation types and the tenant key fields are removed: they are the platform's
@@ -68,11 +68,6 @@ export interface OriginTypeRelation {
   /** The attribute holding the id — `projectIds`. */
   key: string
   cardinality: OriginTypeCardinality
-}
-
-/** A proof as `types.md` files it in its frontmatter's `origin` list — with the type it backs. */
-export interface OriginTypeProof extends OriginProof {
-  type: string
 }
 
 /**

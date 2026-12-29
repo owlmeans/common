@@ -33,6 +33,10 @@ export interface TargetHealthReading {
 
 export interface BootCheckDeps {
   port: number
+  /** Where to go when somebody else holds `port`. */
+  spare?: readonly number[]
+  /** The project: of what holds a port only its own left-over check is ended. Absent, any that carries the marker. */
+  root?: string
   /** Argv marker that tells this instance apart from the live one for process matching. */
   marker: string
   cwd: string

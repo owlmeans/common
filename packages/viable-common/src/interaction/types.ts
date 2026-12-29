@@ -44,9 +44,3 @@ export interface RecordInteractionPlan {
   /** Product requirement supporting an independent library or standalone primary workflow. */
   standaloneReason?: string
 }
-
-export interface RecordInteractionHelper {
-  hostEntity: (plan: RecordInteractionPlan) => string
-  isHostScreen: (plan: RecordInteractionPlan, screen: string) => boolean
-  menuEligible: (plan: RecordInteractionPlan | undefined, screen: string) => boolean | undefined
-}

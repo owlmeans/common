@@ -213,7 +213,15 @@ export const createSpawnHelper = (): SpawnHelper => {
     return false
   }
 
-  const reclaimPort = async (port: number, marker: string): Promise<boolean> => {
+  /** Whether `pid` works in `root` or below it; one whose folder cannot be read does not. */
+  const worksIn = async (pid: number, root: string): Promise<boolean> => {
+    const cwd = await fsp.readlink(`/proc/${pid}/cwd`).catch(() => null)
+    const home = await fsp.realpath(root).catch(() => root)
+
+    return cwd != null && (cwd === home || cwd.startsWith(`${home}/`))
+  }
+
+  const reclaimPort = async (port: number, marker: string, root?: string): Promise<boolean> => {
     if (!await probeListening(port)) return true
 
     // BOTH the script and the marker. A marker alone would match any process whose command line
@@ -225,7 +233,7 @@ export const createSpawnHelper = (): SpawnHelper => {
     const inodes = await listeningInodes(port)
     const orphans: number[] = []
     for (const pid of marked) {
-      if (await holdsSocket(pid, inodes)) orphans.push(pid)
+      if (await holdsSocket(pid, inodes) && (root == null || await worksIn(pid, root))) orphans.push(pid)
     }
     if (orphans.length < 1) return false
 

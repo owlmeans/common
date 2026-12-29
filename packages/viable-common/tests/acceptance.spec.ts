@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import {
-  ACCEPTANCE_CRITERION_ID_PATTERN, ACCEPTANCE_CROSS_FLOW, ACCEPTANCE_FLOW_ID_PATTERN, ACCEPTANCE_STORY_FLOW, ACCEPTANCE_VERSION,
+  ACCEPTANCE_CRITERION_ID_PATTERN, ACCEPTANCE_CROSS_FLOW, ACCEPTANCE_FLOW_ID_PATTERN, ACCEPTANCE_VERSION,
 } from '../src/acceptance/consts.js'
 import { AcceptanceDocumentSchema } from '../src/acceptance/schemas.js'
 import { criterionStatusHelper } from '../src/acceptance/status.js'
@@ -90,7 +90,7 @@ describe('viable-common - acceptance document', () => {
     for (const good of ['C1', 'C12', 'F1.C1', 'F12.C3', 'X.C1', 'shop.C2', 'admin.C10']) expect(id.test(good)).toBe(true)
     for (const bad of ['c1', 'C', '1', 'F.C1', 'X.1', 'Shop.C1', 'a.C1', 'F1.C1.C2', 'F1-C1', '']) expect(id.test(bad)).toBe(false)
     const flow = new RegExp(ACCEPTANCE_FLOW_ID_PATTERN)
-    for (const good of [ACCEPTANCE_STORY_FLOW, 'F7', ACCEPTANCE_CROSS_FLOW, 'shop']) expect(flow.test(good)).toBe(true)
+    for (const good of ['F1', 'F7', ACCEPTANCE_CROSS_FLOW, 'shop']) expect(flow.test(good)).toBe(true)
     for (const bad of ['F1a', 'XX', 'x', 'Shop', 'F', 'my-app']) expect(flow.test(bad)).toBe(false)
   })
 

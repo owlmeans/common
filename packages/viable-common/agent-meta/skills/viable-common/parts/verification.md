@@ -1,9 +1,9 @@
 ---
 name: verification
-description: "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its reference and diagnostics-script rules (targetTestTreeHelper)."
+description: "The verification contract every executor shares — test levels and check jobs, the hermetic test stack and browser sessions (slot shell commands, runtime capabilities, deadlines), the provider-neutral test environment, the report readers (testReportHelper, testCommandHelper, junitHelper, reportBoundHelper) and the report status rule, criteria tags (criteriaTagHelper), test identities and the artifacts sidecar, the target port plan (targetPortsHelper) and the target's test tree with its diagnostics-script rule."
 metadata:
   purposes: test, ops, agent
-  mentions: testReportHelper, TEST_STACK_ON, testCommandHelper, checkJobAnswerHelper, junitHelper, reportBoundHelper, criteriaTagHelper, targetPortsHelper, targetTestTreeHelper, TestLevel, CheckJobKind, CheckJobStartArgs, CheckJobAnswer, TestRunReport, TestRunSummary, TestEnv, TEST_ENV_TABLE, TestStackUpArgs, BrowserOpenArgs, BROWSER_SESSION_LIMITS, TestIdentity, TestArtifactsSidecar, TargetPortPlan, TARGET_PORT_BLOCK, TargetTestKind, TARGET_TEST_KIT_PACKAGE, TARGET_DIAG_SCRIPT, IntegrityRule
+  mentions: testReportHelper, TEST_STACK_ON, testCommandHelper, checkJobAnswerHelper, junitHelper, reportBoundHelper, criteriaTagHelper, targetPortsHelper, TestLevel, CheckJobKind, CheckJobStartArgs, CheckJobAnswer, TestRunReport, TestRunSummary, TestEnv, TEST_ENV_TABLE, TestStackUpArgs, BrowserOpenArgs, BROWSER_SESSION_LIMITS, TestIdentity, TestArtifactsSidecar, TargetPortPlan, TARGET_PORT_BLOCK, TargetTestKind, TARGET_TEST_KIT_PACKAGE, TARGET_DIAG_SCRIPT, IntegrityRule
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -77,8 +77,8 @@ the same whichever host ran it.
   worker on the run's test ports, a scratch schema, its own key prefix and the fake model or the
   relay — never routed publicly. `BrowserAct`'s action set is the browser session module's
   (`@owlmeans/test-ui`, `/testing-ui`); this package carries only the envelope.
-- **`SlotRuntimeCapability.Tests` / `.Browser` / `.Diagnostics`** are reported only by a runtime that
-  implements them: `SLOT_RUNTIME_CAPABILITIES` (what a runtime of this version reports) does not list
+- **`SlotRuntimeCapability.Tests` / `.Browser` / `.Diagnostics` / `.Uploads`** (its browser sessions offer files)
+  are reported only by a runtime that implements them: `SLOT_RUNTIME_CAPABILITIES` (what a runtime of this version reports) does not list
   them, so a publisher reporting that list never claims a command it cannot answer. A caller checks
   `RuntimeInfo` first; an older runtime answers `Unknown command`; every one is refused in
   production mode. The commands are in the slot payload schema with their deadlines.
@@ -88,8 +88,11 @@ the same whichever host ran it.
 - **`testCommandHelper`** — `scope(level, app?)` (`tests/<level>[/<app>]`), `relativeIn(file)`
   (normalized project-relative, `null` for empty, absolute or escaping), `inScope`, `namePattern(names,
   criteria)` (one `-t` pattern, `null` for neither; a malformed criteria ref throws), `argv(input)` —
-  reporter, preload, pattern, marker and every path `./`-prefixed: a bare `tests/unit` is a substring
-  FILTER to bun and would run any `<somewhere>/tests/unit/**` too.
+  reporter, preload, one test's time limit, pattern, marker and every path `./`-prefixed: a bare
+  `tests/unit` is a substring FILTER to bun and would run any `<somewhere>/tests/unit/**` too. The limit
+  is the level's (`TEST_CASE_TIMEOUT_MS`: integration and e2e 60 s, a unit test bun's own 5 s): a level
+  over a running stack must outlast the kit's waits, so a failure says what was waited for and not
+  "timed out".
 - **`junitHelper.parse(xml)`** never throws: a fault is `malformed` and the cases before it are kept;
   the suite path comes from bun's nesting; a repeated case gets `#<n>`; a character reference naming no
   character (past U+10FFFF, a surrogate, too large to count) stays as written. A file that fails to load is
@@ -160,10 +163,7 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
   `TARGET_TEST_TSCONFIG` is its own compiler configuration; `TARGET_VERIFY_DIR` (`.viable`,
   git-ignored) holds reports and diagnostics.
 - `TARGET_TEST_KIT_PACKAGE` (`@owlmeans/viable-test-kit`) is a ROOT dev dependency only.
-  **`IntegrityRule.TestReference`**: an application file under the packages directory importing the
-  test tree or the kit (any import form; comments stripped first by a scanner that reads strings,
-  templates and regex literals as text, so `'./pages/*.tsx'` opens no comment), or a package manifest declaring
-  the kit — the application never reaches its tests, so no bundle carries them.
+  Application code never imports the kit or the test tree, so no bundle carries them.
 - **`IntegrityRule.DiagScript`**: the root `viable:diag` script (`TARGET_DIAG_SCRIPT_NAME`), when
   declared, is exactly `TARGET_DIAG_SCRIPT` (`bun ./scripts/viable-diag.ts`) — it is spawned by name,
   like a build script. Absent passes, so a tree no migration brought current still verifies.
@@ -172,10 +172,6 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
   root (declared or not), `prebuild` / `postbuild` wherever `build` is pinned. Its file
   and parts (`TARGET_DIAG_SCRIPT_FILE`, `TARGET_DIAG_SCRIPT_PARTS`) are protected in the current
   layout and never required.
-- `targetTestTreeHelper` (pure): `scopeOf(level, app?)`, `kindOf(path)` (`null` outside `tests/` and
-  for a file directly in it), `siteScopeOf(structure)` (`tests/e2e/<site part>` — the site part is no
-  app: browser specs only; `null` without one), `referencesOf(path, text)`,
-  `verifyReferences(files)` (`null` entries skipped).
 
 ## Tests
 
@@ -184,5 +180,4 @@ resumes: the IAM issuer and the redirect URIs are composed from these ports. The
 `testing-junit.spec.ts` · `testing-report.spec.ts` (the status rule, a failing exit with every case
 passed reading `error`) · `testing-bound.spec.ts` · `testing-tags.spec.ts` (`tagOf` / `refOf` null
 where `tag` / `ref` throw) · `target-ports.spec.ts` (offset 0 = today, blocks disjoint) ·
-`integrity-test-tree.spec.ts` (vocabulary, scopes, the reference rule, identities and sidecar) ·
 `integrity-tests.spec.ts` (`DiagScript`, pre/post hooks of pinned scripts, the test tree never a workspace).

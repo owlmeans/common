@@ -7,11 +7,9 @@ import {
   StackFamily, StackId, TaxonomyKind, WorkspaceKind
 } from './consts.js'
 import type {
-  AreaAlignment, DesignInference, OriginFlow, OriginFlowConsolidation, OriginFlowList,
-  PurposeInference, WorkcardProof
+  AreaAlignment, OriginFlow, OriginFlowConsolidation, OriginFlowList, PurposeInference, WorkcardProof,
 } from './analysis/types.js'
-import type { SeedDetection } from './census/types.js'
-import type { ArchitectureVerdict, StackConfirmation } from './detection/types.js'
+import type { StackConfirmation } from './detection/types.js'
 import type { ConversionEstimate, WorkcardEstimateBand } from './estimate/types.js'
 import type {
   ConversionAnswer, ConversionInventorySummary, ConversionStackRef, ConversionStructure
@@ -142,35 +140,6 @@ The shape of the application:
     },
   },
   required: ['stack', 'case', 'confidence', 'reason'],
-  additionalProperties: false,
-}
-
-export const ArchitectureVerdictSchema: JSONSchemaType<ArchitectureVerdict> = {
-  type: 'object',
-  title: 'ArchitectureVerdict',
-  description: 'Which of the five application shapes the original project has',
-  properties: {
-    case: {
-      type: 'string',
-      enum: Object.values(ArchitectureCase),
-      description: 'The shape of the application'
-    },
-    confidence: { type: 'number', minimum: 0, maximum: 1 },
-    reasons: {
-      type: 'array',
-      items: { type: 'string', maxLength: 240 },
-      description: 'The evidence behind the verdict, one sentence each'
-    },
-    ambiguous: {
-      type: 'boolean',
-      description: 'True when a second shape fits the evidence about as well as the chosen one'
-    },
-    uiGap: {
-      type: 'boolean',
-      description: 'True when the project has no user interface of its own at all'
-    },
-  },
-  required: ['case', 'confidence', 'reasons', 'ambiguous', 'uiGap'],
   additionalProperties: false,
 }
 
@@ -481,58 +450,6 @@ export const AreaAlignmentSchema: JSONSchemaType<AreaAlignment> = {
     },
   },
   required: ['areas', 'unmapped'],
-  additionalProperties: false,
-}
-
-export const SeedDetectionSchema: JSONSchemaType<SeedDetection> = {
-  type: 'object',
-  title: 'SeedDetection',
-  description: 'Which data files the application needs to make sense, and which are exports of it',
-  properties: {
-    items: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          path: { type: 'string' },
-          name: { type: 'string', description: 'A short name for the data, lowercase and hyphenated' },
-          seed: {
-            type: 'boolean',
-            description: 'True when the application needs this data to make sense'
-          },
-          carry: {
-            type: 'boolean',
-            description: 'True when the converted application should be given this data too'
-          },
-          reason: { type: 'string', maxLength: 240 },
-        },
-        required: ['path', 'name', 'seed', 'carry', 'reason'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['items'],
-  additionalProperties: false,
-}
-
-export const DesignInferenceSchema: JSONSchemaType<DesignInference> = {
-  type: 'object',
-  title: 'DesignInference',
-  description: 'The visual design of the original application, described so it can be rebuilt',
-  properties: {
-    concept: {
-      type: 'string',
-      description: 'The design concept in prose - mood, density, tone of voice'
-    },
-    palette: {
-      type: 'array',
-      items: { type: 'string' },
-      description: 'The colours the original uses, as CSS colour values'
-    },
-    radius: { type: 'string', nullable: true, description: 'The corner radius, as a CSS length' },
-    font: { type: 'string', nullable: true, description: 'The primary font family' },
-  },
-  required: ['concept', 'palette'],
   additionalProperties: false,
 }
 
@@ -882,7 +799,6 @@ export const ProjectOriginSchema = {
   required: ['kind'],
   additionalProperties: false,
 } as unknown as JSONSchemaType<ProjectOrigin>
-
 
 /** One tenant-management part of the origin, with its own proofs — see `OriginTenancyPart`. */
 const originTenancyPartSchema = (description: string) => ({

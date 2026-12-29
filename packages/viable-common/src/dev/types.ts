@@ -9,11 +9,6 @@ export interface PossibleSourceFile extends Partial<SourceFile> {
   path: string
 }
 
-export interface FileBlock {
-  files: string[]
-  why?: string
-}
-
 export interface AccessBlock {
   /**
    * The gate parameters this protocol requires, written exactly as they appear in its

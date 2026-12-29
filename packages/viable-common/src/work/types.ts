@@ -14,9 +14,8 @@ export interface WorkPlanMember {
 }
 
 /**
- * A new member a planned run files before it builds it — what a standalone feature's scope draws
- * (`BAHelper.scopeFeature`). `card` and `code` are filled once the member is filed, so a resumed run
- * never files it twice.
+ * A new member a planned run files before it builds it — what a standalone feature's scope draws. `card` and `code` are
+ * filled once the member is filed, so a resumed run never files it twice.
  */
 export interface WorkPlanDraft {
   /** Stable within the plan: `d-1`, `d-2`, … */
@@ -59,7 +58,7 @@ export interface WorkPlanOutcome {
 
 /**
  * One batch of a container's implementation plan: the cards built together in ONE combined pass, the
- * improvements built in one planned run, or tasks — the implementation planner's answer, settled by code.
+ * improvements built in one planned run, or tasks.
  * A run executes its batches one after another; a budget stop lands only between two of them.
  */
 export interface WorkPlanBatch {
@@ -74,8 +73,8 @@ export interface WorkPlanBatch {
   /** Why the batch stands where it does — one sentence. */
   reason?: string
   /**
-   * The units the batch's design left standing, by code, in build order — what its development builds. Written
-   * by the design run (`vib:work:design`); absent on a plan its design never reached.
+   * The units the batch's design left standing, by code, in build order — what its development builds. Absent on a plan
+   * its design never reached.
    */
   units?: string[]
 }
@@ -182,8 +181,7 @@ export interface WorkPlan {
    */
   halted?: number
   /**
-   * The design decisions a planned run's development reads (written by `vib:work:design`): the run builds in
-   * batches (`batches`) — a standalone feature.
+   * The design decisions a planned run's development reads: the run builds in batches (`batches`) — a standalone feature.
    */
   batching?: boolean
   /** The feature's scope drew nothing: it is built from its own text, as its own unit. */
@@ -394,6 +392,8 @@ export interface TriageResult {
   cards?: TriageCardDraft[]
   /** The person asked for the work to run at once. */
   runNow: boolean
+  /** The words of the request that ask for the start, copied: without them nothing is started. */
+  startWords?: string
   reason: string
 }
 

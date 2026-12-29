@@ -159,6 +159,9 @@ The queue contract says this too, but it is the driver that enforces it:
 - `list`, `count`, `purge` and a criteria `load` enumerate the queue state by state and evaluate
   in memory, because a queue has no index. Affordable for inspecting a backlog, wrong as a data
   access path. `page` without `size` is refused; without a `size` every match comes back.
+- The events reader starts from the stream's last entry as it was when first asked for
+  (`streamEndOf`, `/redis-resource`) — never from bullmq's default `$`, which loses whatever ends
+  before its first read.
 - `wait(id)` needs the job to still exist. A queue that removes jobs on completion has thrown the
   result away by the time anyone asks, so leave completed jobs in place on a queue anyone waits on
   or watches.

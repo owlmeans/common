@@ -17,7 +17,7 @@ The agent runtime. Contracts live in `@owlmeans/agent-common`.
 
 | Export | Description |
 |---|---|
-| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox, deadlineAt })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below); `deadlineAt`, `callIdleMs` (a silent call is cut), `onIdle` / `idleNudges` and `fallbacks` — the `run-control` part. |
+| `makeAgentModel(options)` | An agent over the LangGraph functional API: `invoke(input, { action, context, stop, inbox, deadlineAt })`, `use`, `conversation`. `options.readOnly` makes it a run that changes nothing (below); `deadlineAt`, `callIdleMs` (a silent call is cut), `onIdle` / `idleNudges`, `shortenResults` and `fallbacks` — the `run-control` part. |
 | `AgentInbox` · `AgentInboxEntry` · `AgentInboxMedia` · `AGENT_INBOX_PREFIX` | The person's messages for a running loop (`drain`, `drainOrClose` → `string \| AgentInboxEntry { text, media? }`, each medium `{ part, fallback }`) and the prefix of the turn that carries them. |
 | `AGENT_STOP_INSTRUCTION` · `AGENT_STOPPED_TOOL_RESULT` · `AGENT_STOP_SUMMARY_TIMEOUT_MS` · `AGENT_STOPPED_NOTE` | A stopped loop's summary turn, the answer to a tool call it did not run, the summary's deadline, the `autoFinish` note. |
 | `AgentIdleHook` · `AGENT_IDLE_NUDGES` (3) · `AGENT_EXPIRED_NOTE` · `AGENT_EXPIRED_TOOL_RESULT` | The hook asked where a run would end, its default re-ask bound, the `autoFinish` note of a run that met its deadline (`AgentResult.expired`), the answer to each tool call of an answer that arrived past it. |
@@ -102,9 +102,17 @@ answering rung's id as `model`, after `cacheHelper.withCacheTiers` has carried a
 into the usage. `input` carries neutral media parts; `@owlmeans/llm`'s `spectate` stores placeholders.
 
 **A run that exceeds `maxTurns` throws `AgentLoopExhaustedError`.** The ceiling counts tool rounds
-(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it), and it is reached only when the
+(`DEFAULT_MAX_TURNS` is 64, `AgentOptions.maxTurns` overrides it — a number, or a function asked at every round, as
+`deadlineAt` may be: a run whose work grows with what it finds to do), and it is reached only when the
 model keeps calling tools without ever answering — so catch that error by name rather than treating
 every failed run alike: it says the loop ran out of room, not that a tool or the model failed.
+
+**A run whose answer is the point takes `finalAnswer`.** With `AgentOptions.finalAnswer` (an instruction),
+a run that spent its rounds does not throw: the last round's tools are answered, the instruction follows
+them as the person's turn, and ONE call — tools declared, none choosable, a call it still asks for
+dropped — ends the run (`AgentResult.exhausted: true`). A sub-agent with a handful of rounds needs it: it
+otherwise ends with nothing exactly when it read the most. The run still answers within its rounds
+unprompted; the instruction is put only once they are spent.
 
 **`stop` ends the loop at a boundary and never aborts a model call.** `invoke(input, { stop })` is read
 when an answer arrives and again after the tool results come back; it is never handed to
@@ -222,7 +230,7 @@ would break every restore.
 | Part | Load it when |
 |---|---|
 | [pipelines](parts/pipelines.md) | declaring or running a pipeline, writing a pipeline plugin, resuming a run, claiming a run row, or composing a child pipeline |
-| [run-control](parts/run-control.md) | giving a run a deadline, re-asking a run that would end (`onIdle`), or model fallbacks inside a loop |
+| [run-control](parts/run-control.md) | giving a run a deadline, re-asking a run that would end (`onIdle`), shortening old tool results, or model fallbacks inside a loop |
 | [cumulative-results](parts/cumulative-results.md) | telling a pipeline's later steps what earlier steps produced, or writing an extractor |
 | [media](parts/media.md) | sending images or PDFs into an agent run, choosing a model that sees them, or a tool that needs to see something |
 | [testing](parts/testing.md) | writing tests that drive an agent loop or a pipeline |

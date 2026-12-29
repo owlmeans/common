@@ -7,7 +7,7 @@ import type { Auth } from '@owlmeans/auth'
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
 import { createStaticResource } from '@owlmeans/static-resource'
 import type { Resource } from '@owlmeans/resource'
-import { FLOW_STATE, RESUME_FLOW } from '@owlmeans/client-flow'
+import { FLOW_STATE, RESUME_FLOW, flowLandingOf } from '@owlmeans/client-flow'
 import type { SuspendedLandingRecord } from '@owlmeans/client-flow'
 import type { AuthService } from '@owlmeans/auth-common'
 import { DEFAULT_ALIAS as AUTH_ALIAS } from '../src/consts.js'
@@ -114,6 +114,24 @@ describe('startLogin — where a "Log in" control goes', () => {
     await loginStartOf(context).startLogin({ url: '/dispatcher', go: alias => { went.push(alias) } })
     expect(went).toEqual([DISPATCHER])
     expect(await resource.load(RESUME_FLOW)).toBeNull()
+  })
+
+  test('a screen the control parked itself is written before the dispatcher is reached', async () => {
+    const [context, login, resource] = await bootstrap()
+    login.registerPlugin(redirectLike())
+    const save = resource.save.bind(resource)
+    resource.save = async (...args) => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+      return await save(...args)
+    }
+    let seen: SuspendedLandingRecord | null = null
+
+    void flowLandingOf(context as never).suspendLanding({ entrypoint: 'guarded-screen', query: {} }, { expiresAt: Date.now() + 60_000 })
+    await loginStartOf(context).startLogin({
+      url: '/dispatcher', go: async () => { seen = await resource.load(RESUME_FLOW) },
+    })
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(seen).toMatchObject({ entrypoint: 'guarded-screen' })
   })
 
   test('the plugin is reached synchronously — a window can still open inside the gesture', async () => {

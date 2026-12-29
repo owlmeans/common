@@ -550,7 +550,7 @@ export const makeLlmModel = ({
     )) {
       result = result == null ? chunk : result.concat(chunk)
     }
-    if (result == null) {
+    if (result == null || active.plugin?.discards?.(result) != null) {
       throw attempts.climbing(await nullResult('ask', active.config, {
         action, attempt, startedAt, refined, msgs, raw: result, useCache: placed > 0, stable,
       }))

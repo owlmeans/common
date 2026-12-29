@@ -144,7 +144,7 @@ Applications the viable agent generates follow the same rules, in these fixed sh
   It is built where it is used — `await makeTaskModel(ctx).complete(actorOf(request), id)` — and is
   never registered as a context service. Its member names are the endpoint keys of the entity.
 - **Handlers and job processors**: one plain exported function per file
-  (`api/src/app/<entity>/<action>.ts` beside a GENERATED `index.ts` barrel, `worker/src/jobs/<job>.ts`);
+  (`api/src/app/<entity>/<action>.ts` listed in the `index.ts` beside it, `worker/src/jobs/<job>.ts`);
   a handler's body is one call into the model.
 - **Seed helpers are objects** whose members keep the old function names:
   `actorOf(request): Actor` with `actor.inOrganization(…)`, `actor.assertOrganization(…)`,

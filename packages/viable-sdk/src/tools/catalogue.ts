@@ -37,6 +37,9 @@ import {
   DEVELOP_ONLY_INPUT, DEVELOP_ONLY_UNSUPPORTED,
 } from './cards/consts.js'
 import type { CardInput } from './cards/types.js'
+import { recordsToolHelper } from './records.js'
+import { CARD_FLOW_UNSUPPORTED, RECORD_CONTENT, RECORD_KIND_WORDS, RECORD_UNNAMED, RECORDS_UNSUPPORTED } from './records/consts.js'
+import type { RecordContent } from './records/types.js'
 import { requestToolOf } from './request.js'
 import { proposalsToolHelper } from './proposals.js'
 import { ACCEPT_UNCONFIRMED, DISMISS_UNCONFIRMED, PROPOSALS_BESIDE_RUN, PROPOSALS_UNSUPPORTED } from './proposals/consts.js'
@@ -2708,9 +2711,9 @@ export const catalogue: ToolDefinition[] = [
     name: 'repair_card',
     title: 'Repair the project for a blocked card',
     description:
-      'Fix the project\'s code that a card\'s design is blocked by, then start the card again: the platform\'s agent'
-      + ' changes the files that contradict the project\'s type catalogue, and the card\'s last run (its design or its'
-      + ' start) begins again. Offered only for a failed card whose design a design-repair contradiction blocked —'
+      'Fix what in the project itself holds a card up, then start the card again: the platform\'s agent mends the'
+      + ' project where it does not build or contradicts itself, and the card\'s last run (its design or its'
+      + ' start) begins again. Offered only for a failed card whose warning says so (project-repair or design-repair) —'
       + ' card_status shows the warning; run_card alone would fail the same way. It takes many minutes and spends'
       + ' credits: the repair is an open-ended change (a positive balance) and the card\'s restart spends like'
       + ' run_card; nothing new starts while the organization is in debt. Refused for a card that is not blocked, while'
@@ -2776,6 +2779,153 @@ export const catalogue: ToolDefinition[] = [
       const view = await cardsToolHelper.designOf(deps, project, card)
 
       return ok(cardsToolHelper.renderDesign(view), view)
+    },
+  },
+
+  {
+    name: 'card_flow',
+    title: 'Which steps a card\'s work went through',
+    description:
+      'The runs of one card, oldest first — its design, its development, its tests —, each with the steps it has done, the'
+      + ' one it is at or failed at, and those ahead. Changes nothing. card_status says where the card stands; this says how'
+      + ' far its work got.',
+    input: { projectId: z.string().optional(), cardId: z.string().min(1).describe('The card, by code or id.') },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const read = deps.api.cards.flow
+      if (read == null) return fail(CARD_FLOW_UNSUPPORTED)
+      const card = await cardsToolHelper.resolveCard(deps, project, args.cardId as string)
+      try {
+        const flow = await read(project, card.id!)
+
+        return ok(recordsToolHelper.renderFlow(card.code ?? card.id!, flow), { projectId: project, ...flow, code: card.code })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(CARD_FLOW_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'list_records',
+    title: 'What the project knows about itself',
+    description:
+      'The project\'s own records, a line each: its entities with their attributes, its screens, layouts and tests, each'
+      + ' with its key and how far it got (proposed, agreed, built; a test: planned, written, stable, failing). They are what'
+      + ' every card is designed from. get_record reads one whole.',
+    input: { projectId: z.string().optional(), kind: z.enum(RECORD_KIND_WORDS).optional().describe('One kind only.') },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const kind = args.kind as typeof RECORD_KIND_WORDS[number] | undefined
+      const routes = recordsToolHelper.routesOf(deps.api)
+      if (routes == null) return fail(RECORDS_UNSUPPORTED)
+      try {
+        const view = await routes.list(project, kind)
+
+        return ok(recordsToolHelper.renderList(view, kind), { projectId: project, ...view })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(RECORDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'get_record',
+    title: 'Read one record of the project',
+    description:
+      'One entity, screen, layout or test whole, with the cards that use it and its seq — the number save_record needs to'
+      + ' change it. Changes nothing.',
+    input: {
+      projectId: z.string().optional(),
+      kind: z.enum(RECORD_KIND_WORDS),
+      key: z.string().min(1).describe('The record\'s key, as list_records shows it.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: READ_ONLY,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const kind = args.kind as typeof RECORD_KIND_WORDS[number]
+      const routes = recordsToolHelper.routesOf(deps.api)
+      if (routes == null) return fail(RECORDS_UNSUPPORTED)
+      try {
+        const view = await routes.get(project, kind, args.key as string)
+
+        return ok(recordsToolHelper.renderRecord(view), { projectId: project, ...view })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(RECORDS_UNSUPPORTED)
+        if (recordsToolHelper.absent(e)) return fail(`This project has no ${kind} "${String(args.key)}". list_records shows the keys it has.`)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'save_record',
+    title: 'Add or change a record of the project',
+    description:
+      'Write one record whole, as the user wants it. To change one, read it with get_record, change what the user asked and'
+      + ' give its seq; leave seq out to add a new one. It changes no code: the next card that is designed or developed goes'
+      + ' by it, and a test whose scenario changed waits to be written again. What a record says — ' + RECORD_CONTENT
+      + ' Its key, state, origin and a test\'s last run are the platform\'s and are kept. Refused while a run holds the project.',
+    input: {
+      projectId: z.string().optional(),
+      kind: z.enum(RECORD_KIND_WORDS),
+      key: z.string().min(1).optional().describe('The record to change. Left out for a new one: its name gives the key.'),
+      seq: z.number().int().min(0).optional().describe('The seq get_record answered for the record you change; left out for a new one.'),
+      record: z.record(z.string(), z.unknown()).describe('The whole record: what is left out of it is gone.'),
+    },
+    availability: toolHostHelper.anyHost,
+    annotations: WRITE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const kind = args.kind as typeof RECORD_KIND_WORDS[number]
+      const content = args.record as RecordContent
+      const seq = args.seq as number | undefined
+      const routes = recordsToolHelper.routesOf(deps.api)
+      if (routes == null) return fail(RECORDS_UNSUPPORTED)
+      const key = args.key as string | undefined ?? recordsToolHelper.keyOf(content)
+      if (key === '') return fail(RECORD_UNNAMED)
+      try {
+        const saved = await routes.save(project, kind, key, { record: recordsToolHelper.contentOf(kind, content), expect: seq ?? null })
+        const text = recordsToolHelper.renderSaved(kind, key, saved, seq == null)
+
+        return saved.saved ? ok(text, { projectId: project, ...saved }) : { ...ok(text, { projectId: project, ...saved }), isError: true }
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(RECORDS_UNSUPPORTED)
+        throw e
+      }
+    },
+  },
+
+  {
+    name: 'delete_record',
+    title: 'Remove a record of the project',
+    description:
+      'Remove one entity, screen, layout or test from what the project knows about itself, once the user asked for it. The'
+      + ' code it describes stays. Refused while an open card uses it or a run holds the project.',
+    input: { projectId: z.string().optional(), kind: z.enum(RECORD_KIND_WORDS), key: z.string().min(1) },
+    availability: toolHostHelper.anyHost,
+    annotations: DESTRUCTIVE,
+    run: async (args, deps) => {
+      const project = projectOf(args, deps)
+      const kind = args.kind as typeof RECORD_KIND_WORDS[number]
+      const routes = recordsToolHelper.routesOf(deps.api)
+      if (routes == null) return fail(RECORDS_UNSUPPORTED)
+      try {
+        const { removed } = await routes.remove(project, kind, args.key as string)
+
+        return ok(removed ? `The ${kind} "${String(args.key)}" is removed.` : `There is no ${kind} "${String(args.key)}": nothing was removed.`, {
+          projectId: project, kind, key: args.key as string, removed,
+        })
+      } catch (e) {
+        if (cardsToolHelper.routeMissing(e)) return fail(RECORDS_UNSUPPORTED)
+        throw e
+      }
     },
   },
 

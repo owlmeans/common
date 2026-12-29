@@ -1,7 +1,7 @@
 import type { Criteria, Sort } from '@owlmeans/resource'
 import type { SQL } from 'drizzle-orm'
 
-import type { PgRuntimeTable, TableSpec } from '../../types.js'
+import type { ColumnSpec, PgRuntimeTable, TableSpec } from '../../types.js'
 
 /** The portable criteria and sort vocabulary, as Drizzle SQL over one compiled table. */
 export interface PgCriteriaHelper {
@@ -29,4 +29,9 @@ export interface PgCriteriaHelper {
    * @throws {UnsupportedArgumentError}
    */
   sortToSql: <T>(sort: Sort<T>[] | undefined, spec: TableSpec, table: PgRuntimeTable) => SQL[]
+  /**
+   * Whether a column could hold the value at all. A text of the wrong shape for the column's type — a word where a
+   * `uuid` is kept — equals nothing in it, and is answered so instead of sent: Postgres would refuse the statement.
+   */
+  canHold: (column: ColumnSpec, value: unknown) => boolean
 }

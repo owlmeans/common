@@ -596,6 +596,8 @@ export const makeMemoryPlanningStore = (opts: MemoryPlanningStoreOptions = {}): 
     } else {
       cards.set(record.id!, record)
     }
+    // A record may come without its log: the next transition follows what the record holds.
+    heads.set(record.id!, Math.max(record.head ?? 0, record.seq ?? 0))
   })
   opts.seed?.links?.forEach(link => {
     const id = link.id ?? ids()

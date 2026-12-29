@@ -31,7 +31,7 @@ import { captureTransport } from './context.js'
  */
 const CARD_TOOLS = [
   'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards',
-  'rerun_card', 'repair_card', 'card_status', 'card_design', 'delete_card',
+  'rerun_card', 'repair_card', 'card_status', 'card_design', 'card_flow', 'delete_card',
 ]
 
 const STATUS = { project: { id: 'p1', name: 'Pots', alias: 'pots', status: 'confirmed' }, agent: { locked: false } } as unknown as ConnectProjectStatus
@@ -174,14 +174,14 @@ const depsOf = (api: ConnectorApi, h: ToolHost = host()): ToolDeps => {
 }
 
 describe('viable-sdk — the cards tool group', () => {
-  test('thirteen tools in ONE capability group, offered on every host, annotated by kind', () => {
+  test('its tools in ONE capability group, offered on every host, annotated by kind', () => {
     const group = PLATFORM_CATALOGUE.capabilities.find(entry => entry.id === 'cards')!
     expect(group.tools).toEqual(CARD_TOOLS)
     for (const hostKind of [host(), host({ kind: ToolHostKind.Http, hasExecutor: false }), host({ target: ConnectTarget.Local, hasExecutor: true })]) {
       const names = catalogueHelper.visibleTools(hostKind).map(entry => entry.name)
       expect(CARD_TOOLS.every(name => names.includes(name))).toBe(true)
     }
-    expect(['list_cards', 'card_status', 'card_design'].map(name => tool(name).annotations.readOnlyHint)).toEqual([true, true, true])
+    expect(['list_cards', 'card_status', 'card_design', 'card_flow'].map(name => tool(name).annotations.readOnlyHint)).toEqual([true, true, true, true])
     expect(tool('delete_card').annotations.destructiveHint).toBe(true)
     expect(['create_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card'].map(name => tool(name).annotations.readOnlyHint))
       .toEqual([false, false, false, false, false, false, false])
@@ -406,7 +406,7 @@ describe('viable-sdk — the cards tool group', () => {
     expect(memberless.calls.filter(([name]) => name === 'repair')).toEqual([])
 
     const phrase = (e: Error) => refusalHelper.refusalPhrase(e)
-    // A card no design-repair contradiction blocked: run_card is the way, not the repair.
+    // A card the project does not hold up: run_card is the way, not the repair.
     const notBlocked = phrase(new WorkcardBatchEmpty('repair:not-blocked'))
     expect(notBlocked).toContain('repair_card has nothing to fix')
     expect(notBlocked).toContain('run_card')
@@ -421,7 +421,7 @@ describe('viable-sdk — the cards tool group', () => {
     await expect(tool('repair_card').run({ cardId: 'c1' }, depsOf(refused.api))).rejects.toThrow()
   })
 
-  test('a card blocked by a design-repair contradiction: its warning phrased, repair_card its next action', async () => {
+  test('a card the project itself holds up: its warning phrased, repair_card its next action', async () => {
     const warning = 'Design failed: design-repair:blocked: ApplicationDocument is bound as a specification owned by JobPosting'
     const blocked = cardStatus({
       card: { ...cardStatus().card, code: 'US-4', type: VIABLE_USER_STORY_TYPE, status: ViableWorkcardStatus.DesignFailed, warning },
@@ -435,8 +435,15 @@ describe('viable-sdk — the cards tool group', () => {
     const unresolved = cardsToolHelper.renderStatus(cardStatus({
       card: { ...cardStatus().card, status: ViableWorkcardStatus.Failed, warning: 'design-repair:unresolved: still bound twice' },
     }))
-    expect(unresolved).toContain('still contradicts the project\'s type catalogue')
+    expect(unresolved).toContain('still contradicts the project\'s code')
     expect(unresolved).toContain('next: repair_card')
+
+    const broken = cardsToolHelper.renderStatus(cardStatus({
+      card: { ...cardStatus().card, status: ViableWorkcardStatus.Failed, warning: 'project-repair:broken: sources/api does not compile' },
+    }))
+    expect(broken).toContain('The project itself does not build')
+    expect(broken).toContain('sources/api does not compile')
+    expect(broken).toContain('next: repair_card')
 
     // Any other failure keeps run_card; a lead on a card that is not failed changes nothing.
     const other = cardsToolHelper.renderStatus(cardStatus({ card: { ...cardStatus().card, status: ViableWorkcardStatus.Failed, warning: 'boot gate failed' } }))

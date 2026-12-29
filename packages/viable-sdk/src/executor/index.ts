@@ -1,7 +1,8 @@
 import p from 'node:path'
 
-import { SlotCommandType, SlotFileCommand, SlotGitCommand, SlotShellCommand, type CheckJobRef, type CheckJobStartArgs, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, type TestStackRef, slotCommandHelper } from '@owlmeans/viable-common'
+import { SlotCommandType, SlotFileCommand, SlotGitCommand, SlotShellCommand, type ApplyEditsArgs, type CheckJobRef, type CheckJobStartArgs, type HashFilesArgs, type ReadRangeArgs, type SearchSourcesArgs, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, type TestStackRef, type WriteFileIfArgs, slotCommandHelper } from '@owlmeans/viable-common'
 
+import { LOCAL_RUNTIME_CAPABILITIES } from './consts.js'
 import { createLocalFileHelper } from './files.js'
 import { makeLocalGitHelper } from './git.js'
 import { integrityHelper } from './integrity.js'
@@ -21,6 +22,10 @@ export * from './integrity.js'
 export type * from './integrity/types.js'
 export * from './files.js'
 export type * from './files/types.js'
+export * from './source.js'
+export type * from './source/types.js'
+export * from './tree-file.js'
+export type * from './tree-file/types.js'
 export type * from './types.js'
 export * from './env.js'
 export type * from './env/types.js'
@@ -176,6 +181,29 @@ export const makeLocalSlotExecutor = (
 
               return {}
 
+            case SlotFileCommand.SearchSources:
+              return await fileHelper.searchSources(args as SearchSourcesArgs)
+
+            case SlotFileCommand.ReadRange:
+              return await fileHelper.readRange(args as ReadRangeArgs)
+
+            case SlotFileCommand.HashFiles:
+              return await fileHelper.hashFiles(args as HashFilesArgs)
+
+            case SlotFileCommand.WriteFileIf: {
+              const result = await fileHelper.writeFileIf(args as WriteFileIfArgs)
+              integrityHelper.forgetIntegrity()
+
+              return result
+            }
+
+            case SlotFileCommand.ApplyEdits: {
+              const result = await fileHelper.applyEdits(args as ApplyEditsArgs)
+              integrityHelper.forgetIntegrity()
+
+              return result
+            }
+
             case SlotFileCommand.FindFilesWithEnvVars:
               return await fileHelper.findFilesWithEnvVars(args?.frontend)
 
@@ -253,6 +281,9 @@ export const makeLocalSlotExecutor = (
 
             case SlotShellCommand.Integrity:
               return await shellHelper.integrity()
+
+            case SlotShellCommand.RuntimeInfo:
+              return { result: null, capabilities: [...LOCAL_RUNTIME_CAPABILITIES] }
 
             // The check jobs and the test stack answer their own shapes (`CheckJobAnswer`,
             // `TestStackAnswer`) — a refusal is an `error` with a typed prefix, never a throw.

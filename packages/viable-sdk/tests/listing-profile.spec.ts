@@ -42,7 +42,7 @@ const DESTRUCTIVE_SET = [
   'update_story', 'delete_story', 'develop_story', 'reset_story', 'complete_story', 'start_story_batch',
   'cancel_story_batch', 'modify_project', 'modify_project_with_files', 'stop_agent', 'resume_pipeline', 'remove_card_file',
   'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together', 'run_all_cards', 'rerun_card', 'repair_card',
-  'delete_card', 'dismiss_card_proposals',
+  'delete_card', 'dismiss_card_proposals', 'save_record', 'delete_record',
   'convert_project', 'proceed_conversion', 'purge_origin',
   'write_file', 'delete_file', 'stop_preview', 'rebuild_preview',
   'git_discard', 'git_revert', 'github_sync', 'disconnect_github', 'link_github_origin',

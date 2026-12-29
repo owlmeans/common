@@ -2,12 +2,13 @@ import fs from 'fs-extra'
 import { globHelper } from './glob.js'
 import fsp from 'node:fs/promises'
 import p from 'node:path'
-import { randomUUID } from 'node:crypto'
 
 import { BINARY_PROBE_BYTES, CENSUS_MAX_ENTRIES, CENSUS_MAX_HEAD_BYTES, CONNECT_MARKER_DIR, METADATA_SUFFIXES, SLOT_BINARY_MAX_BASE64_CHARS, SLOT_BINARY_MAX_BYTES, SOURCE_LIST_EXCLUSIONS, SubProject, type FileStat, type SlotReadBinaryFileResult, type StatTreeResult, censusHelper } from '@owlmeans/viable-common'
 
 import { FileCommandRefused, SandboxPathError } from './errors.js'
 import { makeLayoutHelper } from './layout.js'
+import { makeSourceToolsHelper } from './source.js'
+import { makeTreeFileHelper } from './tree-file.js'
 import { BASE64_PAYLOAD, WALK_SKIP } from './consts.local.js'
 import type { LocalSourceFile, SourceListOptions } from './types.js'
 import type { LocalFileHelper } from './files/types.js'
@@ -55,6 +56,12 @@ const normalizePaths = (files: string | string[], { rootPath }: { rootPath: stri
  */
 export const createLocalFileHelper = (projectPath: string): LocalFileHelper => {
   const rootPath = wrapWithSlashes(p.resolve(projectPath))
+  const tree = makeTreeFileHelper({
+    resolve: file => resolveInProject(file, { rootPath }), escaped: file => new SandboxPathError(file),
+  })
+  const sources = makeSourceToolsHelper({
+    root: rootPath, files: tree, list: globHelper.list, refused: reason => new FileCommandRefused(reason),
+  })
 
   /**
    * Whether a file is binary, by git's own heuristic: a NUL byte near the beginning.
@@ -133,6 +140,8 @@ export const createLocalFileHelper = (projectPath: string): LocalFileHelper => {
   }
 
   const helper: LocalFileHelper = {
+    ...sources,
+
     emptyProject: async (ignore?: string[]) => {
       // `holdsKept` says something kept lives below here, so this directory has to be walked
       // rather than removed.
@@ -294,14 +303,18 @@ ${present.map(path => `          "${path}"`).join(',\n')}
 
     writeFile: async (filePath: string, content: string): Promise<void> => {
       const path = resolveInProject(filePath, { rootPath })
-      await fs.ensureDir(p.dirname(path))
-      await fs.writeFile(path, content)
+      await tree.exclusive(filePath, async () => {
+        await fs.ensureDir(p.dirname(path))
+        await fs.writeFile(path, content)
+      })
     },
 
     writeSource: async (file: { path: string, code: string }): Promise<void> => {
       const path = resolveInProject(file.path, { rootPath })
-      await fs.ensureDir(p.dirname(path))
-      await fs.writeFile(path, file.code)
+      await tree.exclusive(file.path, async () => {
+        await fs.ensureDir(p.dirname(path))
+        await fs.writeFile(path, file.code)
+      })
     },
 
     writeBinaryFile: async (filePath: string, base64: string): Promise<void> => {
@@ -310,25 +323,13 @@ ${present.map(path => `          "${path}"`).join(',\n')}
         throw new FileCommandRefused('Invalid binary media payload')
       }
       const path = resolveInProject(filePath, { rootPath })
-      await fs.ensureDir(p.dirname(path))
-      const temporary = `${path}.${randomUUID()}.tmp`
-      try {
-        await fs.writeFile(temporary, Buffer.from(base64, 'base64'), { flag: 'wx' })
-        await fs.rename(temporary, path)
-      } finally {
-        await fs.rm(temporary, { force: true })
-      }
+      await tree.exclusive(filePath, async () => await tree.replace(path, Buffer.from(base64, 'base64')))
     },
 
     readBinaryFile: async (filePath: string): Promise<SlotReadBinaryFileResult> => {
-      const path = resolveInProject(filePath, { rootPath })
-      // The NAME is confined above; what it resolves to is confined here. A link inside the tree
-      // that points at `~/.ssh` would otherwise hand a developer's key to whoever asked.
-      const real = await fs.realpath(path)
-      const root = await fs.realpath(p.resolve(rootPath))
-      if (real !== root && !real.startsWith(wrapWithSlashes(root))) {
-        throw new SandboxPathError(filePath)
-      }
+      // Confined by what the path RESOLVES to, not by its name alone: a link inside the tree that
+      // points at `~/.ssh` would otherwise hand a developer's key to whoever asked.
+      const real = await tree.within(filePath)
       const stat = await fs.stat(real)
       if (!stat.isFile()) {
         throw new FileCommandRefused(`readBinaryFile reads a regular file only: ${filePath}`)
@@ -344,7 +345,7 @@ ${present.map(path => `          "${path}"`).join(',\n')}
     deleteFile: async (filePath: string, noThrow = true): Promise<void> => {
       const path = resolveInProject(filePath, { rootPath })
       try {
-        await fs.rm(path, { force: true, recursive: true })
+        await tree.exclusive(filePath, async () => await fs.rm(path, { force: true, recursive: true }))
       } catch (e) {
         if (!noThrow) {
           throw e

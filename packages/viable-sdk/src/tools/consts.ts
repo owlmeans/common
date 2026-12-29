@@ -389,9 +389,18 @@ export const PLATFORM_CATALOGUE: PlatformCatalogue = {
         + ' card\'s text, and the files attached to it, are read when it starts — never before.',
       tools: [
         'list_cards', 'create_card', 'update_card', 'retype_card', 'run_card', 'design_card', 'run_cards_together',
-        'run_all_cards', 'rerun_card', 'repair_card', 'card_status', 'card_design', 'delete_card',
+        'run_all_cards', 'rerun_card', 'repair_card', 'card_status', 'card_design', 'card_flow', 'delete_card',
       ],
       absent: 'no cards tools are offered here',
+    },
+    {
+      id: 'records',
+      title: 'What the project knows about itself',
+      what: 'The project keeps a record of every entity with its attributes, every screen, layout and test. Cards are designed'
+        + ' from them and write them; the user may read, correct, add and remove them. A change of a record changes no code by'
+        + ' itself: the next card goes by it.',
+      tools: ['list_records', 'get_record', 'save_record', 'delete_record'],
+      absent: 'no record tools are offered here',
     },
     {
       id: 'runs',

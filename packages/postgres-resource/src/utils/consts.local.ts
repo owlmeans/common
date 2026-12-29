@@ -4,6 +4,16 @@ export const COMPARISON: Record<string, string> = {
   $eq: '=', $ne: '<>', $gt: '>', $gte: '>=', $lt: '<', $lte: '<='
 }
 
+/**
+ * How a value of these column types is written. Postgres refuses the whole statement over a text of any other shape
+ * (`22P02`), though the question has an answer: nothing stored there equals it.
+ */
+export const COLUMN_TEXT: Readonly<Record<string, RegExp>> = Object.freeze({
+  uuid: /^\{?[0-9a-f]{4}(?:-?[0-9a-f]{4}){7}\}?$/i,
+  integer: /^\s*[+-]?\d+\s*$/,
+  bigint: /^\s*[+-]?\d+\s*$/,
+})
+
 /** A type cast as `pg_get_expr` / `pg_get_indexdef` print one: `::text`, `::character varying(64)[]`. */
 export const CAST = /::(?:character varying|double precision|bit varying|timestamp with(?:out)? time zone|time with(?:out)? time zone|[a-z_][a-z0-9_]*)(?:\(\d+(?:\s*,\s*\d+)?\))?(?:\[\])?/g
 

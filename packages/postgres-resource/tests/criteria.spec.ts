@@ -96,6 +96,22 @@ describe('@owlmeans/postgres-resource — criteriaToSql', () => {
     expect(where({ status: { $nin: [] } }).sql).toContain('TRUE')
   })
 
+  /** Postgres refuses the whole statement over `id = 'nope'`; a caller asking for it is owed "there is none". */
+  test('answers a value its column could never hold instead of sending it', () => {
+    const known = '7dcb45e9-f1c1-44ea-91e7-68a0521f0c11'
+    expect(where({ id: 'nope' })).toEqual({ sql: 'FALSE', params: [] })
+    expect(where({ age: 'old' } as never)).toEqual({ sql: 'FALSE', params: [] })
+    expect(where({ id: { $eq: 'nope' } })).toEqual({ sql: 'FALSE', params: [] })
+    expect(where({ id: { $ne: 'nope' } }).sql).toContain('IS NOT NULL')
+    expect(where({ id: { $in: ['nope'] } }).sql).toContain('FALSE')
+    expect(where({ id: { $nin: ['nope'] } }).sql).toContain('IS NOT NULL')
+    /** What the column can hold is still asked for, and only that. */
+    expect(where({ id: ['nope', known] }).params).toEqual([known])
+    expect(where({ id: known.toUpperCase() }).params).toEqual([known.toUpperCase()])
+    expect(where({ id: known.replaceAll('-', '') }).params).toHaveLength(1)
+    expect(where({ email: 'nope' }).params).toEqual(['nope'])
+  })
+
   test('translates the comparison and text operators', () => {
     expect(where({ age: { $gte: 18 } }).params).toEqual([18])
     expect(where({ age: { $between: [18, 65] } }).sql).toContain('BETWEEN')

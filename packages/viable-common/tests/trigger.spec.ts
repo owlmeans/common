@@ -1,43 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { JobTriggerOn, jobTriggerHelper } from '../src/index.js'
-
-describe('a job\'s record trigger', () => {
-  it('answers a create or a status move of an app type', () => {
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:deal', on: JobTriggerOn.Create } }))
-      .toEqual({ type: 'app:deal', on: JobTriggerOn.Create })
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:application-document', on: JobTriggerOn.Status, status: ' requested ' } }))
-      .toEqual({ type: 'app:application-document', on: JobTriggerOn.Status, status: 'requested' })
-    expect(jobTriggerHelper.isTriggered({ trigger: { type: 'app:deal', on: JobTriggerOn.Create } })).toBe(true)
-  })
-
-  it('answers a document revision and an own record\'s resource alias', () => {
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:application-document', on: JobTriggerOn.Revision } }))
-      .toEqual({ type: 'app:application-document', on: JobTriggerOn.Revision })
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'invoice-batch', on: JobTriggerOn.Create } }))
-      .toEqual({ type: 'invoice-batch', on: JobTriggerOn.Create })
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'invoice', on: JobTriggerOn.Status, status: 'issued' } }))
-      .toEqual({ type: 'invoice', on: JobTriggerOn.Status, status: 'issued' })
-  })
-
-  it('reads a broken trigger as none — the job is an endpoint\'s', () => {
-    expect(jobTriggerHelper.triggerOf({})).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:', on: JobTriggerOn.Create } })).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:Deal', on: JobTriggerOn.Create } })).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'invoiceBatch', on: JobTriggerOn.Create } })).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'other:deal', on: JobTriggerOn.Create } })).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:deal', on: JobTriggerOn.Status } })).toBeNull()
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:deal', on: 'update' as JobTriggerOn } })).toBeNull()
-    expect(jobTriggerHelper.isTriggered({ trigger: { type: 'App:Deal', on: JobTriggerOn.Create } })).toBe(false)
-  })
-
-  it('drops a status on a create or a revision', () => {
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:deal', on: JobTriggerOn.Create, status: 'won' } }))
-      .toEqual({ type: 'app:deal', on: JobTriggerOn.Create })
-    expect(jobTriggerHelper.triggerOf({ trigger: { type: 'app:brief', on: JobTriggerOn.Revision, status: 'won' } }))
-      .toEqual({ type: 'app:brief', on: JobTriggerOn.Revision })
-  })
-})
+import { JobTriggerOn } from '../src/index.js'
 
 describe('the stored design accepts a job\'s trigger', () => {
   it('validates a record-triggered job and refuses an unknown write', async () => {

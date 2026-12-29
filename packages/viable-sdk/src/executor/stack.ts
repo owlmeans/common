@@ -3,16 +3,17 @@ import fsp from 'node:fs/promises'
 import p from 'node:path'
 
 import {
-  TEST_AI_MODES, TEST_STACK_ON, TestEnv, TestLevel, appMapHelper, targetPortsHelper,
+  TEST_AI_MODES, TEST_IDENTITIES_FILE, TEST_STACK_ON, TestEnv, TestLevel, appMapHelper,
   type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef,
 } from '@owlmeans/viable-common'
 
 import { childEnvHelper } from './child-env.js'
 import { makeDetachedRecordUtils } from './detached.js'
-import { TARGET_SCRIPT } from './consts.local.js'
+import { PORT_SHIFTS, TARGET_SCRIPT } from './consts.local.js'
 import { healthHelper } from './health.js'
 import { spawnHelper } from './spawn.js'
 import { checkReportHelper } from './tests/report.js'
+import { makeTestStackAddress } from './stack/address.js'
 import {
   TEST_PROBE_TICKET_FILE, TEST_STACK_DIR, TEST_STACK_FILES, TEST_STACK_MARKER, TEST_STACK_MAX_AGE, TEST_STACK_READY_WINDOW,
   TestStackError,
@@ -22,7 +23,7 @@ import {
   TEST_STACK_PROVIDER_KEYS, TEST_STACK_RENEW_SHARE, TEST_STACK_TERM_MS, TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
 } from './stack/consts.local.js'
 import type { TestProbeTicket, TestStackHelper, TestStackPorts } from './stack/types.js'
-import type { TestStackPhase, TestStackProcess, TestStackRecord, TestStackState } from './stack/types.local.js'
+import type { TestStackAddress, TestStackPhase, TestStackProcess, TestStackRecord, TestStackState } from './stack/types.local.js'
 import type { TestModelEndpoint } from './types.js'
 
 /**
@@ -40,16 +41,14 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const { log, terms } = ports
   const records = makeDetachedRecordUtils(log)
   const stacks = ports.registry.stacks
-  const plan = targetPortsHelper.plan(ports.portOffset ?? 0)
-  const webPort = plan.test.web.base
-  const webs = [`http://localhost:${webPort}`, `http://127.0.0.1:${webPort}`]
+  const offset = ports.portOffset ?? 0
   const maxAge = ports.maxAgeMs ?? TEST_STACK_MAX_AGE
 
   const refuse = (stackId: string, code: TestStackError, reason: string): TestStackAnswer =>
     ({ stackId, ready: false, error: `${code}: ${reason}` })
 
-  const testApiPort = (app: SlotAppClaim): number => targetPortsHelper.appPorts(plan, app).testApi
   const stackDir = (stackId: string): string => p.join(root, TEST_STACK_DIR, stackId)
+  const identitiesOf = (record: TestStackRecord): string => p.join(p.dirname(record.ticket), TEST_IDENTITIES_FILE)
   const ownWeb = (record: TestStackRecord, app: SlotAppClaim): string => p.join(record.dir, TEST_STACK_FILES.web, app.name)
   const built = async (cwd: string): Promise<boolean> => await fsp.stat(p.join(cwd, TARGET_SCRIPT)).then(() => true, () => false)
 
@@ -129,7 +128,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       await record.iam.stop().catch(error => { log.warn('A test stack sign-in did not stop', { stackId: record.stackId, error }) })
       record.iam = null
     }
-    await fsp.rm(record.ticket, { force: true }).catch(() => undefined)
+    await Promise.all([record.ticket, identitiesOf(record)].map(async file => { await fsp.rm(file, { force: true }).catch(() => undefined) }))
     // The token dies with the stack (§3.6), once.
     if (record.relayed === true && record.released !== true && ports.relay.release != null) {
       record.released = true
@@ -220,8 +219,8 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const serverEnv = (record: TestStackRecord, model: TestModelEndpoint): Record<string, string> => ({
     BACKEND_HOST: 'localhost',
     FRONTEND_HOST: 'localhost',
-    FRONTEND_PORT: `${webPort}`,
-    WORKER_PORT: `${plan.test.worker}`,
+    FRONTEND_PORT: `${record.at.web}`,
+    WORKER_PORT: `${record.at.worker}`,
     DATABASE_SCHEMA: `test_${record.level}`,
     HTTP_ERROR_EXPOSURE: 'development',
     // The stack speaks plain HTTP on localhost: the api builds its URLs (the sign-in redirect) as `http://`.
@@ -236,17 +235,52 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   })
 
   /** What each app's browser bundle is built with: the stack's web port, behind which its api answers. */
-  const webEnv = (): Record<string, string> => ({
+  const webEnv = ({ at }: TestStackRecord): Record<string, string> => ({
     BACKEND_HOST: 'localhost',
-    BACKEND_PORT: `${webPort}`,
-    FRONTEND_PORT: `${webPort}`,
+    BACKEND_PORT: `${at.web}`,
+    FRONTEND_PORT: `${at.web}`,
     APP_UNSECURE: 'true',
-    APP_PUBLIC_ORIGIN: webs[0],
+    APP_PUBLIC_ORIGIN: at.origins[0],
   })
 
+  const bound = ({ apps }: TestStackRecord, at: TestStackAddress): number[] => [
+    ...apps.map(at.api), ...(ports.workerDir() != null ? [at.worker] : []), at.web, ...(ports.iam != null ? [at.iam] : []),
+  ]
+
+  /** The first of these ports somebody else holds; a left-over server of this tree's stacks is ended and does not count. */
+  const takenOf = async (record: TestStackRecord, at: TestStackAddress): Promise<number | null> => {
+    for (const port of bound(record, at)) {
+      if (!await spawnHelper.waitForPortFree(port, 1_000) && !await spawnHelper.reclaimPort(port, TEST_STACK_MARKER, root)) return port
+    }
+
+    return null
+  }
+
+  /** Settled before anything is built, since a browser bundle carries its port: the stack moves away from a machine's own service. */
+  const settle = async (record: TestStackRecord): Promise<string | null> => {
+    const taken: number[] = []
+    for (const shift of PORT_SHIFTS) {
+      const at = makeTestStackAddress(offset + shift)
+      const port = await takenOf(record, at)
+      if (port == null) {
+        record.at = at
+        if (taken.length > 0) log.info('Test stack moved to other ports', { stackId: record.stackId, taken, web: at.web })
+
+        return null
+      }
+      taken.push(port)
+    }
+
+    return `the ports ${taken.join(', ')} are in use by processes this ${terms.host} did not start`
+  }
+
   const bringUp = async (record: TestStackRecord): Promise<void> => {
+    const crowded = await settle(record)
+    if (crowded != null) return await fail(record, crowded)
+    if (record.cancelled) return await halt(record)
+    const { at } = record
     const model = record.ai === 'scripted'
-      ? { url: `http://127.0.0.1:${plan.test.model}/v1`, key: `scripted-${record.stackId}` }
+      ? { url: `http://127.0.0.1:${at.model}/v1`, key: `scripted-${record.stackId}` }
       : await ports.relay.take(record.stackId, record.args)
     // Marked once the token exists: a `down` that came while the relay answered released nothing, and the cancel check
     // right below gives the token back.
@@ -260,7 +294,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     // call): then the servers run alone, and the web port answers each app's api by its mount and serves no page.
     for (const app of record.web ? record.apps : []) {
       if (record.cancelled) return await halt(record)
-      const error = await ports.buildWeb(app, webEnv(), ownWeb(record, app))
+      const error = await ports.buildWeb(app, webEnv(record), ownWeb(record, app))
       if (error != null) return await fail(record, `the web build of ${app.name} failed:\n${error}`)
     }
     if (record.cancelled) return await halt(record)
@@ -274,21 +308,19 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     await persist(record)
 
     const worker = ports.workerDir()
-    const bound = [
-      ...record.apps.map(testApiPort), ...(worker != null ? [plan.test.worker] : []), webPort,
-      ...(ports.iam != null ? [plan.test.iam] : []),
-    ]
-    for (const port of bound) {
-      if (!await spawnHelper.waitForPortFree(port, 1_000) && !await spawnHelper.reclaimPort(port, TEST_STACK_MARKER)) {
-        return await fail(record, `port ${port} is in use by a process this ${terms.host} did not start`)
-      }
-    }
+    // Asked again: the builds took their time.
+    const taken = await takenOf(record, at)
+    if (taken != null) return await fail(record, `port ${taken} is in use by a process this ${terms.host} did not start`)
 
     if (ports.iam != null) {
-      record.iam = await ports.iam.open({
-        stackId: record.stackId, port: plan.test.iam, webs, apps: record.apps, tmp: p.dirname(record.ticket), ticket,
+      const iam = await ports.iam.open({
+        stackId: record.stackId, port: at.iam, webs: at.origins, apps: record.apps, tmp: p.dirname(record.ticket), ticket,
         args: record.args,
       })
+      // Beside the ticket whatever host keeps them: whoever knows the stack's id finds both.
+      record.iam = iam
+      const [kept, beside] = [iam?.identities, identitiesOf(record)]
+      if (kept != null && p.resolve(kept) !== beside) await fsp.copyFile(kept, beside)
     }
     if (record.cancelled) return await halt(record)
 
@@ -301,16 +333,16 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       const store = ports.valkeyEnv(identity, base)
       // A job against the stack reaches the worker through the store the first app's api uses.
       if (Object.keys(record.backend).length < 1) record.backend = store
-      const refused = await start(record, app.name, cwd, testApiPort(app), appMapHelper.healthPath(app), {
-        ...base, ...env, ...store, BACKEND_PORT: `${testApiPort(app)}`,
+      const refused = await start(record, app.name, cwd, at.api(app), appMapHelper.healthPath(app), {
+        ...base, ...env, ...store, BACKEND_PORT: `${at.api(app)}`,
       })
       if (refused != null) return await fail(record, refused, TestStackError.Refused)
     }
     if (worker != null) {
       if (!await built(worker)) return await fail(record, `the worker has no build output (${TARGET_SCRIPT})`)
       const base = await ports.workerEnv()
-      const refused = await start(record, TEST_WORKER_PART, worker, plan.test.worker, TEST_WORKER_HEALTH_PATH, {
-        ...base, ...env, ...ports.valkeyEnv(identity, base), BACKEND_PORT: `${plan.test.worker}`,
+      const refused = await start(record, TEST_WORKER_PART, worker, at.worker, TEST_WORKER_HEALTH_PATH, {
+        ...base, ...env, ...ports.valkeyEnv(identity, base), BACKEND_PORT: `${at.worker}`,
       })
       if (refused != null) return await fail(record, refused, TestStackError.Refused)
     }
@@ -321,12 +353,12 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     const [first] = record.apps
     // Always the apps: the server itself decides whether they are routed by mount.
     const server = createServer(() => ownWeb(record, first), {
-      apiPort: testApiPort(first),
+      apiPort: at.api(first),
       apps: record.apps.map(app => ({
-        name: app.name, mount: app.mount, apiPort: testApiPort(app), webDir: () => ownWeb(record, app),
+        name: app.name, mount: app.mount, apiPort: at.api(app), webDir: () => ownWeb(record, app),
       })),
     })
-    await server.listen(webPort)
+    await server.listen(at.web)
     record.server = server
     await persist(record)
 
@@ -356,12 +388,12 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       ai: record.ai,
       apps: record.apps.map(app => ({
         name: app.name,
-        webUrl: `${webs[0]}/${app.mount === '' ? '' : `${app.mount}/`}`,
-        apiUrl: `http://localhost:${testApiPort(app)}/${appMapHelper.apiBase(app)}`,
+        webUrl: `${at.origins[0]}/${app.mount === '' ? '' : `${app.mount}/`}`,
+        apiUrl: `http://localhost:${at.api(app)}/${appMapHelper.apiBase(app)}`,
       })),
     }
     record.phase = 'ready'
-    log.info('Test stack ready', { stackId: record.stackId, web: webPort })
+    log.info('Test stack ready', { stackId: record.stackId, web: at.web })
     await persist(record)
   }
 
@@ -410,6 +442,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       web: args.web !== false,
       // The app a run is about first: the stack's first app is the one a test that names none reaches.
       apps: lead == null ? chosen : [...chosen.filter(app => app.name === lead), ...chosen.filter(app => app.name !== lead)],
+      at: makeTestStackAddress(offset),
       args,
       phase: 'building',
       processes: [],

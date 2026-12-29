@@ -48,7 +48,8 @@ export const REQUIREMENTS_NAME = 'requirements'
 export const REQUIREMENTS_FILE = `${DOCS_DIR}/${REQUIREMENTS_NAME}.md`
 
 /**
- * The name registry — `.agents/memory/registry.md`.
+ * The name registry — `.agents/memory/registry.md`, which projects of earlier engines hold. Read as their own document,
+ * never written.
  *
  * Project-level, not per-story: a resource alias is a physical table name and an entity directory
  * is a repository-wide invariant, so a later story has to see what an earlier one allocated. Each
@@ -95,12 +96,10 @@ export const TOPOLOGY_NAME = 'topology'
 export const TOPOLOGY_FILE = `${MEMORY_DIR}/${TOPOLOGY_NAME}.md`
 
 /**
- * The ceiling on the whole rendered history block, in characters.
+ * The parts of the history, in characters.
  *
- * Enforced by truncation after the model answers, never by asking it to obey a limit. The parts
- * below are budgeted to fit inside it with room for their separators.
+ * Enforced by truncation after the model answers, never by asking it to obey a limit.
  */
-export const HISTORY_MAX_CHARS = 3000
 export const HISTORY_LAST_EVENT_CHARS = 200
 export const HISTORY_SUMMARY_CHARS = 1600
 export const HISTORY_RECENT_CHARS = 140

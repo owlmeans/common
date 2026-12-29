@@ -78,6 +78,15 @@ describe('@owlmeans/viable-common — agent message presentation', () => {
     })).toMatchObject({ category: AgentMessageCategory.Structured, structure: AgentStructuredKind.ArtifactSelection })
   })
 
+  test('a flow step\'s calls are loop activity, spoken by its specialist', () => {
+    const value = [{ name: 'submit', args: { output: 'route', value: { files: ['a.ts'] } } }]
+    const seen = (action: string) => agentPresentationHelper.classifyAgentMessage({ outputType: 'tool_calls', action, value })
+    expect(seen('step:dev.model')).toMatchObject({ structure: AgentStructuredKind.ToolCalls, role: AgentMessageRole.Developer })
+    expect(seen('step:design.look').role).toBe(AgentMessageRole.VisualDesign)
+    expect(seen('step:design.look.audit').role).toBe(AgentMessageRole.VisualDesign)
+    expect(seen('step:package.research').role).toBe(AgentMessageRole.Technical)
+  })
+
   test('uses producer metadata for roles and action metadata for documents and decisions', () => {
     expect(agentPresentationHelper.classifyAgentMessage({ agent: 'ba-service', helper: 'ba-helper', action: 'write-specification', text: '# Brief' }))
       .toMatchObject({ category: AgentMessageCategory.Markdown, document: AgentMarkdownKind.Specification, role: AgentMessageRole.Analytical })

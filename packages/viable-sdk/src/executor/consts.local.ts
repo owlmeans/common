@@ -13,6 +13,12 @@ export const STARTUP_LOG_CAP = 16_384
  */
 export const WATCHDOG_MS = 600_000
 
+/**
+ * The shifts a check or a test stack tries its ports at: the host's own first, then others when somebody else on the machine
+ * holds one. They lie half a port block off, where no run of another block (`TARGET_PORT_BLOCK`) ever binds.
+ */
+export const PORT_SHIFTS: readonly number[] = Object.freeze([0, 500, 1500, 2500])
+
 /** Keys the frontend build injects on its own, so they are never announced as extras. */
 export const FRONTEND_STANDARD_KEYS = new Set([
   'FRONTEND_PORT', 'FRONTEND_HOST', 'BACKEND_HOST', 'BACKEND_PORT', 'BACKEND_BASE_URL',

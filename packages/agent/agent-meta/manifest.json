@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/agent",
-  "version": "0.2.9-rc.4",
-  "generatedAt": "2026-12-24T16:02:14.886Z",
+  "version": "0.2.9-rc.13",
+  "generatedAt": "2026-12-28T23:31:26.114Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -86,7 +86,7 @@
         {
           "name": "run-control",
           "file": "skills/agent/parts/run-control.md",
-          "description": "Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).",
+          "description": "Bounding and steering an agent run — the run deadline (deadlineAt, AgentResult.expired), the idle hook that re-asks a run where it would end (onIdle, idleNudges), shortening old tool results (shortenResults), model fallbacks inside the loop, and absolute deadlines handed down (deadlineHelper).",
           "purposes": [
             "agent",
             "job"
@@ -99,11 +99,16 @@
             "callIdleMs",
             "AGENT_CALL_IDLE_MS",
             "AGENT_CALL_STALLED",
+            "onRetry",
+            "AGENT_DISCARDED_RETRIES",
+            "AgentCallDiscardedError",
             "streamHelper",
             "onIdle",
             "AgentIdleHook",
             "idleNudges",
             "AGENT_IDLE_NUDGES",
+            "shortenResults",
+            "AgentResultsHook",
             "fallbacks",
             "deadlineHelper"
           ]

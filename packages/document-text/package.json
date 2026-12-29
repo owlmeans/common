@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/document-text",
-  "version": "0.2.9-rc.1",
+  "version": "0.2.9-rc.2",
   "description": "Server-side reading of document files into Markdown: Markdown, plain text, HTML, PDF, Word (docx and the binary doc), RTF and OpenDocument text — the format told from the bytes, typed failures (unsupported, encrypted, empty or scanned, damaged, too large), size and expansion caps, and web pages read through the SSRF-pinned fetch. Pure JavaScript and WebAssembly.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -42,7 +42,7 @@
   "dependencies": {
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/file-inspector": "^0.2.9-rc.0",
-    "@owlmeans/file-streams": "^0.2.9-rc.1",
+    "@owlmeans/file-streams": "^0.2.9-rc.2",
     "defuddle": "^0.19.6",
     "linkedom": "^0.18.15",
     "turndown": "^7.2.5",

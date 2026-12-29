@@ -12,6 +12,7 @@ import { mongoSchemaUtils } from './schema.js'
 import { mongoIndexUtils } from './indexes.js'
 import { makeMongoMigrationStore, makeMongoTx } from './migrations.js'
 import { mongoRefHelper } from './refs.js'
+import { mongoBootUtils } from './boot.js'
 
 const log = logger('mongo-resource')
 
@@ -31,7 +32,11 @@ export const makeMongoLifeCycleUtils = (db: Db): MongoLifeCycleUtils => {
     await migrate(fresh ? { baseline: true } : { stage: MigrationStage.Pre })
 
     const collection = fresh
-      ? await createCollection(name, resource)
+      ? await createCollection(name, resource).catch(async error => {
+        if (!mongoBootUtils.isPresent(error)) throw error
+
+        return await updateCollection(name, resource)
+      })
       : await updateCollection(name, resource)
 
     if (!fresh) {
@@ -129,7 +134,7 @@ export const makeMongoLifeCycleUtils = (db: Db): MongoLifeCycleUtils => {
       const $jsonSchema = patchJsonSchema(applyReferenceTypes(
         schemaToMongoSchema(resource.schema), resource.schema, resource.references()
       ))
-      await db.command({ collMod: name, validator: { $jsonSchema } })
+      await mongoBootUtils.whenFree(async () => await db.command({ collMod: name, validator: { $jsonSchema } }))
     }
 
     const collection = db.collection(name)

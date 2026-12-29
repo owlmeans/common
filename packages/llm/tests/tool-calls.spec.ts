@@ -5,7 +5,7 @@ import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import { tool } from '@langchain/core/tools'
 import { ModelProvider } from '@owlmeans/llm-common'
 import {
-  llmPluginRegistry, llmTransportRegistry, LlmOutputRejection, makeLlmModel, makeLlmService, openAiPlugin, toolCallsHelper,
+  ANSWER_CUT_SHORT, anthropicPlugin, llmPluginRegistry, llmTransportRegistry, LlmOutputRejection, makeLlmModel, makeLlmService, openAiPlugin, toolCallsHelper,
 } from '@owlmeans/llm'
 import type { LlmPlugin, RefferedResult } from '@owlmeans/llm'
 import { recordingSpectator } from './context.js'
@@ -100,6 +100,31 @@ const plainLlm = (model: BaseChatModel, retries = 4, spectator = nullSpectator) 
   makeLlmModel({ model, purpose: { type: 'tool-spec' }, retries }, spectator)
 
 const kindsOf = (shapes: MessageShape[]): string[] => shapes.map(shape => shape.calls > 0 ? `${shape.type}+calls` : shape.type)
+
+describe('@owlmeans/llm — an answer cut short on its way', () => {
+  const begun = new AIMessageChunk({ content: 'half of', response_metadata: { model_provider: 'openai', id: 'resp_1', model: 'gpt-6-luna' } })
+  const ended = new AIMessageChunk({ content: ' it', response_metadata: { model_provider: 'openai', status: 'completed', output: [] } })
+
+  test('is told by the end mark each provider sends, and only where a stream of its own began', () => {
+    expect(openAiPlugin.discards?.(begun)).toBe(ANSWER_CUT_SHORT)
+    expect(openAiPlugin.discards?.(concat([begun, ended]))).toBeUndefined()
+    // Chat completions, which many servers end without a word.
+    expect(openAiPlugin.discards?.(new AIMessageChunk({ content: 'hello', response_metadata: { model_provider: 'openai', model_name: 'gpt-4o' } }))).toBeUndefined()
+
+    const opened = new AIMessageChunk({ content: 'half', additional_kwargs: { type: 'message', role: 'assistant' } })
+    expect(anthropicPlugin.discards?.(opened)).toBe(ANSWER_CUT_SHORT)
+    expect(anthropicPlugin.discards?.(concat([opened, new AIMessageChunk({ content: '', additional_kwargs: { stop_reason: 'end_turn' } })]))).toBeUndefined()
+    expect(anthropicPlugin.discards?.(new AIMessageChunk({ content: 'scripted' }))).toBeUndefined()
+  })
+
+  test('is retried by a plain question', async () => {
+    const { model, sent } = scriptedModel([{ chunks: [begun] }, { chunks: [begun, ended] }], { modelName: 'cut-model' })
+    registerOpenAiLike('cut-spec', [model])
+
+    expect(await plainLlm(model).ask('anything', { action: 'spec' })).toBe('half of it')
+    expect(sent).toHaveLength(2)
+  })
+})
 
 describe('@owlmeans/llm — toolCallsHelper', () => {
   test('langchain alone loses the arguments of parallel calls whose fragments carry no position', () => {

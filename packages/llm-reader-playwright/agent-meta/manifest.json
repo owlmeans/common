@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/llm-reader-playwright",
-  "version": "0.2.9-rc.4",
-  "generatedAt": "2026-12-24T16:02:14.883Z",
+  "version": "0.2.9-rc.14",
+  "generatedAt": "2026-12-28T23:31:26.097Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

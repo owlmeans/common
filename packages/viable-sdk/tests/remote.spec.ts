@@ -384,7 +384,7 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     expect(Object.keys(api).sort()).toEqual([
       'account', 'apps', 'batches', 'cards', 'client', 'closeSession', 'config', 'convert', 'copyOrganizationBranding', 'files', 'git', 'github', 'iam', 'inquiry',
       'materials', 'openSession',
-      'pipeline', 'planning', 'production', 'project', 'projectBranding', 'pullOps', 'sandbox', 'saveProjectBranding',
+      'pipeline', 'planning', 'production', 'project', 'projectBranding', 'pullOps', 'records', 'sandbox', 'saveProjectBranding',
       'setPlatformCredit', 'slot', 'story', 'submitOp',
     ])
     expect(Object.keys(api.config).sort()).toEqual(['get', 'recollect', 'save'])
@@ -401,7 +401,7 @@ describe('viable-sdk — the remote API addresses only routes the platform serve
     // The cards wire: a request triaged first, one card's status, Run together, Run all (proposal, then run), a
     // container's re-run and a blocked card's repair.
     expect(Object.keys(api.project)).toEqual(expect.arrayContaining(['modify', 'request']))
-    expect(Object.keys(api.cards).sort()).toEqual(['developOnly', 'materials', 'plan', 'references', 'repair', 'rerun', 'runAll', 'status', 'together'])
+    expect(Object.keys(api.cards).sort()).toEqual(['developOnly', 'flow', 'materials', 'plan', 'references', 'repair', 'rerun', 'runAll', 'status', 'together'])
     // A card's files and links: its batch read, one file's text, its references switch.
     expect(Object.keys(api.cards.materials!).sort()).toEqual(['get', 'read'])
     // The files of a card, a request or a steering message: the batch opened, its upload (its state read and

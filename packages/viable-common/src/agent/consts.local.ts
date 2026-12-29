@@ -1,4 +1,4 @@
-import { AgentMarkdownKind, AgentStructuredKind } from './consts.js'
+import { AgentMarkdownKind, AgentMessageRole, AgentStructuredKind } from './consts.js'
 
 export const documentActions: Record<string, AgentMarkdownKind> = {
   'write-specification': AgentMarkdownKind.Specification,
@@ -58,3 +58,29 @@ export const agentLoopActions = new Set([
  * actions above: its `read_file`/`search`-like tool calls must never render as a selection card.
  */
 export const HYBRID_LOOP_ACTION_PREFIX = 'hybrid:'
+
+/** Who speaks in a step of a flow, by the longest beginning of its id: `design.look`, `dev.`. */
+export const STEP_MESSAGE_ROLES: Readonly<Record<string, AgentMessageRole>> = Object.freeze({
+  'draft.': AgentMessageRole.Analytical,
+  'draft.vision': AgentMessageRole.Product,
+  'draft.name': AgentMessageRole.Product,
+  'draft.design': AgentMessageRole.VisualDesign,
+  'init.': AgentMessageRole.Analytical,
+  'init.styles': AgentMessageRole.VisualDesign,
+  'init.scaffold': AgentMessageRole.Developer,
+  'design.': AgentMessageRole.Analytical,
+  'design.vision': AgentMessageRole.Product,
+  'design.experience': AgentMessageRole.Ux,
+  'design.look': AgentMessageRole.VisualDesign,
+  'design.architecture': AgentMessageRole.Architect,
+  'design.operations': AgentMessageRole.Architect,
+  'dev.': AgentMessageRole.Developer,
+  'test.': AgentMessageRole.Developer,
+  'test.diagnose': AgentMessageRole.Architect,
+  'test.fix': AgentMessageRole.Repair,
+  'compose.': AgentMessageRole.Orchestrator,
+  'task.': AgentMessageRole.Orchestrator,
+  'request.': AgentMessageRole.Orchestrator,
+  'card.': AgentMessageRole.Analytical,
+  'cards.': AgentMessageRole.Orchestrator,
+})

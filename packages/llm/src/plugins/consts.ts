@@ -122,6 +122,9 @@ export const ANTHROPIC_FAMILY = 'anthropic'
  */
 export const SCHEMA_ENFORCEMENT_FAILED = 'schema_enforcement_failed'
 
+/** What `LlmPlugin.discards` says of an answer whose stream ended without the provider's own end mark. */
+export const ANSWER_CUT_SHORT = 'answer_cut_short'
+
 /**
  * Model families served through OpenAI's Responses API rather than chat completions. That
  * endpoint REJECTS `temperature`/`top_p` — a 400 naming the parameter, not a silently

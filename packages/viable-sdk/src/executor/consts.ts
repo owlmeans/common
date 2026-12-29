@@ -1,4 +1,10 @@
-import { TARGET_API_BASE } from '@owlmeans/viable-common'
+import { SlotRuntimeCapability, TARGET_API_BASE } from '@owlmeans/viable-common'
+
+/**
+ * What the local executor lists in its `RuntimeInfo` answer. Only what the platform may rely on for a
+ * local target: naming `tests` here would have it verify cards on the person's machine.
+ */
+export const LOCAL_RUNTIME_CAPABILITIES: readonly SlotRuntimeCapability[] = Object.freeze([SlotRuntimeCapability.SourceTools])
 
 /**
  * The runtime safety net `ensure` appends, so a first commit never captures dependencies, build

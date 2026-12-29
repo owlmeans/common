@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { ProjectArea } from '../src/areas/consts.js'
 import {
-  REQUESTED_USER_STORY_CAP, REQUIREMENT_ID_PATTERN, REQUIREMENT_MATERIAL_PREFIX, REQUIREMENT_PARTS, REQUIREMENTS_SECTIONS,
+  REQUESTED_USER_STORY_CAP, REQUIREMENT_ID_PATTERN, REQUIREMENT_MATERIAL_PREFIX, REQUIREMENT_PARTS,
   RequirementKind, RequirementPart, RequirementSource, UserStoryKind,
 } from '../src/ba/consts.js'
 import { WorkProposalSchema } from '../src/work/schemas.js'
@@ -189,14 +189,6 @@ describe('viable-common - the specification sections', () => {
       '',
       '- **R1** — People sign in with Google. — The platform signs people in. (“users log in with Google”)',
     ].join('\n'))
-  })
-
-  test('use the declared titles, in order', () => {
-    const text = requirementsHelper.specificationSections(items())
-    const at = REQUIREMENTS_SECTIONS.map(title => text.indexOf(`## ${title}`))
-
-    expect(at.every(index => index >= 0)).toBe(true)
-    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
   test('the markers are read back, and only the ones still in the specification are retained', () => {

@@ -164,18 +164,3 @@ export interface InventorySummary {
   version: number
   takenAt: string
 }
-
-/** One data file, classified by the model where the path and the size alone were not enough. */
-export interface SeedDetectionItem {
-  path: string
-  name: string
-  /** Whether it is data the application needs rather than an export of what it produced. */
-  seed: boolean
-  /** Whether it should be carried into the target. */
-  carry: boolean
-  reason: string
-}
-
-export interface SeedDetection {
-  items: SeedDetectionItem[]
-}

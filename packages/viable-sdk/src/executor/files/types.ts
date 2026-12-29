@@ -1,4 +1,5 @@
 import type { SlotReadBinaryFileResult, StatTreeResult, SubProject } from '@owlmeans/viable-common'
+import type { SourceToolsHelper } from '../source/types.js'
 import type { LocalSourceFile, SourceListOptions } from '../types.js'
 
 /**
@@ -8,7 +9,7 @@ import type { LocalSourceFile, SourceListOptions } from '../types.js'
  * the agent's remote helper sends a `SlotFileCommand` and parses one of these answers, and it has
  * no way to know whether a pod or a laptop produced it.
  */
-export interface LocalFileHelper {
+export interface LocalFileHelper extends SourceToolsHelper {
   /**
    * Wipe the project, keeping what the caller names and what is never ours to delete.
    *

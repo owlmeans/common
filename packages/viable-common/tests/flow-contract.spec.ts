@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { ProjectArea } from '../src/areas/consts.js'
 import {
-  FLOW_PREREQUISITE_KINDS, FLOW_SEED_CREATOR, FlowContractSchema, WorkcardDesignSchema, workcardDesignHelper,
+  FLOW_PREREQUISITE_KINDS, FlowContractSchema, WorkcardDesignSchema, workcardDesignHelper,
 } from '../src/design/index.js'
 import type { FlowContract, FlowContractStep, WorkcardDesign } from '../src/design/index.js'
 import * as barrel from '../src/index.js'
@@ -32,7 +32,7 @@ const seamed: FlowContract = {
   }],
   entities: [
     { name: 'resume', storage: 'resume', creator: 'F1#1' },
-    { name: 'skill', storage: 'skill', creator: FLOW_SEED_CREATOR },
+    { name: 'skill', storage: 'skill', creator: 'seed' },
     { name: 'note' },
   ],
 }
@@ -69,9 +69,8 @@ describe('flow contract seam fields', () => {
     expect(validate({ flows: [], entities: [{ name: 'task', owner: 'x' }] })).toBe(false)
   })
 
-  test('the kinds and the seed creator are exported through the barrel', () => {
+  test('the kinds are exported through the barrel', () => {
     expect(FLOW_PREREQUISITE_KINDS).toEqual(['record', 'config', 'credential', 'seed'])
     expect((barrel as Record<string, unknown>).FLOW_PREREQUISITE_KINDS).toBe(FLOW_PREREQUISITE_KINDS)
-    expect((barrel as Record<string, unknown>).FLOW_SEED_CREATOR).toBe('seed')
   })
 })
