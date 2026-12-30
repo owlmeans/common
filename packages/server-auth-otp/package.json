@@ -42,7 +42,7 @@
     "@owlmeans/redis-resource": "^0.2.9-rc.2",
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/server-auth": "^0.2.9-rc.5",
-    "@owlmeans/server-auth-identity": "^0.2.9-rc.2",
+    "@owlmeans/server-auth-identity": "^0.2.9-rc.3",
     "@owlmeans/server-context": "^0.2.9-rc.0"
   },
   "devDependencies": {
