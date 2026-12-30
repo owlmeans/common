@@ -29,8 +29,17 @@ export interface RecordDialogProps {
   description?: ReactNode
   /** Default `lg`. */
   size?: DialogSize
-  /** While `true`, Escape, an outside click and the close button do nothing (a save in flight). */
+  /**
+   * The server is working on the record (a save in flight): a progress line runs under the header, the
+   * body and the footer are visibly held, and Escape, an outside click and the close button do nothing.
+   */
   busy?: boolean
+  /** What the person waits for, under the progress line: "Saving…". */
+  busyLabel?: ReactNode
+  /** How far it is, 0–100; absent, the line keeps moving. */
+  progress?: number
+  /** What could not be done, pinned above the footer in view of the button that was pressed. */
+  error?: ReactNode
   /** The action row, pinned under the scrolling body. */
   footer?: ReactNode
   children: ReactNode

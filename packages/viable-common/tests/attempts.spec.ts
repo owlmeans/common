@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import {
-  ATTEMPT_CIRCLES_MAX, ATTEMPT_RESULTS, ATTEMPT_STAGES, ATTEMPT_TEXT_CHARS, ATTEMPT_TRIES_MAX, ATTEMPT_WRITES_MAX, ATTEMPTS_PER_TARGET,
+  ATTEMPT_CIRCLES_MAX, ATTEMPT_RESULTS, ATTEMPT_STAGES, ATTEMPT_TEXT_CHARS, ATTEMPT_WRITES_MAX, ATTEMPTS_PER_TARGET,
   CARD_ATTEMPTS_VERSION,
 } from '../src/attempts/consts.js'
 import { attemptsHelper } from '../src/attempts/log.js'
@@ -103,24 +103,23 @@ describe('viable-common - the retry log', () => {
     expect(attemptsHelper.stateCircleOf(null, C1, [])).toBeNull()
   })
 
-  test('a target closes on one circle more than allowed, or on the last try allowed', () => {
+  test('a target closes on one circle more than allowed, and on no number of tries', () => {
     const circling = (count: number): CardAttemptsDocument => logOf(...times(count, { circle: { of: 'A1', why: 'The same change.' } }))
     expect(attemptsHelper.closed(circling(ATTEMPT_CIRCLES_MAX), C1)).toBe(false)
     expect(attemptsHelper.closed(circling(ATTEMPT_CIRCLES_MAX + 1), C1)).toBe(true)
     expect(attemptsHelper.closed(circling(ATTEMPT_CIRCLES_MAX + 1), C2)).toBe(false)
-    expect(attemptsHelper.closed(logOf(...times(ATTEMPT_TRIES_MAX - 1)), C1)).toBe(false)
-    expect(attemptsHelper.closed(logOf(...times(ATTEMPT_TRIES_MAX)), C1)).toBe(true)
+    expect(attemptsHelper.closed(logOf(...times(40)), C1)).toBe(false)
     expect(attemptsHelper.closed(null, C1)).toBe(false)
   })
 
   test('a reset starts the counting again and keeps the entries, which still show a circle', () => {
-    const tired = logOf(...times(ATTEMPT_TRIES_MAX))
+    const tired = logOf(...times(ATTEMPT_CIRCLES_MAX + 1, { circle: { of: 'A1', why: 'The same change.' } }))
     const fresh = attemptsHelper.reset(tired, C1, LATER)
     expect(attemptsHelper.closed(fresh, C1)).toBe(false)
     expect(attemptsHelper.countOf(fresh, C1)).toEqual({ tries: 0, circles: 0 })
     expect(fresh.entries).toEqual(tired.entries)
     expect(fresh.resets).toEqual({ [C1]: LATER })
-    expect(attemptsHelper.countOf(tired, C1).tries).toBe(ATTEMPT_TRIES_MAX)
+    expect(attemptsHelper.closed(tired, C1)).toBe(true)
     expect(attemptsHelper.countOf(attemptsHelper.append(fresh, draft({ at: LATER })), C1)).toEqual({ tries: 1, circles: 0 })
     expect(attemptsHelper.stateCircleOf(fresh, C1, [write(LIST, 'b', 'a')])).not.toBeNull()
   })
@@ -157,8 +156,8 @@ describe('viable-common - the retry log', () => {
   })
 
   test('the bounds and the version, exported through the barrel', () => {
-    expect([CARD_ATTEMPTS_VERSION, ATTEMPTS_PER_TARGET, ATTEMPT_TEXT_CHARS, ATTEMPT_WRITES_MAX, ATTEMPT_CIRCLES_MAX, ATTEMPT_TRIES_MAX])
-      .toEqual([1, 12, 600, 40, 2, 10])
+    expect([CARD_ATTEMPTS_VERSION, ATTEMPTS_PER_TARGET, ATTEMPT_TEXT_CHARS, ATTEMPT_WRITES_MAX, ATTEMPT_CIRCLES_MAX])
+      .toEqual([1, 12, 600, 40, 2])
     expect(barrel.attemptsHelper).toBe(attemptsHelper)
     expect(barrel.CardAttemptsDocumentSchema).toBe(CardAttemptsDocumentSchema)
   })

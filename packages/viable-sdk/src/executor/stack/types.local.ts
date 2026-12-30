@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
-import type { SlotAppClaim, TestAiMode, TestLevel, TestStack } from '@owlmeans/viable-common'
+import type { SlotAppClaim, TestAiMode, TestLevel, TestStack, TestStackTrouble } from '@owlmeans/viable-common'
 import type { LocalServer } from '../../run/types.js'
 import type { TestModelEndpoint } from '../types.js'
 import type { TestStackIamSession } from './types.js'
@@ -63,6 +63,12 @@ export interface TestStackRecord {
   relayed?: boolean
   /** The token was given back — teardown runs on several exit paths, the release once. */
   released?: boolean
+  /** The variables its host calls secret (`TestStackPorts.secretNames`). */
+  secretNames: readonly string[]
+  /** The secret values of its servers' environments: taken out of everything their logs are quoted for. Never persisted. */
+  secrets: Set<string>
+  /** Of a failed stack: what its servers had reported before they were stopped. */
+  trouble?: TestStackTrouble[]
 }
 
 /** What `stack.json` holds — what a later process can still say about a stack. */
@@ -73,6 +79,8 @@ export interface TestStackState {
   apps: string[]
   phase: TestStackPhase
   error?: string
+  /** What its servers reported (`TestStackRecord.trouble`), its secrets taken out already. */
+  trouble?: TestStackTrouble[]
   stack?: TestStack
   pids: number[]
   startedAt: string

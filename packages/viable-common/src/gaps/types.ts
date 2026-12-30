@@ -50,7 +50,7 @@ export interface GapCause {
   text: string
   /** The address of the evidence, or of the finding rule, behind it. */
   ref?: string
-  /** The id of ANOTHER gap of the same card that caused this one: the gap is shown under it (`gapTextHelper.groups`). */
+  /** The id of ANOTHER gap of the same card this one waits for — its criterion cannot be checked, or met, before that one is closed: it is shown under it (`gapTextHelper.groups`). */
   root?: string
 }
 

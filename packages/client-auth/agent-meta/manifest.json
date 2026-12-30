@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client-auth",
-  "version": "0.2.9-rc.5",
-  "generatedAt": "2026-12-27T17:57:08.833Z",
+  "version": "0.2.9-rc.6",
+  "generatedAt": "2026-12-29T22:33:17.987Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

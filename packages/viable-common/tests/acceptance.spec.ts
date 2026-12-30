@@ -64,9 +64,12 @@ describe('viable-common - criterion status', () => {
     expect(compute(criterion(), [evidence('exploration', 'pass', T1)], [gap({ kind: 'decision-needed' })])).toBe('blocked')
   })
 
-  test('a check that could not be made counts as not passing, and a later pass settles it', () => {
-    expect(compute(criterion(), [evidence('exploration', 'blocked', T1)], [])).toBe('failing')
-    expect(compute(criterion(), [evidence('exploration', 'pass', T1), evidence('exploration', 'blocked', T2)], [])).toBe('failing')
+  test('a check that could not be made is no pass and no failure, and a later pass settles it', () => {
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1)], [])).toBe('unverified')
+    expect(compute(criterion(), [evidence('exploration', 'pass', T1), evidence('exploration', 'blocked', T2)], [])).toBe('unverified')
+    // Seen broken and not seen since: that is what is known of it.
+    expect(compute(criterion(), [evidence('exploration', 'fail', T1), evidence('exploration', 'blocked', T2)], [])).toBe('failing')
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1), evidence('e2e', 'fail', T1)], [])).toBe('failing')
     expect(compute(criterion(), [evidence('exploration', 'blocked', T1), evidence('exploration', 'pass', T2)], [])).toBe('passing')
     expect(compute(criterion(), [evidence('exploration', 'blocked', T1)], [gap({ status: 'waived' })])).toBe('waived')
   })
@@ -102,6 +105,38 @@ describe('viable-common - criterion status', () => {
   test('a stored status other than waived is never trusted', () => {
     expect(compute(criterion({ status: 'passing' }), [], [])).toBe('unverified')
     expect(compute(criterion({ status: 'blocked' }), [evidence('unit', 'pass', T1), evidence('e2e', 'pass', T1)], [])).toBe('passing')
+  })
+})
+
+describe('viable-common - a criterion only a server test can show', () => {
+  const { compute } = criterionStatusHelper
+  const proof = (verdict: 'pass' | 'fail', at: string) => ({ ...evidence('integration', verdict, at), proof: true as const })
+
+  test('its own test stands for the check in the browser that could not be made, in any order', () => {
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1), proof('pass', T2)], [])).toBe('passing')
+    expect(compute(criterion(), [proof('pass', T1), evidence('exploration', 'blocked', T2)], [])).toBe('passing')
+  })
+
+  test('a browser test passed after a check nobody could make takes its place; one passed before it does not', () => {
+    const of = criterion({ verify: ['integration', 'e2e'] })
+    const seen = evidence('exploration', 'pass', '2026-07-01T00:00:00.000Z')
+    expect(compute(of, [seen, evidence('exploration', 'blocked', T1), evidence('e2e', 'pass', T2)], [])).toBe('passing')
+    expect(compute(of, [seen, evidence('e2e', 'pass', T1), evidence('exploration', 'blocked', T2)], [])).toBe('unverified')
+    // It proves what it is asked to prove: a criterion that also needs a server test nobody ran is not met by it alone.
+    expect(compute(of, [evidence('exploration', 'blocked', T1), evidence('e2e', 'pass', T2)], [])).toBe('unverified')
+    // Seen broken is no check nobody could make, and a test that fails later takes the place of nothing.
+    expect(compute(of, [seen, evidence('exploration', 'fail', T1), evidence('e2e', 'pass', T2)], [])).toBe('failing')
+    expect(compute(of, [seen, evidence('exploration', 'blocked', T1), evidence('e2e', 'fail', T2)], [])).toBe('failing')
+  })
+
+  test('a test of the whole flow does not, nor a check that saw it fail', () => {
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1), evidence('integration', 'pass', T2)], [])).toBe('unverified')
+    expect(compute(criterion(), [evidence('exploration', 'fail', T1), proof('pass', T2)], [])).toBe('failing')
+  })
+
+  test('it stops standing once its method fails, and an open gap still decides first', () => {
+    expect(compute(criterion(), [evidence('exploration', 'blocked', T1), proof('pass', T1), evidence('integration', 'fail', T2)], [])).toBe('failing')
+    expect(compute(criterion(), [proof('pass', T1)], [gap({ kind: 'capability' })])).toBe('blocked')
   })
 })
 

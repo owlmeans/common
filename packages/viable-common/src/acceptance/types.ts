@@ -21,7 +21,8 @@ export type EvidenceKind = 'test' | 'exploration' | 'probe' | 'diagnostic' | 'fi
 
 /**
  * What a piece of evidence says about the criterion it is appended to: it holds, it does not, or the check could not
- * be made (`blocked` — what stopped it is in the excerpt). A blocked one proves nothing and counts as not passing.
+ * be made (`blocked` — what stopped it is in the excerpt). A blocked one proves nothing and says nothing against the
+ * criterion: it is not met by it, and never failing because of it.
  */
 export type EvidenceVerdict = 'pass' | 'fail' | 'blocked'
 
@@ -49,6 +50,11 @@ export interface CriterionEvidence extends EvidenceRef {
   at: string
   /** A test that passed only on its retry. */
   flaky?: boolean
+  /**
+   * The test was written for this one criterion, because nobody can bring it about or see it in a browser (a prepared answer of
+   * the model, a record of an earlier day): passed, it stands for the check in the running application that could not be made.
+   */
+  proof?: true
 }
 
 /**

@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import Ajv from 'ajv'
 import { ProjectArea } from '../src/areas/consts.js'
 import {
-  FLOW_PREREQUISITE_KINDS, FLOW_SEED_CREATOR, FlowContractSchema, WorkcardDesignSchema, workcardDesignHelper,
+  FLOW_PREREQUISITE_KINDS, FLOW_RECORD_REACHES, FLOW_SEED_CREATOR, FlowContractSchema, WorkcardDesignSchema, workcardDesignHelper,
 } from '../src/design/index.js'
 import type { FlowContract, FlowContractStep, WorkcardDesign } from '../src/design/index.js'
 import * as barrel from '../src/index.js'
@@ -56,6 +56,12 @@ describe('flow contract seam fields', () => {
     expect(validate({ ...seamed, entities: null })).toBe(true)
     expect(validate(stepOf({ audience: null, creates: null, reads: null, prerequisites: null }))).toBe(true)
     expect(validate({ flows: [], entities: [{ name: 'task', storage: null, creator: null }] })).toBe(true)
+  })
+
+  test('an entity may say how people reach its records, in the three words there are', () => {
+    for (const reach of [...FLOW_RECORD_REACHES, null]) expect(validate({ flows: [], entities: [{ name: 'task', reach }] })).toBe(true)
+    expect(FLOW_RECORD_REACHES).toEqual(['mount', 'endpoints', 'private'])
+    expect(validate({ flows: [], entities: [{ name: 'task', reach: 'own' }] })).toBe(false)
   })
 
   test('refuses an empty audience or name, an unknown prerequisite kind, and extra keys', () => {

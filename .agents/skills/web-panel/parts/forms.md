@@ -53,7 +53,7 @@ import { Form, TextInput, SubmitButton, Button } from '@owlmeans/web-panel'
 
 ## Toasts — `Toaster`
 
-An action that succeeded or failed says so in a toast. The surface is `Toaster`; the messages are
+An action that succeeded or failed says so in a toast — `useAction` ([controls](controls.md)) raises both. The surface is `Toaster`; the messages are
 `toast.success(...)` / `toast.error(...)` imported from **`sonner`** by whatever raised them.
 
 ```tsx

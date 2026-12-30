@@ -1,6 +1,6 @@
 import type { JSONSchemaType } from 'ajv'
 import { ACCEPTANCE_CRITERION_ID_PATTERN, ACCEPTANCE_FLOW_ID_PATTERN } from '../../acceptance/consts.js'
-import { FLOW_PREREQUISITE_KINDS, FLOW_STEP_ACTORS } from './consts.js'
+import { FLOW_PREREQUISITE_KINDS, FLOW_RECORD_REACHES, FLOW_STEP_ACTORS } from './consts.js'
 import type { FlowContract } from './types.js'
 
 const seam = { type: 'string', minLength: 1, nullable: true } as const
@@ -73,6 +73,7 @@ export const FlowContractSchema = {
         properties: {
           name: { type: 'string', minLength: 1 },
           storage: seam,
+          reach: { type: 'string', nullable: true, enum: [...FLOW_RECORD_REACHES, null] },
           creator: seam,
         },
         required: ['name'],

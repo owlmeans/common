@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-research",
-  "version": "0.2.9-rc.10",
-  "generatedAt": "2026-12-27T17:57:08.947Z",
+  "version": "0.2.9-rc.12",
+  "generatedAt": "2026-12-28T21:45:55.118Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

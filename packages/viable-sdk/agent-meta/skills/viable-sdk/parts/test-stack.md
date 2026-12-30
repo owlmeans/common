@@ -1,9 +1,9 @@
 ---
 name: test-stack
-description: The hermetic test stack a target's integration and browser tests run against, on a developer's machine or another host's ports — TestStackUp/Status/Down, the stack's level, apps and lead app, its database, Valkey prefix, IAM mock and model, its life and what the hosting process hands over (LocalTestOptions).
+description: The hermetic test stack a target's integration and browser tests run against, on a developer's machine or another host's ports — TestStackUp/Status/Down, the stack's level, apps and lead app, its database, Valkey prefix, IAM mock and model, its life, what its servers reported going wrong (trouble) with no secret in it, and what the hosting process hands over (LocalTestOptions).
 metadata:
   purposes: test, ops
-  mentions: makeTestStackHelper, makeTestStackSupervisor, TestStackError, TEST_STACK_MARKER, LocalTestOptions, LocalTestStackUpArgs, TestStackUp, TestStackStatus, TestStackDown
+  mentions: makeTestStackHelper, makeTestStackSupervisor, TestStackError, TEST_STACK_MARKER, LocalTestOptions, LocalTestStackUpArgs, TestStackUp, TestStackStatus, TestStackDown, TestStackTrouble, secretNames
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
 
@@ -65,6 +65,20 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   a job on it gives it its whole age again, and rewrites its probe ticket under the same secret (renamed into place), so
   a run of any length keeps the stack it tests on. One nobody uses or takes down is failed with `it outlived its
   maximum age …`.
+- **`trouble` is what the servers reported going wrong**, read from their logs: each ERROR record with its cause and
+  first calls, each failed background job (`event=job.fail`), each uncaught error, each model call that was refused or
+  reached nobody (part `model`). `status` answers it for a ready or failed stack only — a stack coming up is polled every
+  few seconds, its logs are left alone — and `down` once more, for the logs go with the folder. Everything since the
+  stack came up, newest last; parts `<app>:api`, `worker`, `model`; the same line once, at its last time with
+  `(N times)`; at most 20 entries of 400 characters from the last 64 KB of each log; absent when there is none. It is
+  read BEFORE the servers are stopped (what they say of being stopped is no trouble) and kept in `stack.json` of a
+  failed stack. Reading never throws.
+- **No secret leaves a stack**: from `trouble` and from an exited server's log tail (`stack/secrets.ts`) goes every value
+  of the servers' environments whose variable's name or own look says secret, and every variable the host names in
+  `TestStackPorts.secretNames` whatever it looks like (the publisher names all of the owner's; the local executor
+  cannot tell the owner's lines of a `.env` and names none). A new text that quotes a server's log goes through
+  `scrubOf` before it is cut. Records are read first and cleaned after: an owner's value may be a word of the log's
+  format. The log FILES keep what was printed — who reads one through the file commands cleans it itself.
 - **Status** fails a ready stack whose process exited; a live phase a gone process recorded is
   `test-stack:unknown`. **Down** is idempotent: it cancels a bring-up, kills every process, closes the
   server and the sign-in, removes the ticket, sweeps the marker and **removes the stack's folder**; `up`
@@ -99,5 +113,5 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
 
 Without them a scripted run works and a proxied one is unavailable.
 
-Specs: `executor-check-jobs`, `executor-test-stack`, `executor-test-host` (the core on fake ports),
+Specs: `executor-check-jobs`, `executor-test-stack`, `executor-stack-trouble`, `executor-test-host` (the core on fake ports),
 `check-report`, `executor-ports`, `executor-child-env` (`tests/*.spec.ts`).
