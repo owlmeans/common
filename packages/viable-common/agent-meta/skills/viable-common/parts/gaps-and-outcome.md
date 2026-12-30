@@ -24,13 +24,16 @@ clock-free, and a stored status other than `waived` is never trusted. The first 
 | 1 | the criterion is waived — the person's decision sticks | `waived` |
 | 2 | an open gap names it that is not a failing test | `blocked` |
 | 3 | an open `failing-test` gap names it | `failing` |
-| 4 | the latest evidence of any method is not a `pass` — a `fail`, or a check that was `blocked` | `failing` (`waived` when a waived gap names it) |
-| 5 | the latest `exploration` passes — the check in the running app proves a criterion of ANY method — or the latest evidence of every method in `verify` does (no method listed: any pass) | `passing` |
+| 4 | the latest evidence of any method is not a `pass` | `waived` when a waived gap names it; `failing` when it is a `fail`, or a `blocked` check whose method last saw it `fail`; else — only checks nobody could make — `unverified` |
+| 5 | the latest `exploration` passes — the check in the running app proves a criterion of ANY method — or the latest evidence of every method in `verify` does (no method listed: any pass), or a passing entry with `proof: true` whose method still passes | `passing` |
 | 6 | a waived gap names it | `waived` |
 | 7 | otherwise | `unverified` |
 
 The latest is by `at`, a tie to the later entry, each item counted once: a test that fails after the check in the
-app makes the criterion `failing` again. `CRITERION_MET_STATUSES` (`passing`, `waived`) is what completion counts
+app makes the criterion `failing` again. A `blocked` check says that nobody could look: it takes a pass away and never
+reads as a failure of its own, and a later proof takes its place:
+a browser test (`e2e`) that passed after it, and at any time a server test written for a criterion no browser can show
+(`CriterionEvidence.proof`). `CRITERION_MET_STATUSES` (`passing`, `waived`) is what completion counts
 as met.
 
 ## Gaps
@@ -45,7 +48,8 @@ waives an open gap and reports one of their own; only a fixed one is removed —
 
 - `cause` is `GapCause { kind, text, ref?, root? }`: `GapCauseKind` `finding` | `check` (the agent's check in the running
   app) | `test` | `capability` | `design` | `unbuilt` | `outage` | `decision` | `circle` (the agent tried and went round);
-  `ref` the evidence's address; `root` another gap of the card that caused this one. `title` and `cause` are the engine's alone.
+  `ref` the evidence's address; `root` the gap of the card this one waits for: its criterion was not checked, or cannot be met, before that one is settled —
+  never a failure of its own. `title` and `cause` are the engine's alone.
 - `by` is who REPORTED the gap and never changes; `editedBy: person` says a person rewrote its fix or note, and the
   engine writes neither again — an emptied text included.
 - **`gapTextHelper`** (`src/gaps/text.ts`): `complete(gap)` fills each missing text from the gap's kind, evidence,
@@ -88,7 +92,7 @@ no try is made twice and one hopeless target closes instead of taking the whole 
   `criterion:<id>`, `gap:<id>`, `finding:<key>`, `test:<file>#<name>`, `build`; `append` gives the id and cuts the texts;
   `of`, `countOf`; `stateCircleOf(document, target, wrote)` — the earlier try after which, or before which, the written
   files stood exactly so (a set that wrote nothing repeats the latest try); `closed` — more than `ATTEMPT_CIRCLES_MAX` (2)
-  circles, or `ATTEMPT_TRIES_MAX` (10) tries; `reset(document, target, at)` starts the counting again and keeps the entries.
+  circles; no number of tries closes a target. `reset(document, target, at)` starts the counting again and keeps the entries.
 - Bounds: `ATTEMPTS_PER_TARGET` (12 entries kept; dropped ones still count in `counts`), `ATTEMPT_TEXT_CHARS` (600),
   `ATTEMPT_WRITES_MAX` (40). The helper applies them, never the schema.
 

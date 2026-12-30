@@ -15,6 +15,7 @@ export const DIALOG_TEXT_EN: Record<DialogTextKey, string> = {
   edit: 'Edit',
   back: 'Back',
   save: 'Save',
+  working: 'Working…',
 }
 
 /** `DialogSize` → the width (and, for `full`, height) classes merged over the content's defaults. */
@@ -42,6 +43,21 @@ export const RECORD_CONTENT = [
 export const RECORD_HEADER = 'border-b border-border px-4 pt-4 pb-3 pr-16 sm:px-6 sm:pt-5 sm:pr-16'
 
 export const RECORD_TITLE = 'leading-tight'
+
+/** The progress line of a busy dialog, right under the header's border. */
+export const RECORD_BUSY = 'relative flex shrink-0 flex-col'
+
+/** After how long a dialog that is busy without a label says so in words: a record that opens at once needs none. */
+export const RECORD_BUSY_AFTER_MS = 700
+
+/** The body and the footer together: what a busy dialog holds. */
+export const RECORD_HELD = 'flex min-h-0 flex-auto flex-col'
+
+/** Pinned between the body and the footer, so a failure is in view wherever the body is scrolled. */
+export const RECORD_ERROR = [
+  'm-0 shrink-0 border-t border-destructive/30 bg-destructive/10 px-4 py-2.5 text-sm text-destructive sm:px-6',
+  '[overflow-wrap:anywhere]',
+].join(' ')
 
 export const RECORD_BODY = 'mx-0 px-4 py-4 sm:px-6 sm:py-5'
 

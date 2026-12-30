@@ -35,10 +35,7 @@ export const ATTEMPT_TEXT_CHARS = 600
 export const ATTEMPT_WRITES_MAX = 40
 
 /**
- * The circles a target may take. MORE than this closes it: a try that brings the tree back to a state that already
- * failed cannot end differently, and only a person's word can move it on.
+ * The circles a target may take. After MORE than this whoever went round in them is not asked again with the same work: a try
+ * that brings the tree back to a state that already failed cannot end differently. No number of tries closes a target.
  */
 export const ATTEMPT_CIRCLES_MAX = 2
-
-/** The tries a target may take even when none of them is a circle — the safety net under {@link ATTEMPT_CIRCLES_MAX}. */
-export const ATTEMPT_TRIES_MAX = 10

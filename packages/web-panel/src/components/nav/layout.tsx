@@ -2,6 +2,7 @@ import { useRef, type FC, type MouseEvent } from 'react'
 import { useNavigate } from '@owlmeans/client'
 import { navLabelHelper } from '@owlmeans/client-panel'
 import { cn } from '../../@/lib/utils.js'
+import { BARE_CHECKS } from '../../@/components/ui/consts.local.js'
 import { Footer } from '../footer/component.js'
 
 import { useWideNav } from './viewport.js'
@@ -82,7 +83,7 @@ export const NavLayout: FC<NavLayoutProps> = ({
   const container = cn(CONTAINER, containerClassName)
 
   return (
-    <div className={cn('flex min-h-screen flex-col bg-background text-foreground', className)} style={style}>
+    <div className={cn('flex min-h-screen flex-col bg-background text-foreground', BARE_CHECKS, className)} style={style}>
       {/*
        * Before `header`, never inside it: `header`'s own first `div` is the shared-rhythm row a
        * position-based query locates, and a skip link is not part of any row.

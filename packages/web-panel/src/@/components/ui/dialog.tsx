@@ -8,7 +8,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { XIcon } from 'lucide-react'
 
 import { cn } from '../../lib/utils.js'
-import { THIN_SCROLLBAR, TOUCH_BUTTONS } from './consts.local.js'
+import { BARE_CHECKS, THIN_SCROLLBAR, TOUCH_BUTTONS } from './consts.local.js'
 
 /**
  * Focus back where it was when the dialog opened. Radix returns it only to a `Trigger`, so a
@@ -102,6 +102,7 @@ function DialogContent({
           // Never taller than the viewport: what does not fit scrolls inside the dialog.
           'max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain',
           THIN_SCROLLBAR,
+          BARE_CHECKS,
           className
         )}
         {...props}

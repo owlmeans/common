@@ -27,6 +27,7 @@ machine, deliver its model calls to the parent agent, and run the generated appl
 | `createCallCollectTransport({ delegated, client? })` → `CallCollectTransport` (`.client` — the header value) · `appendCallCollectTransport(context, opts)` · `CallCollectOptions` · `CollectedCall` | The context's HTTP transport (`transport:http`): request now, collect later in the delegated mode |
 | `makeRemoteConnectorApi(context, { timeout? })` · `RemoteConnectorOptions` | `ConnectorApi` over HTTP; its `planning` is the context's planning client facade; `timeout` bounds every request but the session verbs' (one request — a collected call's hops carry their own) |
 | `openSession(opts)` → `SessionRuntime` (`nextTask(waitMs, signal?)`, `taskAvailable(waitMs, signal?)`, …) | One attached session: the pull loop, the serial worker, the task queue, `stats`; `modelTasks: false` refuses model tasks instead of queueing them |
+| `makeProjectAttention(deps)` → `ProjectAttention` (`carries`/`declares`/`added`) · `createAttentionMemory(now?)` → `AttentionMemory` · `ToolDeps.attention` · `ATTENTION_QUIET_MS` | The cards that wait for a person, told with the first answer about a project (below) |
 | `createInflightCalls()` → `InflightCalls` · `makeHandoverHelper(deps)` → `HandoverHelper` (`run`/`contain`/`collect`/`report`/`pending`) | The delegated mode's handover: the calls still running after their tool answered, and how a blocked tool answers with its model task |
 | `makeTaskEnvelopeModel(task)` — `.renderTaskEnvelope({ harness })` · `.parseTaskResult(raw)` | What the parent agent is told; what its answer is checked against |
 | `makeModelTaskDriver({ models })` · `TaskDriver` | A reference parent agent backed by a chat model (tests, CLIs) |
@@ -308,6 +309,27 @@ crossing the transport tells it only that something went wrong somewhere. Each s
 ends with a single `next:` line so the parent follows the domain workflow and does not invent a
 polling strategy or treat a parked run as failed. What HAPPENED along the way is read from the cursor feeds
 (`project_activity`, below) — a feed is never the answer to where a run stands.
+
+## The first answer about a project names the cards that wait for a person
+
+`makeProjectAttention(deps)` (`tools/attention.ts`), applied by `registerCatalogue` to every tool whose input takes a
+`projectId` and that reaches the platform (`carries`; never `HANDOVER_EXEMPT`):
+
+- After the tool ran, the project's cards are read ONCE: `gaps`, `failed`, `design-failed` and every running status
+  (`ATTENTION_READ_STATUSES`). A running card → nothing is told and it stays due. Otherwise those cards are told as a
+  text of its own behind the tool's answer: code, type, status, open gaps, criteria met, warning, and what to call. A
+  member goes unsaid where its container is told.
+- Once a conversation. No host has a notion of one, so it lasts until the project was quiet for `ATTENTION_QUIET_MS`
+  (30 min); every call about the project keeps it going. A project with nothing open stays due, so a card that fails
+  later is told too.
+- The memory is a seam, `ToolDeps.attention`: absent, the server keeps it in memory — right for a stdio server. A host
+  built per request MUST bring its own store, or every answer repeats the note.
+- The tool's answer comes first: a refusal carries no note; the read is bounded by `ATTENTION_WAIT_MS` (5 s) beyond the
+  tool's own deadline; a failure is logged only.
+- **A declared shape.** A stdio server declares the note as `attention` in the tool's `outputSchema` and answers it in
+  both parts, because a client may show the structured one in place of the text. A URL-configured host never declares it:
+  its clients keep a shape longer than a deploy lasts and refuse an unknown field. There the note is text alone.
+- The note itself says to tell the user first and to start nothing without them; the instructions do not repeat it.
 
 ## The story tools speak planning
 
@@ -1643,7 +1665,8 @@ identity and no registration carries `outputSchema`; `listing-profile.spec.ts` t
 instructions, the text rewrite and its notification); `profile-presentation-{work,platform}.spec.ts`
 that every presenter's output validates against its schema.
 The executor's test commands, port blocks and child environment: `executor-check-jobs.spec.ts`,
-`executor-test-stack.spec.ts`, `executor-test-host.spec.ts` (the shared core on fake host ports) and
+`executor-test-stack.spec.ts`, `executor-stack-trouble.spec.ts` (what the servers' logs say, without a secret),
+`executor-test-host.spec.ts` (the shared core on fake host ports) and
 `check-report.spec.ts` (real `bun test` children and target processes on loopback test ports),
 `executor-ports.spec.ts`, `executor-child-env.spec.ts`.
 
@@ -1697,4 +1720,4 @@ is authoritative for installed custom registries. Read it before proposing a pro
 |---|---|
 | [materials](parts/materials.md) | creating a project with files from a connector, reading a project's materials, or a work card's, a request's or a steering message's files (`create_project_with_files`, `list_materials`, `read_material`, `attach_card_files`, `card_materials`, `remove_card_file`, `modify_project_with_files`, `steer_agent_with_files`, `ConnectorApi.materials` / `.batches`) |
 | [test-commands](parts/test-commands.md) | running a target's tests or diagnostics through the local executor (`CheckJobStart`/`Status`/`Stop`, `makeCheckJobHelper`) or another host's ports (`./test-host`, `makeCheckJobSupervisor`, `makeTestStackSupervisor`), or giving a local run its own port block (`ports`, `targetPortsHelper.plan`) |
-| [test-stack](parts/test-stack.md) | bringing up, reading or taking down a hermetic test stack (`TestStackUp`/`Status`/`Down`, `makeTestStackHelper`, `LocalTestStackUpArgs`) and what the hosting process hands over (`LocalTestOptions`) |
+| [test-stack](parts/test-stack.md) | bringing up, reading or taking down a hermetic test stack (`TestStackUp`/`Status`/`Down`, `makeTestStackHelper`, `LocalTestStackUpArgs`), what its servers reported (`trouble`, `secretNames`) and what the hosting process hands over (`LocalTestOptions`) |

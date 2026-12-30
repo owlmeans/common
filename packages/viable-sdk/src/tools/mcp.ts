@@ -1,4 +1,6 @@
 import { TOOL_DEADLINE_MS } from '../consts.js'
+import { makeProjectAttention } from './attention.js'
+import { ATTENTION_FIELD } from './attention/consts.js'
 import { catalogueHelper } from './catalogue.js'
 import { HANDOVER_EXEMPT } from './consts.local.js'
 import { makeHandoverHelper } from './handover.js'
@@ -7,7 +9,7 @@ import { toolHostHelper } from './host.js'
 import { instructionsHelper } from './instructions.js'
 import { makeToolProfileModel } from './profile.js'
 import { refusalHelper } from './refusal.js'
-import type { ToolDeps, McpServerLike, McpToolAnswer } from './types.js'
+import type { ToolDefinition, ToolDeps, ToolResult, McpServerLike, McpToolAnswer } from './types.js'
 
 const withDeadline = async <T>(label: string, ms: number, fn: () => Promise<T>): Promise<T> => {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -50,6 +52,7 @@ export const registerCatalogue = (server: McpServerLike, deps: ToolDeps): string
   const toolDeps: ToolDeps = notifying.inflight != null ? notifying : { ...notifying, inflight: createInflightCalls() }
   const handover = makeHandoverHelper(toolDeps)
   const delegated = toolHostHelper.performsModelTasks(toolDeps.host)
+  const attention = makeProjectAttention(toolDeps)
 
   /**
    * A tool's answer as the profile presents it. A presenter that throws is a defect: its text is
@@ -58,7 +61,14 @@ export const registerCatalogue = (server: McpServerLike, deps: ToolDeps): string
    */
   const presented = (tool: string, answer: McpToolAnswer, args: Record<string, unknown>): McpToolAnswer => {
     try {
-      return profile.answer(tool, answer, args)
+      const { attention: told, ...structured } = (answer.structuredContent ?? {}) as { attention?: string }
+      if (told == null) return profile.answer(tool, answer, args)
+      // The declared shape is the presenter's own: the note stands beside it, where the shape has a field for it.
+      const said = profile.answer(tool, { ...answer, structuredContent: structured }, args)
+
+      return attention.declares && said.structuredContent != null
+        ? { ...said, structuredContent: { ...said.structuredContent, attention: profile.text(told, tool) } }
+        : said
     } catch (e) {
       toolDeps.log(`${tool} presentation failed: ${refusalHelper.refusalMessage(e)}`)
 
@@ -68,15 +78,19 @@ export const registerCatalogue = (server: McpServerLike, deps: ToolDeps): string
 
   for (const tool of catalogueHelper.visibleTools(toolDeps.host)) {
     const output = profile.presentationOf(tool.name)?.output
+    const tells = attention.carries(tool)
+    const told = async (args: Record<string, unknown>, result: ToolResult): Promise<ToolResult> =>
+      tells ? await attention.added(args, result) : result
+    const telling: ToolDefinition = { ...tool, run: async (args, own) => await told(args, await tool.run(args, own)) }
     const call = async (args: Record<string, unknown>): Promise<McpToolAnswer> => delegated && !HANDOVER_EXEMPT.has(tool.name)
-      ? await handover.run(tool, args ?? {})
-      : await handover.contain(tool.name, async () =>
-        await withDeadline(tool.name, TOOL_DEADLINE_MS, async () => await tool.run(args ?? {}, toolDeps)))
+      ? await handover.run(telling, args ?? {})
+      : await handover.contain(tool.name, async () => await told(args ?? {},
+        await withDeadline(tool.name, TOOL_DEADLINE_MS, async () => await tool.run(args ?? {}, toolDeps))))
     server.registerTool(
       tool.name,
       {
         title: tool.title, description: tool.description, inputSchema: tool.input, annotations: tool.annotations,
-        ...(output != null ? { outputSchema: output } : {}),
+        ...(output != null ? { outputSchema: tells && attention.declares ? { ...output, attention: ATTENTION_FIELD } : output } : {}),
       },
       profile.profile == null ? call : async (args: Record<string, unknown>) => presented(tool.name, await call(args), args ?? {})
     )

@@ -41,6 +41,7 @@ export const CriterionEvidenceSchema = {
     verdict: { type: 'string', enum: [...EVIDENCE_VERDICTS] },
     at: { type: 'string', minLength: 1 },
     flaky: { type: 'boolean', nullable: true },
+    proof: { type: 'boolean', nullable: true },
   },
   required: ['kind', 'ref', 'runId', 'method', 'verdict', 'at'],
   additionalProperties: false,

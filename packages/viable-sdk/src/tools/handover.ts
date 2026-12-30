@@ -30,8 +30,14 @@ export const makeHandoverHelper = (deps: ToolDeps): HandoverHelper => {
   const inflight: InflightCalls = deps.inflight ?? createInflightCalls()
 
   const answerOf = (result: ToolResult): McpToolAnswer => ({
-    content: [{ type: 'text' as const, text: result.text }],
-    ...(result.structured != null ? { structuredContent: result.structured } : {}),
+    content: [
+      { type: 'text' as const, text: result.text },
+      ...(result.attention != null ? [{ type: 'text' as const, text: result.attention }] : []),
+    ],
+    // In both parts: a client may show the structured one in place of the text.
+    ...(result.structured != null
+      ? { structuredContent: result.attention != null ? { ...result.structured, attention: result.attention } : result.structured }
+      : {}),
     ...(result.isError === true ? { isError: true } : {}),
   })
 

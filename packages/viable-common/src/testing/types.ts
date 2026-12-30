@@ -208,6 +208,21 @@ export interface TestStackAnswer {
   /** The stack, once ready. */
   stack?: TestStack
   error?: string
+  /**
+   * What the stack's own servers reported going wrong, the newest last, bounded. The log goes with the stack: whoever has
+   * to repair what a check saw asks for it while the stack is up. Absent — nothing was reported, or an older runtime.
+   */
+  trouble?: TestStackTrouble[]
+}
+
+/** One thing a server of a test stack reported going wrong: an error line of its log, or a model call nothing answered. */
+export interface TestStackTrouble {
+  /** The process that said it (`main:api`, `worker`, `model`). */
+  part: string
+  /** The line, bounded, with every secret value of the stack's environment removed. */
+  text: string
+  /** ISO 8601, where the line says when. */
+  at?: string
 }
 
 /** A browser session's fixed viewport. */

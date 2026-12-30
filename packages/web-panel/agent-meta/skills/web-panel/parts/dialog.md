@@ -42,25 +42,20 @@ The SCREEN that shows the list owns the record dialog. One hook, one `RecordDial
 ```tsx
 import { useState, type FC } from 'react'
 import { Button } from '@/components/ui/button'
+import { useAction } from '@owlmeans/web-panel/controls'
 import { ConfirmDialog, RecordDialog, useRecordDialog } from '@owlmeans/web-panel/dialog'
 
 export const ShelvesScreen: FC = () => {
   const { shelves, refresh } = useShelves()                 // the app's collection and its reload
   const shelf = useRecordDialog<string>()                   // 1. the screen owns it
-  const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const current = shelves.find(item => item.id === shelf.state.id)
 
-  const save = async (values: ShelfValues) => {
-    setSaving(true)
-    try {
-      const saved = await saveShelf(shelf.state.id, values)   // create when there is no id
-      await refresh()                                         // 4. refresh the collection…
-      shelf.open(saved.id)                                    //    …and go back to view mode
-    } finally {
-      setSaving(false)
-    }
-  }
+  const save = useAction(async (values: ShelfValues) => {
+    const saved = await saveShelf(shelf.state.id, values)     // create when there is no id
+    await refresh()                                           // 4. refresh the collection…
+    shelf.open(saved.id)                                      //    …and go back to view mode
+  }, { success: 'Shelf saved', failure: 'Could not save the shelf.', toastFailure: false })
 
   return <>
     <ShelfTable
@@ -72,7 +67,8 @@ export const ShelvesScreen: FC = () => {
     <RecordDialog
       {...shelf.props}                                        // 3. open, onOpenChange, mode
       title={shelf.state.mode === 'create' ? 'New shelf' : current?.name}
-      busy={saving}                                           // 8. nothing closes it mid-save
+      busy={save.pending} busyLabel="Saving…"                 // 8. held, with a word of what goes on
+      progress={save.progress} error={save.error}             //    a failure stands above the footer
       footer={shelf.state.mode === 'view'
         ? <>
           <Button variant="outline" onClick={() => setDeleting(true)}>Delete</Button>
@@ -88,7 +84,7 @@ export const ShelvesScreen: FC = () => {
           <ShelfDetail shelf={current} />
           <BooksSection shelfId={current.id} />               {/* 7. owned children: a section, in place */}
         </>
-        : <ShelfForm id="shelf-form" initial={current} onSubmit={save} />}
+        : <ShelfForm id="shelf-form" initial={current} onSubmit={values => { void save.run(values) }} />}
     </RecordDialog>
 
     <ConfirmDialog                                            // 6. Delete asks first, over the record
@@ -124,7 +120,9 @@ The rules behind it:
    it never opens a second record dialog, a sheet or a separate screen on top. Only a
    `ConfirmDialog` stacks over a record dialog. A container whose page holds its own collections
    (a project's board) is a page, not a dialog — each of ITS records opens its own record dialog.
-8. `busy={saving}` while a save runs: Escape, an outside click and the close button do nothing.
+8. `busy` while a save runs: Escape, an outside click and the close button do nothing, the body and the footer are held, a
+   progress line and a note say what goes on (`busyLabel`, `progress`; without a label the note comes after 0.7 s). `error`
+   stands above the footer. All four come from the action (`useAction`, [controls](controls.md)).
 
 The form's submit button sits in the footer and points at the form with `form="<form id>"`, so
 the footer stays pinned while the form scrolls.
@@ -161,7 +159,7 @@ const [open, setOpen] = useState(false); const [editing, setEditing] = useState(
 ## `RecordDialog`
 
 Props `{ open, onOpenChange, mode?: 'view' | 'edit' | 'create', title, description?, size?:
-DialogSize = 'lg', busy?, footer?, children, className?, testId? }`. Below 640px it is a
+DialogSize = 'lg', busy?, busyLabel?, progress?, error?, footer?, children, className?, testId? }`. Below 640px it is a
 full-screen sheet (no rounding, `h-dvh`); from 640px up it is centred with its size's width and a
 height cap. The header (title, optional description) and the footer stay pinned while the body
 scrolls; the footer's buttons wrap, share a phone's width and are 44px tall on a coarse pointer or

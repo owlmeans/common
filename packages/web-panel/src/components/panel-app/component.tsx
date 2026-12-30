@@ -4,12 +4,13 @@ import type { PanelAppProps } from './types.js'
 import { App } from '@owlmeans/client'
 import { I18nContext } from '@owlmeans/client-i18n'
 import { cn } from '../../@/lib/utils.js'
+import { BARE_CHECKS } from '../../@/components/ui/consts.local.js'
 import { SocketReloadDialog } from '../socket/reload-dialog.js'
 import { NetworkStatusNotice } from '../network/notice.js'
 import { NetworkReloadDialog } from '../network/reload-dialog.js'
 
 export const PanelApp: FC<PanelAppProps> = ({ context, provide, children, rootClassName }) => {
-  return <div className={cn('min-h-screen bg-background text-foreground', rootClassName)}>
+  return <div className={cn('min-h-screen bg-background text-foreground', BARE_CHECKS, rootClassName)}>
     <I18nContext config={context.cfg}>
       <App context={context} provide={provide}>
         {children}

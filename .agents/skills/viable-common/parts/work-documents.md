@@ -55,7 +55,7 @@ a planning service refuses a document in a slot its type does not declare.
   induced from that person's gap: it lives while its gap does (`gapInductionHelper.retired`), counts in the
   outcome, never in `tallyOf`; a person may clear `gap` (keep it as their own criterion), never set or change it. **`evidence` is appended** by gates, the test runner and
   explorers (`CriterionEvidence` — `kind`, `ref`, `runId`, `method`, `verdict` pass | fail | blocked, `at`,
-  `flaky?`) and never edited — `blocked`: the check could not be made, what stopped it in the excerpt; a person never writes it.
+  `flaky?`, `proof?` — the server test of a criterion no browser can show) and never edited — `blocked`: the check could not be made, what stopped it in the excerpt; a person never writes it.
 - **`AcceptanceFlow`** `{ id, title, narrative, area?, app?, step?, dependsOn?, creates?, reads?,
   requirements, criteria }`. `step` is the main-flow step that names it (ties in the build order);
   `creates` / `reads` are entity names.
@@ -109,7 +109,9 @@ deterministic validator checks that each exists and that neighbouring hops are w
   ledger reads. A step names only the seams it crosses.
 - `FlowContractPrerequisite { kind: record | config | credential | seed, name, note? }` — shown at
   confirm and on the card; a `record` is checked against an earlier step that produces it.
-- `FlowContractEntity { name, storage?, creator? }` — `creator` is a hop (`F1#2`; `US-1.F1#2` in a
+- `FlowContractEntity { name, storage?, reach?, creator? }` — `reach` (`FlowRecordReach`) is how people get to its
+  records: `mount` the stock planning API, `endpoints` the application's own, `private` its own and each person's
+  alone; absent, the design does not say, and a check about where records are kept reads the api groups. `creator` is a hop (`F1#2`; `US-1.F1#2` in a
   run design that builds several units) or `FLOW_SEED_CREATOR` (`seed`).
 - Hop `n` of flow `F` is `hop:F#n` for a plan and its audit (`FLOW_HOP_PREFIX`).
 

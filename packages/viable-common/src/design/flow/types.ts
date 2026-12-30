@@ -27,15 +27,28 @@ export interface FlowContractPrerequisite {
   note?: string
 }
 
+// Kept as a type: a closed string union, written as a literal by the design's `system` step.
 /**
- * One entity the flows create, read or need (F5): where its records are kept and what creates the first
- * record a later step reads.
+ * How the browser reaches an entity's records: through the stock planning API the project already has (`mount`),
+ * through endpoints of the application's own (`endpoints`), or through such endpoints where each person reaches their
+ * own records alone (`private`).
+ */
+export type FlowRecordReach = 'mount' | 'endpoints' | 'private'
+
+/**
+ * One entity the flows create, read or need (F5): where its records are kept, how people reach them and what creates
+ * the first record a later step reads.
  */
 export interface FlowContractEntity {
   /** The entity, by name as the design's entities and types name it. */
   name: string
   /** Where its records are kept: a resource of the design (by alias or path) or a client store (by path). */
   storage?: string
+  /**
+   * How the browser reaches them — a decision of the design, never a guess of a check: what reads the code against the
+   * design believes it. Absent — an older design, or records no screen reads: the design's api groups show it.
+   */
+  reach?: FlowRecordReach
   /**
    * What creates its first record: a hop of the contract (`F1#2`; `US-1.F1#2` in a run design that builds
    * several units) or `seed` (`FLOW_SEED_CREATOR`) — a seed that runs before any flow.

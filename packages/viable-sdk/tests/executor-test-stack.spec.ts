@@ -344,6 +344,63 @@ describe('viable-sdk — the local test stack', () => {
     expect((await executor.execute({ type: SlotCommandType.Shell, command: SlotShellCommand.Build }) as { result: string | null }).result).toBeNull()
   }, 90_000)
 
+  test('what the servers report travels with status and down, the stack\'s secrets left behind; a stack coming up is not read', async () => {
+    // A server that says what went wrong as a target's logger writes it, and what it says of being stopped.
+    const say = (level: string, said: string): string => `console.error(new Date().toISOString() + ${JSON.stringify(` ${level.padEnd(5)} ${said} `)} + process.env.OPENAI_API_KEY + ' ' + process.env.DATABASE_URL)`
+    const root = await stackTree(`${SERVER}
+${say('INFO', '[api:boot] Listening')}
+process.on('SIGTERM', () => { ${say('ERROR', '[http] Closing')}; process.exit(0) })
+setInterval(() => { if (existsSync('break')) { ${say('ERROR', '[http] Request failed path=/api/orders status=500 key=')} } }, 50)
+`)
+    const executor = executorOf(root)
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted', web: false })
+    live.push({ executor, stackId: up.stackId })
+    expect(up.trouble).toBeUndefined()
+    const ready = await settle(executor, up.stackId)
+    expect(ready.error).toBeUndefined()
+    expect(ready).not.toHaveProperty('trouble')
+
+    await writeFile(path.join(root, 'sources', 'api', 'break'), '')
+    let seen = ready
+    const deadline = Date.now() + 20_000
+    while (seen.trouble == null && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100))
+      seen = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackStatus, { stackId: up.stackId })
+    }
+    expect(seen).toMatchObject({ ready: true, stack: { stackId: up.stackId } })
+    expect(seen.trouble).toHaveLength(1)
+    expect(seen.trouble![0].part).toBe('main:api')
+    expect(seen.trouble![0].text).toStartWith('Request failed path=/api/orders status=500 key= [redacted] [redacted]')
+    expect(Date.parse(seen.trouble![0].at ?? '')).toBeGreaterThan(0)
+
+    // The folder goes with the logs: the last word is the down's, without what the servers said of being stopped.
+    const down = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackDown, { stackId: up.stackId })
+    expect(down).toMatchObject({ stackId: up.stackId, ready: false })
+    expect(down.trouble?.map(entry => entry.text.split(' path=')[0])).toEqual(['Request failed'])
+    expect(JSON.stringify([seen, down])).not.toContain('owner-key')
+    expect(JSON.stringify([seen, down])).not.toContain('stack:spec')
+    expect(existsSync(path.join(root, '.viable', 'stacks', up.stackId))).toBe(false)
+    expect(await command<TestStackAnswer>(executor, SlotShellCommand.TestStackDown, { stackId: up.stackId })).toEqual({ stackId: up.stackId, ready: false })
+  }, 90_000)
+
+  test('a failed stack says what its servers reported before they were stopped, and its reason quotes no secret', async () => {
+    const root = await stackTree('console.error(`no database at ${process.env.DATABASE_URL}`); throw new TypeError(`refused ${process.env.OPENAI_API_KEY}`)')
+    const executor = executorOf(root)
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted', web: false })
+    live.push({ executor, stackId: up.stackId })
+    const failed = await settle(executor, up.stackId)
+
+    expect(failed.error).toStartWith(TestStackError.Failed)
+    expect(failed.error).toContain('no database at [redacted]')
+    expect(failed.trouble?.map(entry => entry.part)).toEqual(['main:api'])
+    expect(failed.trouble![0].text).toMatch(/^TypeError: refused \[redacted\] at .*sources\/api\/dist\/index\.js/)
+    // The record of the stack holds the same, for a process that comes later.
+    const state = await readFile(path.join(root, '.viable', 'stacks', up.stackId, 'stack.json'), 'utf8')
+    expect(JSON.parse(state)).toMatchObject({ phase: 'failed', trouble: failed.trouble })
+    expect(`${JSON.stringify(failed)}${state}`).not.toContain('owner-key')
+    expect(`${JSON.stringify(failed)}${state}`).not.toContain('stack:spec')
+  }, 90_000)
+
   test('an api that dies at boot fails the stack with its log, and leaves no process behind', async () => {
     const root = await stackTree('console.error("cannot boot: no database"); process.exit(3)')
     const executor = executorOf(root)
