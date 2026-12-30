@@ -984,7 +984,7 @@
         "create-app": "./build/bin.js",
       },
       "dependencies": {
-        "@owlmeans/agent-skills": "^0.2.9-rc.8",
+        "@owlmeans/agent-skills": "^0.2.9-rc.10",
       },
       "devDependencies": {
         "@owlmeans/dep-config": "^0.2.8",

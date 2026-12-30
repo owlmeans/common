@@ -110,7 +110,9 @@ deterministic validator checks that each exists and that neighbouring hops are w
   ledger reads. A step names only the seams it crosses.
 - `FlowContractPrerequisite { kind: record | config | credential | seed, name, note? }` — shown at
   confirm and on the card; a `record` is checked against an earlier step that produces it.
-- `FlowContractEntity { name, storage?, creator? }` — `creator` is a hop (`F1#2`; `US-1.F1#2` in a
+- `FlowContractEntity { name, storage?, reach?, creator? }` — `reach` (`FlowRecordReach`) is how people get to its
+  records: `mount` the stock planning API, `endpoints` the application's own, `private` its own and each person's
+  alone; absent, the design does not say, and a check about where records are kept reads the api groups. `creator` is a hop (`F1#2`; `US-1.F1#2` in a
   run design that builds several units) or `FLOW_SEED_CREATOR` (`seed`).
 - Hop `n` of flow `F` is `hop:F#n` for a plan and its audit (`FLOW_HOP_PREFIX`).
 
