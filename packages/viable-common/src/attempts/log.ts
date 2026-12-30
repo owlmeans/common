@@ -1,6 +1,6 @@
 import { textUtils } from '../utils/text.js'
 import {
-  ATTEMPT_BUILD_TARGET, ATTEMPT_CIRCLES_MAX, ATTEMPT_ID_PATTERN, ATTEMPT_ID_PREFIX, ATTEMPT_TEXT_CHARS, ATTEMPT_TRIES_MAX,
+  ATTEMPT_BUILD_TARGET, ATTEMPT_CIRCLES_MAX, ATTEMPT_ID_PATTERN, ATTEMPT_ID_PREFIX, ATTEMPT_TEXT_CHARS,
   ATTEMPT_WRITES_MAX, ATTEMPTS_PER_TARGET, CARD_ATTEMPTS_VERSION,
 } from './consts.js'
 import type { AttemptsHelper, AttemptTargets } from './log/types.js'
@@ -91,11 +91,7 @@ export const createAttemptsHelper = (): AttemptsHelper => {
     return entries.findLast((_, at) => stood(at, 'after') || stood(at, 'before')) ?? null
   }
 
-  const closed: AttemptsHelper['closed'] = (document, target) => {
-    const { tries, circles } = countOf(document, target)
-
-    return circles > ATTEMPT_CIRCLES_MAX || tries >= ATTEMPT_TRIES_MAX
-  }
+  const closed: AttemptsHelper['closed'] = (document, target) => countOf(document, target).circles > ATTEMPT_CIRCLES_MAX
 
   const reset: AttemptsHelper['reset'] = (document, target, at) => {
     const current = document ?? empty()

@@ -119,6 +119,43 @@ describe('viable-sdk — the test stack core on a host\'s ports', () => {
     expect(existsSync(marker)).toBe(false)
   })
 
+  test('the variables the host calls secret leave in nothing a stack quotes, whatever they look like', async () => {
+    const said = 'const at = new Date().toISOString(); console.error(`${at} ERROR [crm] Refused word=${process.env.SHOP_GREETING} for ${process.env.SHOP_REGION}`);'
+    const root = await tree({ 'api/dist/index.js': `${said}\n${SERVER}` })
+    let asked = 0
+    const env = { SHOP_GREETING: 'wintergreen', SHOP_REGION: 'europe', VALKEY_PREFIX: 'app' }
+    const stacks = makeTestStackSupervisor(root, stackPortsOf(root, { apiEnv: async () => env, secretNames: () => { asked++; return ['SHOP_GREETING'] } }))
+    const up = await stacks.up({ ai: 'scripted' })
+    live.push({ stacks, stackId: up.stackId })
+    const ready = await settle(stacks, up.stackId)
+
+    expect(ready.ready).toBe(true)
+    expect(ready.trouble?.map(entry => entry.text)).toEqual(['Refused word=[redacted] for europe'])
+    expect((await stacks.down({ stackId: up.stackId })).trouble).toEqual(ready.trouble)
+    expect(asked).toBe(1)
+
+    // A server that dies is quoted with its log's end: the same holds there.
+    await writeFile(path.join(root, 'api', 'dist', 'index.js'), `${said} process.exit(3)`)
+    const next = await stacks.up({ ai: 'scripted' })
+    live.push({ stacks, stackId: next.stackId })
+    const failed = await settle(stacks, next.stackId)
+    expect(failed.error).toContain('word=[redacted] for europe')
+    expect(JSON.stringify(failed)).not.toContain('wintergreen')
+  })
+
+  test('a host that cannot say which variables are secret starts no server', async () => {
+    const root = await tree()
+    const marker = path.join(root, 'spawned')
+    await mkdir(path.join(root, 'api', 'dist'), { recursive: true })
+    await writeFile(path.join(root, 'api', 'dist', 'index.js'), `require('node:fs').writeFileSync(${JSON.stringify(marker)}, '1')`)
+    const stacks = makeTestStackSupervisor(root, stackPortsOf(root, { secretNames: async () => { throw new Error('the project was not read') } }))
+    const up = await stacks.up({ ai: 'scripted' })
+    live.push({ stacks, stackId: up.stackId })
+
+    expect((await settle(stacks, up.stackId)).error).toBe(`${TestStackError.Failed}: Error: the project was not read`)
+    expect(existsSync(marker)).toBe(false)
+  })
+
   test('a stack nobody takes down ends at its maximum age, and frees the tree (D10)', async () => {
     const root = await tree()
     // A bring-up that never ends: only the stack's own bound ends it.

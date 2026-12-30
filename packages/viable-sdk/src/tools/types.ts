@@ -3,6 +3,7 @@ import { type ConnectClient, type ConnectHarness, type ConnectLlm, type ConnectT
 import type { ConnectorApi, LocalExecutor, SessionRuntime } from '../types.js'
 import { ToolHostKind } from './consts.js'
 import type { InflightCalls } from './inflight/types.js'
+import type { AttentionMemory } from './attention/types.js'
 import type { ToolProfile } from './profile/types.js'
 
 export interface ToolHost {
@@ -60,6 +61,11 @@ export interface ToolDeps {
    * answer must still reach the parent. `registerCatalogue` supplies one when the host passes none.
    */
   inflight?: InflightCalls
+  /**
+   * What a conversation was already told about a project's unfinished cards (`makeProjectAttention`). Absent, the server
+   * keeps it in memory — right for a host that lives between calls, wrong for one built per request.
+   */
+  attention?: AttentionMemory
   log: (line: string) => void
   /**
    * Push a message to the host's own channel, independent of the tool result text.
@@ -75,6 +81,8 @@ export interface ToolResult {
   text: string
   structured?: object
   isError?: boolean
+  /** What the user should hear about the project beside this result (`ProjectAttention`) — a text of its own in the answer. */
+  attention?: string
 }
 
 export interface ToolDefinition<I extends z.ZodRawShape = z.ZodRawShape> {

@@ -108,15 +108,19 @@ export const FallbackLoginScreen: FC<LoginScreenProps> = props => {
         never inside the consented label, so deferring the checkbox does not touch it. */}
     {resolved != null && !deferred && <p style={{ marginTop: '1rem', fontSize: '.875rem' }}>
       {/* The ONLY place `data-login-terms` appears — never duplicated onto a second control. */}
-      <label>
+      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '.5rem', cursor: 'pointer' }}>
         <input
           type="checkbox" checked={accepted} data-login-terms
+          // One size, whatever the sentence beside it takes: a flex item shrinks unless told not to.
+          style={{ width: '1rem', height: '1rem', minWidth: '1rem', flexShrink: 0, margin: '.125rem 0 0' }}
           onChange={event => onAccept(event.target.checked)}
-        />{' '}
-        {renderParts(loginTermsHelper.termsSentence(
-          t('login.terms.accept', 'I have read and agree to the {{documents}}.'),
-          resolved, props.locale, resolveLabel
-        ))}
+        />
+        <span>
+          {renderParts(loginTermsHelper.termsSentence(
+            t('login.terms.accept', 'I have read and agree to the {{documents}}.'),
+            resolved, props.locale, resolveLabel
+          ))}
+        </span>
       </label>
     </p>}
 

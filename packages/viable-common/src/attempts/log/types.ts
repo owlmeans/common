@@ -39,7 +39,7 @@ export interface AttemptsHelper {
    * latest try — and none, when the target was not tried before.
    */
   stateCircleOf: (document: CardAttemptsDocument | null | undefined, target: string, wrote: readonly AttemptWrite[]) => AttemptEntry | null
-  /** The target takes no further try: more than `ATTEMPT_CIRCLES_MAX` circles, or `ATTEMPT_TRIES_MAX` tries, since its reset. */
+  /** The work on the target goes in circles: more than `ATTEMPT_CIRCLES_MAX` of them since its reset. How many tries it took says nothing. */
   closed: (document: CardAttemptsDocument | null | undefined, target: string) => boolean
   /**
    * The log with the target's counting started again at `at` (ISO 8601) — a person's Fix gaps, answer or edited fix gave

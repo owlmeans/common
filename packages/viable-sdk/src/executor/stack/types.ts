@@ -66,9 +66,15 @@ export interface TestPersonaCookie {
 export interface TestStackHelper {
   /** Validate, then bring the stack up in the background and answer at once (`started: true`, `ready: false`). */
   up: (args: LocalTestStackUpArgs) => Promise<TestStackAnswer>
-  /** Whether it is ready (its apps' URLs then), still coming up, or failed (`error`). */
+  /**
+   * Whether it is ready (its apps' URLs then), still coming up, or failed (`error`) — of a ready and a failed one also
+   * what its servers reported going wrong (`trouble`).
+   */
   status: (ref: TestStackRef) => Promise<TestStackAnswer>
-  /** Stop every process it started, close its web server and its sign-in, remove its folder. Idempotent. */
+  /**
+   * Stop every process it started, close its web server and its sign-in, remove its folder — its logs with it, so what
+   * they reported is answered once more (`trouble`). Idempotent.
+   */
   down: (ref: TestStackRef) => Promise<TestStackAnswer>
   /** The environment a check job against a READY stack receives; the refusal text otherwise. */
   envOf: (stackId: string) => Promise<TestStackEnv | string>
@@ -156,6 +162,12 @@ export interface TestStackPorts extends TestHostPorts {
   apiEnv: (app: SlotAppClaim) => Promise<Record<string, string>>
   /** The environment the worker runs with outside the stack. */
   workerEnv: () => Promise<Record<string, string>>
+  /**
+   * The variables of those environments whose values are secrets whatever they are called or look like — a project's own,
+   * which its owner names freely. Asked once, before the servers start; their values are taken out of everything the stack
+   * quotes from a log. Absent: a secret is known by its variable's name and by its value's look alone.
+   */
+  secretNames?: () => readonly string[] | Promise<readonly string[]>
   /** The queue store a server of the stack runs on, given its own environment — what a job on the stack gets too. */
   valkeyEnv: (stack: TestStackIdentity, base: Record<string, string>) => Record<string, string>
   /** The stack's sign-in; absent: the tree's own. */

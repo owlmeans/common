@@ -4,7 +4,7 @@ import p from 'node:path'
 
 import {
   TEST_AI_MODES, TEST_STACK_ON, TestEnv, TestLevel, appMapHelper, targetPortsHelper,
-  type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef,
+  type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef, type TestStackTrouble,
 } from '@owlmeans/viable-common'
 
 import { childEnvHelper } from './child-env.js'
@@ -21,6 +21,9 @@ import {
   TEST_PROBE_SECRET_BYTES, TEST_STACK_EXIT_LOG_TAIL, TEST_STACK_ID_PATTERN, TEST_STACK_LIVE_PHASES, TEST_STACK_POLL_MS,
   TEST_STACK_PROVIDER_KEYS, TEST_STACK_RENEW_SHARE, TEST_STACK_TERM_MS, TEST_WORKER_HEALTH_PATH, TEST_WORKER_PART,
 } from './stack/consts.local.js'
+import { stackSecretUtils } from './stack/secrets.js'
+import { STACK_TROUBLE_API, STACK_TROUBLE_LOG_BYTES } from './stack/trouble/consts.js'
+import { makeStackTroubleUtils } from './stack/trouble.js'
 import type { TestProbeTicket, TestStackHelper, TestStackPorts } from './stack/types.js'
 import type { TestStackPhase, TestStackProcess, TestStackRecord, TestStackState } from './stack/types.local.js'
 import type { TestModelEndpoint } from './types.js'
@@ -39,6 +42,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const root = p.resolve(dir)
   const { log, terms } = ports
   const records = makeDetachedRecordUtils(log)
+  const troubles = makeStackTroubleUtils({ root, readTail: records.readTail, log })
   const stacks = ports.registry.stacks
   const plan = targetPortsHelper.plan(ports.portOffset ?? 0)
   const webPort = plan.test.web.base
@@ -53,6 +57,23 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const ownWeb = (record: TestStackRecord, app: SlotAppClaim): string => p.join(record.dir, TEST_STACK_FILES.web, app.name)
   const built = async (cwd: string): Promise<boolean> => await fsp.stat(p.join(cwd, TARGET_SCRIPT)).then(() => true, () => false)
 
+  /** The `trouble` of an answer — left out when there is none. */
+  const reported = (trouble: readonly TestStackTrouble[] | undefined): Pick<TestStackAnswer, 'trouble'> =>
+    trouble != null && trouble.length > 0 ? { trouble: [...trouble] } : {}
+
+  const secretsOf = (record: TestStackRecord): string[] =>
+    [...record.secrets, ...[record.model?.key, record.secret].filter((value): value is string => value != null && value !== '')]
+
+  /**
+   * What the stack's servers reported so far: their logs while they run, and of a failed stack what stood in them
+   * before its servers were stopped — a server says things of being stopped that are no trouble of the application.
+   */
+  const troubleOf = async (record: TestStackRecord): Promise<TestStackTrouble[]> => record.phase === 'failed'
+    ? record.trouble ?? []
+    : await troubles.read(record.processes.map(proc => ({
+      part: proc.part === TEST_WORKER_PART ? proc.part : `${proc.part}${STACK_TROUBLE_API}`, file: proc.log,
+    })), secretsOf(record))
+
   const stateOf = (record: TestStackRecord): TestStackState => ({
     stackId: record.stackId,
     ai: record.ai,
@@ -60,6 +81,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     apps: record.apps.map(app => app.name),
     phase: record.phase,
     ...(record.error != null ? { error: record.error } : {}),
+    ...(record.trouble != null ? reported(record.trouble) : {}),
     ...(record.stack != null ? { stack: record.stack } : {}),
     pids: record.processes.map(proc => proc.pid).filter((pid): pid is number => pid != null),
     startedAt: record.startedAt,
@@ -156,6 +178,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const fail = async (record: TestStackRecord, reason: string, code: TestStackError = TestStackError.Failed): Promise<void> => {
     if (record.phase === 'down' || record.phase === 'failed') return
     log.warn('Test stack failed', { stackId: record.stackId, reason: checkReportHelper.tail(reason, TEST_STACK_EXIT_LOG_TAIL) })
+    record.trouble ??= await troubleOf(record)
     await teardown(record)
     // `down` may have come while the processes were being stopped.
     if ((record.phase as TestStackPhase) === 'down') return
@@ -179,11 +202,11 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     await persist(record)
   }
 
-  /** A process that exited, as a reason: its code and its log's tail. */
-  const exitReason = async (proc: TestStackProcess): Promise<string> => {
-    const text = await records.readTail(proc.log, TEST_STACK_EXIT_LOG_TAIL)
+  /** A process that exited, as a reason: its code and its log's tail, cut once the secrets are out — a cut through one leaves its rest. */
+  const exitReason = async (record: TestStackRecord, proc: TestStackProcess): Promise<string> => {
+    const text = stackSecretUtils.scrubOf(secretsOf(record))(await records.readTail(proc.log, STACK_TROUBLE_LOG_BYTES))
 
-    return `${proc.part} exited (${proc.exitCode ?? 'signal'}) — its log ends:\n${text.trim()}`
+    return `${proc.part} exited (${proc.exitCode ?? 'signal'}) — its log ends:\n${checkReportHelper.tail(text, TEST_STACK_EXIT_LOG_TAIL).trim()}`
   }
 
   /**
@@ -199,8 +222,10 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     const logFile = p.join(record.dir, `${part}${TEST_STACK_FILES.logSuffix}`)
     // `bun dist/index.js <marker>` exactly like the preview's processes, so a leftover is recognized; the marker names
     // the stack and the part. Allow-listed: the host's own secrets never reach a server.
+    const given = childEnvHelper.compose({ ...ports.childEnv?.(), ...env, BACKEND_BOOT_ID: bootId })
+    for (const value of stackSecretUtils.of(given, record.secretNames)) record.secrets.add(value)
     const child = records.spawnLogged([TARGET_SCRIPT, `${TEST_STACK_MARKER}${record.stackId}:${part}`], {
-      cwd, log: logFile, env: childEnvHelper.compose({ ...ports.childEnv?.(), ...env, BACKEND_BOOT_ID: bootId }),
+      cwd, log: logFile, env: given,
     })
     const proc: TestStackProcess = {
       part, child, pid: child.pid, port, bootId, healthPath, log: logFile, exited: false, exitCode: null,
@@ -292,6 +317,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     }
     if (record.cancelled) return await halt(record)
 
+    record.secretNames = await ports.secretNames?.() ?? []
     const env = serverEnv(record, model)
     const identity = { stackId: record.stackId, level: record.level }
     for (const app of record.apps) {
@@ -335,7 +361,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     for (;;) {
       if (record.cancelled) return await halt(record)
       const exited = record.processes.find(proc => proc.exited)
-      if (exited != null) return await fail(record, await exitReason(exited))
+      if (exited != null) return await fail(record, await exitReason(record, exited))
       const readings = await Promise.all(record.processes.map(async proc =>
         await healthHelper.readTargetHealth(proc.port, proc.bootId, 2_000, { path: proc.healthPath })))
       const terminal = readings.findIndex(reading => reading.terminal)
@@ -424,6 +450,8 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       backend: {},
       watchdog: null,
       until: Date.now() + maxAge,
+      secretNames: [],
+      secrets: new Set(),
     }
     // Claimed before the first await: a second `up` of this tree is refused as busy from here on.
     stacks.set(root, record)
@@ -472,11 +500,13 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     if (record?.stackId === stackId) {
       if (record.phase === 'ready') {
         const exited = record.processes.find(proc => proc.exited)
-        if (exited != null) await fail(record, await exitReason(exited))
+        if (exited != null) await fail(record, await exitReason(record, exited))
         await used(record)
       }
+      // A stack coming up is asked every few seconds, and nothing has used it yet: its logs are left alone until it is up.
+      const settled = record.phase === 'ready' || record.phase === 'failed'
 
-      return answerOf(record)
+      return { ...answerOf(record), ...(settled ? reported(await troubleOf(record)) : {}) }
     }
 
     const state = await readState(stackId)
@@ -485,7 +515,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       return refuse(stackId, TestStackError.Unknown, `stack ${stackId} was started by a process that is gone — bring it down and up again`)
     }
 
-    return { stackId, ready: false, ...(state.error != null ? { error: state.error } : {}) }
+    return { stackId, ready: false, ...(state.error != null ? { error: state.error } : {}), ...reported(state.trouble) }
   }
 
   const down: TestStackHelper['down'] = async ref => {
@@ -493,9 +523,11 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     if (stackId == null) return refuse(String(ref?.stackId ?? ''), TestStackError.Invalid, 'not a stack id')
     const record = stacks.get(root)
     const held = record?.stackId === stackId
+    let trouble: TestStackTrouble[] = []
     if (held) {
       // Kept in memory while its bring-up winds down: `up` stays refused until no build writes the tree.
       record.cancelled = true
+      trouble = await troubleOf(record)
       await teardown(record)
       record.phase = 'down'
       record.error = undefined
@@ -508,7 +540,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     await removeDir(stackId)
     if (!held && state == null && swept < 1) return refuse(stackId, TestStackError.Unknown, `no stack ${stackId} in ${terms.place}`)
 
-    return { stackId, ready: false }
+    return { stackId, ready: false, ...reported(held ? trouble : state?.trouble) }
   }
 
   /** The stack of this tree when it is `stackId` and ready; the refusal text otherwise. */
@@ -516,7 +548,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     const record = stacks.get(root)
     if (record == null || record.stackId !== stackId) return `${TestStackError.Unknown}: no stack ${stackId} is up in ${terms.place}`
     const exited = record.processes.find(proc => proc.exited)
-    if (record.phase === 'ready' && exited != null) await fail(record, await exitReason(exited))
+    if (record.phase === 'ready' && exited != null) await fail(record, await exitReason(record, exited))
     if (record.phase !== 'ready' || record.stack == null || record.model == null) {
       return record.error ?? `${TestStackError.Unavailable}: stack ${stackId} is not ready (${record.phase})`
     }

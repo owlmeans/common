@@ -56,7 +56,7 @@ a planning service refuses a document in a slot its type does not declare.
   induced from that person's gap: it lives while its gap does (`gapInductionHelper.retired`), counts in the
   outcome, never in `tallyOf`; a person may clear `gap` (keep it as their own criterion), never set or change it. **`evidence` is appended** by gates, the test runner and
   explorers (`CriterionEvidence` — `kind`, `ref`, `runId`, `method`, `verdict` pass | fail | blocked, `at`,
-  `flaky?`) and never edited — `blocked`: the check could not be made, what stopped it in the excerpt; a person never writes it.
+  `flaky?`, `proof?` — the server test of a criterion no browser can show) and never edited — `blocked`: the check could not be made, what stopped it in the excerpt; a person never writes it.
 - **`AcceptanceFlow`** `{ id, title, narrative, area?, app?, step?, dependsOn?, creates?, reads?,
   requirements, criteria }`. `step` is the main-flow step that names it (ties in the build order);
   `creates` / `reads` are entity names.

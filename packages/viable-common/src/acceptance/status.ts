@@ -30,14 +30,28 @@ export const createCriterionStatusHelper = (): CriterionStatusHelper => {
     if (open.length > 0) return 'failing'
     const waivedGap = named.some(gap => gap.status === 'waived')
 
-    const latest = latestOf([...criterion.evidence ?? [], ...evidence])
-    // A check that could not be made proves nothing: like a failed one, it stands until a later one passes.
-    if ([...latest.values()].some(item => item.verdict !== 'pass')) return waivedGap ? 'waived' : 'failing'
-
+    const every = [...criterion.evidence ?? [], ...evidence]
+    // A check in the browser nobody could make says nothing once the criterion's own browser test did it and passed: what stood
+    // before that check stands again.
+    const all = every.filter(item => !(item.method === 'exploration' && item.verdict === 'blocked'
+      && every.some(test => test.method === 'e2e' && test.verdict === 'pass' && test.at > item.at)))
+    const latest = latestOf(all)
     const passes = (method: VerifyMethod): boolean => latest.get(method)?.verdict === 'pass'
+    // The server test written for a criterion no browser can show: while its method passes, a check that could not be made
+    // in the browser says nothing against it, whichever of the two came later.
+    const shown = all.some(item => item.proof === true && item.verdict === 'pass' && passes(item.method))
+    const against = (item: CriterionEvidence): boolean => item.verdict !== 'pass'
+      && !(shown && item.method === 'exploration' && item.verdict === 'blocked')
+    // A check that could not be made proves nothing: like a failed one, it stands until a later one passes. It reads as what
+    // was last seen before it, though: broken, or — where nobody saw that — not verified, never as a failure of its own.
+    const standing = [...latest.values()].filter(against)
+    const seen = latestOf(all.filter(item => item.verdict !== 'blocked'))
+    const broken = standing.some(item => item.verdict === 'fail' || seen.get(item.method)?.verdict === 'fail')
+    if (standing.length > 0) return waivedGap ? 'waived' : broken ? 'failing' : 'unverified'
+
     const required = [...new Set(criterion.verify)]
     // The agent saw it work in the running app: that proves a criterion of any method, with no test of its own.
-    const proven = passes('exploration')
+    const proven = shown || passes('exploration')
       || (required.length > 0 ? required.every(passes) : [...latest.values()].some(item => item.verdict === 'pass'))
     if (proven) return 'passing'
 

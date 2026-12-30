@@ -964,7 +964,9 @@ own-code, capability?, packages, status, reason? }` — `own-code` names no pack
 are read through `workcardCapabilitiesHelper` — `capabilitiesOf` (total),
 `grantKeysOf` (given statuses `planned`, `installed` by default, in key order), `refusedNeedsOf`,
 `blockedNeedsOf`, `unionGrantKeys`. A need's quote is the card's own words, and no count bounds the
-needs (`WORKCARD_CAPABILITY_NEEDS_MAX` stays exported, deprecated and applied nowhere). Status
+needs (`WORKCARD_CAPABILITY_NEEDS_MAX` stays exported, deprecated and applied nowhere). A kind the blueprint already
+holds is no need, except one that works only on a value the application's owner gives (`model`, `agents`, `integration`):
+it is recorded with a `stack` grant `installed` and no package, so the owner is asked for the value. Status
 `blocked` is an OPEN need — nothing met it yet (no package fits, an install failed, research did not
 settle): a gap and a question to the person, never a silent drop; `refused` is recorded only for the
 person's acceptance of a refusal, and the piece then answers a clear refusal instead of a fake. A need

@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/llm-reader",
-  "version": "0.2.9-rc.9",
+  "version": "0.2.9-rc.11",
   "description": "Read the web for an LLM: fetch, parse, describe and extract from pages, write their DESIGN.md, clone links into files and crawl sites.",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
@@ -33,7 +33,7 @@
     }
   },
   "dependencies": {
-    "@owlmeans/agent": "^0.2.9-rc.9",
+    "@owlmeans/agent": "^0.2.9-rc.11",
     "@owlmeans/context": "^0.2.8",
     "@owlmeans/error": "^0.2.8",
     "@owlmeans/llm": "^0.2.9-rc.5",
