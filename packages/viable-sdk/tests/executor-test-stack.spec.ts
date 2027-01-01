@@ -419,6 +419,62 @@ setInterval(() => { if (existsSync('break')) { ${say('ERROR', '[http] Request fa
     await settle(executor, again.stackId)
   }, 90_000)
 
+  /**
+   * A server the database refuses until its schema was dropped, the way an application is that closed a list an earlier copy
+   * stored another value of; `for ever` — a fault no empty schema cures. The driver the drop goes through is the tree's: this
+   * one keeps what it was told.
+   */
+  const refusedTree = async (forEver = false): Promise<{ root: string, dropped: () => Promise<string[]> }> => {
+    const root = await stackTree(`
+import { existsSync } from 'node:fs'
+const fits = () => ${forEver ? 'false' : "existsSync(process.cwd() + '/../../dropped.log')"}
+const ready = fits()
+Bun.serve({ port: Number(process.env.BACKEND_PORT), hostname: '127.0.0.1', fetch: () => Response.json({
+  phase: ready ? 'ready' : 'failed', bootId: process.env.BACKEND_BOOT_ID,
+  ...(ready ? { db: { ok: true } } : { error: 'resource:postgres:sync:"' + process.env.DATABASE_SCHEMA + '"."shelf": 23514 check constraint "shelf_kind_enum" is violated by some row' }),
+}) })
+`)
+    const log = path.join(root, 'dropped.log')
+    await mkdir(path.join(root, 'node_modules', 'pg'), { recursive: true })
+    await writeFile(path.join(root, 'node_modules', 'pg', 'package.json'), '{"name":"pg","version":"0.0.0","main":"index.js","type":"module"}')
+    await writeFile(path.join(root, 'node_modules', 'pg', 'index.js'), `
+import { appendFileSync } from 'node:fs'
+class Client {
+  constructor({ connectionString }) { this.url = connectionString }
+  async connect() {}
+  async query(sql) { appendFileSync(${JSON.stringify(log)}, this.url + ' ' + sql + '\\n') }
+  async end() {}
+}
+export default { Client }
+`)
+
+    return { root, dropped: async () => existsSync(log) ? (await readFile(log, 'utf8')).trim().split('\n') : [] }
+  }
+
+  test('a copy the data of an earlier one refuses is emptied and started again, and is ready', async () => {
+    const { root, dropped } = await refusedTree()
+    const executor = executorOf(root)
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted', web: false })
+    live.push({ executor, stackId: up.stackId })
+
+    expect(await settle(executor, up.stackId)).toMatchObject({ ready: true })
+    // Its own schema alone, under the login the application runs with.
+    expect(await dropped()).toEqual(['postgres://stack:spec@127.0.0.1:5999/stack DROP SCHEMA IF EXISTS "test_integration" CASCADE'])
+  }, 90_000)
+
+  test('a fault an empty database does not cure fails the copy after one more start, with the reason in full', async () => {
+    const { root, dropped } = await refusedTree(true)
+    const executor = executorOf(root)
+    const up = await command<TestStackAnswer>(executor, SlotShellCommand.TestStackUp, { ai: 'scripted', web: false })
+    live.push({ executor, stackId: up.stackId })
+    const failed = await settle(executor, up.stackId)
+
+    expect(failed.error).toStartWith(TestStackError.Failed)
+    expect(failed.error).toContain('resource:postgres:sync:"test_integration"."shelf": 23514')
+    expect(await dropped()).toHaveLength(1)
+    for (const port of [PLAN.test.api.base, PLAN.test.worker, WEB]) expect(await spawnHelper.probeListening(port)).toBe(false)
+  }, 90_000)
+
   test('refused shapes come back as typed errors, never as a throw', async () => {
     const root = await stackTree()
     const executor = executorOf(root)

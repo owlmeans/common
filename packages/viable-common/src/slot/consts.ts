@@ -49,6 +49,10 @@ export enum SlotCommandType {
  * source migrations. `Change`, `Dump` and `Restore` are the one narrow exception — the data change a
  * person asked a task for: DML only, one statement, one transaction, a row cap, a statement timeout,
  * the app role, on the preview database only, and always behind a `Dump` the agent takes first.
+ *
+ * `Repair`, `Reset`, `QueueRead` and `QueueClear` are how an agent puts a development workload's own stores right when the
+ * application no longer starts on them: the test copies' schemas ({@link TEST_SCHEMA_PREFIX}) freely, the preview's own
+ * data (`app`) behind a copy of its tables. Only an ephemeral publisher answers any of them, so production is out of reach.
  */
 export enum SlotDatabaseCommand {
   Info = 'databaseInfo',
@@ -59,7 +63,46 @@ export enum SlotDatabaseCommand {
   Dump = 'databaseDump',
   /** Put a dump back: refused unless the schema fingerprint still matches; the backend is stopped meanwhile. */
   Restore = 'databaseRestore',
+  /** Schema and data statements of an agent repairing one schema, in one transaction ({@link DATABASE_REPAIR_LIMITS}). */
+  Repair = 'databaseRepair',
+  /** Drop one schema with everything in it and leave it empty: the application creates its tables again at its next start. */
+  Reset = 'databaseReset',
+  /** The keys of the queue store, or what one of them holds ({@link QUEUE_STORE_LIMITS}). */
+  QueueRead = 'queueRead',
+  /** Delete keys of the queue store, the application's own namespace alone. */
+  QueueClear = 'queueClear',
 }
+
+/** The schema the preview's own data is in. */
+export const DATABASE_APP_SCHEMA = 'app'
+
+/** What the schema of a test copy is named by: `test_<level>`, never the preview's data. */
+export const TEST_SCHEMA_PREFIX = 'test_'
+
+/** Where the `app` tables stand as they were before an agent began to change them — one copy, made again once the application ran in between. */
+export const DATABASE_KEPT_SCHEMA = 'viable_before_repair'
+
+/** The bounds of one agent repair: its statements, what a statement may take, and how long it waits for a lock. */
+export const DATABASE_REPAIR_LIMITS = {
+  maxStatements: 40,
+  maxStatementChars: 16_000,
+  timeoutMs: 120_000,
+  lockTimeoutMs: 10_000,
+} as const
+
+/** Which part of the queue store: the preview's own jobs, or the ones of its test copies. */
+export enum QueueStoreScope {
+  App = 'app',
+  Test = 'test',
+}
+
+/** The bounds of one look into the queue store, and of what one clearing walks through. */
+export const QUEUE_STORE_LIMITS = {
+  maxKeys: 200,
+  maxPatternChars: 200,
+  maxValueBytes: 32_768,
+  maxEntries: 50,
+} as const
 
 export const DATABASE_READ_LIMITS = {
   defaultRows: 100,
@@ -527,12 +570,18 @@ export const DEFAULT_FILE_COMMAND_DEADLINE = 30_000
  *
  * A change is one statement under a 15 s timeout plus its ledger; a dump reads the whole app schema
  * under a 60 s one; a restore stops the backend, rewrites every table in one transaction under a
- * 120 s timeout and restarts the backend through its two-stage boot verdict.
+ * 120 s timeout and restarts the backend through its two-stage boot verdict. A repair and a reset copy the `app`
+ * tables first, then run in one transaction; neither stops or starts a process.
  */
 export const DATABASE_COMMAND_DEADLINES: Partial<Record<SlotDatabaseCommand, number>> = {
   [SlotDatabaseCommand.Change]: 45_000,
   [SlotDatabaseCommand.Dump]: 120_000,
   [SlotDatabaseCommand.Restore]: 420_000,
+  // The copy of the tables and the statements, each under the repair's own statement timeout.
+  [SlotDatabaseCommand.Repair]: 270_000,
+  [SlotDatabaseCommand.Reset]: 270_000,
+  [SlotDatabaseCommand.QueueRead]: 45_000,
+  [SlotDatabaseCommand.QueueClear]: 90_000,
 }
 
 /** What `Info` and `Query` get. The value the type-level branch used to hard-code. */
@@ -613,6 +662,10 @@ export const DATABASE_COMMAND_TIMEOUTS: Partial<Record<SlotDatabaseCommand, numb
   [SlotDatabaseCommand.Change]: 85_000,
   [SlotDatabaseCommand.Dump]: 160_000,
   [SlotDatabaseCommand.Restore]: 460_000,
+  [SlotDatabaseCommand.Repair]: 310_000,
+  [SlotDatabaseCommand.Reset]: 310_000,
+  [SlotDatabaseCommand.QueueRead]: 85_000,
+  [SlotDatabaseCommand.QueueClear]: 130_000,
 }
 
 /**

@@ -20,6 +20,12 @@ app a run is about: it comes up with the others (added to `apps` when they leave
 FIRST in the stack's apps — the app a test that names none reaches (the kit's `env.app()`); an unknown
 `app` is `test-stack:invalid`. Every app keeps its own test port and mount whatever the order.
 
+The apis of their own a tree serves beside its apps (`TestStackPorts.apis`, a slot's api parts: what other programs call) run in
+EVERY stack, whichever apps it was asked for: built and started like an app's api, answered at `/<mount>/api` on the stack's web
+port as on the public host — a program's call there is never given the website's page under 200 —, and listed after the apps with
+the stack's own root as `webUrl`. They have no bundle, and the IAM mock is not told of them: nobody signs in there. A developer's
+machine serves apps only.
+
 - **Up validates, answers at once** (`{ started: true, ready: false }`) and brings the stack up in the
   background, reusing what the preview already trusts:
   1. the host's server build (locally the regular Build; in a slot the libraries, apis and worker under
@@ -51,6 +57,13 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   with nothing of the tree started.
   It is `ready` when every process's health answers ready for its boot id within `readyWindowMs`
   (default `TEST_STACK_READY_WINDOW`, 120 s).
+- **Data an earlier stack left never keeps the application from starting.** A start that fails in the database's own words
+  (`slotDatabaseHelper.refusedBy`: `resource:postgres:sync:…`, `resource:postgres:constraint…`, a failed or conflicting
+  migration) stops the servers, has the host empty the level's schema (`TestStackPorts.resetData(stack, schema)`) and starts
+  them once more, with the whole ready window again. Once per `up`: refused again, the fault is in the source and the
+  stack fails with those words. A database nobody reached is no such refusal. A host without the port, or one that could
+  not empty it, leaves the failure as it is. Locally the schema is dropped by a script on the tree's own `pg`; a slot's
+  publisher empties the stack's queue database too.
 - **A port must be free or reclaimed** from a process carrying `dist/index.js` and `--viable-test=` that
   holds its listening socket; a port any other process holds fails the stack.
 - **One stack per directory** — `building`, `starting`, `ready`, or still winding down is

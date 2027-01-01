@@ -555,3 +555,41 @@ describe('agent — composition', () => {
     expect(later.calls).toEqual({ 'child:y': 1 })
   })
 })
+
+describe('agent — rewind', () => {
+  test('puts a failed run back to an earlier step, running nothing; the next invoke goes on from there', async () => {
+    const runs = createMemoryPipelineRunStore()
+    const first = deps(['c'])
+    await build(runs).invoke({ codes: ['x'] }, { runId: 'r', scope: 's', deps: first })
+    expect(first.calls).toEqual({ a: 1, b: 1, c: 1 })
+
+    const row = await build(runs).rewind('r', { from: 'b', patch: { value: 10, codes: null } })
+    expect(row.completed).toEqual(['a'])
+    expect(row.pending).toEqual(['b', 'c'])
+    expect(JSON.parse(row.state)).toEqual({ value: 10 })
+    expect(first.calls).toEqual({ a: 1, b: 1, c: 1 })
+
+    const second = deps()
+    const done = await build(runs).invoke({}, { runId: 'r', scope: 's', deps: second })
+    expect(done.status).toBe(PipelineRunStatus.Done)
+    expect(second.calls).toEqual({ b: 1, c: 1 })
+    expect(done.state.value).toBe(12)
+  })
+
+  test('takes a step as passed: the run goes on without it', async () => {
+    const runs = createMemoryPipelineRunStore()
+    await build(runs).invoke({}, { runId: 'r', scope: 's', deps: deps(['b']) })
+    await build(runs).rewind('r', { passed: ['b'] })
+    const second = deps()
+    const done = await build(runs).invoke({}, { runId: 'r', scope: 's', deps: second })
+    expect(done.status).toBe(PipelineRunStatus.Done)
+    expect(second.calls).toEqual({ c: 1 })
+  })
+
+  test('is refused for a run that is done, and for one nobody knows', async () => {
+    const runs = createMemoryPipelineRunStore()
+    await build(runs).invoke({}, { runId: 'r', scope: 's', deps: deps() })
+    await expect(build(runs).rewind('r', { from: 'a' })).rejects.toThrow('rewind')
+    await expect(build(runs).rewind('other', {})).rejects.toThrow('unknown-run')
+  })
+})

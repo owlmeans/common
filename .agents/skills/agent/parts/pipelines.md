@@ -179,6 +179,12 @@ truncated, because a resume from a cut-down state replays from one that never ex
 write first, and in a `catch` it would be forgotten. The one exception is `options.fatal`: those are written to the row Failed FIRST and then
 rethrown, so an exhausted budget never becomes a result a caller carries on from.
 
+**`rewind(runId, { from?, force?, passed?, patch? })` puts a run that ended `Failed` or `Aborted` where it should go on
+from, and runs nothing**: its next `invoke` — or its parent's `asStep` — continues it there. `from` opens that step and
+everything that waits on it (a completed `nonIdempotent` one only with `force`); `passed` takes steps as completed although
+they never were; `patch` is merged into the stored state, a key given as `null` taken out — a step's own mark, or its
+`skipWhen` passes it over. In any other status: `PipelineNotResumableError`. The composing application decides where to.
+
 **A fatal error a person resolves is logged as a stop, not a failure.** `options.expected(e)` is
 asked of an error `fatal` called fatal; a non-empty answer is its reason, and the run's terminal line
 is `warn` `Pipeline stopped` (`reason`, `step`, `message`, no stack; event `job.stop`) instead of

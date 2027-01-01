@@ -138,6 +138,9 @@ export interface LocalAppRoute {
   mount: string
   /** The app's api port — its proxy target. */
   apiPort: number
-  /** The app's built browser directory, read per request (a re-initialization may move it). */
-  webDir: () => string
+  /**
+   * The app's built browser directory, read per request (a re-initialization may move it). Absent: an api of its own —
+   * `/<mount>/api` alone is its, every other path under the mount is whoever's it would be without it.
+   */
+  webDir?: () => string
 }

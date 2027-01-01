@@ -54,7 +54,7 @@ export const createLocalServer = (
 
         return [
           { prefix: `${base}${apiPrefix}`, side: 'api', app },
-          { prefix: base === '' ? '/' : base, side: 'web', app },
+          ...(app.webDir != null ? [{ prefix: base === '' ? '/' : base, side: 'web' as const, app }] : []),
         ]
       })
       .sort((a, b) => b.prefix.length - a.prefix.length)
@@ -197,7 +197,7 @@ export const createLocalServer = (
     // The build sits at the root of its own directory; its mount is the address, not a folder.
     const inner = found.prefix === '/' ? pathname : pathname.slice(found.prefix.length)
 
-    return await serveStatic(res, found.app.webDir(), inner === '' ? '/' : inner)
+    return await serveStatic(res, found.app.webDir!(), inner === '' ? '/' : inner)
   }
 
   const handle = async (req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
