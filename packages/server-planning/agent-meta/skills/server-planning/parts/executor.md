@@ -17,7 +17,8 @@ Nothing is appended before step 11 — every refusal leaves the log untouched.
    `createdBy` gets `creatorHelper.creatorOf(scope)` (below).
 2. **Scope** — `entityId` must be present.
 3. **Idempotency** — a `key` already in the entity's log answers ITS receipt, before any
-   validation or middleware.
+   validation or middleware; under `scope.participants.sees` only to its maker and to who sees the
+   card, else `WorkcardConflict('key:taken')`.
 4. **Resolve** — the card (`WorkcardNotFound`; another entity's card is `PlanningScopeMismatch`;
    a `retype`'s new type too — `Resolved.target`, in the same layer, a retired one refused;
    one outside the scope's `projects` is `WorkcardNotFound`), its type and flow, every draft parent

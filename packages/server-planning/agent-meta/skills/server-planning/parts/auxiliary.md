@@ -27,7 +27,8 @@ case against memory, PostgreSQL and Mongo; a bare equality to false hides newly 
 The request scope supplies trusted `assigneeId` for comment authors and optional
 `defaultAssigneeId` for newly created cards. HTTP handlers stamp actor/organization context;
 `makePlanningAuth(...).scopeFor` resolves OwlMeans identities when that integration is enabled.
-Access resolvers can grant `manageAssignees` and `manageTeams` separately from card writes.
+Access resolvers can grant `manageAssignees` and `manageTeams` separately from card writes, and
+narrow whose people a request sees with `participants` (`serving` → The access resolver).
 Comments and project/team attachment require writable containing cards/projects. Auxiliary
 organization lists require authenticated organization scope; do not infer ACLs from project mode.
 

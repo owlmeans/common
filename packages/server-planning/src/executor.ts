@@ -48,6 +48,24 @@ const findByKey = async (
   return null
 }
 
+/**
+ * A key known already answers its first receipt, the card it carries included. Where customers of one planning entity must
+ * not learn of each other (`PlanningScope.participants`), it answers the person who made that write and whoever sees the
+ * card; for anybody else the key is just taken.
+ *
+ * @throws {WorkcardConflict}
+ */
+const assertKeyAnswered = async (facade: PlanningFacade, transition: Transition): Promise<void> => {
+  const { participants, projects, profileId } = facade.scope
+  if (participants?.sees == null || projects == null || (profileId != null && transition.actor.profileId === profileId)) {
+    return
+  }
+  const seen = await facade.transitions.list({ card: transition.card, size: 1 })
+  if (seen.total === 0) {
+    throw new WorkcardConflict('key:taken')
+  }
+}
+
 /** The receipt an update that changes nothing answers with: the card's latest transition. */
 const currentReceipt = async (
   store: PlanningStore, resolved: Resolved, entityId: string, opts?: ExecuteOptions
@@ -92,6 +110,7 @@ export const executeTransition = async (
   if (exec.key != null && exec.key !== '') {
     const found = await findByKey(runtime, scope.entityId, exec.key)
     if (found != null) {
+      await assertKeyAnswered(facade, found.transition)
       return await makeReceipt(found.store, found.transition, opts)
     }
   }
@@ -144,6 +163,7 @@ export const executeTransition = async (
     if (exec.key != null && exec.key !== '') {
       const winner = await transitions.byKey(scope.entityId, exec.key)
       if (winner != null) {
+        await assertKeyAnswered(facade, winner)
         return await makeReceipt(store, winner, opts)
       }
     }

@@ -1462,6 +1462,13 @@ Rules for the local executor:
   `GIT_CHANGES_LIMIT`, 2000) with `truncated`; `files: null` when there is no commit yet — this
   executor makes no baseline commit, so a fresh directory answers that — or `since` is not a
   resolvable object id (`COMMIT_HASH_RE`).
+- **The kept-branch family mirrors `@owlmeans/git`'s, over the `git` CLI** (`executor/git/checkpoints.ts`): `Checkpoint`
+  (the tree as it stands on a branch beside the current one — HEAD, index and files unmoved, staged in an index of
+  its own), `Checkpoints`, `RestoreTo` (the tree put to a commit, HEAD unmoved), `Rejoin` (a kept branch's work over
+  a clean tree, uncommitted, HEAD winning every conflict) and `DropBranch`. A branch is the family's only with its
+  mark (`branch.<name>.owlmeans-kept`): a developer's own branch of that name is refused (`branch-taken`), never
+  written, brought back or removed. Nothing of it is pushed. `RestoreTo` and `Rejoin` are among `REWRITES_TREE`, the
+  commands after which the memoized integrity verdict is dropped. `executor-git.spec.ts`.
 - **The always-keep list must not leave empty parent shells.** A wipe keeps `.viable`, `.env`, the
   web package's `.env` and `.git` whatever the caller asked, so a directory holding a kept path is
   walked and pruned rather than removed — and a keep that was not there (the web `.env` every

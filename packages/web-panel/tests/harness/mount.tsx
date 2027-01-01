@@ -31,6 +31,7 @@ import { EditorHarness } from './editor.js'
 import { PickerScreen, TranslatedPickerScreen } from './picker.js'
 import { DialogScreen } from './dialog.js'
 import { ControlsScreen } from './controls.js'
+import { DndScreen } from './dnd.js'
 import { NetworkStatusScreen } from './network.js'
 
 // A real app: a context, a layout entrypoint rendering NavLayout, and screens under it.
@@ -54,6 +55,7 @@ const alias = {
   picker: `${SERVICE}:web:picker`,
   dialog: `${SERVICE}:web:dialog`,
   controls: `${SERVICE}:web:controls`,
+  dnd: `${SERVICE}:web:dnd`,
   loading: `${SERVICE}:web:loading`,
   guarded: `${SERVICE}:web:guarded`,
   guardedHome: `${SERVICE}:web:guarded-home`,
@@ -499,6 +501,7 @@ const protocols = {
   picker: openProtocol(route(alias.picker, '/picker', frontend({ parent: BASE }))),
   dialog: openProtocol(route(alias.dialog, '/dialog', frontend({ parent: BASE }))),
   controls: openProtocol(route(alias.controls, '/controls', frontend({ parent: BASE }))),
+  dnd: openProtocol(route(alias.dnd, '/dnd', frontend({ parent: BASE }))),
   loading: openProtocol(route(alias.loading, '/loading', frontend({ parent: BASE }))),
   // Declared guarded, as a signed-in area is: the route renderer refuses a signed-out visitor too,
   // and stands down because `RequireAuth` inside claims the refusal.
@@ -534,6 +537,7 @@ const entrypoints = [
   bindScreen(protocols.picker, handler(TranslatedPickerScreen)),
   bindScreen(protocols.dialog, handler(() => <DialogScreen />)),
   bindScreen(protocols.controls, handler(() => <ControlsScreen />)),
+  bindScreen(protocols.dnd, handler(() => <DndScreen />)),
   bindScreen(protocols.loading, handler(() => <PanelLoading />)),
   bindScreen(protocols.guarded, handler(GuardedLayout)),
   bindScreen(protocols.guardedHome, handler(GuardedHome)),

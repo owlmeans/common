@@ -100,6 +100,24 @@ export interface PlanningRecordStore<R extends PlanningRecord> {
   drop: (id: string, entityId: string, version: number) => Promise<void>
 }
 
+/**
+ * Whose people and teams a scope sees and makes, inside one planning entity: an assignee and a team say whose they are by a
+ * list of marks in a custom field of their own (`fields[field]`).
+ */
+export interface PlanningParticipants {
+  /** The custom field the marks stand in. Its assignee types must admit it (an open `fields` schema, or one declaring it). */
+  field: string
+  /** The mark of what this scope makes. */
+  own: string
+  /**
+   * The marks this scope sees: an assignee carrying one of them, a team carrying `own`, and a team of a project the scope
+   * names (`PlanningScope.projects`). Everybody else reads as absent, and nothing written may refer to them. It changes only
+   * what carries `own` and no other mark, and no write of its own names a mark. Omitted — it sees and changes every one,
+   * and may name the marks itself.
+   */
+  sees?: string[]
+}
+
 export interface PlanningResourceFacade {
   assignees: {
     get: (id: string) => Promise<Assignee>

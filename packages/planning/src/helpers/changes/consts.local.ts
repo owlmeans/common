@@ -15,3 +15,6 @@ export const REQUIRED_KEYS = ['title', 'parents', 'labels', 'fields', 'category'
 
 /** Changing one of these produces a new revision of a revisioned document. */
 export const CONTENT_KEYS = ['body', 'ref', 'format', 'version']
+
+/** On a create, `null` in `changes` leaves what the draft says of one of these; it clears any other field. */
+export const KEPT_ON_NULL_KEYS = ['parent', 'parents', 'labels', 'category', 'format', 'body', 'ref', 'version']

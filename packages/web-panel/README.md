@@ -50,6 +50,9 @@ section of this manifest lists it.
   `useRecordDialog` for a record opened from a list (view, edit, create; full-screen on phones),
   `ConfirmDialog` in front of an action and `ModalHost` for `ctx.modal().request(…)`. Apps stop
   vendoring `dialog.tsx`.
+- **Drag and drop** — `@owlmeans/web-panel/dnd` (`DragArea`, `DropList`, `DragItem`) lets a person
+  move a record to another list, and with `reorder` within one: by mouse, by finger, by keyboard, or
+  by plain presses through the item's Move button. Every way ends in the same `onMove`.
 
 ## Usage
 

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/server-auth-email",
-  "version": "0.2.9-rc.5",
-  "generatedAt": "2026-12-27T17:57:08.951Z",
+  "version": "0.2.9-rc.6",
+  "generatedAt": "2026-12-30T18:36:46.024Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

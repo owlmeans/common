@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  makePlanningProtocols, PlanningForbidden, SchemaOrigin, SpecificationFormat, TransitionAction, WorkcardKind,
+  CardTypeNotAllowed, makePlanningProtocols, ParentNotFound, PlanningForbidden, SchemaOrigin, SpecificationFormat, TransitionAction, WorkcardKind,
 } from '@owlmeans/planning'
 import type { SchemaDefineReply, ScopedSchemaBundle, Specification } from '@owlmeans/planning'
 import { defineSchemas, executePlanning, getCard, listCards, listSchemas } from '../src/actions/index.js'
@@ -55,6 +55,49 @@ describe('@owlmeans/server-planning — per-project writes', () => {
     expect((await facade().cards.get(viewedTask.id!)).title).toBe('Viewed task')
     expect((await facade().cards.get(viewed.id!)).title).toBe('Viewed')
     expect((await facade().cards.list({ parent: viewed.id })).items.map(card => card.id)).toEqual([viewedTask.id])
+  })
+
+  test('a create reaches no container its writer may not write in, whichever way it names one', async () => {
+    const { context, facade, viewed, written, viewedTask, writtenTask, access, opts } = await setup()
+    const hidden = await createProject(facade(), 'Hidden')
+    const draft = { kind: WorkcardKind.Card, type: TASK, parent: written.id, title: 'Sneaky' }
+    const create = async (body: Record<string, unknown>, options = opts) =>
+      await invoke(executePlanning(tree.execute, options), context, { ...session(), body: { card: draft, action: TransitionAction.Create, ...body } })
+
+    // `changes` overlays the draft: a parent it names replaces the one the draft was let through with.
+    await expect(create({ changes: { parent: viewed.id } })).rejects.toBeInstanceOf(PlanningForbidden)
+    await expect(create({ changes: { parents: [viewed.id] } })).rejects.toBeInstanceOf(PlanningForbidden)
+    await expect(create({ changes: { parents: [writtenTask.id, viewedTask.id] } })).rejects.toBeInstanceOf(PlanningForbidden)
+    await expect(create({ changes: { parent: hidden.id } })).rejects.toBeInstanceOf(ParentNotFound)
+    await expect(create({ changes: { parents: ['nowhere'] } })).rejects.toBeInstanceOf(ParentNotFound)
+    // A project nested in a container is one more card in it, whatever the grant to create projects says.
+    const nested = { card: { kind: WorkcardKind.Project, type: PROJECT, parent: viewed.id, title: 'Nested' } }
+    const granting = (createProjects: boolean | string[]) => withAccess({ ...access, grants: { createProjects } })
+    await expect(create(nested, granting(true))).rejects.toBeInstanceOf(PlanningForbidden)
+    await expect(create({ card: { ...nested.card, parent: written.id }, changes: { parents: [viewed.id] } }, granting(true)))
+      .rejects.toBeInstanceOf(PlanningForbidden)
+
+    for (const project of [viewed, hidden]) {
+      const titles = (await facade().cards.list({ parent: project.id })).items.map(card => card.title)
+      expect(titles.filter(title => title === 'Sneaky' || title === 'Nested')).toEqual([])
+    }
+  })
+
+  test('a create says the same in its draft and in `changes`', async () => {
+    const { context, facade, written, writtenTask, access } = await setup()
+    const second = await createProject(facade(), 'Second')
+    const opts = withAccess({ ...access, projects: [...access.projects!, second.id!], writes: [written.id!, second.id!] })
+    const create = async (changes: Record<string, unknown>) => await invoke(executePlanning(tree.execute, opts), context, {
+      ...session(), body: {
+        card: { kind: WorkcardKind.Card, type: TASK, parent: written.id, title: 'Draft', description: 'Kept' },
+        action: TransitionAction.Create, changes, wait: true,
+      },
+    })
+    const card = await facade().cards.get((await create({ title: 'Overlaid', parents: [second.id] })).card.id)
+    expect({ title: card.title, description: card.description, parent: card.parent, parents: card.parents })
+      .toEqual({ title: 'Overlaid', description: 'Kept', parent: written.id!, parents: [written.id!, second.id!] })
+    // A parent that takes no such card is refused there as well.
+    await expect(create({ parents: [writtenTask.id] })).rejects.toBeInstanceOf(CardTypeNotAllowed)
   })
 
   test('a specification is written through its parent card', async () => {

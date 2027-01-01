@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-bot",
-  "version": "0.2.9-rc.8",
-  "generatedAt": "2026-12-29T22:33:18.003Z",
+  "version": "0.2.9-rc.10",
+  "generatedAt": "2026-12-31T10:56:27.891Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

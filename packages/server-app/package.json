@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-app",
-  "version": "0.2.9-rc.5",
+  "version": "0.2.9-rc.6",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -36,15 +36,15 @@
     "@owlmeans/client-entrypoint": "^0.2.9-rc.2",
     "@owlmeans/config": "^0.2.9-rc.0",
     "@owlmeans/context": "^0.2.8",
-    "@owlmeans/kluster": "^0.2.9-rc.1",
+    "@owlmeans/kluster": "^0.2.9-rc.2",
     "@owlmeans/entrypoint": "^0.2.9-rc.0",
     "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-auth": "^0.2.9-rc.5",
+    "@owlmeans/server-auth": "^0.2.9-rc.6",
     "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/server-entrypoint": "^0.2.9-rc.0",
     "@owlmeans/server-route": "^0.2.9-rc.0",
-    "@owlmeans/server-socket": "^0.2.9-rc.5",
+    "@owlmeans/server-socket": "^0.2.9-rc.6",
     "@owlmeans/static-resource": "^0.2.8"
   },
   "devDependencies": {

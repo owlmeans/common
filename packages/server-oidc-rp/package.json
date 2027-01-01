@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/server-oidc-rp",
-  "version": "0.2.9-rc.5",
+  "version": "0.2.9-rc.6",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -68,7 +68,7 @@
     "@owlmeans/resource": "^0.2.8",
     "@owlmeans/route": "^0.2.9-rc.0",
     "@owlmeans/server-api": "^0.2.9-rc.3",
-    "@owlmeans/server-auth": "^0.2.9-rc.5",
+    "@owlmeans/server-auth": "^0.2.9-rc.6",
     "@owlmeans/server-auth-session": "^0.2.9-rc.3",
     "@owlmeans/server-context": "^0.2.9-rc.1",
     "@owlmeans/server-entrypoint": "^0.2.9-rc.0",

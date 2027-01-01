@@ -1,0 +1,6 @@
+{
+  "move": "Move {{item}}",
+  "up": "Up",
+  "down": "Down",
+  "nowhere": "There is no other place to move it to."
+}

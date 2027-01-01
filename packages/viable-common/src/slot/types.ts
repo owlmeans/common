@@ -273,6 +273,31 @@ export interface SlotGitChanges {
   truncated?: boolean
 }
 
+/** What {@link SlotGitCommand.Checkpoint} answers: the commit that holds the working tree, and whether it was made now. */
+export interface SlotGitCheckpointResult {
+  commit: SlotGitCommitInfo
+  created: boolean
+}
+
+/** What {@link SlotGitCommand.Checkpoints} answers: the kept branch's latest commit and those HEAD does not hold, newest first. */
+export interface SlotGitCheckpoints {
+  tip: SlotGitCommitInfo | null
+  commits: SlotGitCommitInfo[]
+}
+
+/** What {@link SlotGitCommand.Rejoin} answers. */
+export interface SlotGitRejoinResult {
+  /** Whether the work stands in the working tree now; `false` — the branch does not hold it, or HEAD holds all of it. */
+  joined: boolean
+  /** The files both sides changed, as HEAD has them. */
+  conflicts: string[]
+}
+
+/** What {@link SlotGitCommand.DropBranch} answers. */
+export interface SlotGitDropBranchResult {
+  dropped: boolean
+}
+
 export interface SlotGitLogResult {
   commits: SlotGitCommitInfo[]
 }

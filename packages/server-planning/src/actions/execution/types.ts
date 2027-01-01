@@ -15,9 +15,10 @@ export interface ExecutionHelper {
   executeOptionsOf: (body: Pick<ExecuteRequest, 'wait' | 'timeout'>, maxPoll: number) => ExecuteOptions
   /**
    * Refuse an execution outside the access's `writes`: the card it acts on (a specification through
-   * its parent card), or every parent a create names, must be one `writableIn` admits. A create
-   * of a project is `grants.createProjects`' alone. A card or parent this scope cannot see is left to
-   * the executor, which answers it as absent.
+   * its parent card), or every parent a create names — in its draft or in `changes` — must be one
+   * `writableIn` admits. A project of its own is `grants.createProjects`' alone; a project nested in a
+   * container needs that container writable too, unless the grant names it. A card or parent this scope
+   * cannot see is left to the executor, which answers it as absent.
    *
    * @throws {PlanningForbidden}
    */

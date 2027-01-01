@@ -1,6 +1,6 @@
 {
   "name": "@owlmeans/web-panel",
-  "version": "0.2.9-rc.8",
+  "version": "0.2.9-rc.10",
   "license": "MIT",
   "homepage": "https://owlmeans.com/docs/",
   "repository": {
@@ -85,6 +85,13 @@
       "default": "./build/dialog/index.js",
       "module": "./build/dialog/index.js",
       "types": "./build/dialog/index.d.ts"
+    },
+    "./dnd": {
+      "import": "./build/dnd/index.js",
+      "require": "./build/dnd/index.js",
+      "default": "./build/dnd/index.js",
+      "module": "./build/dnd/index.js",
+      "types": "./build/dnd/index.d.ts"
     },
     "./controls": {
       "import": "./build/controls/index.js",

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/web-panel",
-  "version": "0.2.9-rc.8",
-  "generatedAt": "2026-12-29T22:33:18.007Z",
+  "version": "0.2.9-rc.10",
+  "generatedAt": "2026-12-31T10:56:27.894Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -76,6 +76,28 @@
             "DialogDescription",
             "AlertDialog",
             "@owlmeans/web-panel/dialog"
+          ]
+        },
+        {
+          "name": "dnd",
+          "file": "skills/web-panel/parts/dnd.md",
+          "description": "The ./dnd subpath — records a person moves between lists or within one (DragArea, DropList, DragItem). Every move is made by dragging or by plain presses through the item's Move button, both through one onMove. How it is laid out, run against a server and tested.",
+          "purposes": [
+            "list"
+          ],
+          "mentions": [
+            "DragArea",
+            "DropList",
+            "DragItem",
+            "DragMove",
+            "drag and drop",
+            "kanban",
+            "board",
+            "Move button",
+            "reorder",
+            "sortable",
+            "dragTo",
+            "@owlmeans/web-panel/dnd"
           ]
         },
         {

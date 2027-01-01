@@ -57,15 +57,19 @@ export const makePlanningAuth = (opts: PlanningAuthOptions): PlanningAuth => {
     if (mentionHelper.nicknameKey(identity.nickname) === '') throw new FieldsInvalid('auth:nickname-required')
     const type = identity.type ?? (kind === AssigneeKind.Human ? humanType : nonHumanType)
     const create = async (name: string): Promise<Assignee> => {
+      const save = async (nickname: string): Promise<Assignee> =>
+        await planning.assignees.create({ nickname, kind, type, fields: identity.fields ?? {}, authentication })
       // A nickname collision must never link an existing person to a different authentication subject.
-      const nickname = (await planning.assignees.list({ nickname: name, size: 1 })).total > 0 ? apart(name, identity.externalId) : name
+      const taken = (await planning.assignees.list({ nickname: name, size: 1 })).total > 0
       try {
-        return await planning.assignees.create({ nickname, kind, type, fields: identity.fields ?? {}, authentication })
+        return await save(taken ? apart(name, identity.externalId) : name)
       } catch (error) {
         if (!(error instanceof WorkcardConflict)) throw error
         const raced = await existing()
-        if (raced == null) throw error
-        return raced
+        if (raced != null) return raced
+        // The name is somebody's this scope does not see (`PlanningScope.participants`), or was taken a moment ago.
+        if (taken) throw error
+        return await save(apart(name, identity.externalId))
       }
     }
     const nickname = (await preferred?.()) ?? fit(identity.nickname) ?? subjectNickname(identity.externalId)

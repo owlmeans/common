@@ -1,6 +1,6 @@
 ---
 name: web-panel
-description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot), the connection prompts (SocketReloadDialog; NetworkStatusNotice + NetworkReloadDialog via cfg.http), and the standard dialogs (`./dialog`: RecordDialog + useRecordDialog for a record opened from a list, ConfirmDialog, the Dialog/AlertDialog primitives, ModalHost). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, opening a record, a form or a confirmation in a dialog, or letting a person choose (or showing) an icon or a colour."
+description: "How to use @owlmeans/web-panel — base browser context factory (makeContext) with shadcn/Radix + Tailwind and the default OwlMeans router wired in, the two-layer navigation shell (NavLayout/TopNav/SideNav/Footer), form/panel components, and the controlled JSON editor (`./editor`: JsonEditor), the standard icon + colour picker (`./picker`: IconColorPicker, ColorPicker, IconPicker, IconTile, ColorDot), the connection prompts (SocketReloadDialog; NetworkStatusNotice + NetworkReloadDialog via cfg.http), the standard dialogs (`./dialog`: RecordDialog + useRecordDialog for a record opened from a list, ConfirmDialog, the Dialog/AlertDialog primitives, ModalHost), drag and drop (`./dnd`: DragArea, DropList, DragItem). Auto-invoked when building a web app's makeContext, wiring its navigation or layout, importing web panel components, opening a record, a form or a confirmation in a dialog, letting a person move or order records, or letting a person choose (or showing) an icon or a colour."
 user-invocable: false
 ---
 <!-- AUTO-GENERATED — do not edit. Regenerate via sync-agent-meta. -->
@@ -26,6 +26,7 @@ root unless the import column names a subpath.
 | A link to a screen | `Link` | root | `<Link module={web.about} />` |
 | A server action a person starts — save, upload, generate: held form, spinner or bar, a toast on success AND failure | `useAction`, `ActionButton`, `ActionProgress`, `FormLock` | `./controls` | `const save = useAction(work, { success: 'Saved', failure: 'Could not save.' })`; `<ActionButton action={save} busyLabel="Saving…" onClick={() => { void save.run(draft) }}>Save</ActionButton>` |
 | A checkbox, a radio, a labelled control, a group of them | `CheckboxField`, `RadioField`, `Checkbox`, `Radio`, `Field`, `FieldGroup` | `./controls` | `<CheckboxField label="Send a copy" checked={copy} onCheckedChange={setCopy} />` |
+| Records a person moves between columns, or puts in order — by dragging or by presses alone | `DragArea`, `DropList`, `DragItem` | `./dnd` | `<DragArea onMove={next => move.run(next)}><DropList id="done" label="Done"><DragItem id={id} label={title}>…</DragItem></DropList></DragArea>` |
 | A form | `Form`, `TextInput`, `SubmitButton`, `Button`, `ButtonSelector` | root | `<Form decorate validation={schema} onSubmit={save}><TextInput name="email" label /></Form>` |
 | A panel, a heading, an error | `Block`, `Text`, `Status` | root | `<Status error={error} />` |
 | An image upload | `ImageUploader` (react-dropzone options) | root | `<ImageUploader accept={{ 'image/*': [] }} onDrop={files => upload(files[0])} previewUrl={url} />` |
@@ -75,6 +76,8 @@ root unless the import column names a subpath.
   that resolve `@/components/ui/*` is only a re-export of it). See [parts/dialog.md](parts/dialog.md).
 - **A hand-kept `busy` flag around a server call.** It dims a button and says nothing: no toast, no word of what goes on, a
   failure out of sight. Every such action is a `useAction` (see [controls](parts/controls.md)).
+- **A hand-written `draggable`, a drag-and-drop package, or a card moved by dragging only.** `./dnd` carries the card with a
+  mouse and a finger and moves it from its Move button without any dragging, through one `onMove` (see [dnd](parts/dnd.md)).
 - **`usePickerTranslate()` outside `PanelApp` / `render()`.** It needs the i18n instance and throws
   without one; the picker parts themselves never read i18n (pass `translate`, or get English).
 
@@ -120,6 +123,8 @@ repeated here, and the rows of `ThemeToggle`, `SocketReloadDialog`, `NetworkStat
 - `./dialog` — the standard dialogs, not re-exported by the root: the shadcn `Dialog*` and
   `AlertDialog*` primitives (same names and `data-slot`s, tuned for the viewport and touch),
   `RecordDialog` / `useRecordDialog`, `ConfirmDialog`, `ModalHost` — see [parts/dialog.md](parts/dialog.md)
+- `./dnd` — a board or an ordered list whose records a person moves by dragging or by presses (`DragArea`, `DropList`,
+  `DragItem`), not re-exported by the root — see [parts/dnd.md](parts/dnd.md)
 - `./controls` — the fixed-size checkbox and radio, `Field` / `FieldGroup`, and the feedback of a server action
   (`useAction`, `ActionButton`, `ActionProgress`, `FormLock`), not re-exported by the root — see [parts/controls.md](parts/controls.md)
 
@@ -224,4 +229,5 @@ Load a part on top of this core when its job is in play.
 | [consent](parts/consent.md) | Mounting cookie consent through `./consent`, its geo gate, or a host menu's cookie-settings row |
 | [picker](parts/picker.md) | Letting a person choose an icon or a colour, or rendering a stored mark (`./picker`) |
 | [dialog](parts/dialog.md) | Opening a record from a list, a form, a confirmation or any other dialog, or hosting `ctx.modal()` requests (`./dialog`) |
+| [dnd](parts/dnd.md) | Letting a person move records between lists or order them, by dragging or by presses, or testing that (`./dnd`) |
 | [controls](parts/controls.md) | Writing anything a person starts that calls the server, its progress and its toasts, a checkbox, a radio or a labelled control (`./controls`) |

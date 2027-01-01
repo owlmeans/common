@@ -1,4 +1,4 @@
-import { cardHelper, CardTypeNotAllowed, ParentNotFound, PlanningError, PlanningSchemaKind, PlanningScopeMismatch, SchemaOrigin, specificationHelper, statusHelper, TransitionAction, UnknownStatusFlow, UnknownWorkcardType, WorkcardKind, WorkcardNotFound, type AnyTypeSchema, type PlanningFacade, type PlanningSchemaRegistry, type ProjectTypeSchema, type ScopedSchemaRegistry, type Specification, type TransitionExecution, type Workcard, type WorkcardDraft } from '@owlmeans/planning'
+import { cardHelper, CardTypeNotAllowed, changesHelper, ParentNotFound, PlanningError, PlanningSchemaKind, PlanningScopeMismatch, SchemaOrigin, specificationHelper, statusHelper, TransitionAction, UnknownStatusFlow, UnknownWorkcardType, WorkcardKind, WorkcardNotFound, type AnyTypeSchema, type PlanningFacade, type PlanningSchemaRegistry, type ProjectTypeSchema, type ScopedSchemaRegistry, type Specification, type TransitionExecution, type Workcard, type WorkcardDraft } from '@owlmeans/planning'
 import { makePlanningHierarchy } from '../hierarchy.js'
 import { memoHelper } from '@owlmeans/context'
 import type { PlanningRuntime } from '../types.js'
@@ -36,7 +36,8 @@ const trim = <T extends object>(record: T | undefined): T | undefined => {
 export const makeResolveUtils = (runtime: PlanningRuntime): ResolveUtils => {
   const hierarchy = makePlanningHierarchy(runtime)
   const normalizeExecution = (input: TransitionExecution): TransitionExecution => {
-    const exec = structuredClone(input) as TransitionExecution
+    // A create says everything in its draft: the parents, the plugins' rules and the validation read that alone.
+    const exec = changesHelper.settleCreate(structuredClone(input) as TransitionExecution)
     if (exec.card != null && typeof exec.card === 'object') {
       const draft = trim(exec.card) as WorkcardDraft
       const parents = cardHelper.normalizeParents(draft.parent, draft.parents)

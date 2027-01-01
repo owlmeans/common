@@ -34,6 +34,13 @@ export interface ChangesHelper {
    */
   assertMutable: (exec: TransitionExecution, type: AnyTypeSchema) => void
   /**
+   * A create with its `changes` folded into its draft: what the card will hold is then said in one place, so whoever
+   * judges a create — access, the parents, a plugin's rules — reads the draft and misses nothing. What a create may not
+   * name in `changes` stays there for {@link ChangesHelper.assertMutable} to refuse. Any other execution is answered as
+   * it is.
+   */
+  settleCreate: (exec: TransitionExecution) => TransitionExecution
+  /**
    * The `changes`/`unset` a transition records (plan step 9).
    *
    * - `create`: the whole initial record from the draft (overlaid by `exec.changes`) — `parents`

@@ -1,6 +1,6 @@
 import type { BasicConfig, BasicContext, LazyService } from '@owlmeans/context'
 import type { AbstractRequest } from '@owlmeans/entrypoint'
-import type { AssigneeTypeSchema, AnyTypeSchema, PlanningAppDeclarations, PlanningPlugin, PlanningScope, PlanningService, PlanningStore, StatusFlowSchema, WithPlanningService, PlanningSchemaRegistry, SchemaStore, ScopedSchemaRegistry, CommitEvent, PlanningExecContext, PlanningHookContext, TransitionExecution, WorkcardDraft } from '@owlmeans/planning'
+import type { AssigneeTypeSchema, AnyTypeSchema, PlanningAppDeclarations, PlanningParticipants, PlanningPlugin, PlanningScope, PlanningService, PlanningStore, StatusFlowSchema, WithPlanningService, PlanningSchemaRegistry, SchemaStore, ScopedSchemaRegistry, CommitEvent, PlanningExecContext, PlanningHookContext, TransitionExecution, WorkcardDraft } from '@owlmeans/planning'
 import type { ApiServerAppend } from '@owlmeans/server-api'
 import type { ServerConfig, ServerContext } from '@owlmeans/server-context'
 import type { StoreRoute } from './store/types.js'
@@ -67,8 +67,9 @@ export interface PlanningAccess {
    * one of them (the same rule a narrowed read admits — the project, the cards whose `parents` name
    * it, a specification through its parent card), and `schema.define` of a project layer. A project
    * outside `projects` is still unreachable. Omitted — writes reach every project `projects` admits;
-   * present — anything else is refused with `PlanningForbidden` (403). Creating a project is
-   * `grants.createProjects`' alone; the organization-wide schema layer is `grants.defineSchemas`'.
+   * present — anything else is refused with `PlanningForbidden` (403). Creating a project of its own is
+   * `grants.createProjects`' alone, one nested in a container needs the container here as well, unless the
+   * grant names it; the organization-wide schema layer is `grants.defineSchemas`'.
    */
   writes?: string[]
   /**
@@ -82,6 +83,13 @@ export interface PlanningAccess {
    * staff-only write from a member. Omitted — the scope keeps what the extractor said, else no mark.
    */
   staff?: boolean
+  /**
+   * Whose people and teams the request sees, where one planning entity serves customers who must not learn of each
+   * other's (`PlanningScope.participants`): the endpoints of assignees, teams, comments and links are narrowed by it, and a
+   * write refers to nobody outside it. The resolver's alone — never what a scope extractor said. Omitted — every one of
+   * the entity's.
+   */
+  participants?: PlanningParticipants
 }
 
 /**

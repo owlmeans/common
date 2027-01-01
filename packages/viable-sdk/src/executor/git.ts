@@ -13,6 +13,7 @@ import {
   LOG_LIMIT, STATUS_FILES_CAP,
 } from './consts.local.js'
 import type { GitResult } from './types.local.js'
+import { makeLocalCheckpoints } from './git/checkpoints.js'
 import type { LocalGitHelper } from './git/types.js'
 
 export { CLONE_REFUSAL, IGNORE_BASELINE, REMOTE_REFUSAL } from './consts.js'
@@ -113,7 +114,7 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
    * wants credentials fails instead of blocking on a prompt no one can answer. `input`, when given,
    * is written to git's stdin (`hash-object --stdin-paths` reads its paths there).
    */
-  const git = async (args: string[], input?: string): Promise<GitResult> =>
+  const git = async (args: string[], input?: string, env: Record<string, string> = {}): Promise<GitResult> =>
     await new Promise<GitResult>(resolve => {
       const child = execFile(
         'git',
@@ -121,7 +122,7 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
         {
           cwd: dir,
           maxBuffer: MAX_OUTPUT_BUFFER,
-          env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+          env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
         },
         (error, stdout, stderr) => resolve({ ok: error == null, out: stdout, err: stderr })
       )
@@ -346,6 +347,8 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
     }
   }
 
+  const kept = makeLocalCheckpoints({ dir, git, parse: parseCommits })
+
   const _dispatch = async (
     command: SlotGitCommand, args?: Record<string, any>
   ): Promise<Record<string, unknown>> => {
@@ -471,6 +474,32 @@ export const makeLocalGitHelper = (dir: string): LocalGitHelper => {
       // braces: a command that arrives anyway answers a fact rather than failing a run.
       case SlotGitCommand.Clone:
         return { cloned: false, branch: '', head: null, result: CLONE_REFUSAL }
+
+      case SlotGitCommand.Checkpoint:
+        await ensure()
+
+        return await kept.checkpoint(args ?? {}) as unknown as Record<string, unknown>
+
+      case SlotGitCommand.Checkpoints:
+        await ensure()
+
+        return await kept.checkpoints(args ?? {}) as unknown as Record<string, unknown>
+
+      case SlotGitCommand.RestoreTo:
+        await ensure()
+        await kept.restoreTo(args ?? {})
+
+        return await status() as unknown as Record<string, unknown>
+
+      case SlotGitCommand.Rejoin:
+        await ensure()
+
+        return await kept.rejoin(args ?? {}) as unknown as Record<string, unknown>
+
+      case SlotGitCommand.DropBranch:
+        await ensure()
+
+        return await kept.dropBranch(args ?? {}) as unknown as Record<string, unknown>
 
       default:
         throw new LocalGitError(`Unknown git command: ${String(command)}`)

@@ -67,6 +67,17 @@ describe('@owlmeans/planning-auth — optional identity integration', () => {
     expect(new Set(concurrent.map(row => row.assigneeId)).size).toBe(1)
     expect((await p.assignees.get(concurrent[0].assigneeId!)).nickname).toBe('user-app:user-3')
   })
+  test('a scope that sees its own people alone adds a namesake of a hidden one, and joins one person of two circles', async () => {
+    const planning = await boot(), entityId = 'club'
+    const circle = (own: string) => makePlanningAuth({ planning: () => planning.for({ entityId, participants: { field: 'circles', own, sees: [own] } }) })
+    const [readers, bakers] = [circle('readers'), circle('bakers')]
+    const alice = await readers.assigneeFor({ externalId: 'subject-1', nickname: 'Alice' })
+    const namesake = await bakers.assigneeFor({ externalId: 'subject-2', nickname: 'Alice' })
+    expect(namesake.nickname).toBe('Alice-subject-2')
+    const joined = await bakers.assigneeFor({ externalId: 'subject-1', nickname: 'Al' })
+    expect([joined.id, joined.fields]).toEqual([alice.id, { circles: ['bakers'] }])
+    expect((await planning.for({ entityId }).assignees.get(alice.id!)).fields).toEqual({ circles: ['readers', 'bakers'] })
+  })
   test('nicknameOf falls back to the subject nickname when it fails or answers no usable name', async () => {
     const planning = await boot(), p = planning.for({ entityId: 'organization-1' })
     const answers: Record<string, () => unknown> = {

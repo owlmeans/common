@@ -3,7 +3,9 @@ import { IllegalTransition, PlanningError } from '../errors.js'
 import type { AnyTypeSchema, Specification, SpecificationSlot, TransitionExecution, Workcard, WorkcardChanges, WorkcardDraft } from '../types.js'
 import { cardHelper } from './card.js'
 import type { ChangeSet, ChangesHelper } from './changes/types.js'
-import { CONTENT_KEYS, DERIVED_KEYS, FLOW_KEYS, IDENTITY_KEYS, PROVENANCE_KEYS, REQUIRED_KEYS } from './changes/consts.local.js'
+import {
+  CONTENT_KEYS, DERIVED_KEYS, FLOW_KEYS, IDENTITY_KEYS, KEPT_ON_NULL_KEYS, PROVENANCE_KEYS, REQUIRED_KEYS,
+} from './changes/consts.local.js'
 import { specificationHelper } from './specification.js'
 import { statusHelper } from './status.js'
 import type { FlowLookup } from './types.local.js'
@@ -204,20 +206,42 @@ export const createChangesHelper = (): ChangesHelper => {
     return set
   }
 
+  const settleCreate = (exec: TransitionExecution): TransitionExecution => {
+    if (exec.action !== TransitionAction.Create || exec.card == null || typeof exec.card !== 'object' || exec.changes == null) {
+      return exec
+    }
+    const draft = { ...exec.card } as Record<string, unknown>
+    const left: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(exec.changes)) {
+      if (value === undefined) {
+        continue
+      }
+      if (key === 'status') {
+        draft.status = draft.status ?? value
+      } else if (FLOW_KEYS.includes(key) || IDENTITY_KEYS.includes(key) || PROVENANCE_KEYS.includes(key) || DERIVED_KEYS.includes(key)) {
+        left[key] = value
+      } else if (key === 'fields') {
+        draft.fields = mergeFields(draft.fields as Record<string, unknown> | undefined, value as Record<string, unknown> | null)
+      } else if (value !== null || !KEPT_ON_NULL_KEYS.includes(key)) {
+        draft[key] = value
+      }
+    }
+    const { changes: _folded, ...rest } = exec
+
+    return {
+      ...rest, card: draft as unknown as WorkcardDraft,
+      ...(Object.keys(left).length > 0 ? { changes: left as WorkcardChanges } : {}),
+    }
+  }
+
   const createOf = (
     exec: TransitionExecution, type: AnyTypeSchema, registry: FlowLookup, at: string, slot?: SpecificationSlot | null
   ): ChangeSet => {
     if (typeof exec.card === 'string') {
       throw new PlanningError('malformed:create-without-draft')
     }
-    const draft: WorkcardDraft = exec.card
-    const overlay = Object.fromEntries(Object.entries(exec.changes ?? {})
-      .filter(([key]) => !FLOW_KEYS.includes(key) && !IDENTITY_KEYS.includes(key) && !PROVENANCE_KEYS.includes(key)
-        && !DERIVED_KEYS.includes(key))
-    ) as WorkcardChanges
-
-    const parent = overlay.parent ?? draft.parent
-    const flows = statusHelper.initialFlowsOf(type, registry, draft.status ?? exec.changes?.status)
+    const draft = settleCreate(exec).card as WorkcardDraft
+    const flows = statusHelper.initialFlowsOf(type, registry, draft.status)
     const intrinsic = statusHelper.resolveIntrinsic(type, flows, registry)
 
     const record: Record<string, unknown> = {
@@ -229,11 +253,10 @@ export const createChangesHelper = (): ChangesHelper => {
       reporter: draft.reporter,
       assignee: draft.assignee,
       mode: draft.mode ?? (draft.kind === WorkcardKind.Project ? 'opened' : undefined),
-      ...overlay,
-      labels: [...new Set(overlay.labels ?? draft.labels ?? [])],
-      parent,
-      parents: cardHelper.normalizeParents(parent, overlay.parents ?? draft.parents),
-      fields: mergeFields(draft.fields, overlay.fields),
+      labels: [...new Set(draft.labels ?? [])],
+      parent: draft.parent,
+      parents: cardHelper.normalizeParents(draft.parent, draft.parents),
+      fields: mergeFields(draft.fields),
       flows,
       status: flows[statusHelper.primaryFlowOf(type)],
       intrinsic,
@@ -241,14 +264,13 @@ export const createChangesHelper = (): ChangesHelper => {
     }
 
     if (draft.kind === WorkcardKind.Specification) {
-      const body = overlay.body ?? draft.body
       Object.assign(record, {
-        category: overlay.category ?? draft.category ?? slot?.category,
-        format: overlay.format ?? draft.format ?? slot?.format ?? SpecificationFormat.Markdown,
-        body,
-        ref: overlay.ref ?? draft.ref,
-        version: overlay.version ?? draft.version ?? slot?.version,
-        bodyChars: specificationHelper.bodyCharsOf(body),
+        category: draft.category ?? slot?.category,
+        format: draft.format ?? slot?.format ?? SpecificationFormat.Markdown,
+        body: draft.body,
+        ref: draft.ref,
+        version: draft.version ?? slot?.version,
+        bodyChars: specificationHelper.bodyCharsOf(draft.body),
         revision: specificationHelper.nextRevision(null, slot),
       })
     }
@@ -328,7 +350,7 @@ export const createChangesHelper = (): ChangesHelper => {
     set.unset.length === 0 && Object.entries(set.changes).every(([, value]) =>
       value === undefined || (isPlainObject(value) && Object.keys(value).length === 0))
 
-  return { sameValue, mergeFields, applyUnset, assertMutable, computeChanges, isEmptyChange }
+  return { sameValue, mergeFields, applyUnset, assertMutable, settleCreate, computeChanges, isEmptyChange }
 }
 
 export const changesHelper = createChangesHelper()

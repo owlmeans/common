@@ -48,7 +48,9 @@ end by the card hierarchy, a team or assignee end by the organization (both are 
 never project-scoped). So a narrowed member still lists every team-member edge of the organization —
 `relationships.list({ from: team, type: PLANNING_TEAM_MEMBER, fromKind: PlanningResourceKind.Team,
 toKind: PlanningResourceKind.Assignee })` — while an edge to a missing or another organization's end
-stays hidden, and a link with a card end is decided by its card ends alone.
+stays hidden, and a link with a card end is decided by its card ends alone. Where customers share one
+planning entity, `PlanningScope.participants` (`{ field, own, sees? }`) narrows people and teams
+themselves by the marks in their `fields[field]`: `server-planning`, `serving`.
 
 Hierarchy uses existing `parent` and direct `parents`, with optional derived `parentType`.
 Declare compatible `parents: { types?, required? }` and `children: { types }` on card schemas.

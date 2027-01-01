@@ -1,4 +1,4 @@
-import type { AssigneeSchemaRegistry, AssigneeTypeSchema, PlanningResourceFacade, PlanningRecordStore, Assignee, Team, Comment, CommentMention } from './resources/types.js'
+import type { AssigneeSchemaRegistry, AssigneeTypeSchema, PlanningParticipants, PlanningResourceFacade, PlanningRecordStore, Assignee, Team, Comment, CommentMention } from './resources/types.js'
 import type { PlanningResourceKind, ProjectMode } from './consts.js'
 import type { BasicConfig, BasicContext } from '@owlmeans/context'
 import type { Criteria, ListOptions, ListResult, ResourceRecord } from '@owlmeans/resource'
@@ -954,6 +954,12 @@ export interface PlanningScope {
    * keeping a write from members refuses a PERSON without it, never a service.
    */
   staff?: boolean
+  /**
+   * Whose people and teams this scope sees and makes, where one planning entity serves customers who must not learn of
+   * each other's. Every assignee and team of the entity when omitted. Like `projects`: decided by the host for the
+   * verified request, never read from request data, advisory on a client.
+   */
+  participants?: PlanningParticipants
 }
 
 export interface PlanningFacade extends PlanningResourceFacade {

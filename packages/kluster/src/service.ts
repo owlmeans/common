@@ -4,6 +4,7 @@ import { assertContext, createLazyService } from '@owlmeans/context'
 import { KubeConfig, CoreV1Api, ApiException, NetworkingV1Api, AppsV1Api, CustomObjectsApi } from '@kubernetes/client-node'
 import { readConfigValue } from '@owlmeans/server-config'
 import { logger } from '@owlmeans/log'
+import { klusterTransport } from './transport.js'
 import type { Config, Context } from './types.local.js'
 
 const log = logger('kluster')
@@ -88,6 +89,7 @@ export const makeKlusterService = (alias: string = DEFAULT_ALIAS): KlusterServic
     if (service.config == null || service.api == null) {
       service.config = new KubeConfig()
       service.config.loadFromDefault()
+      klusterTransport.bind(service.config)
       service.api = service.config.makeApiClient(CoreV1Api)
     }
 

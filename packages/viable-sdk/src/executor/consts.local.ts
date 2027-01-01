@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { CENSUS_SKIP_DIRS, CONNECT_MARKER_DIR, LAYOUT_MARKERS, type TargetLayout } from '@owlmeans/viable-common'
+import { CENSUS_SKIP_DIRS, CONNECT_MARKER_DIR, LAYOUT_MARKERS, SlotGitCommand, type TargetLayout } from '@owlmeans/viable-common'
 
 export const STARTUP_LOG_CAP = 16_384
 
@@ -64,6 +64,24 @@ export const CHANGES_LIMIT = 2000
  * never option-shaped, because it lands in argv. Anything else reads as an unknown base.
  */
 export const COMMIT_HASH_RE = /^[0-9a-f]{7,64}$/
+
+/** A branch name as it may reach argv — `@owlmeans/git`'s `BRANCH_RE`. */
+export const BRANCH_RE = /^[A-Za-z0-9._][A-Za-z0-9._/-]{0,199}$/
+
+/** The index a snapshot is staged in, the mark of a branch this family made, and the merge that brings one back. */
+export const CHECKPOINT_INDEX = 'checkpoint-index'
+
+export const KEPT_KEY = 'owlmeans-kept'
+
+export const REJOIN_CONFIG = ['-c', 'merge.renames=false', '-c', 'merge.directoryRenames=false', '-c', 'diff.renames=false']
+
+/** The git commands after which the memoized integrity verdict describes a tree that is no more. */
+export const REWRITES_TREE: ReadonlySet<SlotGitCommand> = new Set([
+  SlotGitCommand.Discard, SlotGitCommand.RevertTo, SlotGitCommand.RestoreTo, SlotGitCommand.Rejoin,
+])
+
+/** An index entry that removes its path (`update-index --index-info`). */
+export const NO_ENTRY = `0 ${'0'.repeat(40)}`
 
 // Unit separator: it cannot appear in any of the fields, so a subject with tabs or spaces in it
 // still parses.

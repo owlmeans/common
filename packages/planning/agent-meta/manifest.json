@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/planning",
-  "version": "0.2.9-rc.2",
-  "generatedAt": "2026-12-30T10:28:50.345Z",
+  "version": "0.2.9-rc.4",
+  "generatedAt": "2026-12-30T18:36:46.011Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
@@ -74,6 +74,7 @@
             "applyRelationship",
             "changesHelper",
             "computeChanges",
+            "settleCreate",
             "assertMutable",
             "isEmptyChange",
             "queryHelper",

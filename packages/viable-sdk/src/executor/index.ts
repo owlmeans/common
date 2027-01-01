@@ -1,8 +1,9 @@
 import p from 'node:path'
 
-import { SlotCommandType, SlotFileCommand, SlotGitCommand, SlotShellCommand, type CheckJobRef, type CheckJobStartArgs, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, type TestStackRef, slotCommandHelper } from '@owlmeans/viable-common'
+import { SlotCommandType, SlotFileCommand, SlotShellCommand, type CheckJobRef, type CheckJobStartArgs, type SlotCommandPayload, type SlotGitCommand as SlotGitCommandType, type SubProject, type TestStackRef, slotCommandHelper } from '@owlmeans/viable-common'
 
 import { createLocalFileHelper } from './files.js'
+import { REWRITES_TREE } from './consts.local.js'
 import { makeLocalGitHelper } from './git.js'
 import { integrityHelper } from './integrity.js'
 import { makeLayoutHelper } from './layout.js'
@@ -280,8 +281,8 @@ export const makeLocalSlotExecutor = (
 
         case SlotCommandType.Git: {
           const result = await makeLocalGitHelper(root).dispatchGitCommand(command as SlotGitCommandType, args)
-          if (command === SlotGitCommand.Discard || command === SlotGitCommand.RevertTo) {
-            // Both rewrite the working tree wholesale, so the memoized verdict describes a tree
+          if (REWRITES_TREE.has(command as SlotGitCommandType)) {
+            // They rewrite the working tree wholesale, so the memoized verdict describes a tree
             // that no longer exists.
             integrityHelper.forgetIntegrity()
           }

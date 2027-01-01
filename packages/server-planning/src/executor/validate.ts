@@ -255,6 +255,36 @@ const assertRelationships = async (
   }
 }
 
+/**
+ * Under a scope that sees some of the people alone (`PlanningScope.participants`), what a card newly refers to is what
+ * the scope sees: its assignee and reporter, and every relationship a field of it holds. Anybody else is absent, so a card
+ * is never given to a person, and never tied to a record, of somebody else's.
+ */
+const assertReferences = async (exec: TransitionExecution, resolved: Resolved, facade: PlanningFacade): Promise<void> => {
+  if (facade.scope.participants?.sees == null) {
+    return
+  }
+  const said = (resolved.create ? exec.card : exec.changes ?? {}) as Pick<WorkcardDraft, 'assignee' | 'reporter' | 'fields'>
+  const type = exec.action === TransitionAction.Retype ? resolved.target ?? resolved.type : resolved.type
+  const valuesOf = (value: unknown): string[] =>
+    (Array.isArray(value) ? value : [value]).filter((id): id is string => typeof id === 'string' && id !== '')
+  const references = [
+    { kind: PlanningResourceKind.Assignee, next: said.assignee, held: resolved.card?.assignee },
+    { kind: PlanningResourceKind.Assignee, next: said.reporter, held: resolved.card?.reporter },
+    ...(type.relationships ?? []).flatMap(({ field, toKind = PlanningResourceKind.Workcard }) =>
+      field == null ? [] : [{ kind: toKind, next: said.fields?.[field], held: resolved.card?.fields[field] }]),
+  ]
+  for (const { kind, next, held } of references) {
+    for (const id of valuesOf(next).filter(id => !valuesOf(held).includes(id))) {
+      const target = kind === PlanningResourceKind.Assignee ? await facade.assignees.load(id)
+        : kind === PlanningResourceKind.Team ? await facade.teams.load(id) : await facade.cards.load(id)
+      if (target == null) {
+        throw new RelationshipRefused(`reference:${kind}:${id}`)
+      }
+    }
+  }
+}
+
 /** Edges between two cards: an assignee or a team at either end is a reference, not a card link. */
 const cardEdge = (edge: { fromKind?: PlanningResourceKind, toKind?: PlanningResourceKind }): boolean =>
   (edge.fromKind ?? PlanningResourceKind.Workcard) === PlanningResourceKind.Workcard
@@ -353,7 +383,8 @@ const assertRetype = async (
 /**
  * Step 6: shape, flow rule, immutables (`createdBy` among them, `creatorHelper.assertCreatorFixed`),
  * a retype's own checks, `fields` and labels (a retype's against the type it makes), parent moves,
- * the specification slot and relationships — in that order.
+ * the specification slot, relationships and, under a scope narrowed by `participants`, what the card
+ * newly refers to — in that order.
  * Nothing is written by a refusal here.
  *
  * @throws {PlanningError} `malformed:*` / `immutable:*`
@@ -373,4 +404,5 @@ export const validateExecution = async (
   await assertParentMove(exec, resolved, runtime, facade)
   await assertSpecification(exec, resolved, facade)
   await assertRelationships(exec, resolved, facade)
+  await assertReferences(exec, resolved, facade)
 }

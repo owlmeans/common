@@ -30,9 +30,13 @@ export const makeRequestScope = (req: AbstractRequest): RequestScope => {
   const scopeOf = (extra?: Partial<PlanningScope>): PlanningScope => scopeWith(makeEntityScope(req).requireEntityKey(), extra)
 
   const accessScopeOf = (access: PlanningAccess, extra?: Partial<PlanningScope>): PlanningScope => {
-    const { projects: _projects, entityId: _entityId, ...rest } = extra ?? {}
+    const { projects: _projects, entityId: _entityId, participants: _participants, ...rest } = extra ?? {}
     // The resolver's staff decision wins over the extractor's: it is the access decision.
-    const scope = scopeWith(access.entityId, access.staff != null ? { ...rest, staff: access.staff } : rest)
+    const scope = scopeWith(access.entityId, {
+      ...rest,
+      ...(access.staff != null ? { staff: access.staff } : {}),
+      ...(access.participants != null ? { participants: access.participants } : {}),
+    })
 
     return access.projects != null ? { ...scope, projects: [...access.projects] } : scope
   }

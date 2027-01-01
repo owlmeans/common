@@ -4,7 +4,7 @@ import fse from 'fs-extra'
 import os from 'node:os'
 import path from 'node:path'
 
-import { SlotGitCommand, type SlotGitChanges, type SlotGitCommitInfo, type SlotGitStatus } from '@owlmeans/viable-common'
+import { SlotGitCommand, type SlotGitChanges, type SlotGitCheckpointResult, type SlotGitCommitInfo, type SlotGitStatus } from '@owlmeans/viable-common'
 
 import { GitDirtyTree } from '../src/executor/errors.js'
 import { makeLocalGitHelper } from '../src/executor/git.js'
@@ -95,6 +95,79 @@ describe.skipIf(!HAS_GIT)('viable-sdk — local git', () => {
 
   const commit = async (dir: string, message: string): Promise<SlotGitCommitInfo | null> =>
     (await run(dir, SlotGitCommand.Commit, { message })).commit as SlotGitCommitInfo | null
+
+  describe('a card\'s work kept on a branch beside the developer\'s own', () => {
+    const BRANCH = 'US-9RDRV'
+    const project = async (): Promise<{ root: string, write: (file: string, text: string) => Promise<void>, read: (file: string) => Promise<string | null> }> => {
+      const root = await sandbox({ 'a.ts': 'a: 1\n', 'b.ts': 'b: 1\n' })
+      await run(root, SlotGitCommand.Ensure)
+      await commit(root, 'the application')
+
+      return {
+        root,
+        write: async (file, text) => { await fse.outputFile(path.join(root, file), text) },
+        read: async file => await fse.readFile(path.join(root, file), 'utf8').catch(() => null),
+      }
+    }
+
+    test('a snapshot leaves the tree alone, and the tree goes back to it', async () => {
+      const { root, write, read } = await project()
+      await write('a.ts', 'a: works\n')
+      const before = await status(root)
+      const kept = await run(root, SlotGitCommand.Checkpoint, { branch: BRANCH, message: 'works' }) as unknown as SlotGitCheckpointResult
+      expect(kept.created).toBe(true)
+      expect(await status(root)).toEqual(before)
+
+      await write('a.ts', 'a: broken\n')
+      await write('extra/broken.ts', '???\n')
+      await run(root, SlotGitCommand.RestoreTo, { hash: kept.commit.hash })
+      expect(await read('a.ts')).toBe('a: works\n')
+      expect(await read('extra/broken.ts')).toBeNull()
+      expect((await status(root)).head).toEqual(before.head)
+    })
+
+    test('discarded work comes back over the developer\'s own edits, theirs winning', async () => {
+      const { root, write, read } = await project()
+      await write('a.ts', 'a: the card\n')
+      await write('card.ts', 'the card\n')
+      await run(root, SlotGitCommand.Checkpoint, { branch: BRANCH, message: 'stopped here' })
+      await run(root, SlotGitCommand.Discard)
+      await write('a.ts', 'a: the developer\n')
+      await write('b.ts', 'b: the developer\n')
+      await commit(root, 'an edit')
+
+      expect(await run(root, SlotGitCommand.Rejoin, { branch: BRANCH })).toEqual({ joined: true, conflicts: ['a.ts'] })
+      expect([await read('a.ts'), await read('b.ts'), await read('card.ts')]).toEqual(['a: the developer\n', 'b: the developer\n', 'the card\n'])
+
+      expect(await run(root, SlotGitCommand.DropBranch, { branch: BRANCH })).toEqual({ dropped: true })
+      expect(await run(root, SlotGitCommand.Checkpoints, { branch: BRANCH })).toEqual({ tip: null, commits: [] })
+    })
+
+    test('an earlier commit of the branch comes back when it is named, and one the branch never held does not', async () => {
+      const { root, write, read } = await project()
+      await write('card.ts', 'first\n')
+      const first = await run(root, SlotGitCommand.Checkpoint, { branch: BRANCH, message: 'first' }) as unknown as SlotGitCheckpointResult
+      await write('card.ts', 'second\n')
+      await run(root, SlotGitCommand.Checkpoint, { branch: BRANCH, message: 'second' })
+      await run(root, SlotGitCommand.Discard)
+
+      expect(await run(root, SlotGitCommand.Rejoin, { branch: BRANCH, hash: first.commit.hash })).toEqual({ joined: true, conflicts: [] })
+      expect(await read('card.ts')).toBe('first\n')
+
+      await run(root, SlotGitCommand.Discard)
+      expect(await run(root, SlotGitCommand.Rejoin, { branch: BRANCH, hash: 'a'.repeat(40) })).toEqual({ joined: false, conflicts: [] })
+      expect(await read('card.ts')).toBeNull()
+    })
+
+    test('a branch of that name the developer made is theirs', async () => {
+      const { root, write } = await project()
+      execFileSync('git', ['branch', BRANCH], { cwd: root })
+      await write('a.ts', 'a: 2\n')
+      await expect(run(root, SlotGitCommand.Checkpoint, { branch: BRANCH, message: 'x' })).rejects.toThrow('branch-taken')
+      expect(await run(root, SlotGitCommand.DropBranch, { branch: BRANCH })).toEqual({ dropped: false })
+      await expect(run(root, SlotGitCommand.Checkpoint, { branch: 'main', message: 'x' })).rejects.toThrow('branch-checked-out')
+    })
+  })
 
   describe('ensure', () => {
     test('creates the repository on `main` and is idempotent', async () => {

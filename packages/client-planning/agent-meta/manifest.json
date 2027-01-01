@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/client-planning",
-  "version": "0.2.9-rc.8",
-  "generatedAt": "2026-12-27T17:57:08.897Z",
+  "version": "0.2.9-rc.10",
+  "generatedAt": "2026-12-30T18:36:46.013Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {

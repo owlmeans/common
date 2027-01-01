@@ -22,6 +22,8 @@ lets a config value *be* a cluster lookup instead of a hardcoded address.
 | `KlusterService` | Service interface — the lookups and API factories below, plus `api` (`CoreV1Api`) and `config` (the loaded `KubeConfig`) |
 | `KlusterConfig` | Server config plus `kluster?: { namespace? }` |
 | `isNotFoundError(e)` | True for a 404 across every shape the client library reports one in |
+| `createKlusterTransport(options?)` / `klusterTransport` | `bind(config)`: every API client a `KubeConfig` makes from then on ends, answered or not |
+| `KlusterAnswerLost` | The error of a request nobody answered (`method`, `path`, `answerMs`) |
 | `DEFAULT_ALIAS` / `KLUSTER_SERVICE_ALIAS` | The service alias (`kluster`) |
 | `DIRECTIVE` (`kluster`), `SEP` (`:`) | The config-directive prefix and separator |
 | `ACT_HOST` (`hostname`), `ACT_SERVICE` (`service`) | The directive actions |
@@ -109,6 +111,13 @@ const kluster = context.service<KlusterService>(KLUSTER)
 await kluster.ready()
 const apps = kluster.makeAppsApi()
 ```
+
+**A request always ends.** The client library sets no limit of its own, so a lost answer would hold its caller for
+ever. The service binds its config to `klusterTransport`: a whole answer, body included, has 65 seconds — the API
+server itself ends an ordinary request after 60, so nothing slower is cut. A read is asked up to three times; a write
+is sent once, because it may have landed, and ends as `KlusterAnswerLost`: read the object back before writing again.
+A watch and a followed log stay open. A `KubeConfig` an app builds itself is bound the same way
+(`klusterTransport.bind(config)`); `KubernetesObjectApi.makeApiClient(config)` builds its own client and is not bound.
 
 Wrap a get whose absence is expected with `isNotFoundError` instead of matching on a status field —
 the client library reports 404 under several different shapes.

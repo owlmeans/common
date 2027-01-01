@@ -16,7 +16,9 @@ schema-only and safe for clients. Server hosts may set `attributeCreates: true`,
 defaultAssignee?, nicknameOf? })` creates one context-bound adapter. `assigneeFor({ externalId, nickname,
 kind?, type?, fields? })` resolves the stable provider/subject link within the organization entity;
 it never identifies a user by display name. Nickname collisions create a distinct nickname rather
-than repointing an existing identity. Concurrent creation rereads the stable identity on conflict.
+than repointing an existing identity, a namesake the facade's scope does not see (`PlanningScope.participants`)
+included. Concurrent creation rereads the stable identity on conflict. Under `participants` pass
+`planning` a facade carrying them: the person's assignee is made, or joined, under the scope's own mark.
 
 `scopeFor(scope)` resolves verified profileId/userId and returns `assigneeId`, with optional
 `defaultAssigneeId`. A person's assignee is created as `user-<externalId>` unless the host passes

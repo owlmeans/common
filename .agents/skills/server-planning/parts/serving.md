@@ -37,7 +37,7 @@ metadata:
 
 ### The access resolver
 
-`opts.access: (req, ctx) => Promise<{ entityId, projects?, writes?, grants?, staff? }>` is the hosting app's
+`opts.access: (req, ctx) => Promise<{ entityId, projects?, writes?, grants?, staff?, participants? }>` is the hosting app's
 decision per request; a throw is the request's answer (an `AuthForbidden` answers 403).
 
 - `entityId` is the resolver's — never the token's, never `opts.scope`'s.
@@ -48,8 +48,8 @@ decision per request; a throw is the request's answer (an `AuthForbidden` answer
   `ParentNotFound`. Links, transitions and commits use current endpoint/card ancestry, with a
   cached project fallback only for purged records. A link with no card end (a team's member,
   `PLANNING_TEAM_MEMBER`) is listed when both its ends are a team or an assignee of the caller's
-  organization: those records are organization-wide, so a narrowed caller reads every team's
-  roster. Subscriptions and commit waits enforce the same visibility.
+  organization: those records are organization-wide, so a caller narrowed by `projects` alone reads
+  every team's roster (`participants` narrows it). Subscriptions and commit waits enforce the same visibility.
 - **Narrowed lists, counts and summaries use the allowed recursive descendant IDs before paging.**
   A specification is admitted through the same containing-card hierarchy as a single read.
   Do not replace this with a direct-parent query or a filter applied after pagination.
@@ -61,10 +61,12 @@ decision per request; a throw is the request's answer (an `AuthForbidden` answer
 - `writes` is the subset of projects the person may WRITE in (`projects` are the ones they VIEW).
   `execute` on a card, specification or link needs it to be writable — the recursive ancestor
   rule over `writes`: a card admitted directly or through a writable parent path. A create needs
-  every named parent writable; reparenting checks every supplied destination parent. A create at the root
-  (no parent, not a project) is refused. `schema.define` of a project layer needs the project in
+  every parent it names writable, whichever way it names them: what a create says in `changes` is folded into its
+  draft first (`changesHelper.settleCreate`), so `parents` there are judged, resolved and validated as the draft's own. A
+  project created inside another needs that one writable too, or named by `grants.createProjects`. Reparenting checks
+  every supplied destination parent. A create at the root (no parent, not a project) is refused. `schema.define` of a project layer needs the project in
   `writes`. A refusal is `PlanningForbidden` (403, `forbidden:writes:<id>`), checked before the grants
-  and before the executor. NOT governed by it: a project create (`grants.createProjects` alone) and
+  and before the executor. NOT governed by it: a project created at the root (`grants.createProjects` alone) and
   the organization layer (`grants.defineSchemas`). A card the scope cannot see is still answered
   as absent by the executor. Omitted — every visible project is writable.
   `tests/writes.spec.ts` pins viewer, writer and omitted.
@@ -79,6 +81,21 @@ decision per request; a throw is the request's answer (an `AuthForbidden` answer
   (triage, approval) from a member whose `writes` reach the card — refusing a scope that names a person
   (`profileId`) without the mark, never a service's scope, which names none. `tests/access.spec.ts`
   pins it.
+- `participants: { field, own, sees? }` — whose PEOPLE the request sees, where one planning entity
+  serves customers who must not learn of each other's. Assignees and teams carry marks in
+  `fields[field]`; `own` is stamped on everybody the scope makes, `sees` lists the marks it sees
+  (omitted — everybody: the scope changes any of them, and its writes may name other marks). It is the resolver's alone: an extractor's is
+  dropped. Omitted — every participant of the entity, as `projects` never narrows them. Under `sees`
+  (`src/participants.ts`; `tests/participants.spec.ts`):
+  - lists, `get`, `load`, members and team-member edges are narrowed before paging and counting; a
+    hidden person is absent. A team is seen by its makers and on the projects of the scope it stands on;
+  - no draft or update names, moves or clears a mark, and a record is read with the marks it may see;
+  - a record several customers share is read, never changed (`PlanningForbidden`);
+  - creating somebody hidden by the same `authentication` joins them: the one record takes the mark
+    and is answered. A hidden person's nickname stays taken (`WorkcardConflict`);
+  - a write newly refers to nobody and nothing hidden — assignee, reporter, field-backed targets
+    (`RelationshipRefused('reference:<kind>:<id>')`), a comment's mentions — while what a card holds stays;
+  - an idempotency key of a write on a hidden card is taken (`WorkcardConflict('key:taken')`), never its receipt.
 
 ## Mounting in a target
 

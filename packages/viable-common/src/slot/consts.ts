@@ -118,6 +118,23 @@ export enum SlotGitCommand {
   SetRemote = 'setRemote',
   Push = 'push',
   Pull = 'pull',
+  /**
+   * Keep the working tree as it stands on a branch BESIDE the one it is on: `{ branch, message }` →
+   * `{ commit, created }`. HEAD, the index and the files stay as they are; the branch is never pushed. An executor
+   * that predates it refuses the command — a caller then goes on without it.
+   */
+  Checkpoint = 'checkpoint',
+  /** What such a branch holds that HEAD does not: `{ branch }` → `{ tip, commits }`. */
+  Checkpoints = 'checkpoints',
+  /** The working tree put to what a commit holds, HEAD unmoved: `{ hash }` → the git status. What stood is not kept. */
+  RestoreTo = 'restoreTo',
+  /**
+   * A kept branch's work brought into a clean working tree over what HEAD became since, never committed, HEAD winning
+   * every conflict: `{ branch, hash? }` → `{ joined, conflicts }`; `hash` — a commit the branch holds, else its latest.
+   */
+  Rejoin = 'rejoin',
+  /** Remove a kept branch: `{ branch }` → `{ dropped }`. One the platform did not make is left alone. */
+  DropBranch = 'dropBranch',
 }
 
 export enum SlotFileCommand {

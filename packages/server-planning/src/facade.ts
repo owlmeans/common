@@ -6,6 +6,7 @@ import { makeDefinitions } from './definitions.js'
 import { executeTransition } from './executor.js'
 import type { PlanningRuntime } from './types.js'
 import { makePlanningHierarchy } from './hierarchy.js'
+import { makeScopeParticipants } from './participants.js'
 import type { CommitHub } from './store/types.js'
 
 /**
@@ -42,7 +43,8 @@ export const projectCriteriaOf = (projects: readonly string[], through: readonly
  * assignees are organization-wide, so no project narrows them. A link with a card end is decided
  * by its card ends alone; a link with none (a team-member edge) is listed when both ends are
  * records of this organization, and concealed when either is missing, another organization's or
- * of any other kind.
+ * of any other kind. `scope.participants` narrows the people and the teams themselves
+ * (`makeScopeParticipants`): an end of a team-member edge outside it conceals the edge.
  *
  * `definitions` is present when the default store holds data-defined schemas; a model is then
  * built over the registry of the card's own project.
@@ -55,8 +57,8 @@ export const makeStoreFacade = (runtime: PlanningRuntime, scope: PlanningScope):
     record != null && record.entityId === entityId ? record : null
   /**
    * Whether a relationship end that is not a card — a team or an assignee — is a record of this
-   * organization. Teams and assignees are organization-wide, so no project narrows them; any other
-   * kind is never admitted this way. `memo` belongs to one `relationships.list` call, keyed
+   * organization the scope sees. Teams and assignees are organization-wide, so no project narrows them —
+   * `scope.participants` alone does; any other kind is never admitted this way. `memo` belongs to one `relationships.list` call, keyed
    * `${kind}:${id}`.
    */
   const directoryKnown = async (
@@ -65,13 +67,20 @@ export const makeStoreFacade = (runtime: PlanningRuntime, scope: PlanningScope):
     const key = `${kind}:${id}`
     let known = memo.get(key)
     if (known == null) {
-      known = (async () => mine(kind === PlanningResourceKind.Team ? await reader().teams?.get(id, entityId)
-        : kind === PlanningResourceKind.Assignee ? await reader().assignees?.get(id, entityId) : null) != null)()
+      known = (async () => {
+        if (kind === PlanningResourceKind.Team) {
+          const team = mine(await reader().teams?.get(id, entityId))
+          return team != null && await participants.seesTeam(team)
+        }
+        const person = kind === PlanningResourceKind.Assignee ? mine(await reader().assignees?.get(id, entityId)) : null
+        return person != null && participants.seesAssignee(person)
+      })()
       memo.set(key, known)
     }
     return await known
   }
 
+  const participants = makeScopeParticipants(scope, () => reader().links)
   const hierarchy = makePlanningHierarchy(runtime)
   const visible = async (card: Workcard | null): Promise<Workcard | null> =>
     card != null && await hierarchy.visible(card, projects) ? card : null
@@ -216,7 +225,7 @@ export const makeStoreFacade = (runtime: PlanningRuntime, scope: PlanningScope):
         const items: Relationship[] = []
         const directory = new Map<string, Promise<boolean>>()
         for (const link of presented) {
-          if (projects == null) { items.push(link); continue }
+          if (projects == null && !participants.narrowed()) { items.push(link); continue }
           const endpoints: string[] = []
           if ((link.fromKind ?? PlanningResourceKind.Workcard) === PlanningResourceKind.Workcard) endpoints.push(link.from)
           if ((link.toKind ?? PlanningResourceKind.Workcard) === PlanningResourceKind.Workcard) endpoints.push(link.to)

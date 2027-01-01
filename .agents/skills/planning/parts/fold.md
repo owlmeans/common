@@ -3,7 +3,7 @@ name: fold
 description: The pure fold (applyTransition, applyRelationship), what computeChanges records and assertMutable refuses, and the one query translation with its wire form.
 metadata:
   purposes: query, state
-  mentions: applyHelper, applyTransition, applyRelationship, changesHelper, computeChanges, assertMutable, isEmptyChange, queryHelper, criteriaOf, listOptionsOf, summaryOf, wireHelper, encodeWorkcardQuery, decodeWorkcardQuery, WorkcardQuery
+  mentions: applyHelper, applyTransition, applyRelationship, changesHelper, computeChanges, settleCreate, assertMutable, isEmptyChange, queryHelper, criteriaOf, listOptionsOf, summaryOf, wireHelper, encodeWorkcardQuery, decodeWorkcardQuery, WorkcardQuery
 ---
 
 # @owlmeans/planning — The fold and querying
@@ -35,7 +35,8 @@ metadata:
 - create — the whole initial record: normalized `parents`, every flow at its initial status (the
   draft's `status` for the primary), mirrored `status`/`intrinsic`, `closedAt` when it starts
   closed; a specification gets its format, `bodyChars` and revision 1 when the slot is revisioned.
-  The code must already be on the draft (the executor mints first);
+  The code must already be on the draft (the executor mints first), and what a create says in `changes` stands
+  on the draft before access is judged (`changesHelper.settleCreate(exec)`): a parent named there is a parent like any other;
 - update — only differing values; `null` or `exec.unset` clears a field that has one; a moved
   `parent` replaces the old one in `parents`; changed content of a revisioned document sets
   `revision + 1`. An update that changes nothing is `changesHelper.isEmptyChange` and must append nothing;

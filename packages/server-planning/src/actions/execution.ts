@@ -1,5 +1,5 @@
 import {
-  cardHelper, DEFAULT_COMMIT_TIMEOUT, PlanningForbidden, TransitionAction, WorkcardKind,
+  cardHelper, changesHelper, DEFAULT_COMMIT_TIMEOUT, PlanningForbidden, TransitionAction, WorkcardKind,
 } from '@owlmeans/planning'
 import type {
   ExecuteOptions, ExecuteRequest, PlanningFacade, PlanningScope, TransitionExecution, Workcard,
@@ -29,8 +29,10 @@ export const createExecutionHelper = (): ExecutionHelper => {
   }
 
   const assertExecutionWrites = async (
-    facade: PlanningFacade, exec: TransitionExecution, access?: PlanningAccess
+    facade: PlanningFacade, input: TransitionExecution, access?: PlanningAccess
   ): Promise<void> => {
+    // A create may name its parents in `changes` as well: they are judged like the draft's own.
+    const exec = changesHelper.settleCreate(input)
     if (access?.writes == null) {
       return
     }
@@ -47,14 +49,15 @@ export const createExecutionHelper = (): ExecutionHelper => {
     }
 
     if (exec.action === TransitionAction.Create && exec.card != null && typeof exec.card === 'object') {
-      if (exec.card.kind === WorkcardKind.Project) {
-        return
-      }
       const parents = cardHelper.normalizeParents(exec.card.parent, exec.card.parents)
+      const nests = exec.card.kind === WorkcardKind.Project
       if (parents.length === 0) {
+        // A project of its own stands in no container: the grant alone decides it.
+        if (nests) return
         throw new PlanningForbidden('writes:root')
       }
-      for (const id of parents) {
+      const granted = nests && Array.isArray(access.grants?.createProjects) ? access.grants.createProjects : []
+      for (const id of parents.filter(parent => !granted.includes(parent))) {
         const parent = await facade.cards.load(id)
         if (parent != null && !await admitted(parent)) {
           throw new PlanningForbidden(`writes:${id}`)
@@ -75,8 +78,9 @@ export const createExecutionHelper = (): ExecutionHelper => {
   }
 
   const assertExecutionGranted = async (
-    facade: PlanningFacade, exec: TransitionExecution, access?: PlanningAccess
+    facade: PlanningFacade, input: TransitionExecution, access?: PlanningAccess
   ): Promise<void> => {
+    const exec = changesHelper.settleCreate(input)
     await assertExecutionWrites(facade, exec, access)
     if (access?.grants == null) {
       return
