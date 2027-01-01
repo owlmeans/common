@@ -20,6 +20,12 @@ app a run is about: it comes up with the others (added to `apps` when they leave
 FIRST in the stack's apps — the app a test that names none reaches (the kit's `env.app()`); an unknown
 `app` is `test-stack:invalid`. Every app keeps its own test port and mount whatever the order.
 
+The apis of their own a tree serves beside its apps (`TestStackPorts.apis`, a slot's api parts: what other programs call) run in
+EVERY stack, whichever apps it was asked for: built and started like an app's api, answered at `/<mount>/api` on the stack's web
+port as on the public host — a program's call there is never given the website's page under 200 —, and listed after the apps with
+the stack's own root as `webUrl`. They have no bundle, and the IAM mock is not told of them: nobody signs in there. A developer's
+machine serves apps only.
+
 - **Up validates, answers at once** (`{ started: true, ready: false }`) and brings the stack up in the
   background, reusing what the preview already trusts:
   1. the host's server build (locally the regular Build; in a slot the libraries, apis and worker under
