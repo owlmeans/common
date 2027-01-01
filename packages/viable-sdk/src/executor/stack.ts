@@ -4,7 +4,7 @@ import p from 'node:path'
 
 import {
   TEST_AI_MODES, TEST_STACK_ON, TestEnv, TestLevel, appMapHelper, targetPortsHelper,
-  type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef, type TestStackTrouble,
+  slotDatabaseHelper, type SlotAppClaim, type TestAiMode, type TestStackAnswer, type TestStackRef, type TestStackTrouble,
 } from '@owlmeans/viable-common'
 
 import { childEnvHelper } from './child-env.js'
@@ -74,6 +74,9 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       part: proc.part === TEST_WORKER_PART ? proc.part : `${proc.part}${STACK_TROUBLE_API}`, file: proc.log,
     })), secretsOf(record))
 
+  /** Everything of a stack that answers under a mount, the apps first. */
+  const serversOf = (record: TestStackRecord): SlotAppClaim[] => [...record.apps, ...record.apis]
+
   const stateOf = (record: TestStackRecord): TestStackState => ({
     stackId: record.stackId,
     ai: record.ai,
@@ -138,11 +141,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
   const teardown = async (record: TestStackRecord): Promise<void> => {
     if (record.watchdog != null) clearTimeout(record.watchdog)
     record.watchdog = null
-    await Promise.all(record.processes.map(async proc => {
-      // A leader still running is killed by its pid; an exited one's pid may be another's by now: its group only.
-      if (!proc.exited) await records.killGroup(proc.pid, { term: TEST_STACK_TERM_MS })
-      records.reapGroup(proc.pid)
-    }))
+    await stopServers(record)
     if (record.server != null) {
       await record.server.close().catch(() => undefined)
       record.server = null
@@ -241,13 +240,70 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     return null
   }
 
+  /** Spawn every server of the stack: each app's api, each api of its own, then the worker. Why it could not be done, or `null`. */
+  const serve = async (record: TestStackRecord, env: Record<string, string>): Promise<{ reason: string, code?: TestStackError } | null> => {
+    const identity = { stackId: record.stackId, level: record.level }
+    for (const app of serversOf(record)) {
+      const cwd = ports.apiDir(app)
+      if (cwd == null || !await built(cwd)) return { reason: `the api of ${app.name} has no build output (${TARGET_SCRIPT})` }
+      const base = await ports.apiEnv(app)
+      const store = ports.valkeyEnv(identity, base)
+      // A job against the stack reaches the worker through the store the first app's api uses.
+      if (Object.keys(record.backend).length < 1) record.backend = store
+      const refused = await start(record, app.name, cwd, testApiPort(app), appMapHelper.healthPath(app), {
+        ...base, ...env, ...store, BACKEND_PORT: `${testApiPort(app)}`,
+      })
+      if (refused != null) return { reason: refused, code: TestStackError.Refused }
+    }
+    const worker = ports.workerDir()
+    if (worker == null) return null
+    if (!await built(worker)) return { reason: `the worker has no build output (${TARGET_SCRIPT})` }
+    const base = await ports.workerEnv()
+    const refused = await start(record, TEST_WORKER_PART, worker, plan.test.worker, TEST_WORKER_HEALTH_PATH, {
+      ...base, ...env, ...ports.valkeyEnv(identity, base), BACKEND_PORT: `${plan.test.worker}`,
+    })
+
+    return refused != null ? { reason: refused, code: TestStackError.Refused } : null
+  }
+
+  const stopServers = async (record: TestStackRecord): Promise<void> => {
+    await Promise.all(record.processes.map(async proc => {
+      // A leader still running is killed by its pid; an exited one's pid may be another's by now: its group only.
+      if (!proc.exited) await records.killGroup(proc.pid, { term: TEST_STACK_TERM_MS })
+      records.reapGroup(proc.pid)
+    }))
+  }
+
+  /**
+   * The copy's schema emptied, with its servers stopped: they create every table again when they start. Whether it was —
+   * a host that may not empty it, or could not, leaves the failure as it is.
+   */
+  const empty = async (record: TestStackRecord, reason: string): Promise<boolean> => {
+    if (ports.resetData == null) return false
+    await stopServers(record)
+    record.processes = []
+    const schema = slotDatabaseHelper.testSchemaOf(record.level)
+    try {
+      await ports.resetData({ stackId: record.stackId, level: record.level }, schema)
+    } catch (error) {
+      log.warn('The data of a test stack was not emptied', { stackId: record.stackId, schema, error })
+
+      return false
+    }
+    log.info('A test stack did not start on the data an earlier one left: emptied, and started again', {
+      stackId: record.stackId, schema, reason: checkReportHelper.tail(reason, TEST_STACK_EXIT_LOG_TAIL),
+    })
+
+    return true
+  }
+
   /** The variables every server of the stack runs with, over its own environment and beside its port. */
   const serverEnv = (record: TestStackRecord, model: TestModelEndpoint): Record<string, string> => ({
     BACKEND_HOST: 'localhost',
     FRONTEND_HOST: 'localhost',
     FRONTEND_PORT: `${webPort}`,
     WORKER_PORT: `${plan.test.worker}`,
-    DATABASE_SCHEMA: `test_${record.level}`,
+    DATABASE_SCHEMA: slotDatabaseHelper.testSchemaOf(record.level),
     HTTP_ERROR_EXPOSURE: 'development',
     // The stack speaks plain HTTP on localhost: the api builds its URLs (the sign-in redirect) as `http://`.
     APP_UNSECURE: 'true',
@@ -279,7 +335,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     record.model = model
     if (record.cancelled) return await halt(record)
 
-    const serverBuilt = await ports.buildServer(record.apps.map(app => app.name))
+    const serverBuilt = await ports.buildServer(serversOf(record).map(app => app.name))
     if (serverBuilt != null) return await fail(record, `the build failed:\n${serverBuilt}`)
     // The browser bundles are the stack's unless its caller said no browser opens it (`web: false`, a server-side test
     // call): then the servers run alone, and the web port answers each app's api by its mount and serves no page.
@@ -300,7 +356,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
 
     const worker = ports.workerDir()
     const bound = [
-      ...record.apps.map(testApiPort), ...(worker != null ? [plan.test.worker] : []), webPort,
+      ...serversOf(record).map(testApiPort), ...(worker != null ? [plan.test.worker] : []), webPort,
       ...(ports.iam != null ? [plan.test.iam] : []),
     ]
     for (const port of bound) {
@@ -319,27 +375,8 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
 
     record.secretNames = await ports.secretNames?.() ?? []
     const env = serverEnv(record, model)
-    const identity = { stackId: record.stackId, level: record.level }
-    for (const app of record.apps) {
-      const cwd = ports.apiDir(app)
-      if (cwd == null || !await built(cwd)) return await fail(record, `the api of ${app.name} has no build output (${TARGET_SCRIPT})`)
-      const base = await ports.apiEnv(app)
-      const store = ports.valkeyEnv(identity, base)
-      // A job against the stack reaches the worker through the store the first app's api uses.
-      if (Object.keys(record.backend).length < 1) record.backend = store
-      const refused = await start(record, app.name, cwd, testApiPort(app), appMapHelper.healthPath(app), {
-        ...base, ...env, ...store, BACKEND_PORT: `${testApiPort(app)}`,
-      })
-      if (refused != null) return await fail(record, refused, TestStackError.Refused)
-    }
-    if (worker != null) {
-      if (!await built(worker)) return await fail(record, `the worker has no build output (${TARGET_SCRIPT})`)
-      const base = await ports.workerEnv()
-      const refused = await start(record, TEST_WORKER_PART, worker, plan.test.worker, TEST_WORKER_HEALTH_PATH, {
-        ...base, ...env, ...ports.valkeyEnv(identity, base), BACKEND_PORT: `${plan.test.worker}`,
-      })
-      if (refused != null) return await fail(record, refused, TestStackError.Refused)
-    }
+    const stopped = await serve(record, env)
+    if (stopped != null) return await fail(record, stopped.reason, stopped.code)
     if (record.cancelled) return await halt(record)
 
     const createServer = await ports.server()
@@ -348,24 +385,39 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     // Always the apps: the server itself decides whether they are routed by mount.
     const server = createServer(() => ownWeb(record, first), {
       apiPort: testApiPort(first),
-      apps: record.apps.map(app => ({
-        name: app.name, mount: app.mount, apiPort: testApiPort(app), webDir: () => ownWeb(record, app),
-      })),
+      apps: [
+        ...record.apps.map(app => ({
+          name: app.name, mount: app.mount, apiPort: testApiPort(app), webDir: () => ownWeb(record, app),
+        })),
+        ...record.apis.map(api => ({ name: api.name, mount: api.mount, apiPort: testApiPort(api) })),
+      ],
     })
     await server.listen(webPort)
     record.server = server
     await persist(record)
 
     const windowMs = ports.readyWindowMs ?? TEST_STACK_READY_WINDOW
-    const deadline = Date.now() + windowMs
+    let deadline = Date.now() + windowMs
+    let emptied = false
     for (;;) {
       if (record.cancelled) return await halt(record)
       const exited = record.processes.find(proc => proc.exited)
-      if (exited != null) return await fail(record, await exitReason(record, exited))
-      const readings = await Promise.all(record.processes.map(async proc =>
+      const readings = exited != null ? [] : await Promise.all(record.processes.map(async proc =>
         await healthHelper.readTargetHealth(proc.port, proc.bootId, 2_000, { path: proc.healthPath })))
       const terminal = readings.findIndex(reading => reading.terminal)
-      if (terminal >= 0) return await fail(record, `${record.processes[terminal].part}: ${readings[terminal].reason}`)
+      const ended = exited != null ? await exitReason(record, exited)
+        : terminal >= 0 ? `${record.processes[terminal].part}: ${readings[terminal].reason}` : null
+      if (ended != null) {
+        // What an earlier start left in the copy's data does not fit the application of now. It is nobody's data.
+        if (emptied || !slotDatabaseHelper.refusedBy(ended) || !await empty(record, ended)) return await fail(record, ended)
+        emptied = true
+        if (record.cancelled) return await halt(record)
+        const again = await serve(record, env)
+        if (again != null) return await fail(record, again.reason, again.code)
+        await persist(record)
+        deadline = Date.now() + windowMs
+        continue
+      }
       if (readings.every(reading => reading.ready)) break
       if (Date.now() > deadline) {
         const waiting = readings.map((reading, at) => reading.ready ? null : `${record.processes[at].part}: ${reading.reason}`)
@@ -380,9 +432,9 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
     record.stack = {
       stackId: record.stackId,
       ai: record.ai,
-      apps: record.apps.map(app => ({
+      apps: serversOf(record).map(app => ({
         name: app.name,
-        webUrl: `${webs[0]}/${app.mount === '' ? '' : `${app.mount}/`}`,
+        webUrl: `${webs[0]}/${app.mount === '' || record.apis.includes(app) ? '' : `${app.mount}/`}`,
         apiUrl: `http://localhost:${testApiPort(app)}/${appMapHelper.apiBase(app)}`,
       })),
     }
@@ -436,6 +488,7 @@ export const makeTestStackSupervisor = (dir: string, ports: TestStackPorts): Tes
       web: args.web !== false,
       // The app a run is about first: the stack's first app is the one a test that names none reaches.
       apps: lead == null ? chosen : [...chosen.filter(app => app.name === lead), ...chosen.filter(app => app.name !== lead)],
+      apis: (ports.apis?.() ?? []).filter(api => !all.some(app => app.name === api.name)),
       args,
       phase: 'building',
       processes: [],

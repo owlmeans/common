@@ -147,14 +147,20 @@ export interface TestStackIamPort {
 export interface TestStackPorts extends TestHostPorts {
   /** The apps the tree serves (`main` first), as claims. */
   apps: () => SlotAppClaim[]
-  /** Build what a stack runs from the CURRENT tree — the libraries, the named apps' apis, the worker. Error text or `null`. */
+  /**
+   * The apis of their own the tree serves beside them — what other programs call: no browser bundle, nobody signs in
+   * there. Every stack runs them, whichever apps it was asked for: a program's call is answered at `/<mount>/api` on the
+   * stack's web port as on the public host, and they are listed after the apps (`webUrl`: the stack's own root). Absent: none.
+   */
+  apis?: () => SlotAppClaim[]
+  /** Build what a stack runs from the CURRENT tree — the libraries, the named apps' and apis' packages, the worker. Error text or `null`. */
   buildServer: (apps: readonly string[]) => Promise<string | null>
   /**
    * Build one app's browser bundle with `env` over its own build environment and put it at `into`, the preview
    * keeping (or getting back) its own bundle. Error text or `null`. Never asked for a stack started `web: false`.
    */
   buildWeb: (app: SlotAppClaim, env: Record<string, string>, into: string) => Promise<string | null>
-  /** An app's api package, absolute; `null` for one the tree does not have. */
+  /** The api package of an app, or of an api of its own, absolute; `null` for one the tree does not have. */
   apiDir: (app: SlotAppClaim) => string | null
   /** The worker package, absolute; `null` when the tree has none. */
   workerDir: () => string | null
@@ -170,6 +176,12 @@ export interface TestStackPorts extends TestHostPorts {
   secretNames?: () => readonly string[] | Promise<readonly string[]>
   /** The queue store a server of the stack runs on, given its own environment — what a job on the stack gets too. */
   valkeyEnv: (stack: TestStackIdentity, base: Record<string, string>) => Record<string, string>
+  /**
+   * Drop the schema a stack keeps its data in, with the jobs its queue store holds. Asked once per start, its servers
+   * stopped, when the database is what refused them: rows of an earlier application a new rule forbids, a migration over a
+   * table that is no more the one it expects. Rejects when it could not. Absent: the host leaves the data to its owner.
+   */
+  resetData?: (stack: TestStackIdentity, schema: string) => Promise<void>
   /** The stack's sign-in; absent: the tree's own. */
   iam?: TestStackIamPort
   /** The stack's web server; `null` when this runtime carries none (a stack is then unavailable). */

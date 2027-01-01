@@ -1,4 +1,4 @@
-import { type SlotCommandType, type SlotDatabaseCommand, type SlotFileCommand, type SlotGitCommand, type SlotShellCommand, type SubProject, WorkloadKind } from './consts.js'
+import { type QueueStoreScope, type SlotCommandType, type SlotDatabaseCommand, type SlotFileCommand, type SlotGitCommand, type SlotShellCommand, type SubProject, WorkloadKind } from './consts.js'
 import type { TargetLayout } from '../integrity/consts.js'
 
 export type SlotCommand = SlotFileCommand | SlotShellCommand | SlotGitCommand | SlotDatabaseCommand
@@ -117,6 +117,96 @@ export interface SlotDatabaseRestoreResult {
   rows?: number
   /** The restarted backend's boot verdict: `null` it booted, text why it did not. Absent when it was never stopped. */
   boot?: string | null
+  error?: SlotDatabaseError
+}
+
+/** What a repair and a reset work on. */
+export interface SlotDatabaseWork {
+  /** `DATABASE_APP_SCHEMA`, or the schema of a test copy (`TEST_SCHEMA_PREFIX`…). */
+  schema: string
+}
+
+/** `SlotDatabaseCommand.Repair`'s arguments. */
+export interface SlotDatabaseRepairArgs extends SlotDatabaseWork {
+  /** One statement each, run in this order in one transaction with `schema` first on the search path. */
+  statements: string[]
+}
+
+/** What a repair and a reset leave behind of the tables they changed. */
+export interface SlotDatabaseKept {
+  /**
+   * `DATABASE_KEPT_SCHEMA`, once it holds the `app` tables as they were when the application last ran on them. It is made
+   * before the first change of `app` after that; every later change leaves it as it is until the application ran again.
+   */
+  kept?: string
+}
+
+/** What `SlotDatabaseCommand.Repair` answers. A failed one changed nothing. */
+export interface SlotDatabaseRepairResult extends SlotDatabaseKept {
+  ok: boolean
+  /** The rows each statement touched, in order; `0` of one that touches none. */
+  rows?: number[]
+  /** Of a failed one: the statement it stopped at, counted from 1; absent — it stopped before any ran. */
+  at?: number
+  error?: SlotDatabaseError
+}
+
+/** `SlotDatabaseCommand.Reset`'s arguments. */
+export interface SlotDatabaseResetArgs extends SlotDatabaseWork {}
+
+/** What `SlotDatabaseCommand.Reset` answers. */
+export interface SlotDatabaseResetResult extends SlotDatabaseKept {
+  ok: boolean
+  /** How many tables the schema held. */
+  tables?: number
+  error?: SlotDatabaseError
+}
+
+/** `SlotDatabaseCommand.QueueRead`'s arguments: the keys a pattern matches, or what one key holds. */
+export interface SlotQueueReadArgs {
+  /** Default the preview's own. */
+  scope?: QueueStoreScope
+  /** A key as the listing names it; given, its content is answered. */
+  key?: string
+  /**
+   * A glob over the keys inside the application's namespace; default every one. In the test copies' scope it may name one
+   * copy's database first, as the listing does: `3:queue:mail:*`.
+   */
+  pattern?: string
+}
+
+/** One key of the queue store. */
+export interface SlotQueueKey {
+  /** Without the application's namespace; a test copy's with the number of its database first (`3:queue:mail:wait`). */
+  key: string
+  type: string
+  /** Entries of a list, a set, a hash or a stream; characters of a string. */
+  size: number
+}
+
+/** What `SlotDatabaseCommand.QueueRead` answers. */
+export interface SlotQueueReadResult {
+  ok: boolean
+  /** How many keys matched, the ones not listed included. */
+  total?: number
+  keys?: SlotQueueKey[]
+  /** The content of the asked key, as JSON text. */
+  value?: string
+  truncated?: boolean
+  error?: SlotDatabaseError
+}
+
+/** `SlotDatabaseCommand.QueueClear`'s arguments. */
+export interface SlotQueueClearArgs {
+  scope: QueueStoreScope
+  /** A glob, as in {@link SlotQueueReadArgs.pattern}; default every key of the scope. */
+  pattern?: string
+}
+
+/** What `SlotDatabaseCommand.QueueClear` answers. */
+export interface SlotQueueClearResult {
+  ok: boolean
+  removed?: number
   error?: SlotDatabaseError
 }
 

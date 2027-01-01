@@ -51,6 +51,13 @@ FIRST in the stack's apps — the app a test that names none reaches (the kit's 
   with nothing of the tree started.
   It is `ready` when every process's health answers ready for its boot id within `readyWindowMs`
   (default `TEST_STACK_READY_WINDOW`, 120 s).
+- **Data an earlier stack left never keeps the application from starting.** A start that fails in the database's own words
+  (`slotDatabaseHelper.refusedBy`: `resource:postgres:sync:…`, `resource:postgres:constraint…`, a failed or conflicting
+  migration) stops the servers, has the host empty the level's schema (`TestStackPorts.resetData(stack, schema)`) and starts
+  them once more, with the whole ready window again. Once per `up`: refused again, the fault is in the source and the
+  stack fails with those words. A database nobody reached is no such refusal. A host without the port, or one that could
+  not empty it, leaves the failure as it is. Locally the schema is dropped by a script on the tree's own `pg`; a slot's
+  publisher empties the stack's queue database too.
 - **A port must be free or reclaimed** from a process carrying `dist/index.js` and `--viable-test=` that
   holds its listening socket; a port any other process holds fails the stack.
 - **One stack per directory** — `building`, `starting`, `ready`, or still winding down is

@@ -881,6 +881,40 @@ export const makePipeline = <S extends PipelineState, C>(
     updatedAt: nowIso(),
   })
 
+  /** The stored row of a run of this pipeline, at this version — refused otherwise. */
+  const storedOf = async (runId: string): Promise<PipelineRun> => {
+    const existing = (await runs?.load(runId)) ?? null
+    if (existing == null) {
+      throw new AgentRunStateError(`unknown-run:${runId}`)
+    }
+    if (existing.pipeline !== spec.alias) {
+      throw new PipelineVersionError(
+        `${runId}: run belongs to "${existing.pipeline}", not "${spec.alias}"`,
+      )
+    }
+    if (existing.version !== spec.version) {
+      throw new PipelineVersionError(
+        `${runId}: run is version ${existing.version}, spec is ${spec.version}`,
+      )
+    }
+
+    return existing
+  }
+
+  /** The completed steps left once a step and all that waits on it are open again, and those steps. */
+  const reopened = (
+    { runId, completed }: PipelineRun, { from, force }: { from?: string, force?: boolean },
+  ): { completed: string[], chosen?: ReadonlySet<string> } => {
+    if (from == null) return { completed: [...completed] }
+    const rerun = specModel.descendants(from)
+    const blocked = rerun.filter(step => completed.includes(step) && specModel.stepOf(step)?.nonIdempotent === true)
+    if (blocked.length > 0 && force !== true) {
+      throw new PipelineNotIdempotentError(`${runId}:${blocked.join(',')}`)
+    }
+
+    return { completed: completed.filter(step => !rerun.includes(step)), chosen: new Set(rerun) }
+  }
+
   const model: PipelineModel<S, C> = {
     spec: () => spec,
 
@@ -957,33 +991,8 @@ export const makePipeline = <S extends PipelineState, C>(
     },
 
     resume: async (runId, args) => {
-      const existing = (await runs?.load(runId)) ?? null
-      if (existing == null) {
-        throw new AgentRunStateError(`unknown-run:${runId}`)
-      }
-      if (existing.pipeline !== spec.alias) {
-        throw new PipelineVersionError(
-          `${runId}: run belongs to "${existing.pipeline}", not "${spec.alias}"`,
-        )
-      }
-      if (existing.version !== spec.version) {
-        throw new PipelineVersionError(
-          `${runId}: run is version ${existing.version}, spec is ${spec.version}`,
-        )
-      }
-
-      let completed = [...existing.completed]
-      let chosen: ReadonlySet<string> | undefined
-      if (args.from != null) {
-        const rerun = specModel.descendants(args.from)
-        chosen = new Set(rerun)
-        const blocked = rerun.filter(step =>
-          completed.includes(step) && specModel.stepOf(step)?.nonIdempotent === true)
-        if (blocked.length > 0 && args.force !== true) {
-          throw new PipelineNotIdempotentError(`${runId}:${blocked.join(',')}`)
-        }
-        completed = completed.filter(step => !rerun.includes(step))
-      }
+      const existing = await storedOf(runId)
+      const { completed, chosen } = reopened(existing, args)
 
       const row: PipelineRun = {
         ...existing,
@@ -1018,6 +1027,32 @@ export const makePipeline = <S extends PipelineState, C>(
       await hold(row, existing, args.owner, true)
 
       return await execute(row, live, new Set(completed), args, { mode: 'continue', ...(chosen != null ? { rerun: chosen } : {}) })
+    },
+
+    rewind: async (runId, args) => {
+      const existing = await storedOf(runId)
+      if (existing.status !== PipelineRunStatus.Failed && existing.status !== PipelineRunStatus.Aborted) {
+        throw new PipelineNotResumableError(`${runId}:rewind:${existing.status}`)
+      }
+      const open = reopened(existing, args).completed
+      const completed = order.filter(step => open.includes(step) || args.passed?.includes(step) === true)
+      const state: Record<string, unknown> = JSON.parse(existing.state === '' ? '{}' : existing.state)
+      for (const [key, value] of Object.entries(args.patch ?? {})) {
+        if (value == null) delete state[key]
+        else state[key] = value
+      }
+      const text = JSON.stringify(state)
+      const row: PipelineRun = {
+        ...existing, completed, pending: order.filter(step => !completed.includes(step)), state: text, stateChars: text.length,
+        failedAt: undefined, error: undefined,
+      }
+      await hold(row, existing, undefined, true)
+      log.info('Pipeline rewound', {
+        alias: spec.alias, runId, steps: total, inherited: completed.length,
+        ...(args.from != null ? { from: args.from } : {}), ...(args.passed != null && args.passed.length > 0 ? { passed: [...args.passed] } : {}),
+      }, { event: 'job.rewind' })
+
+      return row
     },
 
     snapshot: async runId => (await runs?.load(runId)) ?? null,
