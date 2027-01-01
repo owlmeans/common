@@ -31,6 +31,8 @@ export interface TestStackRecord {
   /** Whether the stack builds and serves its apps' browser bundles: false only when its caller said `web: false`. */
   web: boolean
   apps: SlotAppClaim[]
+  /** The apis of their own that run with them (`TestStackPorts.apis`). */
+  apis: SlotAppClaim[]
   /** The `TestStackUp` arguments as they came: the host's relay and sign-in read their own fields. */
   args: object
   phase: TestStackPhase

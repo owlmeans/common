@@ -45,3 +45,10 @@ export const TEST_STACK_PROVIDER_KEYS = Object.freeze(['OPENAI_API_KEY', 'ANTHRO
 
 /** The share of its age a used stack has lost before that age is given again: a use a second writes no ticket a second. */
 export const TEST_STACK_RENEW_SHARE = 0.1
+
+/** How the schema of a stack is dropped on a machine that has only the tree: a script on the tree's own database driver. */
+export const TEST_STACK_DROP_SCHEMA_ENV = 'TEST_STACK_DROP_SCHEMA'
+export const TEST_STACK_DROP_SCRIPT = 'import pg from "pg"; '
+  + 'const client = new pg.Client({ connectionString: process.env.DATABASE_URL }); await client.connect(); '
+  + `try { await client.query("DROP SCHEMA IF EXISTS \\"" + process.env.${TEST_STACK_DROP_SCHEMA_ENV} + "\\" CASCADE") } finally { await client.end() }`
+export const TEST_STACK_DROP_TIMEOUT = 60_000

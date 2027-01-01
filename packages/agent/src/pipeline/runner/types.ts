@@ -392,10 +392,28 @@ export interface PipelineStepMapping<S extends PipelineState, PS extends Pipelin
   tolerate?: (result: PipelineResult<S>) => boolean
 }
 
+/** Where a run that failed goes on from, once somebody decided it. */
+export interface PipelineRewindArgs {
+  /** This step and everything that waits on it are open again. Absent: the completed steps stay as they are. */
+  from?: string
+  /** Required to open a completed `nonIdempotent` step. */
+  force?: boolean
+  /** Steps taken as completed although they never were: the run goes on without what they do. */
+  passed?: readonly string[]
+  /** Merged into the stored state; a key given as `null` is taken out of it. */
+  patch?: Record<string, unknown>
+}
+
 export interface PipelineModel<S extends PipelineState, C> {
   spec: () => PipelineSpec
   invoke: (seed: Partial<S>, args: PipelineInvokeArgs<C>) => Promise<PipelineResult<S>>
   resume: (runId: string, args: PipelineResumeArgs<C>) => Promise<PipelineResult<S>>
+  /**
+   * Put a run that ended `Failed` or `Aborted` where it should go on from, running nothing: the next `invoke` (or a parent's
+   * `asStep`) continues it there. A step's own mark in the state is the caller's to take out (`patch`), or its `skipWhen`
+   * passes it over. Refused (`PipelineNotResumableError`) for a run in any other status: somebody holds it, or it is done.
+   */
+  rewind: (runId: string, args: PipelineRewindArgs) => Promise<PipelineRun>
   /** The run row as stored. `null` with no store bound, or for an unknown run. */
   snapshot: (runId: string) => Promise<PipelineRun | null>
   asStep: <PS extends PipelineState>(

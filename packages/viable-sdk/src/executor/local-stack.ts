@@ -3,15 +3,19 @@ import fsp from 'node:fs/promises'
 import p from 'node:path'
 
 import fse from 'fs-extra'
-import { MAIN_APP, type SlotAppClaim } from '@owlmeans/viable-common'
+import { MAIN_APP, slotDatabaseHelper, type SlotAppClaim } from '@owlmeans/viable-common'
 
 import { createLocalServer } from '../run/serve.js'
 import { makeTargetEnvHelper } from './env.js'
 import { makeLayoutHelper } from './layout.js'
 import { makeLocalTestPorts } from './local-test-ports.js'
+import { spawnHelper } from './spawn.js'
 import { makeTestStackSupervisor } from './stack.js'
 import { TEST_STACK_DIR } from './stack/consts.js'
-import { TEST_STACK_PARKED_SUFFIX, TEST_STACK_SECRET_ENV, TEST_STACK_SECRET_FILE } from './stack/consts.local.js'
+import {
+  TEST_STACK_DROP_SCHEMA_ENV, TEST_STACK_DROP_SCRIPT, TEST_STACK_DROP_TIMEOUT, TEST_STACK_PARKED_SUFFIX, TEST_STACK_SECRET_ENV,
+  TEST_STACK_SECRET_FILE,
+} from './stack/consts.local.js'
 import type { TestStackDeps, TestStackHelper } from './stack/types.js'
 
 /**
@@ -76,6 +80,17 @@ export const makeTestStackHelper = (dir: string, deps: TestStackDeps): TestStack
     workerEnv: async () => ({ ...await targetEnv.backendEnv(), [TEST_STACK_SECRET_ENV]: await stackSecret() }),
     // The tree's own queue store, under the run's key prefix: its queues and cached records stay the stack's.
     valkeyEnv: stack => ({ VALKEY_PREFIX: `${deps.tests?.runId ?? stack.stackId}:${stack.level}:` }),
+    // The application made the schema under this very login, and nothing but a stack writes in it. The jobs of an earlier
+    // stack lie under a prefix of their own, so there is none to take out.
+    resetData: async (_stack, schema) => {
+      if (!slotDatabaseHelper.isTest(schema)) throw new SyntaxError(`${schema} is not the schema of a test stack`)
+      const { DATABASE_URL = '' } = await targetEnv.backendEnv()
+      const error = await spawnHelper.withDeadline('Emptying the data of a test stack', TEST_STACK_DROP_TIMEOUT, async () =>
+        await spawnHelper.runCommand(`bun -e '${TEST_STACK_DROP_SCRIPT}'`, {
+          cwd: layout.apiPath(), env: { DATABASE_URL, [TEST_STACK_DROP_SCHEMA_ENV]: schema },
+        }))
+      if (error != null) throw new Error(error)
+    },
     server: async () => createLocalServer,
     ...(deps.tests?.readyWindowMs != null ? { readyWindowMs: deps.tests.readyWindowMs } : {}),
   })
