@@ -1,8 +1,8 @@
 {
   "schemaVersion": 3,
   "package": "@owlmeans/bot-agent",
-  "version": "0.2.9-rc.12",
-  "generatedAt": "2026-12-28T21:45:55.116Z",
+  "version": "0.2.9-rc.13",
+  "generatedAt": "2027-01-01T23:53:14.187Z",
   "canonicalRepo": "https://github.com/owlmeans/common",
   "entries": [
     {
